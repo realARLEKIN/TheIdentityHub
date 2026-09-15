@@ -1,0 +1,121 @@
+# Identity Hub
+
+**Identity Hub** is a local, single-user workbench for identity-governance (IAM / IGA) consultants and administrators. It brings together, in one tool, the configuration of the identity platforms you work with (SailPoint ISC, Saviynt…), the execution of their APIs, and the supervision of your customers' tenants — without writing scripts and without any data leaving your computer.
+
+> No account, no remote server: the application runs on your machine, and credentials are encrypted at rest with a key stored next to your data.
+
+## Why
+
+Supporting several customers on several identity platforms usually means juggling Postman collections, ad-hoc scripts, spreadsheets and scattered notes. Identity Hub replaces that with one consistent workspace:
+
+- describe **once** how a platform authenticates and which APIs it exposes;
+- reuse that description across every customer environment;
+- turn API responses into **dashboards** that check each tenant's health and compliance in one click;
+- keep the operating **procedures** and architecture **flow matrices** right next to the environments they describe.
+
+## Main features
+
+### Customers & environments
+- Customers with their environments (one tenant per platform), classification (production, test…) and encrypted credentials.
+- **Create and test**: authentication is checked before anything is saved; a successful test offers to run a health check straight away.
+- Health checks per environment, with results in a collapsible **activity console**.
+- Demo tenants (`-demo` URLs) supported per solution.
+
+### Platforms: solutions & authentication methods
+- **Authentication methods** described declaratively: token exchange (OAuth2-style or JSON login), Basic, or custom headers — secrets never shown back in clear.
+- **Solutions** (platform types) with URL templates (`{tenant}`, `{demo}`).
+
+### API catalog — a built-in "mini Postman"
+- Requests organised in folders (drag-and-drop), with parameters, body, pagination and **field extraction** — including lists of objects (`conditions[].attribute`).
+- **Sequences** chaining a list call with a per-item detail call.
+- **Capabilities**: named output contracts (e.g. `sources.list`) that dashboards consume, whatever the platform. Field detection samples a real response (names and types only, never values).
+- Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.
+
+### Dashboards & supervision
+- Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
+- Dashboards per solution, previewed on a reference environment.
+- **Supervision**: pick a customer and an environment, and every dashboard of its solution runs at once, with shared API calls.
+
+### Procedures & flow matrices
+- Markdown **procedures** per solution, with tags, side-by-side preview and PDF printing.
+- **Flow matrices** mapping zones, systems and connections, with an automatically laid-out diagram, Excel import/export and reusable **matrix templates**.
+
+### Toolbox (100 % local)
+- JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.
+
+### Sharing & personalisation
+- **Import / Export** configurations as a JSON package (never credentials): a cart of objects with automatic dependencies, and conflict resolution on import (skip / overwrite / duplicate).
+- Branding (primary colour, contrast, logo), light / dark / system theme, **French and English** interface.
+- **Home page** with object counts and custom shortcuts, a built-in **help guide**, a **guided tour** and a first-launch welcome screen.
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Base UI (shadcn/ui), TanStack Query, React Router, i18next, React Flow + elkjs |
+| Backend | Node.js, Express, Prisma, SQLite, Zod |
+| Delivery | Docker image, or a portable Windows `.exe` (Electron) |
+
+## Getting started (development)
+
+Prerequisites: **Node.js 20+** and npm.
+
+```bash
+# 1. Install dependencies
+npm install
+npm --prefix server install
+npm --prefix client install
+
+# 2. Configure the server: copy the example and fill MASTER_KEY
+cp .env.example server/.env
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # → MASTER_KEY
+
+# 3. Create the database
+npm --prefix server run prisma:generate
+npm --prefix server run prisma:migrate:deploy
+
+# 4. Run the API (port 3000) and the web client (port 5173) in two terminals
+npm --prefix server run dev
+npm --prefix client run dev
+```
+
+Then open http://localhost:5173.
+
+> Keep `MASTER_KEY` safe: it encrypts the stored credentials. If it is lost, those credentials can no longer be read.
+
+## Delivery
+
+### Docker
+
+```bash
+docker build -t identity-hub .
+docker run -p 3000:3000 -v identity-hub-data:/data -e MASTER_KEY=<64-hex-key> identity-hub
+```
+
+Database migrations run automatically at container start; data lives in the `/data` volume.
+
+### Portable Windows executable
+
+```bash
+npm run dist
+```
+
+Produces `release/IdentityHub-Portable-<version>.exe` — no installation and no admin rights required. The database, encryption key and uploads are stored in a `data/` folder **next to the executable**, so the app can travel on a USB stick. Place the exe in a writable folder (Desktop, Documents…), not in *Program Files*.
+
+## Project structure
+
+```
+client/     React single-page application (pages, components, i18n, user guide)
+server/     Express API, Prisma schema and migrations, services
+electron/   Portable desktop bootstrap (embedded server, data folder, splash)
+build/      Application icon and splash screen for packaging
+scripts/    Build helpers (client copy, brand assets)
+spec-projet-gouvernance-identites.md   Functional & technical specification (French)
+```
+
+The detailed specification — data model, design decisions and their rationale — is in [`spec-projet-gouvernance-identites.md`](spec-projet-gouvernance-identites.md). The end-user guide shown in the app lives in [`client/src/content/guide/`](client/src/content/guide/).
+
+## Security notes
+
+- Credentials are encrypted with AES-256-GCM using `MASTER_KEY`; they are never exported in packages nor written to logs or the activity console.
+- Never commit `.env`, `data/`, `*.db` or `*.key` files — they are excluded by `.gitignore`.
