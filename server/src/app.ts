@@ -20,10 +20,10 @@ import { dashboardRouter } from "./routes/dashboard.route";
 import { dashboardWidgetRouter } from "./routes/dashboardWidget.route";
 import { procedureRouter } from "./routes/procedure.route";
 import { homeRouter } from "./routes/home.route";
-import { proxyRouter } from "./routes/proxy.route";
 import { healthCheckRouter } from "./routes/healthCheck.route";
 import { uploadsRouter } from "./routes/uploads.route";
 import { errorHandler } from "./middleware/errorHandler";
+import { requestGuard } from "./middleware/requestGuard";
 import { bootstrapApiCatalogSafe } from "./services/apiCatalog/bootstrap";
 
 /**
@@ -43,6 +43,8 @@ export function createApp() {
 
   // CSP désactivée : SPA locale mono-utilisateur, pas d'exposition publique
   app.use(helmet({ contentSecurityPolicy: false }));
+  // Avant toute route, fichiers statiques compris : Host, origine et jeton d'accès.
+  app.use(requestGuard);
   app.use(morgan("dev"));
   app.use(express.json({ limit: "2mb" }));
 
@@ -62,11 +64,16 @@ export function createApp() {
   app.use("/api/dashboard-widgets", dashboardWidgetRouter);
   app.use("/api/procedures", procedureRouter);
   app.use("/api/home", homeRouter);
-  app.use("/api/proxy", proxyRouter);
   app.use("/api", healthCheckRouter);
   app.use("/api/uploads", uploadsRouter);
 
   app.use("/uploads", express.static(env.UPLOAD_DIR));
+
+  // Une route d'API inconnue répond 404 en JSON, au lieu de tomber dans le repli SPA
+  // ci-dessous qui renverrait `index.html` en 200 — trompeur pour un appelant d'API.
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Route d'API inconnue" });
+  });
 
   const publicDir = path.join(__dirname, "../public");
   app.use(express.static(publicDir));

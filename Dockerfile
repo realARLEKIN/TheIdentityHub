@@ -58,8 +58,11 @@ COPY --from=server-deps /app/server/node_modules/.prisma ./node_modules/.prisma
 FROM node:20-slim AS final
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+# HOST=0.0.0.0 : le conteneur doit être joignable depuis l'hôte. Le serveur refuse alors de
+# démarrer sans ACCESS_TOKEN (fourni à `docker run -e ACCESS_TOKEN=…`), faute de login applicatif.
 ENV NODE_ENV=production \
     PORT=3000 \
+    HOST=0.0.0.0 \
     DATABASE_URL="file:/data/app.db" \
     UPLOAD_DIR="/data/uploads" \
     MIGRATIONS_DIR="/app/prisma/migrations"

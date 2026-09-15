@@ -197,18 +197,27 @@ Chaque `AuthMethod` du catalogue définit un schéma de credentials (`champs`) e
 }
 ```
 
-## Reverse proxy (backend)
+## Appels aux APIs tierces (backend)
 
-Route générique : `POST/GET/... /api/proxy/:environnementId/*`
+Tous les appels sortants (catalogue, séquences, tableaux de bord, health check, comparateur) passent par le même contexte d'exécution (`loadEnvironnementExecutionContext`) et le même client HTTP (`services/httpClient.ts`). L'ancienne route générique `/api/proxy/:environnementId/*` a été **supprimée** (2026-09-16) : jamais appelée par le client, elle exécutait n'importe quelle méthode avec les credentials **sans passer par le portillon de confirmation**.
 
 1. Résout l'URL cible via `Solution.format_url_api` + `Environnement.nom_tenant`.
 2. Déchiffre le `Credential` associé à l'Environnement (erreur explicite si absent — ex. environnement importé sans credentials).
 3. Selon `AuthMethod.definition.mode` :
    - `token_request` : récupère le token en cache ou exécute la requête d'échange configurée, extrait le token (et l'expiration) par chemin pointillé, met en cache, injecte le header.
    - `basic` / `custom` : résout les `value_template` et injecte les headers.
-4. Relaie la requête vers l'URL cible et retourne la réponse au frontend **telle quelle** (passthrough transparent : statut HTTP et corps de l'API tierce relayés sans enveloppe ni transformation).
-5. Timeout configurable (`PROXY_TIMEOUT_MS`, défaut 30s) → 504 en cas de dépassement ; erreurs réseau → 502.
+4. **Redirections suivies par l'application, pas par `fetch`** : vers la même origine, la requête repart à l'identique ; vers une **autre origine**, seuls `accept`, `accept-language` et `user-agent` sont conservés (liste blanche). Le `fetch` de Node ne retirait que `Authorization` et `Cookie` : un en-tête personnalisé (`X-API-Key`) partait vers le site désigné par la redirection — constaté par un test à deux serveurs. 5 redirections au plus, `http`/`https` uniquement, 303 (et 301/302 après POST) repassent en GET sans corps.
+5. Timeout configurable (`PROXY_TIMEOUT_MS`, défaut 30s, un seul délai pour toute la chaîne de redirections) → 504 en cas de dépassement ; erreurs réseau → 502.
 6. **Aucun secret n'est jamais renvoyé au frontend** : les endpoints de lecture d'un Environnement masquent les valeurs sensibles (ex: `••••1234`).
+
+## Garde d'accès au serveur (2026-09-16)
+
+L'application n'a pas de login ; le middleware `requestGuard`, placé devant toutes les routes (API, fichiers, SPA), empêche qu'elle soit pilotée par un tiers :
+
+- **En-tête `Host` sur liste blanche** (`localhost`, `127.0.0.1`, `::1`, plus `ALLOWED_HOSTS`) : parade au **DNS rebinding**, où une page web piégée fait résoudre son propre domaine vers 127.0.0.1 pour lire l'API locale. Constaté avant correctif : réponse 200 à `Host: attacker.example`.
+- **Origine vérifiée sur les écritures** (hors GET/HEAD/OPTIONS) : l'en-tête `Origin`, s'il est présent, doit être exactement l'origine du serveur, et `Sec-Fetch-Site: cross-site` est refusé. Parade au **CSRF** par formulaire ou upload multipart, qui ne déclenchent pas de pré-vérification CORS — constaté avant correctif : un SVG déposé depuis `https://evil.example` était accepté.
+- **Écoute en boucle locale par défaut** (`HOST=127.0.0.1`). Le serveur autonome **refuse de démarrer** sur une autre interface sans **`ACCESS_TOKEN`** (32 caractères min.). Avec jeton : ouverture unique par `?access_token=…`, qui pose un cookie `HttpOnly; SameSite=Strict` et retire le jeton de l'URL ; les clients d'API peuvent envoyer `Authorization: Bearer`. Comparaison en temps constant. Avec jeton et sans `ALLOWED_HOSTS`, tout nom d'hôte est accepté : le cookie, lié au nom d'hôte légitime, suffit contre le rebinding. L'image Docker écoute sur `0.0.0.0` et exige donc le jeton.
+- L'exe portable n'est pas concerné par le jeton : Electron écoute lui-même sur `127.0.0.1`.
 
 ## Health check (test de connexion)
 
@@ -314,7 +323,7 @@ Domaine fonctionnel **indépendant** (`/toolbox`, navigation principale) : aucun
 - Chiffrement at-rest des credentials (AES-256-GCM), clé maître fournie via variable d'environnement `MASTER_KEY` (non versionnée, `.env` local en dev / variable d'environnement conteneur en prod).
 - Champs marqués `secret: true` dans `definition.champs` → jamais exposés en clair côté frontend après saisie initiale (affichage `••••` + 4 derniers caractères).
 - Substitution des templates échappée selon le contexte (JSON / form-urlencoded) pour éviter qu'une valeur de credential contenant des caractères spéciaux (guillemets, `&`, `=`) ne corrompe la requête ou n'introduise une injection.
-- Aucune authentification applicative (décision assumée : outil local de confiance, mono-utilisateur — voir Décisions d'architecture).
+- Aucune authentification applicative (décision assumée : outil local de confiance, mono-utilisateur — voir Décisions d'architecture). Compensée par la garde d'accès : écoute en boucle locale, Host et origine contrôlés, et jeton d'accès obligatoire dès que le serveur est exposé au réseau (Docker).
 
 ### Hygiène des dépendances
 

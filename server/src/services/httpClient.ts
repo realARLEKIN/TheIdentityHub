@@ -1,10 +1,56 @@
 export class ProxyTimeoutError extends Error {}
 
+const MAX_REDIRECTIONS = 5;
+const STATUTS_REDIRECTION = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * En-têtes conservés lors d'une redirection vers une AUTRE origine. Tout le reste est retiré.
+ *
+ * Le `fetch` de Node ne retire, sur redirection inter-origines, que `Authorization` et
+ * `Cookie` : un en-tête d'authentification personnalisé (`X-API-Key`, défini par une méthode
+ * d'authentification « personnalisé ») partait tel quel vers le site désigné par la
+ * redirection — vérifié par un test à deux serveurs. On suit donc les redirections nous-mêmes,
+ * en liste blanche plutôt qu'en liste noire : aucun nom d'en-tête secret n'est prévisible.
+ */
+const EN_TETES_INTER_ORIGINES = new Set(["accept", "accept-language", "user-agent"]);
+
 export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
+  // Un seul délai pour toute la chaîne de redirections.
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    let urlCourante = new URL(url);
+    let method = (init.method ?? "GET").toUpperCase();
+    let headers = new Headers(init.headers);
+    let body = init.body;
+
+    for (let saut = 0; ; saut++) {
+      const response = await fetch(urlCourante, { ...init, method, headers, body, redirect: "manual", signal: controller.signal });
+      const location = response.headers.get("location");
+      if (!STATUTS_REDIRECTION.has(response.status) || !location || saut >= MAX_REDIRECTIONS) return response;
+
+      const suivante = new URL(location, urlCourante);
+      // Seuls http et https sont suivis ; toute autre cible est rendue telle quelle à l'appelant.
+      if (suivante.protocol !== "http:" && suivante.protocol !== "https:") return response;
+
+      if (suivante.origin !== urlCourante.origin) {
+        const conserves = new Headers();
+        headers.forEach((valeur, nom) => {
+          if (EN_TETES_INTER_ORIGINES.has(nom.toLowerCase())) conserves.set(nom, valeur);
+        });
+        headers = conserves;
+      }
+
+      // Sémantique HTTP : 303 (et 301/302 après un POST) repassent en GET sans corps.
+      if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST")) {
+        method = method === "HEAD" ? "HEAD" : "GET";
+        body = undefined;
+        headers.delete("content-type");
+      }
+
+      await response.body?.cancel();
+      urlCourante = suivante;
+    }
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       throw new ProxyTimeoutError(`Timeout après ${timeoutMs}ms`);

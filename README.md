@@ -89,8 +89,11 @@ Then open http://localhost:5173.
 
 ```bash
 docker build -t identity-hub .
-docker run -p 3000:3000 -v identity-hub-data:/data -e MASTER_KEY=<64-hex-key> identity-hub
+docker run -p 3000:3000 -v identity-hub-data:/data \
+  -e MASTER_KEY=<64-hex-key> -e ACCESS_TOKEN=<random-token-of-32+-chars> identity-hub
 ```
+
+Then open `http://<host>:3000/?access_token=<token>` once: the token is stored in an HttpOnly cookie and removed from the URL. API clients can send `Authorization: Bearer <token>` instead. Because the container listens on all interfaces, the server **refuses to start without `ACCESS_TOKEN`**. Set `ALLOWED_HOSTS` (comma-separated host names) to also restrict which host names are accepted.
 
 Database migrations run automatically at container start; data lives in the `/data` volume.
 
@@ -118,4 +121,7 @@ The detailed specification — data model, design decisions and their rationale 
 ## Security notes
 
 - Credentials are encrypted with AES-256-GCM using `MASTER_KEY`; they are never exported in packages nor written to logs or the activity console.
+- There is no login: the server listens on `127.0.0.1` by default and only answers requests whose `Host` is local (or listed in `ALLOWED_HOSTS`); write requests from another origin are rejected. This blocks DNS-rebinding and cross-site request attacks from web pages opened while the app runs.
+- Exposing the server to a network (`HOST` other than loopback, as in Docker) requires an `ACCESS_TOKEN`.
+- When a third-party API redirects to another origin, authentication headers are dropped before following the redirect.
 - Never commit `.env`, `data/`, `*.db` or `*.key` files — they are excluded by `.gitignore`.
