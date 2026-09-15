@@ -146,11 +146,43 @@ function createWindow() {
     },
   });
 
-  // Les liens externes s'ouvrent dans le navigateur du système, pas dans la fenêtre app.
+  /*
+   * Liens externes : ouverts dans le navigateur du système, jamais dans la fenêtre app, et
+   * UNIQUEMENT en http(s) ou mailto.
+   *
+   * `shell.openExternal` confie l'URL au système : un schéma comme `file:`, `ms-msdt:` ou tout
+   * protocole applicatif enregistré sur le poste lancerait un programme local. Le contenu
+   * affiché vient de procédures et de packages importés, qui ne sont pas des sources de
+   * confiance — d'où une liste blanche de schémas plutôt qu'un simple filtrage de
+   * `javascript:`.
+   */
+  const SCHEMAS_EXTERNES = new Set(["http:", "https:", "mailto:"]);
+  const ouvrirDehors = (url) => {
+    let cible;
+    try {
+      cible = new URL(url);
+    } catch {
+      return;
+    }
+    if (SCHEMAS_EXTERNES.has(cible.protocol)) shell.openExternal(url);
+  };
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    ouvrirDehors(url);
     return { action: "deny" };
   });
+
+  // La fenêtre ne doit JAMAIS quitter l'application : un lien qui navigue ailleurs remplacerait
+  // la SPA (et son origine) par une page tierce dans une fenêtre sans barre d'adresse.
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (new URL(url).origin === new URL(mainWindow.webContents.getURL() || "http://127.0.0.1").origin) return;
+    event.preventDefault();
+    ouvrirDehors(url);
+  });
+
+  // Aucune permission navigateur n'est utile ici (caméra, micro, géolocalisation, notifications) :
+  // tout refuser évite qu'un contenu importé en réclame.
+  mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
 
   return mainWindow.loadFile(path.join(__dirname, "loading.html"));
 }

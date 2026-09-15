@@ -124,4 +124,6 @@ The detailed specification — data model, design decisions and their rationale 
 - There is no login: the server listens on `127.0.0.1` by default and only answers requests whose `Host` is local (or listed in `ALLOWED_HOSTS`); write requests from another origin are rejected. This blocks DNS-rebinding and cross-site request attacks from web pages opened while the app runs.
 - Exposing the server to a network (`HOST` other than loopback, as in Docker) requires an `ACCESS_TOKEN`.
 - When a third-party API redirects to another origin, authentication headers are dropped before following the redirect.
+- The app is served under a strict Content-Security-Policy, and uploaded files are served sandboxed and as attachments, so an SVG logo cannot run scripts in the application's origin.
+- In the desktop app, links open in your system browser only for `http`, `https` and `mailto`; the window never navigates away from the application, and browser permission requests (camera, microphone, location, notifications) are denied.
 - Never commit `.env`, `data/`, `*.db` or `*.key` files — they are excluded by `.gitignore`.

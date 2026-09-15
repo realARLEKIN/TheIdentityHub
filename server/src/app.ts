@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -30,8 +31,29 @@ import { bootstrapApiCatalogSafe } from "./services/apiCatalog/bootstrap";
  * Construit l'app Express sans l'écouter : l'appelant choisit le port.
  * Permet à l'hôte Electron de réserver un port libre et de connaître le port réel.
  */
+/**
+ * Empreintes `sha256-…` des scripts inline de `index.html`, pour la CSP.
+ *
+ * Calculées au démarrage à partir du fichier RÉELLEMENT servi : le script anti-flash du thème
+ * doit rester autorisé, et une empreinte écrite en dur se périmerait à la première retouche
+ * de `client/index.html` — la page s'afficherait alors en clair avant de basculer en sombre,
+ * sans autre signe qu'une erreur en console.
+ */
+function empreintesScriptsInline(publicDir: string): string[] {
+  const indexHtml = path.join(publicDir, "index.html");
+  if (!fs.existsSync(indexHtml)) return [];
+  const html = fs.readFileSync(indexHtml, "utf8");
+  const empreintes: string[] = [];
+  for (const m of html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+    empreintes.push(`'sha256-${crypto.createHash("sha256").update(m[1], "utf8").digest("base64")}'`);
+  }
+  return empreintes;
+}
+
 export function createApp() {
   fs.mkdirSync(env.UPLOAD_DIR, { recursive: true });
+
+  const publicDir = path.join(__dirname, "../public");
 
   // Amorçage du catalogue : référentiel des capabilities système (upsert idempotent) puis
   // migration idempotente des health checks historiques vers des requêtes `health.probe`.
@@ -41,8 +63,36 @@ export function createApp() {
 
   const app = express();
 
-  // CSP désactivée : SPA locale mono-utilisateur, pas d'exposition publique
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          "default-src": ["'self'"],
+          // Empreintes des scripts inline de `index.html` (thème anti-flash) plutôt que
+          // `'unsafe-inline'`, qui rouvrirait la porte à tout script injecté.
+          "script-src": ["'self'", ...empreintesScriptsInline(publicDir)],
+          // Les styles en attribut (`style="…"`) sont omniprésents : React Flow positionne
+          // ses nœuds ainsi, et le Branding injecte la couleur primaire. Aucun équivalent
+          // par empreinte n'existe pour un attribut de style.
+          "style-src": ["'self'", "'unsafe-inline'"],
+          // `data:` pour les logos encodés et les icônes ; `blob:` pour les aperçus locaux.
+          "img-src": ["'self'", "data:", "blob:"],
+          "font-src": ["'self'", "data:"],
+          // Tout appel sortant passe par le serveur : le navigateur n'a aucune raison de
+          // joindre un tiers directement.
+          "connect-src": ["'self'"],
+          "worker-src": ["'self'", "blob:"],
+          "object-src": ["'none'"],
+          "frame-ancestors": ["'none'"],
+          "base-uri": ["'self'"],
+          "form-action": ["'self'"],
+          // Jamais `upgrade-insecure-requests` : l'application est servie en http sur la
+          // boucle locale, la directive la rendrait injoignable.
+        },
+      },
+    })
+  );
   // Avant toute route, fichiers statiques compris : Host, origine et jeton d'accès.
   app.use(requestGuard);
   app.use(morgan("dev"));
@@ -67,7 +117,25 @@ export function createApp() {
   app.use("/api", healthCheckRouter);
   app.use("/api/uploads", uploadsRouter);
 
-  app.use("/uploads", express.static(env.UPLOAD_DIR));
+  /*
+   * Fichiers déposés (logos). Un SVG est un document : ouvert directement, son `<script>`
+   * s'exécuterait dans l'ORIGINE de l'application. On ne se contente donc pas de filtrer les
+   * extensions au dépôt :
+   *  - `sandbox` (sans `allow-scripts`) neutralise tout script du fichier, SVG compris ;
+   *  - `default-src 'none'` empêche le fichier d'aller chercher quoi que ce soit ;
+   *  - `Content-Disposition: attachment` fait qu'un lien ouvert mène à un téléchargement, pas
+   *    à un rendu dans l'origine — l'affichage en `<img>` dans l'application n'en souffre pas.
+   */
+  app.use(
+    "/uploads",
+    express.static(env.UPLOAD_DIR, {
+      setHeaders: (res) => {
+        res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        res.setHeader("Content-Disposition", "attachment");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+      },
+    })
+  );
 
   // Une route d'API inconnue répond 404 en JSON, au lieu de tomber dans le repli SPA
   // ci-dessous qui renverrait `index.html` en 200 — trompeur pour un appelant d'API.
@@ -75,7 +143,6 @@ export function createApp() {
     res.status(404).json({ error: "Route d'API inconnue" });
   });
 
-  const publicDir = path.join(__dirname, "../public");
   app.use(express.static(publicDir));
   app.get("*", (req, res) => {
     const indexHtml = path.join(publicDir, "index.html");
