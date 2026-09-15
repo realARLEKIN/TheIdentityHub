@@ -1,0 +1,37 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSolution, deleteSolution, getSolution, listSolutions, updateSolution } from "@/lib/api";
+
+export function useSolutions() {
+  return useQuery({ queryKey: ["solutions"], queryFn: listSolutions });
+}
+
+export function useSolution(id: string | undefined) {
+  return useQuery({ queryKey: ["solutions", id], queryFn: () => getSolution(id!), enabled: !!id });
+}
+
+export function useCreateSolution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createSolution,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["solutions"] }),
+  });
+}
+
+export function useUpdateSolution(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Parameters<typeof updateSolution>[1]) => updateSolution(id, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["solutions"] }),
+  });
+}
+
+export function useDeleteSolution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, cascade }: { id: string; cascade?: boolean }) => deleteSolution(id, cascade),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["solutions"] });
+      queryClient.invalidateQueries({ queryKey: ["environnements"] });
+    },
+  });
+}

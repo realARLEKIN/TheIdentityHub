@@ -1,0 +1,404 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id             String          @id @default(cuid())
+  nom            String
+  logo           String?
+  description    String?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  environnements Environnement[]
+  flowMatrices   FlowMatrix[]
+
+  @@map("clients")
+}
+
+model AuthMethod {
+  id         String     @id @default(cuid())
+  nom        String
+  // Schéma de champs de credentials + mode d'injection (token_request | basic | custom), sérialisé en JSON (SQLite ne supporte pas le type Json natif de Prisma)
+  definition String
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  solutions  Solution[]
+
+  @@map("auth_methods")
+}
+
+model Solution {
+  id                String             @id @default(cuid())
+  nom               String
+  logo              String?
+  formatUrlTenant   String             @map("format_url_tenant")
+  formatUrlApi      String             @map("format_url_api")
+  authMethodId      String             @map("auth_method_id")
+  authMethod        AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  environnements    Environnement[]
+  apiRequests       ApiRequest[]
+  apiRequestFolders ApiRequestFolder[]
+  apiSequences      ApiSequence[]
+  dashboards        Dashboard[]
+  dashboardWidgets  DashboardWidget[]
+  procedures        Procedure[]
+
+  @@index([authMethodId])
+  @@map("solutions")
+}
+
+model Environnement {
+  id             String      @id @default(cuid())
+  clientId       String      @map("client_id")
+  client         Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  solutionId     String      @map("solution_id")
+  solution       Solution    @relation(fields: [solutionId], references: [id], onDelete: Restrict)
+  classification String
+  nomTenant      String      @map("nom_tenant")
+  actif          Boolean     @default(true)
+  // Tenant de démonstration : substitue `-demo` au marqueur {demo} des URL de la Solution
+  // (SailPoint ISC sert ses tenants de démo sur identitynow-demo.com). Porté par
+  // l'environnement et non par la Solution : c'est un tenant donné qui est de démo, pas
+  // le produit — un même client a couramment des tenants des deux natures.
+  demoTenant     Boolean     @default(false) @map("demo_tenant")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  credential     Credential?
+
+  @@index([clientId])
+  @@index([solutionId])
+  @@map("environnements")
+}
+
+// Ligne singleton (id fixe "default") portant le branding de l'application
+model AppSettings {
+  id                String   @id @default("default")
+  primaryColor      String   @default("#2563eb") @map("primary_color")
+  logo              String?
+  // JSON : liste des méthodes HTTP demandant confirmation avant exécution.
+  // SQLite n'a pas de type Json natif, d'où le stockage en String.
+  confirmMethods    String   @default("[\"POST\",\"PUT\",\"PATCH\",\"DELETE\"]") @map("confirm_methods")
+  // Niveau de contraste de l'interface : "flat" (aucun) | "soft" (défaut) | "strong".
+  // Pilote au runtime les surfaces (fond de page, cartes, bordures) via des variables CSS ;
+  // aucune couleur codée en dur côté composants.
+  uiContrast        String   @default("soft") @map("ui_contrast")
+  // Plafond du nombre d'items récupérés (pagination d'une requête, lignes itérées d'une
+  // séquence) : 0 = pas de limite.
+  maxIterationItems Int      @default(0) @map("max_iteration_items")
+  // Nombre de lignes par page par défaut pour les tableaux paginés de la plateforme (modale
+  // de détail d'un widget, etc.) — l'utilisateur peut le changer ponctuellement à l'affichage,
+  // ce réglage ne fixe que la valeur de départ.
+  defaultPageSize   Int      @default(50) @map("default_page_size")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+model Credential {
+  id              String        @id @default(cuid())
+  environnementId String        @unique @map("environnement_id")
+  environnement   Environnement @relation(fields: [environnementId], references: [id], onDelete: Cascade)
+  // Blob chiffré AES-256-GCM (iv + authTag + ciphertext encodés) — une entrée par champ de auth_definition.champs
+  valeurs         String
+  dateMaj         DateTime      @updatedAt @map("date_maj")
+
+  @@map("credentials")
+}
+
+// Une matrice de flux d'un Client, identifiée par sa classification (production, development…)
+// Un Client peut en avoir plusieurs, une seule par classification.
+model FlowMatrix {
+  id             String    @id @default(cuid())
+  clientId       String    @map("client_id")
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  classification String
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  zones          Zone[]
+  systemes       Systeme[]
+
+  @@unique([clientId, classification])
+  @@index([clientId])
+  @@map("flow_matrices")
+}
+
+// Modèle de matrice de flux — architecture type, réapplicable sur n'importe quelle matrice.
+//
+// Le contenu est UN document JSON dont toutes les références sont des NOMS (le système cite
+// sa zone par son nom, la connexion ses extrémités par leur nom) — exactement la forme déjà
+// employée par l'import/export Excel. Conséquence voulue : un modèle ne porte aucun
+// identifiant de base, il se réapplique donc tel quel dans n'importe quelle matrice et
+// voyage sans remappage dans les packages d'export.
+//
+// Normaliser en tables (zones/systèmes/connexions de modèle) aurait dupliqué trois tables et
+// tout leur CRUD pour un contenu qui s'écrit et se lit d'un bloc, et que rien n'interroge.
+model FlowMatrixTemplate {
+  id          String   @id @default(cuid())
+  nom         String   @unique
+  description String?
+  // JSON : { zones: [{ nom, couleur }],
+  //          systemes: [{ nom, description, ip, domaine, zone }],
+  //          connexions: [{ source, destination, protocole, port }] }
+  contenu     String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("flow_matrix_templates")
+}
+
+// Matrice de flux — regroupement visuel/physique de Systèmes (ex: "AWS Cloud", "Customer On Premise")
+model Zone {
+  id        String     @id @default(cuid())
+  matrixId  String     @map("matrix_id")
+  matrix    FlowMatrix @relation(fields: [matrixId], references: [id], onDelete: Cascade)
+  nom       String
+  couleur   String     @default("#64748b")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  systemes  Systeme[]
+
+  @@index([matrixId])
+  @@map("zones")
+}
+
+// Matrice de flux — un système applicatif/serveur, optionnellement localisé dans une Zone
+model Systeme {
+  id                    String      @id @default(cuid())
+  matrixId              String      @map("matrix_id")
+  matrix                FlowMatrix  @relation(fields: [matrixId], references: [id], onDelete: Cascade)
+  zoneId                String?     @map("zone_id")
+  zone                  Zone?       @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  nom                   String
+  description           String?
+  ip                    String?
+  domaine               String?
+  createdAt             DateTime    @default(now()) @map("created_at")
+  updatedAt             DateTime    @updatedAt @map("updated_at")
+  connexionsSource      Connexion[] @relation("ConnexionSource")
+  connexionsDestination Connexion[] @relation("ConnexionDestination")
+
+  @@index([matrixId])
+  @@index([zoneId])
+  @@map("systemes")
+}
+
+// Catalogue d'appels API — contrat de sortie stable qu'une requête peut implémenter.
+// Les features consomment une capability (par sa clé), jamais un id de requête.
+model ApiCapability {
+  id          String        @id @default(cuid())
+  cle         String        @unique
+  label       String
+  description String?
+  // "collection" | "item" | "scalar"
+  kind        String
+  // Contrat de sortie sérialisé en JSON : { fields: [{ cle, type, required }] }
+  // (SQLite ne supporte pas le type Json natif de Prisma)
+  contract    String
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  requests    ApiRequest[]
+  // Une capability peut être implémentée par une requête unitaire OU par une séquence
+  // (chaînage/itération). Les features consomment la clé, sans savoir laquelle des deux.
+  sequences   ApiSequence[]
+
+  @@map("api_capabilities")
+}
+
+// Catalogue d'appels API — dossier de rangement des requêtes d'une Solution
+model ApiRequestFolder {
+  id         String       @id @default(cuid())
+  solutionId String       @map("solution_id")
+  solution   Solution     @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  nom        String
+  ordre      Int          @default(0)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+  requests   ApiRequest[]
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@map("api_request_folders")
+}
+
+// Catalogue d'appels API — une requête appartient à la SOLUTION, jamais à l'Environnement :
+// l'Environnement n'est qu'un contexte d'exécution injecté au runtime (une même requête peut
+// donc être jouée sur deux tenants pour comparaison).
+// Aucun champ ne contient de secret : les templates n'ont accès qu'aux `inputs` et à `env.*`.
+model ApiRequest {
+  id           String            @id @default(cuid())
+  solutionId   String            @map("solution_id")
+  solution     Solution          @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  folderId     String?           @map("folder_id")
+  folder       ApiRequestFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  capabilityId String?           @map("capability_id")
+  capability   ApiCapability?    @relation(fields: [capabilityId], references: [id], onDelete: SetNull)
+
+  nom                  String
+  description          String?
+  // Rang au sein de son dossier (ou de la racine) pour le classement manuel par glisser-déposer.
+  // Départage par `nom` à égalité, ce qui préserve l'ordre historique des requêtes non encore triées.
+  ordre                Int      @default(0)
+  // GET | HEAD | POST | PUT | PATCH | DELETE
+  method               String
+  // Chemin relatif à l'URL API résolue, ex: "/v3/sources/{sourceId}"
+  pathTemplate         String   @map("path_template")
+  // JSON : [{ nom, valueTemplate }]
+  headers              String
+  // JSON : [{ cle, valueTemplate }]
+  queryParams          String   @map("query_params")
+  // none | json | form_urlencoded
+  bodyType             String   @default("none") @map("body_type")
+  bodyTemplate         String?  @map("body_template")
+  // JSON : [{ cle, label, type, required, defaut }]
+  params               String
+  // JSON : { mode: "none" | "offset_limit" | "next_link", ... }
+  pagination           String
+  // JSON : { rootPath, mapping: { <champ du contrat>: <chemin pointillé> } }
+  extraction           String
+  // Confirmation avant exécution. `null` = suivre la config globale (AppSettings.confirmMethods),
+  // `true`/`false` = surcharge explicite pour cette requête. Le tri-état est ce qui permet à un
+  // POST de listing de ne pas demander confirmation sans désarmer POST pour tout le catalogue.
+  requiresConfirmation Boolean? @map("requires_confirmation")
+  // Statut HTTP attendu (optionnel). Si absent, tout 2xx vaut succès. Indispensable pour que
+  // la migration d'un `health_check` legacy conserve son `expected_status` à l'identique.
+  expectedStatus       Int?     @map("expected_status")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@index([folderId])
+  @@index([capabilityId])
+  @@map("api_requests")
+}
+
+// Catalogue d'appels API — séquence : chaîne d'étapes qui compose des appels et permet
+// l'itération (une étape rejouée une fois par item de la sortie de l'étape précédente,
+// avec `{item.*}` en contexte). Rattachée à la SOLUTION comme une requête ; implémente
+// éventuellement une capability, que les features consomment sans savoir que c'est une chaîne.
+// Secret-free par construction : chaque étape ne porte que des templates (cf. ApiRequest).
+model ApiSequence {
+  id           String         @id @default(cuid())
+  solutionId   String         @map("solution_id")
+  solution     Solution       @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  capabilityId String?        @map("capability_id")
+  capability   ApiCapability? @relation(fields: [capabilityId], references: [id], onDelete: SetNull)
+
+  nom         String
+  description String?
+  // Rang dans la liste des séquences (classement manuel par glisser-déposer), départagé par `nom`.
+  ordre       Int      @default(0)
+  // JSON : étapes ordonnées [{ nom, role: "source" | "iterate", itemAlias, ...définition de requête }].
+  // Sérialisé comme les autres objets complexes du catalogue (SQLite sans type Json natif).
+  steps       String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@index([capabilityId])
+  @@map("api_sequences")
+}
+
+// Dashboard — composition de widgets rattachée à une SOLUTION (comme les requêtes et les
+// séquences). Chaque widget consomme une CAPABILITY par sa clé : c'est l'identifiant
+// fonctionnel stable, ce qui rend le dashboard portable d'une base à l'autre sans remap
+// d'ids, et cohérent avec le principe « les features consomment une clé de capability ».
+// Aucune donnée d'exécution n'est stockée ici : seulement la configuration d'affichage.
+model Dashboard {
+  id         String   @id @default(cuid())
+  solutionId String   @map("solution_id")
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+
+  nom         String
+  description String?
+  // JSON : string[] — ids ORDONNÉS de DashboardWidget attachés. Un widget est un objet de
+  // catalogue réutilisable (comme une requête composée par une séquence) ; le dashboard n'en
+  // retient qu'une sélection ordonnée, pas la définition.
+  widgetIds   String   @default("[]") @map("widget_ids")
+  // Rang d'affichage (glisser-déposer) — pilote l'ordre de rendu en Supervision.
+  ordre       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@map("dashboards")
+}
+
+// Widget de tableau de bord — objet de CATALOGUE réutilisable, rattaché à une Solution (comme
+// une requête). Se branche sur une capability par sa CLÉ et porte toute sa configuration
+// d'affichage. Plusieurs dashboards peuvent l'attacher (référence par id dans `Dashboard.widgetIds`).
+// Aucune donnée d'exécution ici : uniquement la configuration.
+model DashboardWidget {
+  id         String   @id @default(cuid())
+  solutionId String   @map("solution_id")
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+
+  // Titre = libellé de catalogue ET titre affiché sur la carte.
+  titre         String
+  // stat | gauge | pie | bar | table
+  type          String
+  capabilityKey String   @map("capability_key")
+  // JSON sérialisés (SQLite sans type Json) : agrégation, filtre optionnel, correspondances, layout.
+  aggregation   String
+  filter        String?
+  valueMappings String   @map("value_mappings")
+  layout        String
+  // Champ (parmi les correspondances) dont la couleur tinte les lignes de la modale de détail.
+  severityField String?  @map("severity_field")
+  // JSON : { direction, good, warning } — niveau de conformité dérivé de la valeur du widget.
+  // NULL = widget non évalué (aucun indicateur affiché), le comportement d'origine.
+  compliance    String?
+  // Rang de catalogue (glisser-déposer), départagé par titre.
+  ordre         Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([solutionId])
+  @@map("dashboard_widgets")
+}
+
+// Procédure opératoire rédigée en Markdown, rattachée à une Solution.
+model Procedure {
+  id         String   @id @default(cuid())
+  solutionId String   @map("solution_id")
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+
+  nom       String
+  // Corps de la procédure, en Markdown.
+  contenu   String
+  // JSON : string[] — tags libres, saisis à la volée (pas d'entité Tag à administrer).
+  tags      String   @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@map("procedures")
+}
+
+// Matrice de flux — connexion dirigée entre deux Systèmes d'une même matrice
+model Connexion {
+  id            String   @id @default(cuid())
+  sourceId      String   @map("source_id")
+  source        Systeme  @relation("ConnexionSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  destinationId String   @map("destination_id")
+  destination   Systeme  @relation("ConnexionDestination", fields: [destinationId], references: [id], onDelete: Cascade)
+  protocole     String
+  port          String
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([sourceId])
+  @@index([destinationId])
+  @@map("connexions")
+}
+

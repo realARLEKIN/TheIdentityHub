@@ -1,0 +1,514 @@
+import { prisma } from "../../lib/prisma";
+import { badRequest, notFound } from "../../lib/httpError";
+import { getAllByPath, getByPath, hasListMarker } from "../../lib/objectPath";
+import { env as appEnv } from "../../config/env";
+import { authDefinitionSchema, type AuthDefinition } from "../../schemas/authDefinition.schema";
+import { decryptCredentials } from "../credential.service";
+import { fetchWithTimeout, ProxyTimeoutError } from "../httpClient";
+import { buildAuthHeaders } from "../proxyAuth.service";
+import {
+  resolveStrictTemplate,
+  envUrlContext,
+  resolveTemplate,
+  TemplateResolutionError,
+  type EnvContext,
+  type ResolutionContext,
+} from "../template";
+import type { ApiRequestDefinition, Extraction, Pagination } from "../../schemas/apiCatalog.schema";
+import { msg, type I18nMessage } from "../../lib/i18nMessage";
+import { getMaxIterationItems } from "../appSettings.service";
+
+/**
+ * Noyau d'exécution partagé par le proxy, le health check et le runner du catalogue :
+ * résolution de l'URL cible, injection des en-têtes d'authentification, appel HTTP.
+ *
+ * Garantie de sanitisation : les `steps` renvoyés ne contiennent que méthode + URL +
+ * code HTTP + durée. Aucun en-tête d'authentification, aucun token, aucune valeur de
+ * credential n'y transite — et pour le catalogue c'est vrai par construction, puisque
+ * le contexte de résolution des templates n'expose que `inputs` et `env`.
+ */
+
+/** Garde-fou anti-boucle sur le suivi de `next_link` — indépendant du plafond d'items (configurable). */
+const MAX_PAGES = 100;
+
+export function joinUrl(base: string, path: string): string {
+  return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+
+/**
+ * Contexte "sûr" pour l'AFFICHAGE des URLs : les valeurs de credentials sont masquées.
+ * Si un template d'auth référence un credential, il n'apparaîtra jamais en clair dans
+ * la console. Le contexte réel (avec secrets) ne sert qu'à l'appel réseau.
+ */
+export function maskedCredentialContext(
+  credentials: Record<string, string>,
+  resolvedApiUrl: string
+): Record<string, string> {
+  const masked: Record<string, string> = { format_url_api: resolvedApiUrl, access_token: "«token»" };
+  for (const key of Object.keys(credentials)) masked[key] = "«masqué»";
+  return masked;
+}
+
+// ---------------------------------------------------------------------------
+// Contexte d'exécution d'un environnement (commun proxy / runner)
+// ---------------------------------------------------------------------------
+
+export type EnvironnementExecutionContext = {
+  environnementId: string;
+  solutionId: string;
+  authDefinition: AuthDefinition;
+  credentials: Record<string, string>;
+  resolvedApiUrl: string;
+  envContext: EnvContext;
+  environnementNom: string;
+  classification: string;
+};
+
+/**
+ * Charge et valide tout ce qu'il faut pour appeler l'API d'un environnement.
+ * Reproduit à l'identique les contrôles et messages d'erreur historiquement portés
+ * par la route proxy (ordre des vérifications compris).
+ */
+export async function loadEnvironnementExecutionContext(
+  environnementId: string
+): Promise<EnvironnementExecutionContext> {
+  const environnement = await prisma.environnement.findUnique({
+    where: { id: environnementId },
+    include: { solution: { include: { authMethod: true } }, credential: true, client: true },
+  });
+
+  if (!environnement || !environnement.solution) throw notFound("Environnement");
+  if (!environnement.actif) throw badRequest("Environnement désactivé");
+  if (!environnement.credential) throw badRequest("Aucun credential configuré pour cet environnement");
+
+  const authDefinition = authDefinitionSchema.parse(JSON.parse(environnement.solution.authMethod.definition));
+  const credentials = decryptCredentials(environnement.credential.valeurs);
+  const resolvedApiUrl = resolveTemplate(environnement.solution.formatUrlApi, envUrlContext(environnement));
+
+  return {
+    environnementId: environnement.id,
+    solutionId: environnement.solutionId,
+    authDefinition,
+    credentials,
+    resolvedApiUrl,
+    envContext: {
+      tenant: environnement.nomTenant,
+      classification: environnement.classification,
+      clientNom: environnement.client?.nom ?? "",
+      solutionNom: environnement.solution.nom,
+    },
+    environnementNom: `${environnement.client?.nom ?? ""} — ${environnement.solution.nom} (${environnement.classification})`,
+    classification: environnement.classification,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Préparation / exécution d'une requête du catalogue
+// ---------------------------------------------------------------------------
+
+// `label`/`detail`/`message` sont des clés i18n + paramètres, résolues côté client
+// (cf. lib/i18nMessage.ts) : le serveur ignore la langue de l'utilisateur.
+export type ExecutionStep = {
+  label: I18nMessage;
+  ok: boolean;
+  method: string;
+  url: string;
+  httpStatus?: number;
+  durationMs: number;
+  detail?: I18nMessage;
+};
+
+export type ExecutionResult = {
+  status: "ok" | "http_error" | "unreachable" | "error";
+  httpStatus?: number;
+  durationMs: number;
+  rawBody: unknown;
+  extracted: unknown;
+  itemCount?: number;
+  /** Plafond de pagination atteint : la sortie est tronquée. */
+  truncated: boolean;
+  message: I18nMessage;
+  steps: ExecutionStep[];
+};
+
+export type PreparedRequest = {
+  method: string;
+  /** URL cible résolue de la première page (sans en-tête d'authentification). */
+  url: string;
+  headers: Record<string, string>;
+  body?: string;
+  requiresConfirmation: boolean;
+  /** Statut HTTP attendu (optionnel) : si absent, tout 2xx vaut succès. */
+  expectedStatus?: number | null;
+  pagination: Pagination;
+  extraction: Extraction;
+  context: EnvironnementExecutionContext;
+};
+
+/**
+ * Ne retient que les paramètres DÉCLARÉS : une entrée non déclarée n'entre jamais
+ * dans le contexte de résolution. Applique les valeurs par défaut, contrôle les
+ * paramètres obligatoires et convertit selon le type déclaré.
+ */
+function prepareInputs(
+  params: ApiRequestDefinition["params"],
+  inputs: Record<string, unknown>
+): Record<string, unknown> {
+  const prepared: Record<string, unknown> = {};
+
+  for (const param of params) {
+    const raw = inputs[param.cle] ?? (param.defaut !== undefined && param.defaut !== "" ? param.defaut : undefined);
+
+    if (raw === undefined || raw === null || raw === "") {
+      if (param.required) throw badRequest(`Paramètre obligatoire manquant : ${param.cle}`);
+      prepared[param.cle] = "";
+      continue;
+    }
+
+    if (param.type === "number") {
+      const numeric = Number(raw);
+      if (Number.isNaN(numeric)) throw badRequest(`Le paramètre ${param.cle} doit être un nombre`);
+      prepared[param.cle] = numeric;
+    } else if (param.type === "boolean") {
+      prepared[param.cle] = raw === true || raw === "true";
+    } else {
+      prepared[param.cle] = String(raw);
+    }
+  }
+
+  return prepared;
+}
+
+function appendQuery(url: string, entries: [string, string][]): string {
+  if (entries.length === 0) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  const search = entries.map(([cle, value]) => `${encodeURIComponent(cle)}=${encodeURIComponent(value)}`).join("&");
+  return `${url}${separator}${search}`;
+}
+
+/**
+ * Résout les templates d'une requête pour un environnement donné, sans effectuer
+ * le moindre appel réseau (l'authentification est volontairement différée à
+ * l'exécution) : permet de renvoyer l'URL cible résolue dans une réponse 428.
+ */
+export async function prepareApiRequest(input: {
+  environnementId: string;
+  request: ApiRequestDefinition;
+  inputs: Record<string, unknown>;
+  context?: EnvironnementExecutionContext;
+}): Promise<PreparedRequest> {
+  const context = input.context ?? (await loadEnvironnementExecutionContext(input.environnementId));
+  const { request } = input;
+
+  const resolution: ResolutionContext = {
+    inputs: prepareInputs(request.params, input.inputs),
+    env: context.envContext,
+  };
+
+  try {
+    const path = resolveStrictTemplate(request.pathTemplate, resolution, "url");
+    const baseUrl = joinUrl(context.resolvedApiUrl, path);
+
+    const query: [string, string][] = request.queryParams.map((param) => [
+      param.cle,
+      resolveStrictTemplate(param.valueTemplate, resolution, "raw"),
+    ]);
+
+    const headers: Record<string, string> = { accept: "application/json" };
+    for (const header of request.headers) {
+      headers[header.nom] = resolveStrictTemplate(header.valueTemplate, resolution, "raw");
+    }
+
+    let body: string | undefined;
+    if (request.bodyType === "json") {
+      headers["content-type"] = "application/json";
+      body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "json");
+    } else if (request.bodyType === "form_urlencoded") {
+      headers["content-type"] = "application/x-www-form-urlencoded";
+      body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "form");
+    }
+
+    return {
+      method: request.method,
+      url: appendQuery(baseUrl, query),
+      headers,
+      body,
+      requiresConfirmation: request.requiresConfirmation,
+      expectedStatus: request.expectedStatus ?? null,
+      pagination: request.pagination,
+      extraction: request.extraction,
+      context,
+    };
+  } catch (err) {
+    if (err instanceof TemplateResolutionError) throw badRequest(err.message);
+    throw err;
+  }
+}
+
+type PageOutcome =
+  | { kind: "ok"; json: unknown; step: ExecutionStep; httpStatus: number }
+  | { kind: "http_error"; step: ExecutionStep; httpStatus: number }
+  | { kind: "network_error"; step: ExecutionStep };
+
+async function fetchPage(
+  url: string,
+  method: string,
+  headers: Record<string, string>,
+  body: string | undefined,
+  timeoutMs: number,
+  /** Si défini, seul ce statut vaut succès ; sinon tout 2xx. */
+  expectedStatus?: number | null
+): Promise<PageOutcome> {
+  const start = Date.now();
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(url, { method, headers, body }, timeoutMs);
+  } catch (err) {
+    const durationMs = Date.now() - start;
+    const detail = err instanceof ProxyTimeoutError
+      ? msg("console.detail.timeout")
+      : msg("console.detail.networkError", { message: (err as Error).message });
+    return {
+      kind: "network_error",
+      step: { label: msg("console.step.httpCall", { method, url }), ok: false, method, url, durationMs, detail },
+    };
+  }
+  const durationMs = Date.now() - start;
+
+  const text = await response.text();
+  let json: unknown;
+  try {
+    json = text.length > 0 ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+
+  const ok = expectedStatus == null ? response.ok : response.status === expectedStatus;
+
+  const step: ExecutionStep = {
+    label: msg("console.step.httpCall", { method, url }),
+    ok,
+    method,
+    url,
+    httpStatus: response.status,
+    durationMs,
+    detail:
+      expectedStatus == null
+        ? msg("console.detail.http", { status: response.status })
+        : msg("console.detail.httpExpected", { status: response.status, expected: expectedStatus }),
+  };
+
+  if (!ok) return { kind: "http_error", step, httpStatus: response.status };
+  return { kind: "ok", json, step, httpStatus: response.status };
+}
+
+/** Localise le tableau/objet utile dans une réponse (`rootPath` vide = racine). */
+function atRoot(json: unknown, rootPath: string): unknown {
+  return rootPath.trim() ? getByPath(json, rootPath) : json;
+}
+
+function mapItem(item: unknown, mapping: Record<string, string>): unknown {
+  const entries = Object.entries(mapping);
+  if (entries.length === 0) return item;
+
+  const mapped: Record<string, unknown> = {};
+  for (const [champ, chemin] of entries) {
+    // "." désigne l'élément source lui-même (utile pour un champ de contrat "raw").
+    // `liste[].champ` traverse une liste et donne TOUTES ses valeurs ; un chemin sans marqueur
+    // garde exactement la lecture d'avant (une seule valeur).
+    mapped[champ] =
+      chemin.trim() === "." ? item : hasListMarker(chemin) ? getAllByPath(item, chemin) : getByPath(item, chemin);
+  }
+  return mapped;
+}
+
+function extractFrom(json: unknown, extraction: Extraction): { extracted: unknown; itemCount?: number } {
+  const root = atRoot(json, extraction.rootPath);
+  if (Array.isArray(root)) {
+    return { extracted: root.map((item) => mapItem(item, extraction.mapping)), itemCount: root.length };
+  }
+  return { extracted: mapItem(root, extraction.mapping) };
+}
+
+function pageItems(json: unknown, extraction: Extraction): unknown[] {
+  const root = atRoot(json, extraction.rootPath);
+  return Array.isArray(root) ? root : root === undefined || root === null ? [] : [root];
+}
+
+/**
+ * Exécute une requête préparée : injecte l'authentification (moteur existant),
+ * déroule la pagination et applique l'extraction.
+ * Ne lève jamais sur un échec attendu — le résultat porte le statut et les steps.
+ */
+export async function executePreparedRequest(prepared: PreparedRequest): Promise<ExecutionResult> {
+  const started = Date.now();
+  const steps: ExecutionStep[] = [];
+  const timeoutMs = appEnv.PROXY_TIMEOUT_MS;
+  // Configurable (Exécution) : 0 = pas de limite, résolue à chaque exécution (jamais figée en base).
+  const maxItems = await getMaxIterationItems();
+  const capped = maxItems > 0;
+
+  let authHeaders: Record<string, string>;
+  try {
+    authHeaders = await buildAuthHeaders(
+      prepared.context.environnementId,
+      prepared.context.authDefinition,
+      prepared.context.credentials,
+      prepared.context.resolvedApiUrl,
+      timeoutMs
+    );
+  } catch (err) {
+    return {
+      status: "error",
+      durationMs: Date.now() - started,
+      rawBody: null,
+      extracted: null,
+      truncated: false,
+      message: msg("apiCatalog.message.authFailed", { message: (err as Error).message }),
+      steps: [
+        {
+          label: msg("console.step.authentication"),
+          ok: false,
+          method: prepared.method,
+          url: prepared.context.resolvedApiUrl,
+          durationMs: Date.now() - started,
+          detail: msg("console.detail.raw", { message: (err as Error).message }),
+        },
+      ],
+    };
+  }
+
+  const headers = { ...prepared.headers, ...authHeaders };
+  const pages: unknown[] = [];
+  const items: unknown[] = [];
+  let truncated = false;
+  let lastHttpStatus: number | undefined;
+
+  const finishError = (result: Pick<ExecutionResult, "status" | "message" | "httpStatus">): ExecutionResult => ({
+    ...result,
+    durationMs: Date.now() - started,
+    rawBody: pages.length === 1 ? pages[0] : pages,
+    extracted: null,
+    truncated,
+    steps,
+  });
+
+  if (prepared.pagination.mode === "none") {
+    const outcome = await fetchPage(prepared.url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+    steps.push(outcome.step);
+    if (outcome.kind === "network_error") {
+      return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });
+    }
+    if (outcome.kind === "http_error") {
+      return finishError({
+        status: "http_error",
+        httpStatus: outcome.httpStatus,
+        message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
+      });
+    }
+    pages.push(outcome.json);
+    const { extracted, itemCount } = extractFrom(outcome.json, prepared.extraction);
+    return {
+      status: "ok",
+      httpStatus: outcome.httpStatus,
+      durationMs: Date.now() - started,
+      rawBody: outcome.json,
+      extracted,
+      itemCount,
+      truncated: false,
+      message: msg("console.detail.http", { status: outcome.httpStatus }),
+      steps,
+    };
+  }
+
+  if (prepared.pagination.mode === "offset_limit") {
+    const { offsetParam, limitParam, pageSize, startOffset } = prepared.pagination;
+    let offset = startOffset;
+
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const url = appendQuery(prepared.url, [
+        [offsetParam, String(offset)],
+        [limitParam, String(pageSize)],
+      ]);
+      const outcome = await fetchPage(url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+      steps.push(outcome.step);
+      if (outcome.kind === "network_error") {
+        return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });
+      }
+      if (outcome.kind === "http_error") {
+        return finishError({
+          status: "http_error",
+          httpStatus: outcome.httpStatus,
+          message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
+        });
+      }
+
+      lastHttpStatus = outcome.httpStatus;
+      pages.push(outcome.json);
+      const batch = pageItems(outcome.json, prepared.extraction);
+      items.push(...batch);
+
+      if (capped && items.length >= maxItems) {
+        truncated = true;
+        items.length = maxItems;
+        break;
+      }
+      if (batch.length === 0 || batch.length < pageSize) break;
+      offset += pageSize;
+    }
+  } else {
+    let url: string | undefined = prepared.url;
+
+    for (let page = 0; page < MAX_PAGES && url; page += 1) {
+      const outcome = await fetchPage(url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+      steps.push(outcome.step);
+      if (outcome.kind === "network_error") {
+        return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });
+      }
+      if (outcome.kind === "http_error") {
+        return finishError({
+          status: "http_error",
+          httpStatus: outcome.httpStatus,
+          message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
+        });
+      }
+
+      lastHttpStatus = outcome.httpStatus;
+      pages.push(outcome.json);
+      items.push(...pageItems(outcome.json, prepared.extraction));
+
+      if (capped && items.length >= maxItems) {
+        truncated = true;
+        items.length = maxItems;
+        break;
+      }
+
+      const next = getByPath(outcome.json, prepared.pagination.nextPath);
+      url = typeof next === "string" && next.trim() ? next : undefined;
+    }
+  }
+
+  return {
+    status: "ok",
+    httpStatus: lastHttpStatus,
+    durationMs: Date.now() - started,
+    rawBody: pages.length === 1 ? pages[0] : pages,
+    extracted: items.map((item) => mapItem(item, prepared.extraction.mapping)),
+    itemCount: items.length,
+    truncated,
+    message: truncated
+      ? msg("apiCatalog.message.itemsTruncated", { count: items.length, cap: maxItems })
+      : msg("apiCatalog.message.items", { count: items.length }),
+    steps,
+  };
+}
+
+/** Point d'entrée du runner : prépare puis exécute. */
+export async function executeApiRequest(input: {
+  environnementId: string;
+  request: ApiRequestDefinition;
+  inputs: Record<string, unknown>;
+}): Promise<ExecutionResult> {
+  const prepared = await prepareApiRequest(input);
+  return executePreparedRequest(prepared);
+}

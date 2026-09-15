@@ -1,0 +1,44 @@
+import { prisma } from "../lib/prisma";
+import { DEFAULT_CONFIRM_METHODS, DEFAULT_MAX_ITERATION_ITEMS } from "../schemas/appSettings.schema";
+
+export const SETTINGS_ID = "default";
+
+/**
+ * Méthodes HTTP demandant confirmation avant exécution (config globale).
+ *
+ * En cas de contenu illisible en base, on retombe sur le défaut plutôt que de lever :
+ * une config corrompue ne doit pas *désarmer* les confirmations — le mode dégradé le plus
+ * sûr est celui qui en demande le plus.
+ */
+export function parseConfirmMethods(raw: string | null | undefined): string[] {
+  if (!raw) return [...DEFAULT_CONFIRM_METHODS];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.some((m) => typeof m !== "string")) {
+      return [...DEFAULT_CONFIRM_METHODS];
+    }
+    return parsed as string[];
+  } catch {
+    return [...DEFAULT_CONFIRM_METHODS];
+  }
+}
+
+export async function getConfirmMethods(): Promise<string[]> {
+  const settings = await prisma.appSettings.findUnique({ where: { id: SETTINGS_ID } });
+  return parseConfirmMethods(settings?.confirmMethods);
+}
+
+/**
+ * Plafond du nombre d'items récupérés (pagination d'une requête, lignes itérées d'une
+ * séquence) — 0 = pas de limite. Résolue à chaque exécution (jamais figée en base) pour
+ * qu'un changement de config globale s'applique immédiatement aux requêtes déjà enregistrées,
+ * comme `getConfirmMethods`.
+ */
+export function parseMaxIterationItems(raw: number | null | undefined): number {
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : DEFAULT_MAX_ITERATION_ITEMS;
+}
+
+export async function getMaxIterationItems(): Promise<number> {
+  const settings = await prisma.appSettings.findUnique({ where: { id: SETTINGS_ID } });
+  return parseMaxIterationItems(settings?.maxIterationItems);
+}

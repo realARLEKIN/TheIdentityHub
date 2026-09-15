@@ -1,0 +1,171 @@
+import { Router } from "express";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../middleware/asyncHandler";
+import { badRequest, notFound } from "../lib/httpError";
+import { createProcedureSchema, updateProcedureSchema } from "../schemas/procedure.schema";
+import { nomDeCopie } from "../lib/copyName";
+import { duplicateSchema } from "../schemas/duplicate.schema";
+
+export const procedureRouter = Router();
+
+type ProcedureRow = {
+  id: string;
+  solutionId: string;
+  nom: string;
+  contenu: string;
+  tags: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Les tags sont stockés en JSON (convention SQLite du projet) et exposés en tableau. */
+export function parseTags(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((t): t is string => typeof t === "string") : [];
+  } catch {
+    // Une ligne corrompue ne doit pas rendre toute la liste illisible : on la montre sans tags.
+    return [];
+  }
+}
+
+function toApi(row: ProcedureRow & { solution?: { nom: string } | null }) {
+  const { tags, ...rest } = row;
+  return { ...rest, tags: parseTags(tags) };
+}
+
+/** Le couple (solution, nom) est unique : le signaler explicitement plutôt qu'en 500. */
+function conflitNom(err: unknown): never {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+    throw badRequest("Une procédure porte déjà ce nom pour cette solution");
+  }
+  throw err;
+}
+
+procedureRouter.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const { solutionId, tag } = req.query;
+    const rows = await prisma.procedure.findMany({
+      where: typeof solutionId === "string" && solutionId ? { solutionId } : undefined,
+      orderBy: [{ nom: "asc" }],
+      include: { solution: { select: { nom: true } } },
+    });
+
+    // Le filtrage par tag se fait en mémoire : SQLite ne sait pas interroger un JSON
+    // stocké en TEXT, et le volume (des procédures rédigées à la main) le permet.
+    const filtrees = typeof tag === "string" && tag ? rows.filter((r) => parseTags(r.tags).includes(tag)) : rows;
+
+    res.json(filtrees.map(toApi));
+  })
+);
+
+/** Vocabulaire de tags réellement utilisé — alimente l'autocomplétion à la saisie. */
+procedureRouter.get(
+  "/tags",
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.procedure.findMany({ select: { tags: true } });
+    const compte = new Map<string, { tag: string; count: number }>();
+    for (const row of rows) {
+      for (const tag of parseTags(row.tags)) {
+        // Regroupement insensible à la casse, en gardant la première graphie rencontrée.
+        const cle = tag.toLocaleLowerCase();
+        const existant = compte.get(cle);
+        if (existant) existant.count++;
+        else compte.set(cle, { tag, count: 1 });
+      }
+    }
+    res.json([...compte.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)));
+  })
+);
+
+procedureRouter.get(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const row = await prisma.procedure.findUnique({
+      where: { id: req.params.id },
+      include: { solution: { select: { nom: true } } },
+    });
+    if (!row) throw notFound("Procédure");
+    res.json(toApi(row));
+  })
+);
+
+procedureRouter.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const data = createProcedureSchema.parse(req.body);
+    const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
+    if (!solution) throw badRequest("Solution introuvable");
+
+    try {
+      const row = await prisma.procedure.create({
+        data: { ...data, tags: JSON.stringify(data.tags) },
+        include: { solution: { select: { nom: true } } },
+      });
+      res.status(201).json(toApi(row));
+    } catch (err) {
+      conflitNom(err);
+    }
+  })
+);
+
+procedureRouter.put(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const data = updateProcedureSchema.parse(req.body);
+    const existant = await prisma.procedure.findUnique({ where: { id: req.params.id } });
+    if (!existant) throw notFound("Procédure");
+
+    if (data.solutionId) {
+      const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
+      if (!solution) throw badRequest("Solution introuvable");
+    }
+
+    try {
+      const row = await prisma.procedure.update({
+        where: { id: req.params.id },
+        data: {
+          ...(data.nom !== undefined ? { nom: data.nom } : {}),
+          ...(data.contenu !== undefined ? { contenu: data.contenu } : {}),
+          ...(data.solutionId !== undefined ? { solutionId: data.solutionId } : {}),
+          ...(data.tags !== undefined ? { tags: JSON.stringify(data.tags) } : {}),
+        },
+        include: { solution: { select: { nom: true } } },
+      });
+      res.json(toApi(row));
+    } catch (err) {
+      conflitNom(err);
+    }
+  })
+);
+
+procedureRouter.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const existant = await prisma.procedure.findUnique({ where: { id: req.params.id } });
+    if (!existant) throw notFound("Procédure");
+    await prisma.procedure.delete({ where: { id: req.params.id } });
+    res.status(204).send();
+  })
+);
+
+/** Duplication d'une procédure : même solution, même corps Markdown, mêmes tags. */
+procedureRouter.post(
+  "/:id/duplicate",
+  asyncHandler(async (req, res) => {
+    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const source = await prisma.procedure.findUnique({ where: { id: req.params.id } });
+    if (!source) throw notFound("Procédure");
+
+    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
+      Boolean(await prisma.procedure.findFirst({ where: { solutionId: source.solutionId, nom: candidat } }))
+    );
+    const copie = await prisma.procedure.create({
+      data: { solutionId: source.solutionId, nom, contenu: source.contenu, tags: source.tags },
+      include: { solution: { select: { nom: true } } },
+    });
+    res.status(201).json(toApi(copie));
+  })
+);

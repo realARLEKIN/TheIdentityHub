@@ -1,0 +1,72 @@
+{
+  "name": "identity-hub-desktop",
+  "productName": "Identity Hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Application portable de gouvernance des identités",
+  "author": "Identity Hub",
+  "main": "electron/main.js",
+  "scripts": {
+    "build:client": "npm --prefix client run build",
+    "build:server": "npm --prefix server run build",
+    "copy:public": "node scripts/copy-client-build.js",
+    "build:all": "npm run build:client && npm run copy:public && npm run build:server",
+    "electron:dev": "npm run build:all && electron .",
+    "dist": "npm run build:all && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^43.2.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.identityhub.desktop",
+    "productName": "Identity Hub",
+    "directories": {
+      "output": "release"
+    },
+    "asar": true,
+    "compression": "store",
+    "asarUnpack": [
+      "server/node_modules/.prisma/**",
+      "**/*.node"
+    ],
+    "files": [
+      "electron/**/*",
+      "server/dist/**/*",
+      "server/public/**/*",
+      "server/prisma/migrations/**/*",
+      "server/prisma/schema.prisma",
+      "server/node_modules/**/*",
+      "!server/node_modules/prisma/**",
+      "!server/node_modules/typescript/**",
+      "!server/node_modules/tsx/**",
+      "!server/node_modules/esbuild/**",
+      "!server/node_modules/@esbuild/**",
+      "!server/node_modules/@types/**",
+      "!server/node_modules/.bin/**",
+      "!server/node_modules/@prisma/engines/**",
+      "!server/node_modules/.cache/**",
+      "!server/node_modules/**/*.tmp*",
+      "!**/*.map",
+      "!**/*.ts",
+      "!**/.DS_Store"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "electronLanguages": ["en-US", "fr"]
+    },
+    "portable": {
+      "artifactName": "IdentityHub-Portable-${version}.exe",
+      "unpackDirName": "IdentityHub-app",
+      "splashImage": "build/splash.bmp"
+    }
+  }
+}
