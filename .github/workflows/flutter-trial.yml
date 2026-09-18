@@ -10,12 +10,53 @@ on:
     paths:
       - "flutter_app/**"
       - ".github/workflows/flutter-trial.yml"
+      # Le job « core » compare le Dart au code du serveur : une modification serveur le relance.
+      - "server/src/**"
+      - "server/prisma/**"
+      - "server/package*.json"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Logique cœur en Dart, vérifiée contre le code Node RÉEL (Linux : minutes les moins chères).
+  #  1. le serveur crée une vraie base par ses migrations et produit les références
+  #     (credentials chiffrés par Node, résultats de template.ts) ;
+  #  2. les tests Dart les reproduisent, puis écrivent dans la base ;
+  #  3. Node et Prisma relisent ce que Dart a écrit.
+  core:
+    name: core (Dart ↔ Node parity)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System SQLite for Dart VM tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Server dependencies
+        working-directory: server
+        run: |
+          npm ci
+          npx prisma generate
+
+      - name: Generate references with the real TypeScript code
+        run: server/node_modules/.bin/tsx flutter_app/tool/generate_fixtures.mts
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dart tests (crypto, templates, HTTP, auth, database writes)
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter test --reporter expanded
+
+      - name: Node and Prisma read back what Dart wrote
+        run: server/node_modules/.bin/tsx flutter_app/tool/verify_dart_writes.mts
+
   build:
     strategy:
       fail-fast: false

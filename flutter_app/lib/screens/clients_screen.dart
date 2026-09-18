@@ -94,6 +94,7 @@ class _FicheClient extends StatelessWidget {
                 DataColumn(label: Text(tr(lang, 'classification'))),
                 DataColumn(label: Text(tr(lang, 'tenant'))),
                 DataColumn(label: Text(tr(lang, 'status'))),
+                DataColumn(label: Text(tr(lang, 'credentials'))),
               ],
               rows: [
                 for (final e in environnements)
@@ -102,6 +103,7 @@ class _FicheClient extends StatelessWidget {
                     DataCell(Text(e.classification)),
                     DataCell(Text(e.demo ? '${e.tenant} (${tr(lang, 'demo')})' : e.tenant)),
                     DataCell(_Statut(actif: e.actif, lang: lang)),
+                    DataCell(_StatutCredential(statut: e.credential, lang: lang)),
                   ]),
               ],
             ),
@@ -117,6 +119,34 @@ class _FicheClient extends StatelessWidget {
             runSpacing: 8,
             children: [for (final m in matrices) Chip(label: Text(m))],
           ),
+      ],
+    );
+  }
+}
+
+/// Le credential se déchiffre-t-il ici ? Preuve visible que la clé et le format sont compatibles
+/// avec l'application actuelle — la valeur elle-même n'est jamais affichée.
+class _StatutCredential extends StatelessWidget {
+  const _StatutCredential({required this.statut, required this.lang});
+
+  final CredentialStatus statut;
+  final Lang lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (IconData icone, Color couleur, String cle) = switch (statut) {
+      CredentialStatus.ok => (Icons.lock_open, scheme.primary, 'credOk'),
+      CredentialStatus.none => (Icons.remove_circle_outline, scheme.onSurfaceVariant, 'credNone'),
+      CredentialStatus.missingKey => (Icons.key_off, scheme.error, 'credMissingKey'),
+      CredentialStatus.unreadable => (Icons.error_outline, scheme.error, 'credUnreadable'),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icone, size: 16, color: couleur),
+        const SizedBox(width: 6),
+        Text(tr(lang, cle)),
       ],
     );
   }

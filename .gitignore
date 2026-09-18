@@ -20,3 +20,4 @@ server/public/
 # Code source Dart (couche d'accès à la base de l'essai Flutter) : ne PAS confondre avec
 # les dossiers data/ qui contiennent les bases et la clé, exclus ci-dessus.
 !flutter_app/lib/data/
+!flutter_app/test/data/

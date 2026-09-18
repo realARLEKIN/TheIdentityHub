@@ -3,6 +3,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../core/auth.dart';
+import '../core/crypto.dart';
+import '../core/ids.dart';
+import '../core/template.dart';
+
 /// Décomptes de l'accueil — mêmes objets que `GET /api/home/summary` de l'application web.
 class HubCounts {
   const HubCounts({
@@ -50,66 +55,139 @@ class ClientRow {
   final int environnements;
 }
 
+/// État du credential d'un environnement, vu depuis cette application.
+enum CredentialStatus {
+  /// Déchiffré avec succès (la valeur n'est ni conservée ni affichée).
+  ok,
+
+  /// Aucun credential enregistré.
+  none,
+
+  /// `master.key` absente à côté de la base : impossible de déchiffrer.
+  missingKey,
+
+  /// Déchiffrement refusé (clé qui ne correspond pas, ou donnée altérée).
+  unreadable,
+}
+
 class EnvironnementRow {
   const EnvironnementRow({
+    required this.id,
     required this.solution,
     required this.classification,
     required this.tenant,
     required this.actif,
     required this.demo,
+    required this.credential,
   });
 
+  final String id;
   final String solution;
   final String classification;
   final String tenant;
   final bool actif;
   final bool demo;
+  final CredentialStatus credential;
 }
 
-/// Accès à la base SQLite de l'application, **en lecture seule**.
+/// Contexte d'exécution d'un environnement — portage de `loadEnvironnementExecutionContext`.
+class ExecutionContext {
+  const ExecutionContext({
+    required this.environnementId,
+    required this.solutionId,
+    required this.authDefinition,
+    required this.credentials,
+    required this.resolvedApiUrl,
+    required this.envContext,
+  });
+
+  final String environnementId;
+  final String solutionId;
+  final AuthDefinition authDefinition;
+
+  /// Credentials EN CLAIR : usage interne pour construire les en-têtes, jamais affichés.
+  final Map<String, String> credentials;
+  final String resolvedApiUrl;
+
+  /// `tenant`, `classification`, `clientNom`, `solutionNom` — le contexte `env.*` du catalogue.
+  final Map<String, String> envContext;
+}
+
+class ExecutionContextException implements Exception {
+  ExecutionContextException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class CredentialValidationException implements Exception {
+  CredentialValidationException(this.manquants);
+
+  final List<String> manquants;
+
+  @override
+  String toString() => 'Champs de credentials manquants : ${manquants.join(', ')}';
+}
+
+/// Accès à la base SQLite de l'application.
 ///
-/// L'essai lit la base existante telle que Prisma l'a créée (mêmes tables, mêmes colonnes) :
-/// aucun serveur Node n'est nécessaire. L'ouverture en lecture seule garantit que l'essai ne
-/// peut rien modifier, même par erreur. Les credentials (chiffrés) ne sont jamais lus.
+/// Lit et écrit les tables telles que Prisma les a créées, **au même format** : dates en
+/// millisecondes depuis l'époque (entier), booléens en 0/1, identifiants cuid. Une ligne écrite
+/// ici est donc relue par le serveur Node / Prisma sans différence (vérifié en CI).
+///
+/// Ouverte en lecture seule par défaut : l'interface actuelle ne modifie rien, et l'application
+/// Electron peut utiliser la même base au même moment.
 class HubDatabase {
-  HubDatabase._(this.path, this._db);
+  HubDatabase._(this.path, this._db, this.cipher);
+
+  /// Nom du dossier de données à côté de l'application. Pas `data/` : l'application Windows
+  /// de Flutter possède déjà son propre dossier `data/` (moteur, ressources), indispensable.
+  static const String userDataFolder = 'userdata';
 
   final String path;
   final Database _db;
 
+  /// Clé des credentials, lue dans `master.key` à côté de la base ; `null` si absente.
+  final CredentialCipher? cipher;
+
   /// Ouvre [path] et vérifie qu'il s'agit bien d'une base Identity Hub.
-  static HubDatabase open(String path) {
-    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  static HubDatabase open(String path, {bool writable = false}) {
+    final db = sqlite3.open(path, mode: writable ? OpenMode.readWrite : OpenMode.readOnly);
     try {
       db.select('SELECT 1 FROM clients LIMIT 1');
     } on SqliteException {
       db.dispose();
       throw StateError('Not an Identity Hub database: $path');
     }
-    return HubDatabase._(path, db);
+    // Prisma active les clés étrangères sur ses connexions : mêmes garanties à l'écriture.
+    if (writable) db.execute('PRAGMA foreign_keys = ON');
+    final cipher = CredentialCipher.tryLoad(p.join(p.dirname(path), 'master.key'));
+    return HubDatabase._(path, db, cipher);
   }
 
   /// Emplacements essayés au démarrage, dans l'ordre.
   ///
-  /// Même convention que l'exe actuel : un dossier `data/` à côté de l'application. Sur macOS,
-  /// l'exécutable est DANS le paquet `.app` (`X.app/Contents/MacOS/x`) : on remonte donc au
-  /// dossier qui contient le paquet, puis on essaie l'emplacement standard des données d'une
-  /// application Mac.
+  /// `userdata/app.db` à côté de l'application (ou, sur macOS, à côté du paquet `.app`, dont
+  /// l'exécutable est à `X.app/Contents/MacOS/x`), puis l'emplacement standard des données
+  /// d'une application Mac. `data/app.db` reste lu pour les copies faites pendant l'essai.
   static List<String> candidates() {
     final env = Platform.environment['IDENTITYHUB_DB'];
-    final exeDir = p.dirname(Platform.resolvedExecutable);
+    final dossierExe = p.dirname(Platform.resolvedExecutable);
     final chemins = <String>[
       if (env != null && env.isNotEmpty) env,
-      p.join(exeDir, 'data', 'app.db'),
+      p.join(dossierExe, userDataFolder, 'app.db'),
     ];
     if (Platform.isMacOS) {
-      final dossierDuPaquet = p.dirname(p.dirname(p.dirname(exeDir)));
-      chemins.add(p.join(dossierDuPaquet, 'data', 'app.db'));
+      final dossierDuPaquet = p.dirname(p.dirname(p.dirname(dossierExe)));
+      chemins.add(p.join(dossierDuPaquet, userDataFolder, 'app.db'));
       final home = Platform.environment['HOME'];
       if (home != null) {
-        chemins.add(p.join(home, 'Library', 'Application Support', 'Identity Hub', 'data', 'app.db'));
+        chemins.add(p.join(home, 'Library', 'Application Support', 'Identity Hub', userDataFolder, 'app.db'));
       }
     }
+    chemins.add(p.join(dossierExe, 'data', 'app.db'));
     return chemins;
   }
 
@@ -122,6 +200,10 @@ class HubDatabase {
   }
 
   void close() => _db.dispose();
+
+  // ---------------------------------------------------------------------------
+  // Lecture
+  // ---------------------------------------------------------------------------
 
   /// Nombre de lignes ; 0 si la table n'existe pas (base d'une version antérieure).
   int _count(String table, [String where = '']) {
@@ -170,22 +252,38 @@ class HubDatabase {
     ];
   }
 
+  CredentialStatus _statut(String? valeurs) {
+    if (valeurs == null) return CredentialStatus.none;
+    final c = cipher;
+    if (c == null) return CredentialStatus.missingKey;
+    try {
+      c.decrypt(valeurs);
+      return CredentialStatus.ok;
+    } catch (_) {
+      return CredentialStatus.unreadable;
+    }
+  }
+
   List<EnvironnementRow> environnements(String clientId) {
     final rs = _db.select('''
-      SELECT s.nom AS solution, e.classification, e.nom_tenant, e.actif, e.demo_tenant
+      SELECT e.id, s.nom AS solution, e.classification, e.nom_tenant, e.actif, e.demo_tenant,
+             cr.valeurs
       FROM environnements e
       JOIN solutions s ON s.id = e.solution_id
+      LEFT JOIN credentials cr ON cr.environnement_id = e.id
       WHERE e.client_id = ?
       ORDER BY s.nom COLLATE NOCASE, e.classification
     ''', [clientId]);
     return [
       for (final r in rs)
         EnvironnementRow(
+          id: r['id'] as String,
           solution: r['solution'] as String,
           classification: r['classification'] as String,
           tenant: r['nom_tenant'] as String,
           actif: _bool(r['actif']),
           demo: _bool(r['demo_tenant']),
+          credential: _statut(r['valeurs'] as String?),
         ),
     ];
   }
@@ -197,4 +295,143 @@ class HubDatabase {
         ))
           r['classification'] as String,
       ];
+
+  /// Définition d'authentification de la méthode rattachée à une Solution.
+  AuthDefinition authDefinitionForSolution(String solutionId) {
+    final rs = _db.select('''
+      SELECT a.definition FROM solutions s JOIN auth_methods a ON a.id = s.auth_method_id
+      WHERE s.id = ?
+    ''', [solutionId]);
+    if (rs.isEmpty) throw ExecutionContextException('Solution introuvable');
+    return AuthDefinition.fromJson(rs.first['definition'] as String);
+  }
+
+  /// Contexte d'exécution d'un environnement, avec les MÊMES refus que le serveur :
+  /// introuvable, désactivé, sans credential. Les credentials sont déchiffrés avec [cle].
+  ExecutionContext loadExecutionContext(String environnementId, CredentialCipher cle) {
+    final rs = _db.select('''
+      SELECT e.id, e.solution_id, e.classification, e.nom_tenant, e.actif, e.demo_tenant,
+             s.nom AS solution_nom, s.format_url_api, a.definition,
+             c.nom AS client_nom, cr.valeurs
+      FROM environnements e
+      JOIN solutions s ON s.id = e.solution_id
+      JOIN auth_methods a ON a.id = s.auth_method_id
+      LEFT JOIN clients c ON c.id = e.client_id
+      LEFT JOIN credentials cr ON cr.environnement_id = e.id
+      WHERE e.id = ?
+    ''', [environnementId]);
+    if (rs.isEmpty) throw ExecutionContextException('Environnement introuvable');
+    final r = rs.first;
+    if (!_bool(r['actif'])) throw ExecutionContextException('Environnement désactivé');
+    final valeurs = r['valeurs'] as String?;
+    if (valeurs == null) {
+      throw ExecutionContextException('Aucun credential configuré pour cet environnement');
+    }
+
+    final tenant = r['nom_tenant'] as String;
+    return ExecutionContext(
+      environnementId: r['id'] as String,
+      solutionId: r['solution_id'] as String,
+      authDefinition: AuthDefinition.fromJson(r['definition'] as String),
+      credentials: cle.decrypt(valeurs),
+      resolvedApiUrl: resolveTemplate(
+        r['format_url_api'] as String,
+        envUrlContext(nomTenant: tenant, demoTenant: _bool(r['demo_tenant'])),
+      ),
+      envContext: {
+        'tenant': tenant,
+        'classification': r['classification'] as String,
+        'clientNom': (r['client_nom'] as String?) ?? '',
+        'solutionNom': r['solution_nom'] as String,
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Écriture (format Prisma)
+  // ---------------------------------------------------------------------------
+
+  /// Horodatage au format de Prisma sous SQLite : millisecondes depuis l'époque.
+  static int _maintenant() => DateTime.now().millisecondsSinceEpoch;
+
+  T _transaction<T>(T Function() action) {
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final resultat = action();
+      _db.execute('COMMIT');
+      return resultat;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  String createClient({required String nom, String? description}) {
+    final id = newCuid();
+    final maintenant = _maintenant();
+    _db.execute(
+      'INSERT INTO clients (id, nom, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [id, nom, description, maintenant, maintenant],
+    );
+    return id;
+  }
+
+  void updateClient(String id, {required String nom, String? description}) {
+    _db.execute(
+      'UPDATE clients SET nom = ?, description = ?, updated_at = ? WHERE id = ?',
+      [nom, description, _maintenant(), id],
+    );
+  }
+
+  /// Valide les credentials contre les champs déclarés par la méthode d'authentification, puis
+  /// chiffre — comme `validateAndEncryptCredentials` : tout champ déclaré est obligatoire, et
+  /// seuls les champs déclarés sont conservés.
+  static String validateAndEncrypt(AuthDefinition definition, Map<String, String> valeurs, CredentialCipher cle) {
+    final manquants = [
+      for (final champ in definition.champs)
+        if ((valeurs[champ.cle] ?? '').trim().isEmpty) champ.cle,
+    ];
+    if (manquants.isNotEmpty) throw CredentialValidationException(manquants);
+    return cle.encrypt({for (final champ in definition.champs) champ.cle: valeurs[champ.cle]!});
+  }
+
+  /// Crée un environnement ET son credential chiffré, en une seule transaction : rien n'est
+  /// écrit si les credentials sont incomplets.
+  String createEnvironnement({
+    required String clientId,
+    required String solutionId,
+    required String classification,
+    required String nomTenant,
+    required bool actif,
+    required bool demoTenant,
+    required Map<String, String> credentials,
+    required CredentialCipher cle,
+  }) {
+    final chiffre = validateAndEncrypt(authDefinitionForSolution(solutionId), credentials, cle);
+    return _transaction(() {
+      final id = newCuid();
+      final maintenant = _maintenant();
+      _db.execute('''
+        INSERT INTO environnements
+          (id, client_id, solution_id, classification, nom_tenant, actif, demo_tenant, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ''', [id, clientId, solutionId, classification, nomTenant, actif ? 1 : 0, demoTenant ? 1 : 0, maintenant, maintenant]);
+      _db.execute(
+        'INSERT INTO credentials (id, environnement_id, valeurs, date_maj) VALUES (?, ?, ?, ?)',
+        [newCuid(), id, chiffre, maintenant],
+      );
+      return id;
+    });
+  }
+
+  /// Remplace (ou crée) le credential d'un environnement.
+  void updateCredentials(String environnementId, Map<String, String> valeurs, CredentialCipher cle) {
+    final rs = _db.select('SELECT solution_id FROM environnements WHERE id = ?', [environnementId]);
+    if (rs.isEmpty) throw ExecutionContextException('Environnement introuvable');
+    final chiffre = validateAndEncrypt(authDefinitionForSolution(rs.first['solution_id'] as String), valeurs, cle);
+    _db.execute('''
+      INSERT INTO credentials (id, environnement_id, valeurs, date_maj) VALUES (?, ?, ?, ?)
+      ON CONFLICT(environnement_id) DO UPDATE SET valeurs = excluded.valeurs, date_maj = excluded.date_maj
+    ''', [newCuid(), environnementId, chiffre, _maintenant()]);
+  }
 }

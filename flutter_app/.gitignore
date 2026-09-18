@@ -9,3 +9,5 @@ build/
 .flutter-plugins-dependencies
 .metadata
 pubspec.lock
+# Base, vecteurs et sorties produits en CI par tool/generate_fixtures.mts et les tests.
+test/fixtures/generated/

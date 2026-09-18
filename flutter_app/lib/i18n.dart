@@ -16,9 +16,9 @@ const Map<String, Map<Lang, String>> _strings = {
   'noDbTitle': {Lang.fr: 'Aucune base trouvée', Lang.en: 'No database found'},
   'noDbHint': {
     Lang.fr:
-        'Placez l’application à côté du dossier data/ de l’application actuelle, ou ouvrez son fichier app.db.',
+        'Créez un dossier userdata/ à côté de l’application et copiez-y app.db et master.key depuis le dossier data/ de l’application actuelle — ou ouvrez directement son fichier app.db.',
     Lang.en:
-        'Put the app next to the data/ folder of the current application, or open its app.db file.',
+        'Create a userdata/ folder next to the app and copy app.db and master.key into it from the current application’s data/ folder — or open its app.db file directly.',
   },
   'openError': {
     Lang.fr: 'Impossible d’ouvrir cette base',
@@ -58,6 +58,11 @@ const Map<String, Map<Lang, String>> _strings = {
   'active': {Lang.fr: 'Actif', Lang.en: 'Active'},
   'inactive': {Lang.fr: 'Inactif', Lang.en: 'Inactive'},
   'demo': {Lang.fr: 'démo', Lang.en: 'demo'},
+  'credentials': {Lang.fr: 'Credentials', Lang.en: 'Credentials'},
+  'credOk': {Lang.fr: 'Lisibles', Lang.en: 'Readable'},
+  'credNone': {Lang.fr: 'Aucun', Lang.en: 'None'},
+  'credMissingKey': {Lang.fr: 'master.key absente', Lang.en: 'master.key missing'},
+  'credUnreadable': {Lang.fr: 'Illisibles (clé différente)', Lang.en: 'Unreadable (different key)'},
   'theme': {Lang.fr: 'Thème', Lang.en: 'Theme'},
   'language': {Lang.fr: 'Langue', Lang.en: 'Language'},
 };
