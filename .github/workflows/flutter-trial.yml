@@ -31,15 +31,18 @@ jobs:
         working-directory: flutter_app
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      # Versions qui tournent sur Node 24 (Node 20 est déprécié sur les runners GitHub).
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Flutter version
-        run: flutter --version
+      # Diagnostic complet (Xcode, CocoaPods, Visual Studio) : en cas d'échec, la cause
+      # d'environnement est lisible directement dans le journal.
+      - name: Flutter doctor
+        run: flutter doctor -v
 
       - name: Generate platform runner (not versioned)
         run: flutter create --platforms=${{ matrix.platform }} --project-name identity_hub --org com.falarys .
@@ -89,7 +92,14 @@ jobs:
           bin=$(ls "$app/Contents/MacOS/" | head -1)
           "$app/Contents/MacOS/$bin" & pid=$!
           sleep 8
-          if ! kill -0 "$pid" 2>/dev/null; then echo "App exited during startup"; exit 1; fi
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "App exited during startup"
+            # Rapport de plantage macOS, s'il existe : c'est lui qui donne la cause réelle.
+            ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -3
+            f=$(ls -t ~/Library/Logs/DiagnosticReports/*identity_hub* 2>/dev/null | head -1)
+            [ -n "$f" ] && head -80 "$f"
+            exit 1
+          fi
           kill "$pid"
           ditto -c -k --keepParent "$app" identity-hub-macos.zip
           {
@@ -100,7 +110,7 @@ jobs:
             echo "- Startup smoke test: still running after 8 s"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: identity-hub-flutter-${{ matrix.platform }}
           path: flutter_app/identity-hub-${{ matrix.platform }}.zip
