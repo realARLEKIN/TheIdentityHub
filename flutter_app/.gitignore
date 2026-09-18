@@ -1,0 +1,11 @@
+# Généré par `flutter create` dans la CI : les dossiers de plateforme ne sont pas versionnés
+# pendant l'essai (cf. .github/workflows/flutter-trial.yml).
+windows/
+macos/
+linux/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+pubspec.lock

@@ -1,0 +1,107 @@
+# Essai Flutter : build Windows + macOS dans le cloud, sans outil installé sur le poste.
+#
+# Les dossiers de plateforme (windows/, macos/) ne sont pas versionnés pendant l'essai : ils
+# sont générés ici par `flutter create`, qui n'écrase aucun fichier existant (lib/, test/).
+name: Flutter trial (Windows + macOS)
+
+on:
+  push:
+    branches: [explore/lightweight-client]
+    paths:
+      - "flutter_app/**"
+      - ".github/workflows/flutter-trial.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: flutter_app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Generate platform runner (not versioned)
+        run: flutter create --platforms=${{ matrix.platform }} --project-name identity_hub --org com.falarys .
+
+      # Outil de bureau qui lit son dossier data/ : pas de bac à sable App Store (distribution
+      # hors store). Sans cela, la base à côté de l'application serait illisible sur macOS.
+      - name: macOS — disable App Sandbox
+        if: matrix.platform == 'macos'
+        run: |
+          for f in macos/Runner/DebugProfile.entitlements macos/Runner/Release.entitlements; do
+            /usr/libexec/PlistBuddy -c "Set :com.apple.security.app-sandbox false" "$f"
+          done
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      - name: Build release
+        run: flutter build ${{ matrix.platform }} --release
+
+      - name: Windows — size, startup smoke test, package
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $dir = "build/windows/x64/runner/Release"
+          $bytes = (Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum
+          $exe = Get-ChildItem $dir -Filter *.exe | Select-Object -First 1
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { "App exited during startup (code $($p.ExitCode))"; exit 1 }
+          Stop-Process $p -Force
+          Compress-Archive -Path "$dir/*" -DestinationPath identity-hub-windows.zip
+          $zip = (Get-Item identity-hub-windows.zip).Length
+          $lines = @(
+            "### Windows",
+            ("- Unpacked app: {0:N1} MB ({1} files)" -f ($bytes/1MB), (Get-ChildItem $dir -Recurse -File).Count),
+            ("- Zip to distribute: {0:N1} MB" -f ($zip/1MB)),
+            "- Startup smoke test: still running after 8 s"
+          )
+          $lines | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - name: macOS — size, architectures, startup smoke test, package
+        if: matrix.platform == 'macos'
+        run: |
+          app=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
+          bin=$(ls "$app/Contents/MacOS/" | head -1)
+          "$app/Contents/MacOS/$bin" & pid=$!
+          sleep 8
+          if ! kill -0 "$pid" 2>/dev/null; then echo "App exited during startup"; exit 1; fi
+          kill "$pid"
+          ditto -c -k --keepParent "$app" identity-hub-macos.zip
+          {
+            echo "### macOS"
+            echo "- Unpacked app: $(du -sk "$app" | awk '{printf "%.1f", $1/1024}') MB"
+            echo "- Zip to distribute: $(du -k identity-hub-macos.zip | awk '{printf "%.1f", $1/1024}') MB"
+            echo "- Architectures: $(lipo -archs "$app/Contents/MacOS/$bin")"
+            echo "- Startup smoke test: still running after 8 s"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: identity-hub-flutter-${{ matrix.platform }}
+          path: flutter_app/identity-hub-${{ matrix.platform }}.zip
+          retention-days: 14
