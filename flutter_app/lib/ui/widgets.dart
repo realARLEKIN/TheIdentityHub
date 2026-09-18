@@ -133,7 +133,9 @@ class SectionCard extends StatelessWidget {
   }
 }
 
-enum HubButtonVariant { primary, outline, ghost }
+/// `destructive` : action irréversible confirmée (fond rouge) ; `dangerOutline` : bouton
+/// « Supprimer » d'un en-tête de page (contour, texte rouge), comme dans l'application web.
+enum HubButtonVariant { primary, outline, ghost, destructive, dangerOutline }
 
 class HubButton extends StatelessWidget {
   const HubButton({
@@ -156,8 +158,14 @@ class HubButton extends StatelessWidget {
       HubButtonVariant.primary => (hub.primary, hub.primaryForeground, null),
       HubButtonVariant.outline => (hub.background, hub.foreground, hub.border),
       HubButtonVariant.ghost => (Colors.transparent, hub.foreground, null),
+      HubButtonVariant.destructive => (hub.destructive, const Color(0xFFFFFFFF), null),
+      HubButtonVariant.dangerOutline => (hub.background, hub.destructive, hub.border),
     };
-    return TextButton(
+    // Bouton désactivé : mêmes couleurs, atténuées (comme `disabled:opacity-50`).
+    final actif = onPressed != null;
+    return Opacity(
+      opacity: actif ? 1 : 0.5,
+      child: TextButton(
       onPressed: onPressed,
       style: ButtonStyle(
         backgroundColor: WidgetStatePropertyAll(fond),
@@ -175,6 +183,7 @@ class HubButton extends StatelessWidget {
           if (icon != null) ...[Icon(icon, size: 16, color: texte), const SizedBox(width: 6)],
           Text(label),
         ],
+      ),
       ),
     );
   }

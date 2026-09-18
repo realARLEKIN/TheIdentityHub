@@ -52,7 +52,9 @@ jobs:
         working-directory: flutter_app
         run: |
           flutter pub get
-          flutter test --reporter expanded
+          # Un fichier de test à la fois : les tests d'interface copient la base que les tests
+          # de données viennent de modifier.
+          flutter test --reporter expanded --concurrency=1
 
       - name: Node and Prisma read back what Dart wrote
         run: server/node_modules/.bin/tsx flutter_app/tool/verify_dart_writes.mts

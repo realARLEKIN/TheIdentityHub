@@ -18,6 +18,9 @@ fs.mkdirSync(sortie, { recursive: true });
 
 const MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 const cheminBase = path.join(sortie, "fixture.db");
+// Comme un vrai dossier de données : la clé est posée à côté de la base (l'application Dart
+// la cherche là pour déchiffrer et masquer les credentials).
+fs.writeFileSync(path.join(sortie, "master.key"), MASTER_KEY);
 
 // À définir AVANT d'importer le serveur : config/env.ts et lib/prisma.ts les lisent au chargement.
 process.env.MASTER_KEY = MASTER_KEY;

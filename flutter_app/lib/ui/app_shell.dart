@@ -83,7 +83,13 @@ class _AppShellState extends State<AppShell> {
             lang: lang,
             onOpen: (c) => _aller(ClientDetailRoute(c.id, c.nom)),
           ),
-        ClientDetailRoute(:final id) => ClientDetailScreen(db: db, lang: lang, clientId: id),
+        ClientDetailRoute(:final id) => ClientDetailScreen(
+            db: db,
+            lang: lang,
+            clientId: id,
+            onChanged: () => setState(() {}),
+            onDeleted: () => _aller(const ClientsRoute()),
+          ),
       };
     }
 
@@ -113,6 +119,7 @@ class _AppShellState extends State<AppShell> {
                     _BarreSuperieure(
                       route: db == null ? null : _route,
                       lang: lang,
+                      nomClient: (id) => db?.clientName(id),
                       onToggleSidebar: () => setState(() => _replieManuellement = !replie),
                       onNavigate: _aller,
                     ),
@@ -298,12 +305,16 @@ class _BarreSuperieure extends StatelessWidget {
   const _BarreSuperieure({
     required this.route,
     required this.lang,
+    required this.nomClient,
     required this.onToggleSidebar,
     required this.onNavigate,
   });
 
   final HubRoute? route;
   final Lang lang;
+
+  /// Nom ACTUEL d'un client (il a pu être renommé depuis la navigation).
+  final String? Function(String id) nomClient;
   final VoidCallback onToggleSidebar;
   final ValueChanged<HubRoute> onNavigate;
 
@@ -317,7 +328,7 @@ class _BarreSuperieure extends StatelessWidget {
       null => [Text('Identity Hub', style: courant)],
       HomeRoute() => [Text(tr(lang, 'home'), style: courant)],
       ClientsRoute() => [Text(tr(lang, 'clients'), style: courant)],
-      ClientDetailRoute(:final nom) => [
+      ClientDetailRoute(:final id, :final nom) => [
           MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
@@ -329,7 +340,7 @@ class _BarreSuperieure extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Icon(Icons.chevron_right, size: 14, color: hub.mutedForeground),
           ),
-          Flexible(child: Text(nom, overflow: TextOverflow.ellipsis, style: courant)),
+          Flexible(child: Text(nomClient(id) ?? nom, overflow: TextOverflow.ellipsis, style: courant)),
         ],
     };
 

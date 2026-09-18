@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../data/hub_database.dart';
 import '../i18n.dart';
+import '../ui/forms.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets.dart';
+import 'client_form_dialog.dart';
 
-/// Liste des clients : tableau cliquable, comme `ClientsListPage` de l'application web.
-class ClientsListScreen extends StatelessWidget {
+/// Liste des clients : tableau cliquable et création, comme `ClientsListPage` du web.
+class ClientsListScreen extends StatefulWidget {
   const ClientsListScreen({super.key, required this.db, required this.lang, required this.onOpen});
 
   final HubDatabase db;
@@ -14,16 +16,46 @@ class ClientsListScreen extends StatelessWidget {
   final ValueChanged<ClientRow> onOpen;
 
   @override
+  State<ClientsListScreen> createState() => _ClientsListScreenState();
+}
+
+class _ClientsListScreenState extends State<ClientsListScreen> {
+  /// Création : comme dans l'application web, la fiche du nouveau client s'ouvre aussitôt.
+  Future<void> _nouveau() async {
+    final id = await showClientFormDialog(context, db: widget.db, lang: widget.lang);
+    if (id == null || !mounted) return;
+    showHubToast(context, tr(widget.lang, 'clientCreated'));
+    for (final c in widget.db.clients()) {
+      if (c.id == id) {
+        widget.onOpen(c);
+        return;
+      }
+    }
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final hub = context.hub;
-    final clients = db.clients();
+    final lang = widget.lang;
+    final clients = widget.db.clients();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(title: tr(lang, 'clients'), description: tr(lang, 'clientsDescription')),
+          PageHeader(
+            title: tr(lang, 'clients'),
+            description: tr(lang, 'clientsDescription'),
+            actions: [
+              HubButton(
+                label: tr(lang, 'newClient'),
+                icon: Icons.add,
+                onPressed: widget.db.writable ? _nouveau : null,
+              ),
+            ],
+          ),
           const SizedBox(height: 24),
           HubCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -57,7 +89,7 @@ class ClientsListScreen extends StatelessWidget {
                           ),
                         ],
                     ],
-                    onRowTap: (i) => onOpen(clients[i]),
+                    onRowTap: (i) => widget.onOpen(clients[i]),
                   ),
           ),
         ],

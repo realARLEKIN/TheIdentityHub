@@ -122,6 +122,82 @@ class ExecutionContextException implements Exception {
   String toString() => message;
 }
 
+/// Champ obligatoire vide (nom, classification, tenant…) — [field] est la clé de libellé.
+class FieldValidationException implements Exception {
+  FieldValidationException(this.field);
+
+  final String field;
+
+  @override
+  String toString() => 'Champ obligatoire : $field';
+}
+
+/// Objets rattachés à un client, qui empêchent sa suppression sans confirmation explicite.
+class ClientDependents {
+  const ClientDependents({required this.environnements, required this.flowMatrices});
+
+  final int environnements;
+  final int flowMatrices;
+
+  bool get any => environnements > 0 || flowMatrices > 0;
+}
+
+/// Suppression refusée : des objets dépendent du client (même règle que le 409 du serveur).
+class ClientHasDependentsException implements Exception {
+  ClientHasDependentsException(this.dependents);
+
+  final ClientDependents dependents;
+
+  @override
+  String toString() => 'Des objets dépendent de ce client';
+}
+
+class SolutionRow {
+  const SolutionRow({
+    required this.id,
+    required this.nom,
+    required this.formatUrlTenant,
+    required this.formatUrlApi,
+    required this.authDefinition,
+  });
+
+  final String id;
+  final String nom;
+  final String formatUrlTenant;
+  final String formatUrlApi;
+  final AuthDefinition authDefinition;
+
+  /// La case « tenant de démonstration » n'a de sens que si la solution déclare `{demo}`.
+  bool get supportsDemo => formatUrlApi.contains('{demo}') || formatUrlTenant.contains('{demo}');
+}
+
+/// Environnement tel qu'affiché dans son formulaire d'édition.
+class EnvironnementDetail {
+  const EnvironnementDetail({
+    required this.id,
+    required this.clientId,
+    required this.solution,
+    required this.classification,
+    required this.nomTenant,
+    required this.actif,
+    required this.demoTenant,
+    required this.credentialStatus,
+    required this.maskedCredentials,
+  });
+
+  final String id;
+  final String clientId;
+  final SolutionRow solution;
+  final String classification;
+  final String nomTenant;
+  final bool actif;
+  final bool demoTenant;
+  final CredentialStatus credentialStatus;
+
+  /// Valeurs actuelles, les champs secrets MASQUÉS (« ••••1234 ») ; vide si non lisibles.
+  final Map<String, String> maskedCredentials;
+}
+
 class CredentialValidationException implements Exception {
   CredentialValidationException(this.manquants);
 
@@ -140,7 +216,11 @@ class CredentialValidationException implements Exception {
 /// Ouverte en lecture seule par défaut : l'interface actuelle ne modifie rien, et l'application
 /// Electron peut utiliser la même base au même moment.
 class HubDatabase {
-  HubDatabase._(this.path, this._db, this.cipher);
+  HubDatabase._(this.path, this._db, this.cipher, this.writable);
+
+  /// `false` si le fichier n'a pu être ouvert qu'en lecture (dossier protégé, support en
+  /// lecture seule) : l'interface désactive alors toute modification.
+  final bool writable;
 
   /// Nom du dossier de données à côté de l'application. Pas `data/` : l'application Windows
   /// de Flutter possède déjà son propre dossier `data/` (moteur, ressources), indispensable.
@@ -164,7 +244,16 @@ class HubDatabase {
     // Prisma active les clés étrangères sur ses connexions : mêmes garanties à l'écriture.
     if (writable) db.execute('PRAGMA foreign_keys = ON');
     final cipher = CredentialCipher.tryLoad(p.join(p.dirname(path), 'master.key'));
-    return HubDatabase._(path, db, cipher);
+    return HubDatabase._(path, db, cipher, writable);
+  }
+
+  /// Ouvre en écriture si possible, sinon en lecture seule.
+  static HubDatabase openBest(String path) {
+    try {
+      return open(path, writable: true);
+    } on SqliteException {
+      return open(path);
+    }
   }
 
   /// Emplacements essayés au démarrage, dans l'ordre.
@@ -386,12 +475,25 @@ class HubDatabase {
     }
   }
 
+  /// Texte obligatoire, rogné comme le `z.string().trim().min(1)` du serveur.
+  static String _obligatoire(String valeur, String champ) {
+    final propre = valeur.trim();
+    if (propre.isEmpty) throw FieldValidationException(champ);
+    return propre;
+  }
+
+  /// Texte facultatif : rogné, et `null` s'il ne reste rien.
+  static String? _facultatif(String? valeur) {
+    final propre = valeur?.trim() ?? '';
+    return propre.isEmpty ? null : propre;
+  }
+
   String createClient({required String nom, String? description}) {
     final id = newCuid();
     final maintenant = _maintenant();
     _db.execute(
       'INSERT INTO clients (id, nom, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-      [id, nom, description, maintenant, maintenant],
+      [id, _obligatoire(nom, 'name'), _facultatif(description), maintenant, maintenant],
     );
     return id;
   }
@@ -399,8 +501,134 @@ class HubDatabase {
   void updateClient(String id, {required String nom, String? description}) {
     _db.execute(
       'UPDATE clients SET nom = ?, description = ?, updated_at = ? WHERE id = ?',
-      [nom, description, _maintenant(), id],
+      [_obligatoire(nom, 'name'), _facultatif(description), _maintenant(), id],
     );
+  }
+
+  String? clientName(String id) {
+    final rs = _db.select('SELECT nom FROM clients WHERE id = ?', [id]);
+    return rs.isEmpty ? null : rs.first['nom'] as String;
+  }
+
+  ClientDependents clientDependents(String id) {
+    int compter(String table) =>
+        _db.select('SELECT COUNT(*) AS n FROM $table WHERE client_id = ?', [id]).first['n'] as int;
+    return ClientDependents(environnements: compter('environnements'), flowMatrices: compter('flow_matrices'));
+  }
+
+  /// Suppression d'un client — même règle que le serveur : s'il a des dépendants, refus
+  /// ([ClientHasDependentsException]) tant que [cascade] n'est pas demandé explicitement.
+  /// En cascade, les environnements sont supprimés d'abord (clé étrangère RESTRICT) ; leurs
+  /// credentials, les matrices, zones, systèmes et connexions suivent par clés étrangères.
+  void deleteClient(String id, {bool cascade = false}) {
+    final dependants = clientDependents(id);
+    if (dependants.any && !cascade) throw ClientHasDependentsException(dependants);
+    _transaction(() {
+      _db.execute('DELETE FROM environnements WHERE client_id = ?', [id]);
+      _db.execute('DELETE FROM clients WHERE id = ?', [id]);
+    });
+  }
+
+  SolutionRow _solution(Row r) => SolutionRow(
+        id: r['id'] as String,
+        nom: r['nom'] as String,
+        formatUrlTenant: r['format_url_tenant'] as String,
+        formatUrlApi: r['format_url_api'] as String,
+        authDefinition: AuthDefinition.fromJson(r['definition'] as String),
+      );
+
+  List<SolutionRow> solutions() => [
+        for (final r in _db.select('''
+          SELECT s.id, s.nom, s.format_url_tenant, s.format_url_api, a.definition
+          FROM solutions s JOIN auth_methods a ON a.id = s.auth_method_id
+          ORDER BY s.nom COLLATE NOCASE
+        '''))
+          _solution(r),
+      ];
+
+  EnvironnementDetail environnementDetail(String id) {
+    final rs = _db.select('''
+      SELECT e.id, e.client_id, e.classification, e.nom_tenant, e.actif, e.demo_tenant, cr.valeurs,
+             s.id AS solution_id, s.nom AS solution_nom, s.format_url_tenant, s.format_url_api, a.definition
+      FROM environnements e
+      JOIN solutions s ON s.id = e.solution_id
+      JOIN auth_methods a ON a.id = s.auth_method_id
+      LEFT JOIN credentials cr ON cr.environnement_id = e.id
+      WHERE e.id = ?
+    ''', [id]);
+    if (rs.isEmpty) throw ExecutionContextException('Environnement introuvable');
+    final r = rs.first;
+    final solution = SolutionRow(
+      id: r['solution_id'] as String,
+      nom: r['solution_nom'] as String,
+      formatUrlTenant: r['format_url_tenant'] as String,
+      formatUrlApi: r['format_url_api'] as String,
+      authDefinition: AuthDefinition.fromJson(r['definition'] as String),
+    );
+    final valeurs = r['valeurs'] as String?;
+    final statut = _statut(valeurs);
+    final masques = <String, String>{};
+    if (statut == CredentialStatus.ok) {
+      final clair = cipher!.decrypt(valeurs!);
+      for (final champ in solution.authDefinition.champs) {
+        final valeur = clair[champ.cle] ?? '';
+        masques[champ.cle] = champ.secret ? maskSecret(valeur) : valeur;
+      }
+    }
+    return EnvironnementDetail(
+      id: r['id'] as String,
+      clientId: r['client_id'] as String,
+      solution: solution,
+      classification: r['classification'] as String,
+      nomTenant: r['nom_tenant'] as String,
+      actif: _bool(r['actif']),
+      demoTenant: _bool(r['demo_tenant']),
+      credentialStatus: statut,
+      maskedCredentials: masques,
+    );
+  }
+
+  /// Mise à jour d'un environnement, comme le PATCH du serveur : les champs de credentials
+  /// laissés VIDES conservent leur valeur (fusion avec les valeurs actuelles déchiffrées),
+  /// puis l'ensemble est revalidé et rechiffré. Tout se fait en une transaction.
+  void updateEnvironnement(
+    String id, {
+    required String classification,
+    required String nomTenant,
+    required bool actif,
+    required bool demoTenant,
+    Map<String, String> credentials = const {},
+    CredentialCipher? cle,
+  }) {
+    final classe = _obligatoire(classification, 'classification');
+    final tenant = _obligatoire(nomTenant, 'tenant');
+    final saisis = {
+      for (final e in credentials.entries)
+        if (e.value.trim().isNotEmpty) e.key: e.value,
+    };
+    final detail = environnementDetail(id);
+
+    String? chiffre;
+    if (saisis.isNotEmpty) {
+      if (cle == null) throw StateError('master.key absente : impossible de chiffrer les credentials');
+      final existant = _db.select('SELECT valeurs FROM credentials WHERE environnement_id = ?', [id]);
+      final actuels = existant.isEmpty ? <String, String>{} : cle.decrypt(existant.first['valeurs'] as String);
+      chiffre = validateAndEncrypt(detail.solution.authDefinition, {...actuels, ...saisis}, cle);
+    }
+
+    _transaction(() {
+      final maintenant = _maintenant();
+      _db.execute('''
+        UPDATE environnements SET classification = ?, nom_tenant = ?, actif = ?, demo_tenant = ?, updated_at = ?
+        WHERE id = ?
+      ''', [classe, tenant, actif ? 1 : 0, demoTenant ? 1 : 0, maintenant, id]);
+      if (chiffre != null) {
+        _db.execute('''
+          INSERT INTO credentials (id, environnement_id, valeurs, date_maj) VALUES (?, ?, ?, ?)
+          ON CONFLICT(environnement_id) DO UPDATE SET valeurs = excluded.valeurs, date_maj = excluded.date_maj
+        ''', [newCuid(), id, chiffre, maintenant]);
+      }
+    });
   }
 
   /// Valide les credentials contre les champs déclarés par la méthode d'authentification, puis
@@ -427,6 +655,8 @@ class HubDatabase {
     required Map<String, String> credentials,
     required CredentialCipher cle,
   }) {
+    final classe = _obligatoire(classification, 'classification');
+    final tenant = _obligatoire(nomTenant, 'tenant');
     final chiffre = validateAndEncrypt(authDefinitionForSolution(solutionId), credentials, cle);
     return _transaction(() {
       final id = newCuid();
@@ -435,7 +665,7 @@ class HubDatabase {
         INSERT INTO environnements
           (id, client_id, solution_id, classification, nom_tenant, actif, demo_tenant, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ''', [id, clientId, solutionId, classification, nomTenant, actif ? 1 : 0, demoTenant ? 1 : 0, maintenant, maintenant]);
+      ''', [id, clientId, solutionId, classe, tenant, actif ? 1 : 0, demoTenant ? 1 : 0, maintenant, maintenant]);
       _db.execute(
         'INSERT INTO credentials (id, environnement_id, valeurs, date_maj) VALUES (?, ?, ?, ?)',
         [newCuid(), id, chiffre, maintenant],

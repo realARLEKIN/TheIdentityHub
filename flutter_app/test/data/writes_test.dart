@@ -106,6 +106,94 @@ void main() {
         expect(db.loadExecutionContext(envId, cle).credentials['client_id'], 'nouvel-id');
         expect(compter('credentials'), greaterThanOrEqualTo(3));
       });
+
+      test('client : nom obligatoire, textes rognés', () {
+        expect(() => db.createClient(nom: '   '), throwsA(isA<FieldValidationException>()));
+        final id = db.createClient(nom: '  Rogné  ', description: '   ');
+        expect(db.clientName(id), 'Rogné');
+        db.deleteClient(id);
+        expect(db.clientName(id), isNull);
+      });
+
+      test('mise à jour d’environnement : un champ vide conserve sa valeur', () {
+        final clientId = db.createClient(nom: 'Client fusion');
+        final envId = db.createEnvironnement(
+          clientId: clientId,
+          solutionId: seed['solutionId'] as String,
+          classification: 'dev',
+          nomTenant: 'fusion',
+          actif: true,
+          demoTenant: false,
+          credentials: {'client_id': 'id-1', 'client_secret': 'secret-1'},
+          cle: cle,
+        );
+        db.updateEnvironnement(
+          envId,
+          classification: ' qa ',
+          nomTenant: 'fusion2',
+          actif: false,
+          demoTenant: true,
+          credentials: {'client_id': '', 'client_secret': 'secret-2'},
+          cle: cle,
+        );
+        final detail = db.environnementDetail(envId);
+        expect(detail.classification, 'qa');
+        expect(detail.nomTenant, 'fusion2');
+        expect(detail.actif, isFalse);
+        expect(detail.demoTenant, isTrue);
+        expect(detail.maskedCredentials['client_id'], 'id-1', reason: 'champ laissé vide : valeur conservée');
+        expect(detail.maskedCredentials['client_secret'], maskSecret('secret-2'));
+        expect(
+          () => db.updateEnvironnement(envId, classification: '  ', nomTenant: 'x', actif: true, demoTenant: false),
+          throwsA(isA<FieldValidationException>()),
+        );
+        db.deleteClient(clientId, cascade: true);
+      });
+
+      test('suppression d’un client : refus avec dépendants, puis cascade complète', () {
+        final clientId = db.createClient(nom: 'Client cascade');
+        final envId = db.createEnvironnement(
+          clientId: clientId,
+          solutionId: seed['solutionId'] as String,
+          classification: 'dev',
+          nomTenant: 'cascade',
+          actif: true,
+          demoTenant: false,
+          credentials: {'client_id': 'c', 'client_secret': 's'},
+          cle: cle,
+        );
+        const matriceId = 'cmatrixcascade00000000000';
+        final maintenant = DateTime.now().millisecondsSinceEpoch;
+        final brut = sqlite3.open(base.path);
+        brut.execute(
+          'INSERT INTO flow_matrices (id, client_id, classification, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          [matriceId, clientId, 'dev', maintenant, maintenant],
+        );
+        brut.execute(
+          'INSERT INTO zones (id, matrix_id, nom, couleur, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          ['czonecascade0000000000000', matriceId, 'Z', '#64748b', maintenant, maintenant],
+        );
+        brut.dispose();
+
+        try {
+          db.deleteClient(clientId);
+          fail('suppression acceptée malgré les dépendants');
+        } on ClientHasDependentsException catch (e) {
+          expect(e.dependents.environnements, 1);
+          expect(e.dependents.flowMatrices, 1);
+        }
+        expect(db.clientName(clientId), isNotNull, reason: 'rien ne doit être supprimé sans confirmation');
+
+        db.deleteClient(clientId, cascade: true);
+        expect(db.clientName(clientId), isNull);
+        final verif = sqlite3.open(base.path, mode: OpenMode.readOnly);
+        int n(String sql, List<Object?> p) => verif.select(sql, p).first['n'] as int;
+        expect(n('SELECT COUNT(*) AS n FROM environnements WHERE id = ?', [envId]), 0);
+        expect(n('SELECT COUNT(*) AS n FROM credentials WHERE environnement_id = ?', [envId]), 0);
+        expect(n('SELECT COUNT(*) AS n FROM flow_matrices WHERE client_id = ?', [clientId]), 0);
+        expect(n('SELECT COUNT(*) AS n FROM zones WHERE matrix_id = ?', [matriceId]), 0);
+        verif.dispose();
+      });
     },
     skip: present ? false : 'Base Prisma absente (produite par le job CI « core »)',
   );

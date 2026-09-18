@@ -35,7 +35,7 @@ class _IdentityHubAppState extends State<IdentityHubApp> {
     final chemin = HubDatabase.locate();
     if (chemin != null) {
       try {
-        _brancher(HubDatabase.open(chemin));
+        _brancher(HubDatabase.openBest(chemin));
       } catch (e) {
         _error = '$e';
       }
@@ -60,7 +60,7 @@ class _IdentityHubAppState extends State<IdentityHubApp> {
 
   void _open(String chemin) {
     try {
-      final db = HubDatabase.open(chemin);
+      final db = HubDatabase.openBest(chemin);
       setState(() => _brancher(db));
     } catch (e) {
       setState(() => _error = '$e');
