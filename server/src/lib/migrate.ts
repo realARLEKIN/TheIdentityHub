@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { prisma } from "./prisma";
+import { PrismaClient } from "@prisma/client";
 
 /**
  * Applique les migrations Prisma sans dépendre du CLI `prisma`.
@@ -39,7 +39,26 @@ function splitSqlStatements(sql: string): string[] {
     .filter((statement) => statement.length > 0);
 }
 
-async function ensureMigrationsTable(): Promise<void> {
+/**
+ * URL de base forcée à UNE connexion.
+ *
+ * Prisma tient un pool de plusieurs connexions SQLite, et chaque `$executeRawUnsafe` peut
+ * partir sur une connexion différente. Or une reconstruction de table (convention Prisma sous
+ * SQLite) enchaîne `PRAGMA foreign_keys=OFF` → `CREATE new_x` → `DROP x` → `RENAME new_x`, et :
+ *  - `PRAGMA foreign_keys` ne vaut que pour la connexion qui l'exécute : sur une autre, le
+ *    `DROP` s'exécute clés étrangères ACTIVES (refus, ou suppression implicite des lignes liées
+ *    sur une base déjà peuplée) ;
+ *  - une connexion dont le schéma en cache est antérieur au `DROP` refuse le `RENAME`
+ *    (« there is already another table or index with this name ») — échec constaté en CI
+ *    Linux sur une base neuve, jamais reproduit sous Windows : il dépend de l'ordonnancement.
+ * Une connexion unique rend l'enchaînement déterministe.
+ */
+function urlConnexionUnique(url: string): string {
+  if (/[?&]connection_limit=/.test(url)) return url.replace(/connection_limit=\d+/, "connection_limit=1");
+  return `${url}${url.includes("?") ? "&" : "?"}connection_limit=1`;
+}
+
+async function ensureMigrationsTable(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
       "id"                    TEXT PRIMARY KEY NOT NULL,
@@ -54,7 +73,7 @@ async function ensureMigrationsTable(): Promise<void> {
   `);
 }
 
-async function listAppliedMigrations(): Promise<Set<string>> {
+async function listAppliedMigrations(prisma: PrismaClient): Promise<Set<string>> {
   const rows = await prisma.$queryRawUnsafe<{ migration_name: string }[]>(
     `SELECT "migration_name" FROM "_prisma_migrations" WHERE "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL`
   );
@@ -68,8 +87,22 @@ export async function runMigrations(): Promise<string[]> {
     throw new Error(`Dossier de migrations introuvable : ${migrationsDir}`);
   }
 
-  await ensureMigrationsTable();
-  const applied = await listAppliedMigrations();
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL non défini : impossible d'appliquer les migrations");
+
+  // Client dédié, à connexion unique (cf. urlConnexionUnique), fermé à la fin : l'application
+  // garde ensuite son propre client et son pool habituel.
+  const prisma = new PrismaClient({ datasources: { db: { url: urlConnexionUnique(url) } } });
+  try {
+    return await appliquerMigrations(prisma, migrationsDir);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+async function appliquerMigrations(prisma: PrismaClient, migrationsDir: string): Promise<string[]> {
+  await ensureMigrationsTable(prisma);
+  const applied = await listAppliedMigrations(prisma);
 
   // Les noms de migration Prisma sont préfixés d'un timestamp : l'ordre alphabétique
   // est l'ordre chronologique.
