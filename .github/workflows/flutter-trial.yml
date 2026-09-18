@@ -88,6 +88,18 @@ jobs:
       - name: Generate platform runner (not versioned)
         run: flutter create --platforms=${{ matrix.platform }} --project-name identity_hub --org com.falarys .
 
+      # Titre et taille de fenêtre de l'application (le gabarit généré afficherait
+      # « identity_hub » en 1280×720).
+      - name: Window title and size
+        run: |
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            sed -i 's/L"identity_hub"/L"Identity Hub"/; s/Size size(1280, 720)/Size size(1440, 900)/' windows/runner/main.cpp
+            grep -n 'Identity Hub\|Size size' windows/runner/main.cpp
+          else
+            sed -i '' 's/^PRODUCT_NAME = .*/PRODUCT_NAME = Identity Hub/' macos/Runner/Configs/AppInfo.xcconfig
+            grep -n PRODUCT_NAME macos/Runner/Configs/AppInfo.xcconfig
+          fi
+
       # Outil de bureau qui lit son dossier data/ : pas de bac à sable App Store (distribution
       # hors store). Sans cela, la base à côté de l'application serait illisible sur macOS.
       - name: macOS — disable App Sandbox

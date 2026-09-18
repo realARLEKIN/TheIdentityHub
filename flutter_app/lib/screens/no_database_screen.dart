@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../data/hub_database.dart';
 import '../i18n.dart';
+import '../ui/tokens.dart';
+import '../ui/widgets.dart';
 
 /// Écran affiché quand aucune base n'a été trouvée (ou n'a pu être ouverte).
 class NoDatabaseScreen extends StatelessWidget {
-  const NoDatabaseScreen({
-    super.key,
-    required this.lang,
-    required this.error,
-    required this.onOpen,
-  });
+  const NoDatabaseScreen({super.key, required this.lang, required this.error, required this.onOpen});
 
   final Lang lang;
   final String? error;
@@ -18,39 +15,47 @@ class NoDatabaseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hub = context.hub;
     final theme = Theme.of(context);
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.storage, size: 48, color: theme.colorScheme.primary),
-              const SizedBox(height: 16),
-              Text(tr(lang, 'noDbTitle'), style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(tr(lang, 'noDbHint'), textAlign: TextAlign.center),
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  '${tr(lang, 'openError')} : $error',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: theme.colorScheme.error),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: HubCard(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset('assets/app_logo.png', width: 64, height: 64),
                 ),
+                const SizedBox(height: 20),
+                Text(tr(lang, 'noDbTitle'), style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(tr(lang, 'noDbHint'), textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: hub.mutedForeground)),
+                if (error != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: hub.destructive.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(HubTokens.radius),
+                    ),
+                    child: Text('${tr(lang, 'openError')} : $error', style: TextStyle(fontSize: 13, color: hub.destructive)),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                HubButton(label: tr(lang, 'openDb'), icon: Icons.folder_open_outlined, onPressed: onOpen),
+                const SizedBox(height: 24),
+                Text(tr(lang, 'searchedIn'), style: theme.textTheme.labelMedium),
+                const SizedBox(height: 6),
+                for (final chemin in HubDatabase.candidates())
+                  Text(chemin, textAlign: TextAlign.center, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
               ],
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: onOpen,
-                icon: const Icon(Icons.folder_open),
-                label: Text(tr(lang, 'openDb')),
-              ),
-              const SizedBox(height: 16),
-              // Où l'application a cherché : utile pour comprendre un « rien trouvé ».
-              for (final chemin in HubDatabase.candidates())
-                Text(chemin, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
-            ],
+            ),
           ),
         ),
       ),

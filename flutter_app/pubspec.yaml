@@ -26,3 +26,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Logo de l'application (copie de build/icon.png, l'icône de l'exe actuel).
+    - assets/app_logo.png

@@ -234,6 +234,26 @@ class HubDatabase {
         flowMatrixTemplates: _count('flow_matrix_templates'),
       );
 
+  /// Branding de l'application web (table `app_settings`) : couleur primaire et logo.
+  ///
+  /// Le logo est stocké sous la forme `/uploads/<fichier>` ; le fichier correspondant est
+  /// cherché dans le dossier `uploads/` voisin de la base (même disposition que `data/`).
+  ({String? primaryColor, String? logoFile}) branding() {
+    try {
+      final rs = _db.select("SELECT primary_color, logo FROM app_settings WHERE id = 'default'");
+      if (rs.isEmpty) return (primaryColor: null, logoFile: null);
+      final logo = rs.first['logo'] as String?;
+      String? fichier;
+      if (logo != null && logo.startsWith('/uploads/')) {
+        final candidat = p.join(p.dirname(path), 'uploads', p.basename(logo));
+        if (File(candidat).existsSync()) fichier = candidat;
+      }
+      return (primaryColor: rs.first['primary_color'] as String?, logoFile: fichier);
+    } on SqliteException {
+      return (primaryColor: null, logoFile: null);
+    }
+  }
+
   List<ClientRow> clients() {
     final rs = _db.select('''
       SELECT c.id, c.nom, c.description,

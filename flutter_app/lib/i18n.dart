@@ -64,6 +64,60 @@ const Map<String, Map<Lang, String>> _strings = {
   'credMissingKey': {Lang.fr: 'master.key absente', Lang.en: 'master.key missing'},
   'credUnreadable': {Lang.fr: 'Illisibles (clé différente)', Lang.en: 'Unreadable (different key)'},
   'theme': {Lang.fr: 'Thème', Lang.en: 'Theme'},
+  'themeLight': {Lang.fr: 'Clair', Lang.en: 'Light'},
+  'themeDark': {Lang.fr: 'Sombre', Lang.en: 'Dark'},
+  'themeSystem': {Lang.fr: 'Système', Lang.en: 'System'},
+  'languageName': {Lang.fr: 'Français', Lang.en: 'English'},
+  'toggleSidebar': {Lang.fr: 'Afficher / masquer la barre latérale', Lang.en: 'Toggle sidebar'},
+  'searchedIn': {Lang.fr: 'Emplacements recherchés', Lang.en: 'Locations searched'},
+  'name': {Lang.fr: 'Nom', Lang.en: 'Name'},
+  'description': {Lang.fr: 'Description', Lang.en: 'Description'},
+  'homeDescription': {
+    Lang.fr: 'Vos objets en un coup d’œil.',
+    Lang.en: 'Your objects at a glance.',
+  },
+  'clientsDescription': {
+    Lang.fr: 'Vos clients et leurs environnements.',
+    Lang.en: 'Your customers and their environments.',
+  },
+  'clientDetailDescription': {
+    Lang.fr: 'Fiche client et environnements associés.',
+    Lang.en: 'Client record and associated environments.',
+  },
+  'envActiveCount': {Lang.fr: '{n} environnement(s) · {a} actif(s)', Lang.en: '{n} environment(s) · {a} active'},
+  'descClients': {
+    Lang.fr:
+        'Vos clients, leurs environnements (un tenant par plateforme) et leurs identifiants, chiffrés sur le poste.',
+    Lang.en:
+        'Your customers, their environments (one tenant per platform) and their credentials, encrypted on your computer.',
+  },
+  'descSolutions': {
+    Lang.fr: 'Une solution est un type de plateforme (SailPoint ISC, Saviynt…) : ses URL et sa méthode d’authentification.',
+    Lang.en: 'A solution is a type of platform (SailPoint ISC, Saviynt…): its URLs and its authentication method.',
+  },
+  'descApiCatalog': {
+    Lang.fr: 'Votre bibliothèque de requêtes et de séquences, exécutables sur n’importe quel environnement de la solution.',
+    Lang.en: 'Your library of requests and sequences, runnable on any environment of the solution.',
+  },
+  'descCapabilities': {
+    Lang.fr:
+        'Un contrat de sortie nommé (par exemple sources.list) que tableaux de bord et outils consomment, quelle que soit la plateforme.',
+    Lang.en:
+        'A named output contract (for example sources.list) that dashboards and tools consume, whatever the platform.',
+  },
+  'descDashboards': {
+    Lang.fr:
+        'Composez des widgets (tuile, jauge, camembert, barres, tableau), puis assemblez-les en tableaux de bord par solution.',
+    Lang.en: 'Build widgets (tile, gauge, pie, bars, table), then assemble them into dashboards per solution.',
+  },
+  'descProcedures': {
+    Lang.fr: 'Vos procédures opératoires en Markdown, rangées par solution et par tags, imprimables en PDF.',
+    Lang.en: 'Your operating procedures in Markdown, organised by solution and tags, printable to PDF.',
+  },
+  'descMatrixTemplates': {
+    Lang.fr: 'Des architectures types réutilisables pour démarrer la matrice de flux d’un client.',
+    Lang.en: 'Reusable reference architectures to start a customer’s flow matrix.',
+  },
   'language': {Lang.fr: 'Langue', Lang.en: 'Language'},
 };
 

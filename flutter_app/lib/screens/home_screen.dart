@@ -2,99 +2,131 @@ import 'package:flutter/material.dart';
 
 import '../data/hub_database.dart';
 import '../i18n.dart';
+import '../ui/app_shell.dart';
+import '../ui/tokens.dart';
+import '../ui/widgets.dart';
 
-/// Accueil : les mêmes cartes « En un coup d'œil » que l'application web.
+/// Accueil : les cartes « En un coup d'œil » de l'application web (mêmes objets, mêmes textes).
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.db, required this.lang});
+  const HomeScreen({super.key, required this.db, required this.lang, required this.onNavigate});
 
   final HubDatabase db;
   final Lang lang;
+  final ValueChanged<HubRoute> onNavigate;
 
   @override
   Widget build(BuildContext context) {
     final c = db.counts();
-    final theme = Theme.of(context);
+    final hub = context.hub;
 
-    final cartes = <_Carte>[
-      _Carte(Icons.business, tr(lang, 'clients'), c.clients,
-          tr(lang, 'envCount', n: c.environnements)),
-      _Carte(Icons.dns, tr(lang, 'environments'), c.environnements,
-          tr(lang, 'activeCount', n: c.environnementsActifs)),
-      _Carte(Icons.extension, tr(lang, 'solutions'), c.solutions,
-          tr(lang, 'authMethods', n: c.authMethods)),
-      _Carte(Icons.send, tr(lang, 'apiCatalog'), c.apiRequests,
-          tr(lang, 'sequences', n: c.apiSequences)),
-      _Carte(Icons.widgets_outlined, tr(lang, 'capabilities'), c.capabilities, null),
-      _Carte(Icons.dashboard_outlined, tr(lang, 'dashboards'), c.dashboards,
-          tr(lang, 'widgets', n: c.widgets)),
-      _Carte(Icons.menu_book_outlined, tr(lang, 'procedures'), c.procedures, null),
-      _Carte(Icons.account_tree_outlined, tr(lang, 'matrixTemplates'), c.flowMatrixTemplates,
-          tr(lang, 'customerMatrices', n: c.flowMatrices)),
+    final cartes = <_Stat>[
+      _Stat(Icons.apartment_outlined, tr(lang, 'clients'), c.clients,
+          tr(lang, 'envActiveCount', n: c.environnements).replaceAll('{a}', '${c.environnementsActifs}'),
+          tr(lang, 'descClients'), const ClientsRoute()),
+      _Stat(Icons.extension_outlined, tr(lang, 'solutions'), c.solutions, tr(lang, 'authMethods', n: c.authMethods),
+          tr(lang, 'descSolutions'), null),
+      _Stat(Icons.send_outlined, tr(lang, 'apiCatalog'), c.apiRequests, tr(lang, 'sequences', n: c.apiSequences),
+          tr(lang, 'descApiCatalog'), null),
+      _Stat(Icons.widgets_outlined, tr(lang, 'capabilities'), c.capabilities, null, tr(lang, 'descCapabilities'), null),
+      _Stat(Icons.space_dashboard_outlined, tr(lang, 'dashboards'), c.dashboards, tr(lang, 'widgets', n: c.widgets),
+          tr(lang, 'descDashboards'), null),
+      _Stat(Icons.description_outlined, tr(lang, 'procedures'), c.procedures, null, tr(lang, 'descProcedures'), null),
+      _Stat(Icons.account_tree_outlined, tr(lang, 'matrixTemplates'), c.flowMatrixTemplates,
+          tr(lang, 'customerMatrices', n: c.flowMatrices), tr(lang, 'descMatrixTemplates'), null),
     ];
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      children: [
-        Text(tr(lang, 'home'), style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text(
-          '${tr(lang, 'readOnly')} — ${db.path}',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 24),
-        Text(tr(lang, 'glance'), style: theme.textTheme.titleSmall),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [for (final carte in cartes) _CarteView(carte: carte)],
-        ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PageHeader(title: tr(lang, 'home'), description: tr(lang, 'homeDescription')),
+          const SizedBox(height: 28),
+          Text(tr(lang, 'glance'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: hub.mutedForeground)),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, contraintes) {
+              const ecart = 12.0;
+              final colonnes = contraintes.maxWidth >= 1100 ? 4 : (contraintes.maxWidth >= 620 ? 2 : 1);
+              final largeur = (contraintes.maxWidth - ecart * (colonnes - 1)) / colonnes;
+              return Wrap(
+                spacing: ecart,
+                runSpacing: ecart,
+                children: [
+                  for (final carte in cartes)
+                    SizedBox(
+                      width: largeur,
+                      child: _CarteStat(
+                        stat: carte,
+                        onTap: carte.route == null ? null : () => onNavigate(carte.route!),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _Carte {
-  const _Carte(this.icon, this.label, this.valeur, this.detail);
+class _Stat {
+  const _Stat(this.icon, this.label, this.valeur, this.detail, this.description, this.route);
 
   final IconData icon;
   final String label;
   final int valeur;
   final String? detail;
+  final String description;
+
+  /// Écran ouvert au clic ; `null` tant que l'écran n'est pas encore porté.
+  final HubRoute? route;
 }
 
-class _CarteView extends StatelessWidget {
-  const _CarteView({required this.carte});
+class _CarteStat extends StatelessWidget {
+  const _CarteStat({required this.stat, this.onTap});
 
-  final _Carte carte;
+  final _Stat stat;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final hub = context.hub;
     final theme = Theme.of(context);
-    return SizedBox(
-      width: 240,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(carte.icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(carte.label, style: theme.textTheme.titleSmall)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text('${carte.valeur}', style: theme.textTheme.headlineMedium),
-              if (carte.detail != null)
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 150),
+      child: HubCard(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(stat.icon, size: 16, color: hub.mutedForeground),
+                const SizedBox(width: 8),
+                Expanded(child: Text(stat.label, style: theme.textTheme.titleSmall)),
+                if (onTap != null) Icon(Icons.arrow_forward, size: 14, color: hub.mutedForeground),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
                 Text(
-                  carte.detail!,
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  '${stat.valeur}',
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
-            ],
-          ),
+                if (stat.detail != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(stat.detail!, style: theme.textTheme.bodySmall)),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(stat.description, style: theme.textTheme.bodySmall),
+          ],
         ),
       ),
     );
