@@ -53,7 +53,7 @@ class NoDatabaseScreen extends StatelessWidget {
                 Text(tr(lang, 'searchedIn'), style: theme.textTheme.labelMedium),
                 const SizedBox(height: 6),
                 for (final chemin in HubDatabase.candidates())
-                  Text(chemin, textAlign: TextAlign.center, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+                  Text(chemin, textAlign: TextAlign.center, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'GeistMono')),
               ],
             ),
           ),

@@ -29,3 +29,18 @@ flutter:
   assets:
     # Logo de l'application (copie de build/icon.png, l'icône de l'exe actuel).
     - assets/app_logo.png
+  # Geist v1.7.2 (github.com/vercel/geist-font, licence SIL OFL 1.1 : assets/fonts/OFL.txt),
+  # la police de l'application web. Seules les graisses utilisées sont embarquées.
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf

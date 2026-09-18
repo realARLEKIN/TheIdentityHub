@@ -38,7 +38,8 @@ ThemeData buildHubTheme(Brightness brightness, Color primary) {
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     hoverColor: t.accent,
-    // Police de l'OS en attendant Geist (Segoe UI sous Windows, SF sous macOS).
+    // Geist, comme l'application web ; police de l'OS en repli pour les glyphes absents.
+    fontFamily: 'Geist',
     fontFamilyFallback: const ['Segoe UI', '.AppleSystemUIFont', 'Helvetica Neue', 'Arial'],
     extensions: [t],
   );
