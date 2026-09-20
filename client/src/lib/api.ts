@@ -188,6 +188,7 @@ export const updateSettings = (
     confirmMethods: ApiMethod[];
     maxIterationItems: number;
     defaultPageSize: number;
+    supervisionConcurrency: number;
   }>
 ) =>
   request<AppSettings>("/settings", { method: "PATCH", body: JSON.stringify(data) });

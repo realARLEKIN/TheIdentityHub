@@ -415,6 +415,12 @@
       "description": "Nombre de lignes affichées par page dans les tableaux paginés de la plateforme (ex. modale de détail d'un widget).",
       "label": "Lignes par page par défaut",
       "hint": "Valeur de départ : chaque tableau paginé permet ensuite de la changer ponctuellement à l'affichage."
+    },
+    "supervisionConcurrency": {
+      "title": "Parallélisme de la supervision",
+      "description": "Nombre d’appels d’API menés en parallèle lorsqu’un environnement charge ses tableaux de bord. Le calcul des widgets, lui, est négligeable : c’est l’attente réseau qui fait le temps de chargement.",
+      "label": "Appels simultanés",
+      "hint": "1 = un appel après l’autre (comportement d’origine). Une valeur élevée accélère le chargement mais sollicite davantage le tenant appelé, qui peut limiter le débit."
     }
   },
   "flowMatrix": {

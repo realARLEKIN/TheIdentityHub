@@ -21,6 +21,7 @@ type SettingsRow = {
   confirmMethods: string;
   maxIterationItems: number;
   defaultPageSize: number;
+  supervisionConcurrency: number;
   updatedAt: Date;
 };
 

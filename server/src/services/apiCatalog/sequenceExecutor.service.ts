@@ -1,3 +1,4 @@
+import { mapBounded } from "../../lib/concurrency";
 import { badRequest } from "../../lib/httpError";
 import { getByPath } from "../../lib/objectPath";
 import { msg } from "../../lib/i18nMessage";
@@ -104,18 +105,6 @@ function bindInputs(
   const inputs = { ...runInputs };
   for (const binding of bindings) inputs[binding.param] = getByPath(row, binding.fromPath);
   return inputs;
-}
-
-/** Exécute `task` sur chaque élément avec une concurrence bornée. */
-async function mapBounded<T>(items: T[], limit: number, task: (item: T, index: number) => Promise<void>): Promise<void> {
-  let cursor = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (cursor < items.length) {
-      const index = cursor++;
-      await task(items[index], index);
-    }
-  });
-  await Promise.all(workers);
 }
 
 export async function executeSequence(input: {

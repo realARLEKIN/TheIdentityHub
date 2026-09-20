@@ -37,6 +37,11 @@ export function AdminExecutionSettingsPage() {
     if (settings) setPageSizeText(String(settings.defaultPageSize));
   }, [settings?.defaultPageSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [concurrencyText, setConcurrencyText] = useState("4");
+  useEffect(() => {
+    if (settings) setConcurrencyText(String(settings.supervisionConcurrency));
+  }, [settings?.supervisionConcurrency]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /**
    * Bascule d'une méthode dans la liste de celles demandant confirmation. Enregistré
    * immédiatement : c'est un réglage à effet unitaire, pas un formulaire à valider.
@@ -73,6 +78,20 @@ export function AdminExecutionSettingsPage() {
     if (next === settings?.defaultPageSize) return;
     try {
       await updateSettings.mutateAsync({ defaultPageSize: next });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("admin.executionSettings.updateFailed"));
+    }
+  }
+
+  /** Enregistré à la perte de focus : borné à [1, 16], retombe sur la valeur courante si invalide. */
+  async function commitConcurrency() {
+    const parsed = Number(concurrencyText);
+    const fallback = settings?.supervisionConcurrency ?? 4;
+    const next = Number.isFinite(parsed) && parsed >= 1 ? Math.min(Math.floor(parsed), 16) : fallback;
+    setConcurrencyText(String(next));
+    if (next === settings?.supervisionConcurrency) return;
+    try {
+      await updateSettings.mutateAsync({ supervisionConcurrency: next });
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("admin.executionSettings.updateFailed"));
     }
@@ -167,6 +186,32 @@ export function AdminExecutionSettingsPage() {
             />
           </div>
           <p className="text-xs text-muted-foreground">{t("admin.defaultPageSize.hint")}</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("admin.supervisionConcurrency.title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">{t("admin.supervisionConcurrency.description")}</p>
+          <div className="space-y-1">
+            <Label htmlFor="supervision-concurrency" className="text-xs">
+              {t("admin.supervisionConcurrency.label")}
+            </Label>
+            <Input
+              id="supervision-concurrency"
+              type="number"
+              min={1}
+              max={16}
+              className="w-40 font-mono"
+              value={concurrencyText}
+              onChange={(e) => setConcurrencyText(e.target.value)}
+              onBlur={commitConcurrency}
+              disabled={updateSettings.isPending}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{t("admin.supervisionConcurrency.hint")}</p>
         </CardContent>
       </Card>
     </div>

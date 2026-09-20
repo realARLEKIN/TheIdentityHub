@@ -415,6 +415,12 @@
       "description": "Number of rows shown per page in the platform's paginated tables (e.g. a widget's detail modal).",
       "label": "Default rows per page",
       "hint": "Starting value only: any paginated table lets you change it on the fly for that view."
+    },
+    "supervisionConcurrency": {
+      "title": "Supervision parallelism",
+      "description": "Number of API calls made in parallel when an environment loads its dashboards. Computing the widgets is negligible: the loading time is network waiting.",
+      "label": "Simultaneous calls",
+      "hint": "1 = one call after another (original behaviour). A high value loads faster but puts more load on the called tenant, which may throttle."
     }
   },
   "flowMatrix": {

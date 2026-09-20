@@ -96,6 +96,9 @@ model AppSettings {
   // de détail d'un widget, etc.) — l'utilisateur peut le changer ponctuellement à l'affichage,
   // ce réglage ne fixe que la valeur de départ.
   defaultPageSize   Int      @default(50) @map("default_page_size")
+  // Nombre de capabilities appelées en parallèle par une exécution de tableaux de bord.
+  // 1 = séquentiel (comportement d'origine). Borné à 16 côté schéma de validation.
+  supervisionConcurrency Int @default(4) @map("supervision_concurrency")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")

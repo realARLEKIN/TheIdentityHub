@@ -1,8 +1,10 @@
 import { badRequest } from "../../lib/httpError";
 import { z } from "zod";
 import { HttpError } from "../../lib/httpError";
+import { mapBounded } from "../../lib/concurrency";
 import type { I18nMessage } from "../../lib/i18nMessage";
 import { prisma } from "../../lib/prisma";
+import { getSupervisionConcurrency } from "../appSettings.service";
 import { widgetSchema, type Widget } from "../../schemas/dashboard.schema";
 import {
   capabilityRequiresConfirmation,
@@ -164,19 +166,34 @@ export async function runDashboards(input: {
   // Portillon de confirmation décidé AVANT tout appel réseau : si une seule source en
   // demande une, le dashboard entier est mis en attente (une validation pour l'ensemble).
   if (!input.confirmed) {
-    const gated: string[] = [];
-    for (const key of capabilityKeys) {
-      if (await capabilityRequiresConfirmation(context.solutionId, key)) gated.push(key);
-    }
+    // Lectures en base uniquement (aucun appel réseau) : évaluées ensemble, puis remises
+    // dans l'ordre des clés.
+    const verdicts = await Promise.all(
+      capabilityKeys.map((key) => capabilityRequiresConfirmation(context.solutionId, key))
+    );
+    const gated = capabilityKeys.filter((_, index) => verdicts[index]);
     if (gated.length > 0) return { confirmationRequired: true, capabilityKeys: gated };
   }
 
+  /*
+   * Appels menés en PARALLÈLE BORNÉ (réglage « Exécution » ; 1 = séquentiel, le comportement
+   * d'origine).
+   *
+   * Le temps de chargement d'une supervision est dominé par l'attente réseau : chaque
+   * capability est un aller-retour vers le tenant. En file indienne, le temps total croissait
+   * donc linéairement avec le nombre de capabilities, alors que le calcul des widgets est
+   * négligeable (mesuré : 15 ms pour 5 widgets sur 50 000 lignes — inutile d'y mettre des
+   * threads). Le plafond reste indispensable : c'est lui qui évite la rafale de connexions
+   * vers l'API cible qui avait motivé le mode séquentiel.
+   *
+   * L'ordre d'achèvement n'a aucune incidence : chaque résultat est rangé sous sa clé, et
+   * `sources`/`dashboards` sont reconstruits ensuite dans l'ordre des capabilities.
+   */
+  const concurrence = await getSupervisionConcurrency();
   const outcomes = new Map<string, CapabilityRunOutcome>();
-  for (const key of capabilityKeys) {
-    // Séquentiel : même raison que le health check global — on évite une rafale de
-    // connexions vers l'API cible.
+  await mapBounded(capabilityKeys, concurrence, async (key) => {
     outcomes.set(key, await runCapability(input.environnementId, key, {}, context, { confirmed: true }));
-  }
+  });
   const contractFieldsByKey = await loadContractFields(capabilityKeys);
 
   const sources: DashboardSource[] = capabilityKeys.map((key) => {

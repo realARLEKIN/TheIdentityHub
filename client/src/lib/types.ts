@@ -143,6 +143,8 @@ export type AppSettings = {
   maxIterationItems: number;
   /** Nombre de lignes par page par défaut pour les tableaux paginés (modale de détail d'un widget, etc.). */
   defaultPageSize: number;
+  /** Appels de capability menés en parallèle par une exécution de tableaux de bord (1 = séquentiel). */
+  supervisionConcurrency: number;
   updatedAt: string;
 };
 

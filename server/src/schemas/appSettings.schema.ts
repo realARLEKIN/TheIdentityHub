@@ -23,6 +23,10 @@ export const updateAppSettingsSchema = z.object({
   // widget, etc.) — un réglage de départ, pas un plafond : l'utilisateur peut le changer
   // ponctuellement à l'affichage sans que ça touche à ce défaut global.
   defaultPageSize: z.number().int().min(1).max(1000).optional(),
+  // Nombre de capabilities appelées EN PARALLÈLE par une exécution de tableaux de bord.
+  // 1 = séquentiel (comportement d'origine). Plafonné à 16 : au-delà, on empile surtout des
+  // connexions simultanées vers le tenant appelé, au risque d'une limitation de débit.
+  supervisionConcurrency: z.number().int().min(1).max(16).optional(),
 });
 
 export const UI_CONTRAST_LEVELS = ["flat", "soft", "strong"] as const;
@@ -33,3 +37,4 @@ export const DEFAULT_UI_CONTRAST: UiContrast = "soft";
 export const DEFAULT_CONFIRM_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;
 export const DEFAULT_MAX_ITERATION_ITEMS = 0;
 export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_SUPERVISION_CONCURRENCY = 4;
