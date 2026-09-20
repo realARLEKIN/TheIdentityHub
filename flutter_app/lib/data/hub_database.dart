@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../core/auth.dart';
 import '../core/auth_definition_draft.dart';
+import '../core/capability_draft.dart';
 import '../core/crypto.dart';
 import '../core/ids.dart';
 import '../core/template.dart';
@@ -224,12 +225,50 @@ class AuthMethodRow {
 /// Dépendants d'une solution ou d'une méthode d'authentification (la cascade d'une méthode
 /// est à deux niveaux : ses solutions, puis les environnements de ces solutions).
 class UsageDependents {
-  const UsageDependents({this.solutions = 0, this.environnements = 0});
+  const UsageDependents({
+    this.solutions = 0,
+    this.environnements = 0,
+    this.requests = 0,
+    this.sequences = 0,
+  });
 
   final int solutions;
   final int environnements;
+  final int requests;
+  final int sequences;
 
-  bool get any => solutions > 0 || environnements > 0;
+  bool get any => solutions > 0 || environnements > 0 || requests > 0 || sequences > 0;
+}
+
+/// Capability du catalogue, avec le nombre d'implémentations (requêtes + séquences).
+class CapabilityRow {
+  const CapabilityRow({
+    required this.id,
+    required this.cle,
+    required this.label,
+    required this.description,
+    required this.kind,
+    required this.fields,
+    required this.implementations,
+  });
+
+  final String id;
+  final String cle;
+  final String label;
+  final String? description;
+  final String kind;
+  final List<ContractFieldDraft> fields;
+  final int implementations;
+}
+
+/// Capability invalide (clé au mauvais format, doublon…), erreurs par champ.
+class CapabilityInvalidException implements Exception {
+  CapabilityInvalidException(this.errors);
+
+  final Map<String, String> errors;
+
+  @override
+  String toString() => 'Capability invalide : ${errors.keys.join(', ')}';
 }
 
 class HasDependentsException implements Exception {
@@ -743,6 +782,103 @@ class HubDatabase {
       _db.execute('DELETE FROM solutions WHERE auth_method_id = ?', [id]);
       _db.execute('DELETE FROM auth_methods WHERE id = ?', [id]);
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Catalogue d'API — capabilities
+  // ---------------------------------------------------------------------------
+
+  List<CapabilityRow> capabilities() => [
+        for (final r in _db.select('''
+          SELECT c.id, c.cle, c.label, c.description, c.kind, c.contract,
+                 (SELECT COUNT(*) FROM api_requests q WHERE q.capability_id = c.id) AS reqs,
+                 (SELECT COUNT(*) FROM api_sequences s WHERE s.capability_id = c.id) AS seqs
+          FROM api_capabilities c
+          ORDER BY c.cle COLLATE NOCASE
+        '''))
+          CapabilityRow(
+            id: r['id'] as String,
+            cle: r['cle'] as String,
+            label: r['label'] as String,
+            description: r['description'] as String?,
+            kind: r['kind'] as String,
+            fields: CapabilityDraft.fieldsFromMap(
+              (jsonDecode(r['contract'] as String) as Map).cast<String, dynamic>(),
+            ),
+            implementations: (r['reqs'] as int) + (r['seqs'] as int),
+          ),
+      ];
+
+  static void _valider(CapabilityDraft draft) {
+    final erreurs = draft.validate();
+    if (erreurs.isNotEmpty) throw CapabilityInvalidException(erreurs);
+  }
+
+  /// La clé d'une capability est UNIQUE en base : un doublon revient comme une erreur de
+  /// champ (et non comme une exception SQLite brute) pour s'afficher sous la bonne saisie.
+  T _surCleUnique<T>(T Function() action) {
+    try {
+      return action();
+    } on SqliteException catch (e) {
+      if ((e.message).toUpperCase().contains('UNIQUE')) {
+        throw CapabilityInvalidException({'cle': 'duplicateKey'});
+      }
+      rethrow;
+    }
+  }
+
+  String createCapability(CapabilityDraft draft) {
+    _valider(draft);
+    final id = newCuid();
+    final maintenant = _maintenant();
+    return _surCleUnique(() {
+      _db.execute('''
+        INSERT INTO api_capabilities (id, cle, label, description, kind, contract, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ''', [
+        id,
+        draft.cle.trim(),
+        draft.label.trim(),
+        _facultatif(draft.description),
+        draft.kind,
+        jsonEncode(draft.contractToMap()),
+        maintenant,
+        maintenant,
+      ]);
+      return id;
+    });
+  }
+
+  void updateCapability(String id, CapabilityDraft draft) {
+    _valider(draft);
+    _surCleUnique(() {
+      _db.execute('''
+        UPDATE api_capabilities SET cle = ?, label = ?, description = ?, kind = ?, contract = ?, updated_at = ?
+        WHERE id = ?
+      ''', [
+        draft.cle.trim(),
+        draft.label.trim(),
+        _facultatif(draft.description),
+        draft.kind,
+        jsonEncode(draft.contractToMap()),
+        _maintenant(),
+        id,
+      ]);
+    });
+  }
+
+  UsageDependents capabilityDependents(String id) => UsageDependents(
+        requests: _db.select('SELECT COUNT(*) AS n FROM api_requests WHERE capability_id = ?', [id]).first['n'] as int,
+        sequences:
+            _db.select('SELECT COUNT(*) AS n FROM api_sequences WHERE capability_id = ?', [id]).first['n'] as int,
+      );
+
+  /// Suppression d'une capability : **jamais de cascade**. Une implémentation existante
+  /// (requête ou séquence) bloque, comme le 409 informatif du serveur.
+  void deleteCapability(String id) {
+    final dependants = capabilityDependents(id);
+    if (dependants.any) throw HasDependentsException(dependants);
+    _db.execute('DELETE FROM api_capabilities WHERE id = ?', [id]);
   }
 
   EnvironnementDetail environnementDetail(String id) {

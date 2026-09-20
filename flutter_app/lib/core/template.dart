@@ -46,6 +46,26 @@ String resolveFormUrlEncodedTemplate(String template, Map<String, String> contex
       (m) => context.containsKey(m.group(1)) ? Uri.encodeComponent(context[m.group(1)]!) : m.group(0)!,
     );
 
+/// Clés d'environnement adressables par un template du catalogue (`{env.tenant}`…).
+const List<String> envContextKeys = ['tenant', 'classification', 'clientNom', 'solutionNom'];
+
+final RegExp _strictPlaceholder = RegExp(r'\{([a-zA-Z0-9_.]+)\}');
+
+/// Clés référencées par un template (`{sourceId}`, `{env.tenant}`…).
+List<String> extractPlaceholders(String template) =>
+    [for (final m in _strictPlaceholder.allMatches(template)) m.group(1)!];
+
+/// Clés autorisées dans les templates d'une requête du catalogue : ses paramètres déclarés
+/// et le contexte `env.*`, rien d'autre.
+///
+/// C'est LE garde-fou de sécurité de la fonctionnalité : les valeurs de credentials n'étant
+/// ni des paramètres déclarés ni des clés `env`, un template `{client_secret}` est
+/// mécaniquement rejeté (`validation.ts` côté serveur).
+Set<String> allowedTemplateKeys(List<String> paramKeys) => {
+      for (final cle in paramKeys) ...[cle, 'inputs.$cle'],
+      for (final cle in envContextKeys) 'env.$cle',
+    };
+
 /// Contexte de résolution des URL d'un environnement. `{demo}` vaut la chaîne VIDE hors
 /// démo : une URL sans tenant de démo se résout exactement comme avant le marqueur.
 Map<String, String> envUrlContext({required String nomTenant, required bool demoTenant}) => {

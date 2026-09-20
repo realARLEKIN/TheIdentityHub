@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:identity_hub/data/hub_database.dart';
 import 'package:identity_hub/i18n.dart';
 import 'package:identity_hub/screens/auth_methods_screen.dart';
+import 'package:identity_hub/screens/capabilities_screen.dart';
 import 'package:identity_hub/screens/solutions_screen.dart';
 import 'package:identity_hub/ui/forms.dart';
 import 'package:identity_hub/ui/theme.dart';
@@ -95,6 +96,25 @@ void main() {
         expect(creee, hasLength(1));
         expect(creee.first.definition.mode, 'token_request');
         expect(creee.first.definition.champs.length, 2);
+      });
+
+      testWidgets('capability : clé invalide refusée, puis création', (tester) async {
+        await monter(tester, CapabilitiesScreen(db: db, lang: lang));
+        await taper(tester, bouton('newCapability'));
+
+        await saisir(tester, champ('keyLabel'), 'Mauvaise Clé');
+        await saisir(tester, champ('labelLabel'), 'Sources UI');
+        await taper(tester, bouton('create'));
+        expect(find.text(tr(lang, 'err_invalidKey')), findsOneWidget);
+        expect(db.capabilities().any((c) => c.label == 'Sources UI'), isFalse);
+
+        await saisir(tester, champ('keyLabel'), 'ui.sources');
+        await taper(tester, bouton('create'));
+
+        final creee = db.capabilities().where((c) => c.cle == 'ui.sources').toList();
+        expect(creee, hasLength(1));
+        expect(creee.first.kind, 'collection');
+        expect(creee.first.fields, hasLength(1), reason: 'le champ « id » proposé par défaut');
       });
 
       testWidgets('solution : création en choisissant sa méthode', (tester) async {

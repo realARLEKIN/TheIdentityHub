@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/hub_database.dart';
 import '../i18n.dart';
 import '../screens/auth_methods_screen.dart';
+import '../screens/capabilities_screen.dart';
 import '../screens/client_detail_screen.dart';
 import '../screens/clients_list_screen.dart';
 import '../screens/home_screen.dart';
@@ -38,6 +39,10 @@ class SolutionsRoute extends HubRoute {
 
 class AuthMethodsRoute extends HubRoute {
   const AuthMethodsRoute();
+}
+
+class CapabilitiesRoute extends HubRoute {
+  const CapabilitiesRoute();
 }
 
 /// Coquille : barre latérale (repliable) + barre supérieure à fil d'Ariane + page — la même
@@ -102,6 +107,7 @@ class _AppShellState extends State<AppShell> {
           ),
         SolutionsRoute() => SolutionsScreen(db: db, lang: lang),
         AuthMethodsRoute() => AuthMethodsScreen(db: db, lang: lang),
+        CapabilitiesRoute() => CapabilitiesScreen(db: db, lang: lang),
       };
     }
 
@@ -256,6 +262,13 @@ class _BarreLaterale extends StatelessWidget {
               replie: replie,
               onTap: () => onNavigate(const AuthMethodsRoute()),
             ),
+            _ElementNav(
+              icone: Icons.widgets_outlined,
+              libelle: tr(lang, 'capabilities'),
+              actif: route is CapabilitiesRoute,
+              replie: replie,
+              onTap: () => onNavigate(const CapabilitiesRoute()),
+            ),
           ],
           const Spacer(),
           _ElementNav(icone: Icons.folder_open_outlined, libelle: tr(lang, 'openDb'), replie: replie, onTap: onOpenDatabase),
@@ -373,6 +386,7 @@ class _BarreSuperieure extends StatelessWidget {
       ClientsRoute() => [Text(tr(lang, 'clients'), style: courant)],
       SolutionsRoute() => [Text(tr(lang, 'administration'), style: discret), _separateur(hub), Text(tr(lang, 'solutions'), style: courant)],
       AuthMethodsRoute() => [Text(tr(lang, 'administration'), style: discret), _separateur(hub), Text(tr(lang, 'authMethods'), style: courant)],
+      CapabilitiesRoute() => [Text(tr(lang, 'administration'), style: discret), _separateur(hub), Text(tr(lang, 'capabilities'), style: courant)],
       ClientDetailRoute(:final id, :final nom) => [
           MouseRegion(
             cursor: SystemMouseCursors.click,

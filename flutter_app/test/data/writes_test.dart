@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:identity_hub/core/auth_definition_draft.dart';
+import 'package:identity_hub/core/capability_draft.dart';
 import 'package:identity_hub/core/crypto.dart';
 import 'package:identity_hub/data/hub_database.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -251,6 +252,63 @@ void main() {
         db.deleteSolution(solutionId, cascade: true);
         expect(db.solutionsWithUsage().any((s) => s.id == solutionId), isFalse);
         db.deleteClient(clientId, cascade: true);
+      });
+
+      test('capability : clé contrôlée, doublon refusé, suppression bloquée par une implémentation', () {
+        expect(
+          () => db.createCapability(CapabilityDraft(cle: 'Sources List', label: 'X')),
+          throwsA(isA<CapabilityInvalidException>()),
+          reason: 'majuscules et espaces interdits dans une clé',
+        );
+        expect(
+          () => db.createCapability(CapabilityDraft(
+            cle: 'dart.doublons',
+            label: 'X',
+            fields: [ContractFieldDraft(cle: 'a'), ContractFieldDraft(cle: 'a')],
+          )),
+          throwsA(isA<CapabilityInvalidException>()),
+          reason: 'clés de champs en double',
+        );
+
+        final id = db.createCapability(CapabilityDraft(
+          cle: 'dart.sources',
+          label: 'Sources Dart',
+          kind: 'collection',
+          fields: [ContractFieldDraft(cle: 'id', required: true), ContractFieldDraft(cle: 'name')],
+        ));
+        final creee = db.capabilities().firstWhere((c) => c.id == id);
+        expect(creee.fields, hasLength(2));
+        expect(creee.fields.first.required, isTrue);
+        expect(creee.implementations, 0);
+
+        expect(
+          () => db.createCapability(CapabilityDraft(cle: 'dart.sources', label: 'Doublon')),
+          throwsA(isA<CapabilityInvalidException>()),
+          reason: 'la clé est unique en base',
+        );
+
+        // Une requête qui l'implémente bloque la suppression : jamais de cascade ici.
+        const requeteId = 'creqcapability0000000000';
+        final maintenant = DateTime.now().millisecondsSinceEpoch;
+        final brut = sqlite3.open(base.path);
+        brut.execute('''
+          INSERT INTO api_requests
+            (id, solution_id, capability_id, nom, ordre, method, path_template, headers, query_params,
+             body_type, params, pagination, extraction, created_at, updated_at)
+          VALUES (?, ?, ?, ?, 0, 'GET', '/v3/sources', '[]', '[]', 'none', '[]',
+                  '{"mode":"none"}', '{"rootPath":"","mapping":{}}', ?, ?)
+        ''', [requeteId, seed['solutionId'], id, 'Requête capability', maintenant, maintenant]);
+        brut.dispose();
+
+        expect(() => db.deleteCapability(id), throwsA(isA<HasDependentsException>()));
+        expect(db.capabilityDependents(id).requests, 1);
+        expect(db.capabilities().firstWhere((c) => c.id == id).implementations, 1);
+
+        final nettoyage = sqlite3.open(base.path);
+        nettoyage.execute('DELETE FROM api_requests WHERE id = ?', [requeteId]);
+        nettoyage.dispose();
+        db.deleteCapability(id);
+        expect(db.capabilities().any((c) => c.id == id), isFalse);
       });
 
       test('suppression d’un client : refus avec dépendants, puis cascade complète', () {
