@@ -1,46 +1,60 @@
 import 'package:flutter/material.dart';
 
-import '../data/hub_database.dart';
 import '../i18n.dart';
 import '../ui/forms.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets.dart';
 
-/// Suppression d'un client. S'il a des dépendants, ils sont listés et la suppression exige
-/// une confirmation explicite (« Je comprends… ») — rien n'est jamais détruit silencieusement.
-/// Renvoie `true` si le client a été supprimé.
-Future<bool?> showDeleteClientDialog(
+/// Dialogue de suppression commun aux clients, solutions et méthodes d'authentification.
+///
+/// Quand des objets dépendent de celui qu'on supprime, ils sont LISTÉS et la suppression
+/// exige une confirmation explicite : c'est la règle du serveur (409 + détail, puis cascade
+/// demandée en connaissance de cause). Renvoie `true` si la suppression a eu lieu.
+Future<bool?> showDeleteDialog(
   BuildContext context, {
-  required HubDatabase db,
   required Lang lang,
-  required String clientId,
-  required String nom,
+  required String title,
+  required String description,
+  required List<String> dependents,
+  required void Function({required bool cascade}) onConfirm,
 }) =>
     showDialog<bool>(
       context: context,
-      builder: (_) => _DeleteClientDialog(db: db, lang: lang, clientId: clientId, nom: nom),
+      builder: (_) => _DeleteDialog(
+        lang: lang,
+        title: title,
+        description: description,
+        dependents: dependents,
+        onConfirm: onConfirm,
+      ),
     );
 
-class _DeleteClientDialog extends StatefulWidget {
-  const _DeleteClientDialog({required this.db, required this.lang, required this.clientId, required this.nom});
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({
+    required this.lang,
+    required this.title,
+    required this.description,
+    required this.dependents,
+    required this.onConfirm,
+  });
 
-  final HubDatabase db;
   final Lang lang;
-  final String clientId;
-  final String nom;
+  final String title;
+  final String description;
+  final List<String> dependents;
+  final void Function({required bool cascade}) onConfirm;
 
   @override
-  State<_DeleteClientDialog> createState() => _DeleteClientDialogState();
+  State<_DeleteDialog> createState() => _DeleteDialogState();
 }
 
-class _DeleteClientDialogState extends State<_DeleteClientDialog> {
-  late final ClientDependents _dependants = widget.db.clientDependents(widget.clientId);
+class _DeleteDialogState extends State<_DeleteDialog> {
   bool _compris = false;
   String? _erreur;
 
   void _supprimer() {
     try {
-      widget.db.deleteClient(widget.clientId, cascade: _dependants.any);
+      widget.onConfirm(cascade: widget.dependents.isNotEmpty);
       Navigator.of(context).pop(true);
     } catch (e) {
       setState(() => _erreur = '${tr(widget.lang, 'deleteFailed')} : $e');
@@ -51,13 +65,17 @@ class _DeleteClientDialogState extends State<_DeleteClientDialog> {
   Widget build(BuildContext context) {
     final lang = widget.lang;
     final hub = context.hub;
-    final bloque = _dependants.any;
+    final bloque = widget.dependents.isNotEmpty;
 
     Widget puce(String texte) => Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(
             children: [
-              Container(width: 5, height: 5, decoration: BoxDecoration(color: hub.mutedForeground, shape: BoxShape.circle)),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(color: hub.mutedForeground, shape: BoxShape.circle),
+              ),
               const SizedBox(width: 10),
               Expanded(child: Text(texte, style: const TextStyle(fontSize: 14))),
             ],
@@ -66,15 +84,14 @@ class _DeleteClientDialogState extends State<_DeleteClientDialog> {
 
     return HubDialog(
       width: 480,
-      title: tr(lang, 'deleteClientTitle').replaceAll('{name}', widget.nom),
-      description: tr(lang, bloque ? 'deleteBlocked' : 'deleteClientDescription'),
+      title: widget.title,
+      description: bloque ? tr(lang, 'deleteBlocked') : widget.description,
       child: bloque || _erreur != null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (bloque) ...[
-                  if (_dependants.environnements > 0) puce(tr(lang, 'depEnvironments', n: _dependants.environnements)),
-                  if (_dependants.flowMatrices > 0) puce(tr(lang, 'depFlowMatrices', n: _dependants.flowMatrices)),
+                  for (final d in widget.dependents) puce(d),
                   const SizedBox(height: 12),
                   HubCheckboxRow(
                     label: tr(lang, 'cascadeLabel'),

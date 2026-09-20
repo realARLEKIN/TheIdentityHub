@@ -52,6 +52,9 @@ class AuthDefinition {
   final List<Champ> champs;
   final Map<String, dynamic> _brut;
 
+  /// Définition brute, telle qu'elle est stockée — lue par l'éditeur de méthode.
+  Map<String, dynamic> get raw => _brut;
+
   Map<String, dynamic> get injection => _brut['injection'] as Map<String, dynamic>;
   Map<String, dynamic> get tokenRequest => _brut['token_request'] as Map<String, dynamic>;
   Map<String, dynamic> get tokenExtraction => _brut['token_extraction'] as Map<String, dynamic>;

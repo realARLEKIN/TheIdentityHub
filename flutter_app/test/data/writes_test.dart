@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:identity_hub/core/auth_definition_draft.dart';
 import 'package:identity_hub/core/crypto.dart';
 import 'package:identity_hub/data/hub_database.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -147,6 +148,108 @@ void main() {
           () => db.updateEnvironnement(envId, classification: '  ', nomTenant: 'x', actif: true, demoTenant: false),
           throwsA(isA<FieldValidationException>()),
         );
+        db.deleteClient(clientId, cascade: true);
+      });
+
+      test('méthode d’authentification : définition validée comme par le serveur', () {
+        final doublon = AuthDefinitionDraft()
+          ..champs = [ChampDraft(cle: 'a', label: 'A'), ChampDraft(cle: 'a', label: 'A bis')];
+        expect(
+          () => db.createAuthMethod(nom: 'Doublon', definition: doublon),
+          throwsA(isA<AuthDefinitionInvalidException>()),
+        );
+        final sansChemin = AuthDefinitionDraft()..path = '';
+        expect(
+          () => db.createAuthMethod(nom: 'Sans chemin', definition: sansChemin),
+          throwsA(isA<AuthDefinitionInvalidException>()),
+        );
+
+        final valide = AuthDefinitionDraft()
+          ..path = '/oauth/token'
+          ..bodyType = 'form_urlencoded'
+          ..bodyTemplate = 'grant_type=client_credentials'
+          ..expiresInPath = 'expires_in';
+        final id = db.createAuthMethod(nom: 'Méthode Dart', definition: valide);
+        final creee = db.authMethods().firstWhere((m) => m.id == id);
+        expect(creee.definition.mode, 'token_request');
+        expect([for (final c in creee.definition.champs) c.cle], ['client_id', 'client_secret']);
+
+        // Relecture par l'éditeur : la définition stockée revient telle quelle.
+        final relu = AuthDefinitionDraft.fromMap(creee.definition.raw);
+        expect(relu.bodyTemplate, 'grant_type=client_credentials');
+        expect(relu.expiresInPath, 'expires_in');
+        expect(relu.validate(), isEmpty);
+      });
+
+      test('méthode d’authentification : cascade à deux niveaux', () {
+        final methodeId = db.createAuthMethod(nom: 'Méthode cascade', definition: AuthDefinitionDraft()..path = '/t');
+        final solutionId = db.createSolution(
+          nom: 'Solution cascade',
+          formatUrlTenant: 'https://{tenant}.x.com',
+          formatUrlApi: 'https://{tenant}.api.x{demo}.com',
+          authMethodId: methodeId,
+        );
+        final clientId = db.createClient(nom: 'Client méthode');
+        db.createEnvironnement(
+          clientId: clientId,
+          solutionId: solutionId,
+          classification: 'prod',
+          nomTenant: 't',
+          actif: true,
+          demoTenant: true,
+          credentials: {'client_id': 'i', 'client_secret': 's'},
+          cle: cle,
+        );
+
+        expect(() => db.deleteAuthMethod(methodeId), throwsA(isA<HasDependentsException>()));
+        final deps = db.authMethodDependents(methodeId);
+        expect(deps.solutions, 1);
+        expect(deps.environnements, 1);
+
+        db.deleteAuthMethod(methodeId, cascade: true);
+        expect(db.authMethods().any((m) => m.id == methodeId), isFalse);
+        expect(db.solutionsWithUsage().any((s) => s.id == solutionId), isFalse);
+        db.deleteClient(clientId, cascade: true);
+      });
+
+      test('solution : création, modification, suppression avec environnement', () {
+        final methodeId = db.authMethods().first.id;
+        final solutionId = db.createSolution(
+          nom: 'Sol A',
+          formatUrlTenant: 'https://{tenant}.a.com',
+          formatUrlApi: 'https://{tenant}.api.a.com',
+          authMethodId: methodeId,
+        );
+        db.updateSolution(
+          solutionId,
+          nom: 'Sol B',
+          formatUrlTenant: 'https://{tenant}.b.com',
+          formatUrlApi: 'https://{tenant}.api.b{demo}.com',
+          authMethodId: methodeId,
+        );
+        final solution = db.solutionsWithUsage().firstWhere((s) => s.id == solutionId);
+        expect(solution.nom, 'Sol B');
+        expect(solution.supportsDemo, isTrue, reason: '{demo} déclaré dans l’URL API');
+        expect(solution.authMethodNom, isNotEmpty);
+        expect(
+          () => db.createSolution(nom: '  ', formatUrlTenant: 'x', formatUrlApi: 'y', authMethodId: methodeId),
+          throwsA(isA<FieldValidationException>()),
+        );
+
+        final clientId = db.createClient(nom: 'Client sol');
+        db.createEnvironnement(
+          clientId: clientId,
+          solutionId: solutionId,
+          classification: 'prod',
+          nomTenant: 't',
+          actif: true,
+          demoTenant: false,
+          credentials: {'client_id': 'i', 'client_secret': 's'},
+          cle: cle,
+        );
+        expect(() => db.deleteSolution(solutionId), throwsA(isA<HasDependentsException>()));
+        db.deleteSolution(solutionId, cascade: true);
+        expect(db.solutionsWithUsage().any((s) => s.id == solutionId), isFalse);
         db.deleteClient(clientId, cascade: true);
       });
 

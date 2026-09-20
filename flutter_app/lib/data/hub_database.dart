@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/auth.dart';
+import '../core/auth_definition_draft.dart';
 import '../core/crypto.dart';
 import '../core/ids.dart';
 import '../core/template.dart';
@@ -159,6 +161,9 @@ class SolutionRow {
     required this.formatUrlTenant,
     required this.formatUrlApi,
     required this.authDefinition,
+    this.authMethodId = '',
+    this.authMethodNom = '',
+    this.environnements = 0,
   });
 
   final String id;
@@ -166,6 +171,9 @@ class SolutionRow {
   final String formatUrlTenant;
   final String formatUrlApi;
   final AuthDefinition authDefinition;
+  final String authMethodId;
+  final String authMethodNom;
+  final int environnements;
 
   /// La case « tenant de démonstration » n'a de sens que si la solution déclare `{demo}`.
   bool get supportsDemo => formatUrlApi.contains('{demo}') || formatUrlTenant.contains('{demo}');
@@ -196,6 +204,51 @@ class EnvironnementDetail {
 
   /// Valeurs actuelles, les champs secrets MASQUÉS (« ••••1234 ») ; vide si non lisibles.
   final Map<String, String> maskedCredentials;
+}
+
+/// Méthode d'authentification du catalogue, avec le nombre de solutions qui l'utilisent.
+class AuthMethodRow {
+  const AuthMethodRow({
+    required this.id,
+    required this.nom,
+    required this.definition,
+    required this.solutions,
+  });
+
+  final String id;
+  final String nom;
+  final AuthDefinition definition;
+  final int solutions;
+}
+
+/// Dépendants d'une solution ou d'une méthode d'authentification (la cascade d'une méthode
+/// est à deux niveaux : ses solutions, puis les environnements de ces solutions).
+class UsageDependents {
+  const UsageDependents({this.solutions = 0, this.environnements = 0});
+
+  final int solutions;
+  final int environnements;
+
+  bool get any => solutions > 0 || environnements > 0;
+}
+
+class HasDependentsException implements Exception {
+  HasDependentsException(this.dependents);
+
+  final UsageDependents dependents;
+
+  @override
+  String toString() => 'Des objets dépendent de celui-ci';
+}
+
+/// Définition d'authentification invalide : erreurs par champ, comme le refus du schéma Zod.
+class AuthDefinitionInvalidException implements Exception {
+  AuthDefinitionInvalidException(this.errors);
+
+  final Map<String, String> errors;
+
+  @override
+  String toString() => 'Définition invalide : ${errors.keys.join(', ')}';
 }
 
 class CredentialValidationException implements Exception {
@@ -545,6 +598,152 @@ class HubDatabase {
         '''))
           _solution(r),
       ];
+
+  /// Solutions avec leur méthode d'authentification et leur nombre d'environnements,
+  /// pour l'écran d'administration.
+  List<SolutionRow> solutionsWithUsage() => [
+        for (final r in _db.select('''
+          SELECT s.id, s.nom, s.format_url_tenant, s.format_url_api, s.auth_method_id,
+                 a.nom AS auth_nom, a.definition,
+                 (SELECT COUNT(*) FROM environnements e WHERE e.solution_id = s.id) AS envs
+          FROM solutions s JOIN auth_methods a ON a.id = s.auth_method_id
+          ORDER BY s.nom COLLATE NOCASE
+        '''))
+          SolutionRow(
+            id: r['id'] as String,
+            nom: r['nom'] as String,
+            formatUrlTenant: r['format_url_tenant'] as String,
+            formatUrlApi: r['format_url_api'] as String,
+            authDefinition: AuthDefinition.fromJson(r['definition'] as String),
+            authMethodId: r['auth_method_id'] as String,
+            authMethodNom: r['auth_nom'] as String,
+            environnements: r['envs'] as int,
+          ),
+      ];
+
+  String createSolution({
+    required String nom,
+    required String formatUrlTenant,
+    required String formatUrlApi,
+    required String authMethodId,
+  }) {
+    final id = newCuid();
+    final maintenant = _maintenant();
+    _db.execute('''
+      INSERT INTO solutions (id, nom, format_url_tenant, format_url_api, auth_method_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    ''', [
+      id,
+      _obligatoire(nom, 'name'),
+      _obligatoire(formatUrlTenant, 'tenantUrl'),
+      _obligatoire(formatUrlApi, 'apiUrl'),
+      _obligatoire(authMethodId, 'authMethod'),
+      maintenant,
+      maintenant,
+    ]);
+    return id;
+  }
+
+  void updateSolution(
+    String id, {
+    required String nom,
+    required String formatUrlTenant,
+    required String formatUrlApi,
+    required String authMethodId,
+  }) {
+    _db.execute('''
+      UPDATE solutions SET nom = ?, format_url_tenant = ?, format_url_api = ?, auth_method_id = ?, updated_at = ?
+      WHERE id = ?
+    ''', [
+      _obligatoire(nom, 'name'),
+      _obligatoire(formatUrlTenant, 'tenantUrl'),
+      _obligatoire(formatUrlApi, 'apiUrl'),
+      _obligatoire(authMethodId, 'authMethod'),
+      _maintenant(),
+      id,
+    ]);
+  }
+
+  UsageDependents solutionDependents(String id) => UsageDependents(
+        environnements:
+            _db.select('SELECT COUNT(*) AS n FROM environnements WHERE solution_id = ?', [id]).first['n'] as int,
+      );
+
+  /// Supprime une solution ; refusée tant que des environnements l'utilisent, sauf [cascade].
+  void deleteSolution(String id, {bool cascade = false}) {
+    final dependants = solutionDependents(id);
+    if (dependants.any && !cascade) throw HasDependentsException(dependants);
+    _transaction(() {
+      _db.execute('DELETE FROM environnements WHERE solution_id = ?', [id]);
+      _db.execute('DELETE FROM solutions WHERE id = ?', [id]);
+    });
+  }
+
+  List<AuthMethodRow> authMethods() => [
+        for (final r in _db.select('''
+          SELECT a.id, a.nom, a.definition,
+                 (SELECT COUNT(*) FROM solutions s WHERE s.auth_method_id = a.id) AS sols
+          FROM auth_methods a
+          ORDER BY a.nom COLLATE NOCASE
+        '''))
+          AuthMethodRow(
+            id: r['id'] as String,
+            nom: r['nom'] as String,
+            definition: AuthDefinition.fromJson(r['definition'] as String),
+            solutions: r['sols'] as int,
+          ),
+      ];
+
+  /// Valide la définition avec les règles du serveur avant de l'écrire : un JSON invalide
+  /// rendrait la méthode illisible par l'application web.
+  static String _definitionValidee(AuthDefinitionDraft draft) {
+    final erreurs = draft.validate();
+    if (erreurs.isNotEmpty) throw AuthDefinitionInvalidException(erreurs);
+    return jsonEncode(draft.toMap());
+  }
+
+  String createAuthMethod({required String nom, required AuthDefinitionDraft definition}) {
+    final id = newCuid();
+    final maintenant = _maintenant();
+    _db.execute(
+      'INSERT INTO auth_methods (id, nom, definition, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [id, _obligatoire(nom, 'name'), _definitionValidee(definition), maintenant, maintenant],
+    );
+    return id;
+  }
+
+  void updateAuthMethod(String id, {required String nom, required AuthDefinitionDraft definition}) {
+    _db.execute(
+      'UPDATE auth_methods SET nom = ?, definition = ?, updated_at = ? WHERE id = ?',
+      [_obligatoire(nom, 'name'), _definitionValidee(definition), _maintenant(), id],
+    );
+  }
+
+  /// Dépendants d'une méthode : ses solutions, et les environnements de ces solutions.
+  UsageDependents authMethodDependents(String id) {
+    final solutions =
+        _db.select('SELECT COUNT(*) AS n FROM solutions WHERE auth_method_id = ?', [id]).first['n'] as int;
+    final environnements = _db.select('''
+      SELECT COUNT(*) AS n FROM environnements
+      WHERE solution_id IN (SELECT id FROM solutions WHERE auth_method_id = ?)
+    ''', [id]).first['n'] as int;
+    return UsageDependents(solutions: solutions, environnements: environnements);
+  }
+
+  /// Supprime une méthode d'authentification ; cascade à deux niveaux (environnements des
+  /// solutions concernées, puis ces solutions), jamais sans confirmation explicite.
+  void deleteAuthMethod(String id, {bool cascade = false}) {
+    final dependants = authMethodDependents(id);
+    if (dependants.any && !cascade) throw HasDependentsException(dependants);
+    _transaction(() {
+      _db.execute('''
+        DELETE FROM environnements
+        WHERE solution_id IN (SELECT id FROM solutions WHERE auth_method_id = ?)
+      ''', [id]);
+      _db.execute('DELETE FROM solutions WHERE auth_method_id = ?', [id]);
+      _db.execute('DELETE FROM auth_methods WHERE id = ?', [id]);
+    });
+  }
 
   EnvironnementDetail environnementDetail(String id) {
     final rs = _db.select('''

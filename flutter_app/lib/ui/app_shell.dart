@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../data/hub_database.dart';
 import '../i18n.dart';
+import '../screens/auth_methods_screen.dart';
 import '../screens/client_detail_screen.dart';
 import '../screens/clients_list_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/no_database_screen.dart';
+import '../screens/solutions_screen.dart';
 import 'tokens.dart';
 
 /// Écrans atteignables. Classe scellée : l'aiguillage ci-dessous est vérifié exhaustif.
@@ -28,6 +30,14 @@ class ClientDetailRoute extends HubRoute {
 
   final String id;
   final String nom;
+}
+
+class SolutionsRoute extends HubRoute {
+  const SolutionsRoute();
+}
+
+class AuthMethodsRoute extends HubRoute {
+  const AuthMethodsRoute();
 }
 
 /// Coquille : barre latérale (repliable) + barre supérieure à fil d'Ariane + page — la même
@@ -90,6 +100,8 @@ class _AppShellState extends State<AppShell> {
             onChanged: () => setState(() {}),
             onDeleted: () => _aller(const ClientsRoute()),
           ),
+        SolutionsRoute() => SolutionsScreen(db: db, lang: lang),
+        AuthMethodsRoute() => AuthMethodsScreen(db: db, lang: lang),
       };
     }
 
@@ -219,6 +231,31 @@ class _BarreLaterale extends StatelessWidget {
               replie: replie,
               onTap: () => onNavigate(const ClientsRoute()),
             ),
+            // Groupe « Administration », comme la barre latérale du web.
+            if (!replie)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+                child: Text(
+                  tr(lang, 'administration'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: hub.mutedForeground),
+                ),
+              )
+            else
+              const SizedBox(height: 14),
+            _ElementNav(
+              icone: Icons.extension_outlined,
+              libelle: tr(lang, 'solutions'),
+              actif: route is SolutionsRoute,
+              replie: replie,
+              onTap: () => onNavigate(const SolutionsRoute()),
+            ),
+            _ElementNav(
+              icone: Icons.key_outlined,
+              libelle: tr(lang, 'authMethods'),
+              actif: route is AuthMethodsRoute,
+              replie: replie,
+              onTap: () => onNavigate(const AuthMethodsRoute()),
+            ),
           ],
           const Spacer(),
           _ElementNav(icone: Icons.folder_open_outlined, libelle: tr(lang, 'openDb'), replie: replie, onTap: onOpenDatabase),
@@ -301,6 +338,12 @@ class _ElementNavState extends State<_ElementNav> {
   }
 }
 
+/// Chevron séparateur du fil d'Ariane.
+Widget _separateur(HubTokens hub) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Icon(Icons.chevron_right, size: 14, color: hub.mutedForeground),
+    );
+
 class _BarreSuperieure extends StatelessWidget {
   const _BarreSuperieure({
     required this.route,
@@ -328,6 +371,8 @@ class _BarreSuperieure extends StatelessWidget {
       null => [Text('Identity Hub', style: courant)],
       HomeRoute() => [Text(tr(lang, 'home'), style: courant)],
       ClientsRoute() => [Text(tr(lang, 'clients'), style: courant)],
+      SolutionsRoute() => [Text(tr(lang, 'administration'), style: discret), _separateur(hub), Text(tr(lang, 'solutions'), style: courant)],
+      AuthMethodsRoute() => [Text(tr(lang, 'administration'), style: discret), _separateur(hub), Text(tr(lang, 'authMethods'), style: courant)],
       ClientDetailRoute(:final id, :final nom) => [
           MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -336,10 +381,7 @@ class _BarreSuperieure extends StatelessWidget {
               child: Text(tr(lang, 'clients'), style: discret),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Icon(Icons.chevron_right, size: 14, color: hub.mutedForeground),
-          ),
+          _separateur(hub),
           Flexible(child: Text(nomClient(id) ?? nom, overflow: TextOverflow.ellipsis, style: courant)),
         ],
     };

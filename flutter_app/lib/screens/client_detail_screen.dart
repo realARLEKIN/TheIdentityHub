@@ -6,7 +6,7 @@ import '../ui/forms.dart';
 import '../ui/tokens.dart';
 import '../ui/widgets.dart';
 import 'client_form_dialog.dart';
-import 'delete_client_dialog.dart';
+import 'delete_dialog.dart';
 import 'environment_form_dialog.dart';
 
 /// Fiche client : informations, environnements et matrices de flux, comme `ClientDetailPage`
@@ -53,12 +53,18 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   }
 
   Future<void> _supprimer(ClientRow client) async {
-    final supprime = await showDeleteClientDialog(
+    final lang = widget.lang;
+    final dependants = widget.db.clientDependents(client.id);
+    final supprime = await showDeleteDialog(
       context,
-      db: widget.db,
-      lang: widget.lang,
-      clientId: client.id,
-      nom: client.nom,
+      lang: lang,
+      title: tr(lang, 'deleteClientTitle').replaceAll('{name}', client.nom),
+      description: tr(lang, 'deleteClientDescription'),
+      dependents: [
+        if (dependants.environnements > 0) tr(lang, 'depEnvironments', n: dependants.environnements),
+        if (dependants.flowMatrices > 0) tr(lang, 'depFlowMatrices', n: dependants.flowMatrices),
+      ],
+      onConfirm: ({required cascade}) => widget.db.deleteClient(client.id, cascade: cascade),
     );
     if (supprime != true || !mounted) return;
     showHubToast(context, tr(widget.lang, 'clientDeleted'));
