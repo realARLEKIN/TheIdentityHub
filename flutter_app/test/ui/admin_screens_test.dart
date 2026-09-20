@@ -7,16 +7,46 @@ import 'package:identity_hub/data/hub_database.dart';
 import 'package:identity_hub/i18n.dart';
 import 'package:identity_hub/screens/auth_methods_screen.dart';
 import 'package:identity_hub/screens/solutions_screen.dart';
+import 'package:identity_hub/ui/forms.dart';
 import 'package:identity_hub/ui/theme.dart';
 import 'package:identity_hub/ui/widgets.dart';
 
 /// Parcours réels sur les écrans d'administration, contre une COPIE de la base créée par les
 /// migrations Prisma (job CI « core »).
+///
+/// Les champs sont repérés par leur LIBELLÉ (via les mêmes clés i18n que l'écran), jamais par
+/// leur position : une position ne dit rien quand elle change, et un test qui vise le mauvais
+/// champ échoue sans expliquer pourquoi.
 void main() {
+  const lang = Lang.en;
   final dossier = Directory('test/fixtures/generated');
   final base = File('${dossier.path}/fixture.db');
   final vecteurs = File('${dossier.path}/vectors.json');
   final present = base.existsSync() && vecteurs.existsSync();
+
+  /// Le champ de saisie situé sous ce libellé.
+  Finder champ(String cleLibelle) => find.descendant(
+        of: find.ancestor(of: find.text(tr(lang, cleLibelle)), matching: find.byType(HubField)).first,
+        matching: find.byType(TextField),
+      );
+
+  Finder bouton(String cleLibelle) => find.widgetWithText(HubButton, tr(lang, cleLibelle));
+
+  /// Amène le contrôle à l'écran avant d'agir : le formulaire de méthode est plus haut que la
+  /// fenêtre, et un widget hors de l'écran n'est pas cliquable.
+  Future<void> taper(WidgetTester tester, Finder cible) async {
+    await tester.ensureVisible(cible);
+    await tester.pumpAndSettle();
+    await tester.tap(cible);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> saisir(WidgetTester tester, Finder cible, String texte) async {
+    await tester.ensureVisible(cible);
+    await tester.pumpAndSettle();
+    await tester.enterText(cible, texte);
+    await tester.pumpAndSettle();
+  }
 
   group(
     'écrans Administration',
@@ -38,7 +68,7 @@ void main() {
       });
 
       Future<void> monter(WidgetTester tester, Widget ecran) async {
-        tester.view.physicalSize = const Size(1800, 1400);
+        tester.view.physicalSize = const Size(1800, 1600);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(MaterialApp(
@@ -50,21 +80,16 @@ void main() {
 
       testWidgets('méthode d’authentification : chemin manquant refusé, puis création', (tester) async {
         final avant = db.authMethods().length;
-        await monter(tester, AuthMethodsScreen(db: db, lang: Lang.en));
-        await tester.tap(find.widgetWithText(HubButton, 'New method'));
-        await tester.pumpAndSettle();
+        await monter(tester, AuthMethodsScreen(db: db, lang: lang));
+        await taper(tester, bouton('newAuthMethod'));
 
-        // Champs dans l'ordre : nom, (clé, libellé) × 2 champs de credentials, chemin…
-        final champs = find.byType(TextField);
-        await tester.enterText(champs.at(0), 'Méthode UI');
-        await tester.tap(find.widgetWithText(HubButton, 'Create'));
-        await tester.pumpAndSettle();
-        expect(find.text('Required'), findsWidgets, reason: 'chemin de la requête manquant');
-        expect(db.authMethods().length, avant);
+        await saisir(tester, champ('name'), 'Méthode UI');
+        await taper(tester, bouton('create'));
+        expect(find.text(tr(lang, 'required')), findsWidgets, reason: 'chemin de la requête manquant');
+        expect(db.authMethods().length, avant, reason: 'rien ne doit être écrit tant que la définition est invalide');
 
-        await tester.enterText(find.byType(TextField).at(5), '/oauth/token');
-        await tester.tap(find.widgetWithText(HubButton, 'Create'));
-        await tester.pumpAndSettle();
+        await saisir(tester, champ('pathLabel'), '/oauth/token');
+        await taper(tester, bouton('create'));
 
         final creee = db.authMethods().where((m) => m.nom == 'Méthode UI').toList();
         expect(creee, hasLength(1));
@@ -74,17 +99,13 @@ void main() {
 
       testWidgets('solution : création en choisissant sa méthode', (tester) async {
         final methode = db.authMethods().first;
-        await monter(tester, SolutionsScreen(db: db, lang: Lang.en));
-        await tester.tap(find.widgetWithText(HubButton, 'New solution'));
-        await tester.pumpAndSettle();
+        await monter(tester, SolutionsScreen(db: db, lang: lang));
+        await taper(tester, bouton('newSolution'));
 
-        await tester.enterText(find.byType(TextField).at(0), 'Solution UI');
-        await tester.tap(find.byType(DropdownButtonFormField<String>));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(methode.nom).last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(HubButton, 'Create'));
-        await tester.pumpAndSettle();
+        await saisir(tester, champ('name'), 'Solution UI');
+        await taper(tester, find.byType(DropdownButtonFormField<String>));
+        await taper(tester, find.text(methode.nom).last);
+        await taper(tester, bouton('create'));
 
         final creee = db.solutionsWithUsage().where((s) => s.nom == 'Solution UI').toList();
         expect(creee, hasLength(1));
