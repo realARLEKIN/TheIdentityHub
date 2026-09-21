@@ -13,6 +13,7 @@ import {
 } from "./apiCatalog.schema";
 import { widgetSchema } from "./dashboard.schema";
 import { templateContenuSchema } from "./flowMatrixTemplate.schema";
+import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES } from "./csvFlow.schema";
 import { PACKAGE_FORMAT, SUPPORTED_PACKAGE_VERSIONS } from "../services/exportImport/types";
 
 /** Méthodes que les packages v1/v2 considéraient comme mutantes par dérivation. */
@@ -58,6 +59,7 @@ export const packageSchema = z.object({
     z.literal(SUPPORTED_PACKAGE_VERSIONS[7]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[8]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[9]),
+    z.literal(SUPPORTED_PACKAGE_VERSIONS[10]),
   ]),
   exportedAt: z.string(),
   authMethods: z.array(
@@ -215,6 +217,32 @@ export const packageSchema = z.object({
         nom: z.string(),
         description: z.string().nullable(),
         contenu: templateContenuSchema,
+      })
+    )
+    .default([]),
+  // Les étapes sont revalidées ici, cible comprise : un package trafiqué ne peut pas glisser
+  // une étape informe, qui n'échouerait qu'au moment de lancer un lot sur un tenant réel.
+  csvFlows: z
+    .array(
+      z.object({
+        ref: z.string(),
+        solutionRef: z.string(),
+        nom: z.string(),
+        description: z.string().nullable(),
+        ordre: z.number().int().default(0),
+        steps: z.array(
+          z.object({
+            nom: z.string().optional(),
+            target: z.discriminatedUnion("kind", [
+              z.object({ kind: z.literal("request"), requestRef: z.string() }),
+              z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),
+              z.object({ kind: z.literal("capability"), key: z.string() }),
+            ]),
+            mappings: z.array(stepMappingSchema).default([]),
+            outputs: z.array(stepOutputSchema).default([]),
+            onError: z.enum(STEP_ERROR_POLICIES).default("stopRow"),
+          })
+        ),
       })
     )
     .default([]),

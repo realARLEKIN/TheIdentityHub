@@ -145,6 +145,8 @@ export type AppSettings = {
   defaultPageSize: number;
   /** Appels de capability menés en parallèle par une exécution de tableaux de bord (1 = séquentiel). */
   supervisionConcurrency: number;
+  /** Lignes d'un fichier CSV traitées en parallèle par un flux (1 = ligne après ligne). */
+  csvFlowConcurrency: number;
   updatedAt: string;
 };
 
@@ -202,7 +204,8 @@ export type ImportItemType =
   | "apiRequest"
   | "apiSequence"
   | "dashboard"
-  | "procedure";
+  | "procedure"
+  | "csvFlow";
 
 export type ImportPreviewItem = {
   type: ImportItemType;
@@ -779,3 +782,139 @@ export type SourcesHealthResponse = {
 
 /** Résultat d'exécution sans le corps brut (les agrégats ne renvoient jamais le rawBody). */
 export type LeanExecutionResult = Omit<ApiExecutionResult, "rawBody" | "method" | "url">;
+
+// ---------------------------------------------------------------------------
+// Flux CSV — une chaîne d'appels du catalogue rejouée pour chaque ligne d'un
+// fichier déposé. Miroir manuel de server/src/schemas/csvFlow.schema.ts et de
+// server/src/services/csvFlow/{plan,runner}.service.ts.
+// ---------------------------------------------------------------------------
+
+export const CSV_STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
+export type CsvStepErrorPolicy = (typeof CSV_STEP_ERROR_POLICIES)[number];
+
+/** Cible d'une étape : une requête, une séquence, ou une CLÉ de capability (flux portable). */
+export type CsvStepTarget =
+  | { kind: "request"; id: string }
+  | { kind: "sequence"; id: string }
+  | { kind: "capability"; key: string };
+
+/** Ce qui alimente un paramètre : une colonne du fichier, une sortie précédente, ou une constante. */
+export type CsvStepSource =
+  | { kind: "column"; name: string }
+  | { kind: "output"; alias: string }
+  | { kind: "constant"; value: string };
+
+export type CsvStepMapping = { param: string; source: CsvStepSource };
+export type CsvStepOutput = { as: string; fromPath: string };
+
+export type CsvFlowStep = {
+  nom?: string;
+  target: CsvStepTarget;
+  mappings: CsvStepMapping[];
+  outputs: CsvStepOutput[];
+  onError: CsvStepErrorPolicy;
+};
+
+export type CsvFlow = {
+  id: string;
+  solutionId: string;
+  nom: string;
+  description: string | null;
+  steps: CsvFlowStep[];
+  ordre: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CsvFlowPayload = {
+  nom: string;
+  description?: string | null;
+  steps: CsvFlowStep[];
+};
+
+/** Un paramètre attendu par une étape, et ce qui l'alimente (`null` = rien). */
+export type CsvParamNeed = {
+  cle: string;
+  label: string;
+  type: string;
+  required: boolean;
+  fedBy:
+    | { kind: "column"; name: string }
+    | { kind: "output"; alias: string }
+    | { kind: "constant" }
+    | { kind: "default" }
+    | null;
+};
+
+export type CsvStepPlan = {
+  index: number;
+  label: string;
+  target: CsvStepTarget;
+  /** `false` si la solution n'implémente pas la capability, ou si la cible a disparu. */
+  resolved: boolean;
+  request?: { id: string; nom: string };
+  sequence?: { id: string; nom: string };
+  method?: string;
+  requiresConfirmation: boolean;
+  params: CsvParamNeed[];
+  /** Paramètres obligatoires que rien n'alimente : ils bloquent le lancement. */
+  missing: { cle: string; label: string }[];
+  /** Colonnes citées par les correspondances mais absentes du fichier. */
+  unknownColumns: string[];
+  outputs: CsvStepOutput[];
+  onError: CsvStepErrorPolicy;
+};
+
+export type CsvFlowPlan = {
+  steps: CsvStepPlan[];
+  runnable: boolean;
+  requiredColumns: string[];
+  methods: string[];
+  confirmationRequired: boolean;
+};
+
+export type CsvRunStatus = "running" | "done" | "cancelled";
+
+export type CsvRowFailure = {
+  /** Numéro de ligne du fichier tel que l'utilisateur le voit (1 = première ligne de données). */
+  row: number;
+  environnementId: string;
+  stepIndex: number;
+  stepLabel: string;
+  httpStatus?: number;
+  /** Message à plat, tel qu'écrit dans le CSV téléchargé. */
+  message: string;
+  /** Même motif, traduisible : c'est celui qu'affiche l'écran. */
+  i18n?: I18nMessage;
+};
+
+export type CsvRunProgress = {
+  runId: string;
+  status: CsvRunStatus;
+  simulate: boolean;
+  totalRows: number;
+  processedRows: number;
+  okRows: number;
+  failedRows: number;
+  /** Appels réellement émis, et appels évités par la mémoïsation des recherches. */
+  callsMade: number;
+  callsSaved: number;
+  throttled: number;
+  currentEnvironnementId?: string;
+  startedAt: number;
+  finishedAt?: number;
+  failures: CsvRowFailure[];
+  stoppedByCircuitBreaker: boolean;
+};
+
+/** Une ligne traitée, telle que l'écran la lit (le CSV téléchargé reste, lui, exhaustif). */
+export type CsvRowResult = {
+  row: number;
+  environnementId: string;
+  source: Record<string, string>;
+  outputs: Record<string, string>;
+  ok: boolean;
+  failure?: CsvRowFailure;
+  /** Mode simulation : l'appel résolu, sans AUCUNE valeur d'en-tête (elles peuvent porter un secret). */
+  simulated?: { step: string; method: string; url: string; headerNames: string[]; body?: string }[];
+};

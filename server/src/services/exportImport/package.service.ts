@@ -24,6 +24,7 @@ import {
   exportFlowMatrixTemplates,
   previewFlowMatrixTemplates,
 } from "./flowMatrixTemplate.ie";
+import { applyCsvFlows, exportCsvFlows, previewCsvFlows } from "./csvFlow.ie";
 import {
   Db,
   ExportPackage,
@@ -91,13 +92,15 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
 
   // Catalogue : une Solution retenue entraîne ses dossiers, ses requêtes et ses séquences,
   // qui entraînent à leur tour les capabilities qu'elles implémentent.
-  const [apiRequestFolders, apiRequests, apiSequences, procedures] = await Promise.all([
+  const [apiRequestFolders, apiRequests, apiSequences, procedures, csvFlows] = await Promise.all([
     exportApiRequestFolders(prisma, catalogSolutionIds),
     exportApiRequests(prisma, catalogSolutionIds),
     exportApiSequences(prisma, catalogSolutionIds),
     // Les procédures suivent la solution retenue pour elle-même, comme son catalogue :
     // un prépackage embarque ainsi sa documentation opératoire.
     exportProcedures(prisma, catalogSolutionIds),
+    // Les flux CSV suivent la même solution : ils n'enchaînent que SON catalogue.
+    exportCsvFlows(prisma, catalogSolutionIds),
   ]);
 
   // Les widgets citent des capabilities par CLÉ : on embarque leur définition pour que le
@@ -141,6 +144,7 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
     dashboards,
     procedures,
     flowMatrixTemplates,
+    csvFlows,
   };
 }
 
@@ -157,6 +161,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     dashboards,
     procedures,
     flowMatrixTemplates,
+    csvFlows,
   ] = await Promise.all([
     previewAuthMethods(prisma, pkg.authMethods),
     previewSolutions(prisma, pkg.solutions),
@@ -168,6 +173,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     previewDashboards(prisma, pkg.dashboards ?? [], pkg.solutions),
     previewProcedures(prisma, pkg.procedures ?? [], pkg.solutions),
     previewFlowMatrixTemplates(prisma, pkg.flowMatrixTemplates ?? []),
+    previewCsvFlows(prisma, pkg.csvFlows ?? [], pkg.solutions),
   ]);
   return [
     ...authMethods,
@@ -180,6 +186,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     ...dashboards,
     ...procedures,
     ...flowMatrixTemplates,
+    ...csvFlows,
   ];
 }
 
@@ -219,6 +226,17 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
     const dashboards = await applyDashboards(tx, pkg.dashboards ?? [], decisions, solutions.refMap);
     const procedures = await applyProcedures(tx, pkg.procedures ?? [], decisions, solutions.refMap);
 
+    // Flux CSV après les séquences : leurs étapes se remappent via les tables ref->id des
+    // requêtes ET des séquences.
+    const csvFlows = await applyCsvFlows(
+      tx,
+      pkg.csvFlows ?? [],
+      decisions,
+      solutions.refMap,
+      apiRequests.refMap,
+      apiSequences.refMap
+    );
+
     // Modèles de matrice : sans dépendance, leur place dans l'ordre est indifférente.
     const flowMatrixTemplates = await applyFlowMatrixTemplates(tx, pkg.flowMatrixTemplates ?? [], decisions);
 
@@ -229,10 +247,11 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
       apiCapabilities.result,
       apiFolders.result,
       apiRequests.result,
-      apiSequences,
+      apiSequences.result,
       dashboards,
       procedures,
       flowMatrixTemplates,
+      csvFlows,
     ].reduce(mergeApplyResults, authMethods.result);
   });
 }

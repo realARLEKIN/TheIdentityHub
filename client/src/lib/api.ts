@@ -46,6 +46,11 @@ import type {
   Zone,
   FlowMatrixTemplate,
   TemplateContenu,
+  CsvFlow,
+  CsvFlowPayload,
+  CsvFlowPlan,
+  CsvRunProgress,
+  CsvRowResult,
 } from "./types";
 
 export class ApiError extends Error {
@@ -189,6 +194,7 @@ export const updateSettings = (
     maxIterationItems: number;
     defaultPageSize: number;
     supervisionConcurrency: number;
+    csvFlowConcurrency: number;
   }>
 ) =>
   request<AppSettings>("/settings", { method: "PATCH", body: JSON.stringify(data) });
@@ -503,6 +509,7 @@ export type HomeSummary = {
   procedures: number;
   flowMatrices: number;
   flowMatrixTemplates: number;
+  csvFlows: number;
 };
 export const getHomeSummary = () => request<HomeSummary>("/home/summary");
 
@@ -525,4 +532,83 @@ export const runCapabilityAll = (capabilityKey: string, clientId?: string) =>
   request<SourcesHealthResponse>(
     `/api-catalog/capabilities/${encodeURIComponent(capabilityKey)}/run-all${clientId ? `?clientId=${clientId}` : ""}`,
     { method: "POST" }
+  );
+
+// ---------------------------------------------------------------------------
+// Flux CSV — exécution en masse depuis un fichier déposé.
+//
+// Le FICHIER ne monte jamais au serveur : il est lu dans le navigateur, et seules
+// les lignes (déjà découpées) partent au lancement.
+// ---------------------------------------------------------------------------
+
+export const listCsvFlows = (solutionId?: string) =>
+  request<CsvFlow[]>(solutionId ? `/csv-flows?solutionId=${solutionId}` : "/csv-flows");
+export const createCsvFlow = (data: CsvFlowPayload & { solutionId: string }) =>
+  request<CsvFlow>("/csv-flows", { method: "POST", body: JSON.stringify(data) });
+export const updateCsvFlow = (id: string, data: Partial<CsvFlowPayload>) =>
+  request<CsvFlow>(`/csv-flows/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteCsvFlow = (id: string) => request<void>(`/csv-flows/${id}`, { method: "DELETE" });
+export const duplicateCsvFlow = (id: string, suffixe: string) =>
+  request<CsvFlow>(`/csv-flows/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const reorderCsvFlows = (items: { id: string }[]) =>
+  request<void>("/csv-flows/reorder", { method: "POST", body: JSON.stringify({ items }) });
+
+/**
+ * « Ce fichier peut-il faire tourner ce flux ? » — répondu AVANT tout appel réseau, à partir
+ * des seuls en-têtes du fichier.
+ */
+export const validateCsvFlow = (data: { flowId: string; columns: string[] }) =>
+  request<CsvFlowPlan>("/csv-flows/validate", { method: "POST", body: JSON.stringify(data) });
+
+export type RunCsvFlowInput = {
+  flowId: string;
+  environnementIds: string[];
+  rows: Record<string, string>[];
+  simulate?: boolean;
+  confirmed?: boolean;
+  pilotRows?: number | null;
+  stopAfterConsecutiveErrors?: number | null;
+};
+
+/**
+ * Lancement d'un flux. Les deux portillons du serveur — fichier incomplet (400) et
+ * confirmation d'une opération de masse (428) — sont des RÉPONSES ATTENDUES, pas des erreurs :
+ * elles remontent en résultat typé, car l'écran doit afficher les en-têtes manquants ou la
+ * demande de confirmation, pas un message d'échec.
+ */
+export type CsvRunOutcome =
+  | { kind: "started"; runId: string }
+  | { kind: "blocked"; plan: CsvFlowPlan }
+  | { kind: "confirm"; methods: string[]; rows: number; environnements: number };
+
+export async function runCsvFlow(data: RunCsvFlowInput): Promise<CsvRunOutcome> {
+  const res = await fetch("/api/csv-flows/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const body = await res.json().catch(() => ({}));
+
+  if (res.status === 400 && body.plan) return { kind: "blocked", plan: body.plan as CsvFlowPlan };
+  if (res.status === 428 && body.confirmationRequired) {
+    return { kind: "confirm", methods: body.methods ?? [], rows: body.rows ?? 0, environnements: body.environnements ?? 0 };
+  }
+  if (!res.ok) throw new ApiError(res.status, body.error ?? "Échec du lancement", { i18n: body.i18n });
+  return { kind: "started", runId: body.runId as string };
+}
+
+export const getCsvRunProgress = (runId: string) => request<CsvRunProgress>(`/csv-flows/runs/${runId}`);
+export const cancelCsvRun = (runId: string) =>
+  request<void>(`/csv-flows/runs/${runId}/cancel`, { method: "POST" });
+
+/** Flux d'événements de progression (SSE) : le run peut durer des minutes. */
+export const csvRunEventsUrl = (runId: string) => `/api/csv-flows/runs/${runId}/events`;
+/** Téléchargement du résultat complet, ou des seules lignes en échec (fichier de reprise). */
+export const csvRunFileUrl = (runId: string, fichier: "results" | "failures") =>
+  `/api/csv-flows/runs/${runId}/${fichier}.csv`;
+
+/** Lignes d'un run (plafonnées côté serveur) : aperçu de la simulation, détail des échecs. */
+export const getCsvRunRows = (runId: string, failuresOnly = false) =>
+  request<{ total: number; rows: CsvRowResult[] }>(
+    `/csv-flows/runs/${runId}/rows${failuresOnly ? "?failuresOnly=true" : ""}`
   );

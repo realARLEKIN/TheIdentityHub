@@ -322,8 +322,10 @@ export async function applyApiSequences(
   solutionRefMap: Map<string, string>,
   capabilityRefMap: Map<string, string>,
   requestRefMap: Map<string, string>
-): Promise<ImportApplyResult> {
+): Promise<{ result: ImportApplyResult; refMap: Map<string, string> }> {
   const result = emptyApplyResult();
+  // Table ref->id : les flux CSV peuvent cibler une séquence, et doivent la retrouver.
+  const refMap = new Map<string, string>();
 
   for (const item of items) {
     const solutionId = solutionRefMap.get(item.solutionRef);
@@ -351,25 +353,29 @@ export async function applyApiSequences(
     const existing = await db.apiSequence.findFirst({ where: { solutionId, nom: item.nom } });
 
     if (!existing) {
-      await db.apiSequence.create({ data: { nom: item.nom, ...data } });
+      const created = await db.apiSequence.create({ data: { nom: item.nom, ...data } });
+      refMap.set(item.ref, created.id);
       result.created++;
       continue;
     }
 
     const decision = decisions[`apiSequence:${item.ref}`] ?? "skip";
     if (decision === "skip") {
+      refMap.set(item.ref, existing.id);
       result.skipped++;
     } else if (decision === "overwrite") {
       await db.apiSequence.update({ where: { id: existing.id }, data });
+      refMap.set(item.ref, existing.id);
       result.updated++;
     } else {
       const nom = await makeUniqueName(item.nom, async (candidate) =>
         !!(await db.apiSequence.findFirst({ where: { solutionId, nom: candidate } }))
       );
-      await db.apiSequence.create({ data: { nom, ...data } });
+      const created = await db.apiSequence.create({ data: { nom, ...data } });
+      refMap.set(item.ref, created.id);
       result.duplicated++;
     }
   }
 
-  return result;
+  return { result, refMap };
 }

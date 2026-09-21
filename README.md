@@ -31,6 +31,16 @@ Supporting several customers on several identity platforms usually means jugglin
 - **Capabilities**: named output contracts (e.g. `sources.list`) that dashboards consume, whatever the platform. Field detection samples a real response (names and types only, never values).
 - Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.
 
+### CSV flows — bulk runs
+- Replay a chain of catalog calls **for each row of a CSV**: create hundreds of accounts, revoke a list of accesses, attach identities to roles.
+- The **file never leaves the page**: it is read in the browser, and only the selected rows are sent, in batches, when the run starts.
+- **Blocked before it starts** if a required parameter is fed by neither a column nor an earlier step's output — the missing headers are named.
+- **Simulate mode** resolves every row into the exact call without sending anything; a preview, a single confirmation naming the methods and row count, a pilot run on the first rows, and a circuit breaker after repeated failures.
+- **Live progress** in a side panel: rows done, failures, calls sent and calls saved by memoisation, elapsed time; every failure is listed as it happens with its row number, the step that broke and why.
+- **Failed rows download as a CSV** you can re-upload to finish the job — nothing is stored by the application.
+- Steps can target a **capability**, so the same flow runs on any platform that implements it; repeated **read-only** lookups are called **once per distinct value** (rows sharing a value join the call already in flight), and a `429` slows the run down instead of failing it.
+- Flows are designed under **Administration → CSV flows** as an ordered, drag-and-drop list of steps with a read-only diagram, and run from the **CSV runner**; they travel in export packages with their solution.
+
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
 - Dashboards per solution, previewed on a reference environment.

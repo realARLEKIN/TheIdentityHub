@@ -130,6 +130,39 @@ export type ExportedFlowMatrixTemplate = {
   };
 };
 
+/**
+ * Flux CSV : une chaîne d'appels rejouée par ligne de fichier. Secret-free — il ne porte que
+ * des références et des noms de colonnes.
+ *
+ * Ses étapes citent les requêtes et séquences par RÉF de package (remappées à l'import), mais
+ * une capability par sa CLÉ : c'est ce qui rend un flux portable d'une solution à l'autre.
+ */
+export type ExportedCsvFlowStep = {
+  nom?: string;
+  target:
+    | { kind: "request"; requestRef: string }
+    | { kind: "sequence"; sequenceRef: string }
+    | { kind: "capability"; key: string };
+  mappings: {
+    param: string;
+    source:
+      | { kind: "column"; name: string }
+      | { kind: "output"; alias: string }
+      | { kind: "constant"; value: string };
+  }[];
+  outputs: { as: string; fromPath: string }[];
+  onError: "stopRow" | "continue";
+};
+
+export type ExportedCsvFlow = {
+  ref: string;
+  solutionRef: string;
+  nom: string;
+  description: string | null;
+  ordre: number;
+  steps: ExportedCsvFlowStep[];
+};
+
 export const PACKAGE_FORMAT = "identityhub-package" as const;
 // Version 2 : ajout du catalogue d'appels API (capabilities, dossiers, requêtes).
 // Version 3 : `mutating` (booléen dérivé) devient `requiresConfirmation` (tri-état).
@@ -143,9 +176,10 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 //   Montée OBLIGATOIRE et non cosmétique : un exe antérieur supprimerait silencieusement le
 //   groupe inconnu à la validation, et afficherait un résultat plus large, donc faux, au lieu
 //   de refuser le package.
-export const PACKAGE_FORMAT_VERSION = 10 as const;
+// Version 11 : ajout des flux CSV (exécution en masse depuis un fichier).
+export const PACKAGE_FORMAT_VERSION = 11 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;
@@ -167,6 +201,8 @@ export type ExportPackage = {
   procedures?: ExportedProcedure[];
   // Absents des packages antérieurs à la version 7.
   flowMatrixTemplates?: ExportedFlowMatrixTemplate[];
+  // Absents des packages antérieurs à la version 11.
+  csvFlows?: ExportedCsvFlow[];
 };
 
 export type ImportItemType =
@@ -179,7 +215,8 @@ export type ImportItemType =
   | "apiSequence"
   | "dashboard"
   | "procedure"
-  | "flowMatrixTemplate";
+  | "flowMatrixTemplate"
+  | "csvFlow";
 
 export type ImportPreviewItem = {
   type: ImportItemType;

@@ -49,6 +49,7 @@ model Solution {
   dashboards        Dashboard[]
   dashboardWidgets  DashboardWidget[]
   procedures        Procedure[]
+  csvFlows          CsvFlow[]
 
   @@index([authMethodId])
   @@map("solutions")
@@ -99,6 +100,8 @@ model AppSettings {
   // Nombre de capabilities appelées en parallèle par une exécution de tableaux de bord.
   // 1 = séquentiel (comportement d'origine). Borné à 16 côté schéma de validation.
   supervisionConcurrency Int @default(4) @map("supervision_concurrency")
+  // Lignes d'un CSV traitées en parallèle par un flux (1 = une ligne après l'autre).
+  csvFlowConcurrency     Int @default(4) @map("csv_flow_concurrency")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
@@ -386,6 +389,33 @@ model Procedure {
   @@unique([solutionId, nom])
   @@index([solutionId])
   @@map("procedures")
+}
+
+// Flux CSV — chaîne d'appels du catalogue rejouée pour CHAQUE LIGNE d'un fichier CSV.
+//
+// Rattaché à la Solution comme les requêtes et les séquences : un flux décrit un traitement
+// de masse (créer des comptes, révoquer des accès) indépendamment du tenant sur lequel il
+// sera joué. Le fichier CSV, lui, n'est jamais stocké : il est lu dans le navigateur et seules
+// les lignes retenues transitent, le temps de l'exécution.
+model CsvFlow {
+  id         String   @id @default(cuid())
+  solutionId String   @map("solution_id")
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+
+  nom         String
+  description String?
+  // JSON : étapes ORDONNÉES
+  // [{ nom?, target: { kind: "request" | "sequence" | "capability", id? , key? },
+  //    mappings: [{ param, column }], outputs: [{ as, fromPath }], onError: "stopRow" | "continue" }]
+  steps       String
+  // Rang d'affichage (glisser-déposer), départagé par `nom`.
+  ordre       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, nom])
+  @@index([solutionId])
+  @@map("csv_flows")
 }
 
 // Matrice de flux — connexion dirigée entre deux Systèmes d'une même matrice

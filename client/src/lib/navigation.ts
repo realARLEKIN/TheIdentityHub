@@ -3,6 +3,7 @@ import {
   Blocks,
   BookText,
   Building2,
+  FileSpreadsheet,
   House,
   KeyRound,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
   Puzzle,
   Send,
   SlidersHorizontal,
+  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +34,7 @@ export const MAIN_NAV: NavEntry[] = [
   { href: "/clients", labelKey: "nav.clients", icon: Building2, tour: "nav-clients" },
   { href: "/supervision", labelKey: "nav.supervision", icon: Activity, tour: "nav-supervision" },
   { href: "/procedures", labelKey: "nav.procedures", icon: BookText, tour: "nav-procedures" },
+  { href: "/csv-runner", labelKey: "nav.csvRunner", icon: FileSpreadsheet, tour: "nav-csv-runner" },
   { href: "/toolbox", labelKey: "nav.toolbox", icon: Wrench, tour: "nav-toolbox" },
 ];
 
@@ -42,6 +45,7 @@ export const ADMIN_NAV: NavEntry[] = [
   { href: "/admin/auth-methods", labelKey: "nav.authMethods", icon: KeyRound },
   { href: "/admin/api-catalog", labelKey: "nav.apiCatalog", icon: Send, tour: "nav-api-catalog" },
   { href: "/admin/api-capabilities", labelKey: "nav.apiCapabilities", icon: Blocks },
+  { href: "/admin/csv-flows", labelKey: "nav.csvFlows", icon: Workflow, tour: "nav-csv-flows" },
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },
   { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen, tour: "nav-import-export" },

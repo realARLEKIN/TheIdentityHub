@@ -28,6 +28,7 @@ homeRouter.get(
       procedures,
       flowMatrices,
       flowMatrixTemplates,
+      csvFlows,
     ] = await prisma.$transaction([
       prisma.client.count(),
       prisma.environnement.count(),
@@ -42,6 +43,7 @@ homeRouter.get(
       prisma.procedure.count(),
       prisma.flowMatrix.count(),
       prisma.flowMatrixTemplate.count(),
+      prisma.csvFlow.count(),
     ]);
 
     res.json({
@@ -58,6 +60,7 @@ homeRouter.get(
       procedures,
       flowMatrices,
       flowMatrixTemplates,
+      csvFlows,
     });
   })
 );

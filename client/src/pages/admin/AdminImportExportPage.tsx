@@ -539,6 +539,7 @@ function ImportPanel() {
     dashboard: t("admin.importExport.types.dashboard"),
     procedure: t("admin.importExport.types.procedure"),
     flowMatrixTemplate: t("admin.importExport.types.flowMatrixTemplate"),
+    csvFlow: t("admin.importExport.types.csvFlow"),
   } as const;
 
   const [pkg, setPkg] = useState<ExportPackage | null>(null);
@@ -600,6 +601,7 @@ function ImportPanel() {
       queryClient.invalidateQueries({ queryKey: ["dashboards"] });
       queryClient.invalidateQueries({ queryKey: ["procedures"] });
       queryClient.invalidateQueries({ queryKey: ["procedure-tags"] });
+      queryClient.invalidateQueries({ queryKey: ["csv-flows"] });
       setPkg(null);
       setPreview(null);
       setDecisions({});

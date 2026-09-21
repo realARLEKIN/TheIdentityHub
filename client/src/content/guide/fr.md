@@ -40,6 +40,17 @@ Vos procédures opératoires en Markdown, rangées par solution et par tags, imp
 - « Imprimer » produit un document complet : choisissez « Microsoft Print to PDF ».
 - « Dupliquer » crée une variante à partir d'une procédure existante.
 
+## Runner CSV
+<!-- guide: id=csv-runner; route=/csv-runner; tour=nav-csv-runner -->
+Rejouez une chaîne d'appels pour chaque ligne d'un fichier CSV : créer des centaines de comptes, retirer une liste d'accès, rattacher des identités à des rôles.
+
+- **Votre fichier ne quitte pas la page** : il est lu dans le navigateur, et seules les lignes retenues partent au lancement. Elles sont relâchées à la fin du traitement.
+- **Les en-têtes sont vérifiés avant tout appel** : si un paramètre obligatoire n'est alimenté par rien, l'écran le nomme et le lancement reste bloqué.
+- **Aperçu** : chaque ligne résolue en appel réel, sans rien envoyer. À utiliser avant tout lot.
+- **Exécution pilote** (les N premières lignes) et **coupe-circuit** (arrêt après X échecs consécutifs) pour limiter la casse.
+- La **barre latérale** suit le lot en direct et liste chaque ligne en échec avec son motif ; le CSV des échecs se redépose tel quel une fois la cause corrigée.
+- Les flux eux-mêmes se conçoivent dans **Administration → Flux CSV**.
+
 ## Toolbox
 <!-- guide: id=toolbox; route=/toolbox; tour=nav-toolbox -->
 Des outils autonomes pour vos données : formater, convertir en CSV, tester un chemin JSON, dédoublonner, comparer deux environnements.
@@ -94,6 +105,16 @@ Un contrat de sortie nommé (par exemple `sources.list`) que tableaux de bord et
 
 - **Détecter les champs** exécute une requête et propose les champs trouvés : noms et types seulement, jamais les valeurs.
 - Une liste d'objets est décrite élément par élément : `conditions[].attribute`.
+
+## Flux CSV
+<!-- guide: id=csv-flows; route=/admin/csv-flows; tour=nav-csv-flows -->
+La chaîne d'appels que le Runner CSV rejouera pour chaque ligne d'un fichier, rattachée à une solution.
+
+- **Une étape** cible une requête, une séquence ou une **capability** — cette dernière rend le flux portable d'une plateforme à l'autre.
+- **Entrées** : chaque paramètre est alimenté par une colonne du fichier, la sortie d'une étape précédente, ou une valeur fixe. Le nom de la colonne est celui de votre fichier, pas celui du paramètre.
+- **Sorties** : donnez un alias à une valeur de la réponse (`teamId`) pour qu'une étape suivante la réutilise, sur la même ligne.
+- **En cas d'erreur** : arrêter la ligne (par défaut) ou poursuivre les étapes suivantes.
+- Glissez les étapes pour les réordonner ; la **vue d'ensemble** montre l'enchaînement et ce qui circule d'une étape à l'autre.
 
 ## Tableaux de bord
 <!-- guide: id=dashboards; route=/admin/dashboards; tour=nav-dashboards -->
