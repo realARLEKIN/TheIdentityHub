@@ -1449,6 +1449,7 @@
     "openGuide": "Guide d’aide",
     "groups": {
       "main": "Menu principal",
+      "apis": "APIs",
       "admin": "Administration",
       "toolbox": "Toolbox",
       "other": "Aide"
