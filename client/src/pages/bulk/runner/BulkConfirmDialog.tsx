@@ -13,13 +13,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import type { BulkConfirmEnvironnement } from "@/lib/api";
 
-export type CsvRunConfirmation = {
+export type BulkConfirmation = {
   methods: string[];
   rows: number;
-  environnements: number;
-  /** Tenants de classification `production` visés, s'il y en a. */
-  productionTenants: string[];
+  environnements: BulkConfirmEnvironnement[];
 };
 
 /**
@@ -27,18 +26,18 @@ export type CsvRunConfirmation = {
  * pour un appel unitaire — mais une seule fois pour tout le lot : demander ligne par ligne
  * transformerait la confirmation en réflexe.
  *
- * Dès qu'une production est visée, il faut ressaisir le nombre de lignes affiché. La friction
- * habituelle (retaper le nom du tenant) ne convient pas ici : plusieurs tenants peuvent être
- * visés d'un même geste, et ce qui doit être lu et compris avant de valider, c'est justement
- * l'AMPLEUR — combien d'appels vont réellement partir.
+ * Les tenants visés sont listés nommément : un scénario peut en traverser plusieurs, et c'est
+ * précisément ce qu'il faut relire avant de valider. Dès qu'une production est visée, il faut
+ * ressaisir le nombre de lignes affiché — la friction porte sur l'AMPLEUR, la seule chose qui
+ * ne se devine pas quand plusieurs tenants sont engagés d'un même geste.
  */
-export function CsvRunConfirmDialog({
+export function BulkConfirmDialog({
   confirmation,
   isRunning,
   onCancel,
   onConfirm,
 }: {
-  confirmation: CsvRunConfirmation | null;
+  confirmation: BulkConfirmation | null;
   isRunning: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -50,55 +49,60 @@ export function CsvRunConfirmDialog({
     if (confirmation) setSaisie("");
   }, [confirmation]);
 
-  const production = (confirmation?.productionTenants.length ?? 0) > 0;
-  const total = (confirmation?.rows ?? 0) * (confirmation?.environnements ?? 0);
-  const valide = !production || saisie.trim() === String(confirmation?.rows ?? 0);
+  const production = (confirmation?.environnements ?? []).filter(
+    (e) => e.classification.toLowerCase() === "production"
+  );
+  const valide = production.length === 0 || saisie.trim() === String(confirmation?.rows ?? 0);
 
   return (
     <AlertDialog open={confirmation !== null} onOpenChange={(open) => !open && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("csvFlow.confirm.title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("csvFlow.confirm.description")}</AlertDialogDescription>
+          <AlertDialogTitle>{t("bulk.confirm.title")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("bulk.confirm.description")}</AlertDialogDescription>
         </AlertDialogHeader>
 
         {confirmation && (
           <div className="space-y-3 text-sm">
             <dl className="space-y-1.5 rounded-md border bg-muted/30 p-3">
               <div className="flex gap-2">
-                <dt className="w-36 shrink-0 text-muted-foreground">{t("csvFlow.confirm.methodsLabel")}</dt>
+                <dt className="w-36 shrink-0 text-muted-foreground">{t("bulk.confirm.methodsLabel")}</dt>
                 <dd className="font-mono font-semibold">{confirmation.methods.join(", ")}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="w-36 shrink-0 text-muted-foreground">{t("csvFlow.confirm.rowsLabel")}</dt>
+                <dt className="w-36 shrink-0 text-muted-foreground">{t("bulk.confirm.rowsLabel")}</dt>
                 <dd className="font-semibold">{confirmation.rows}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="w-36 shrink-0 text-muted-foreground">{t("csvFlow.confirm.environmentsLabel")}</dt>
-                <dd>{confirmation.environnements}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt className="w-36 shrink-0 text-muted-foreground">{t("csvFlow.confirm.totalLabel")}</dt>
-                <dd className="font-semibold">{t("csvFlow.confirm.totalValue", { count: total })}</dd>
+                <dt className="w-36 shrink-0 text-muted-foreground">{t("bulk.confirm.targetsLabel")}</dt>
+                <dd className="min-w-0 space-y-0.5">
+                  {confirmation.environnements.map((e) => (
+                    <div key={e.id} className="break-words">
+                      <span className="font-medium">{e.solutionNom}</span>{" "}
+                      <span className="font-mono text-xs">{e.nomTenant}</span>{" "}
+                      <span className="text-muted-foreground">({e.classification})</span>
+                    </div>
+                  ))}
+                </dd>
               </div>
             </dl>
 
-            {production && (
+            {production.length > 0 && (
               <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
                 <div className="flex items-start gap-2 text-destructive">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                   <p>
-                    {t("csvFlow.confirm.productionWarning", {
-                      tenants: confirmation.productionTenants.join(", "),
+                    {t("bulk.confirm.productionWarning", {
+                      tenants: production.map((e) => e.nomTenant).join(", "),
                     })}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="csv-confirm-rows">
-                    {t("csvFlow.confirm.rowsPromptLabel", { count: confirmation.rows })}
+                  <Label htmlFor="bulk-confirm-rows">
+                    {t("bulk.confirm.rowsPromptLabel", { count: confirmation.rows })}
                   </Label>
                   <Input
-                    id="csv-confirm-rows"
+                    id="bulk-confirm-rows"
                     value={saisie}
                     onChange={(e) => setSaisie(e.target.value)}
                     autoComplete="off"
@@ -113,7 +117,7 @@ export function CsvRunConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <Button variant="destructive" disabled={!valide || isRunning} onClick={onConfirm}>
-            {t("csvFlow.confirm.confirmButton")}
+            {t("bulk.confirm.confirmButton")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

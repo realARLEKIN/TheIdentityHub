@@ -46,8 +46,7 @@ const ToolboxJsonPathPage = lazy(() => import("@/pages/toolbox/ToolboxJsonPathPa
 const ToolboxDataQualityPage = lazy(() => import("@/pages/toolbox/ToolboxDataQualityPage").then((m) => ({ default: m.ToolboxDataQualityPage })));
 const ToolboxComparePage = lazy(() => import("@/pages/toolbox/ToolboxComparePage").then((m) => ({ default: m.ToolboxComparePage })));
 const GuidePage = lazy(() => import("@/pages/GuidePage").then((m) => ({ default: m.GuidePage })));
-const CsvFlowsPage = lazy(() => import("@/pages/admin/CsvFlowsPage").then((m) => ({ default: m.CsvFlowsPage })));
-const CsvRunnerPage = lazy(() => import("@/pages/csv-runner/CsvRunnerPage").then((m) => ({ default: m.CsvRunnerPage })));
+const BulkOperationsPage = lazy(() => import("@/pages/bulk/BulkOperationsPage").then((m) => ({ default: m.BulkOperationsPage })));
 
 export default function App() {
   return (
@@ -71,7 +70,7 @@ export default function App() {
         <Route path="/admin/dashboards" element={<DashboardsPage />} />
         <Route path="/supervision" element={<SupervisionPage />} />
         <Route path="/procedures" element={<ProceduresPage />} />
-        <Route path="/csv-runner" element={<CsvRunnerPage />} />
+        <Route path="/bulk-operations" element={<BulkOperationsPage />} />
         <Route path="/toolbox" element={<ToolboxIndexPage />} />
         <Route
           path="/toolbox/format"
@@ -121,7 +120,6 @@ export default function App() {
         <Route path="/admin/auth-methods/:authMethodId" element={<AdminAuthMethodFormPage />} />
         <Route path="/admin/api-catalog" element={<ApiCatalogPage />} />
         <Route path="/admin/api-capabilities" element={<ApiCapabilitiesPage />} />
-        <Route path="/admin/csv-flows" element={<CsvFlowsPage />} />
         <Route path="/admin/flow-matrix-templates" element={<AdminFlowMatrixTemplatesPage />} />
         <Route path="/admin/flow-matrix-templates/:templateId" element={<FlowMatrixTemplatePage />} />
         <Route path="/admin/import-export" element={<AdminImportExportPage />} />

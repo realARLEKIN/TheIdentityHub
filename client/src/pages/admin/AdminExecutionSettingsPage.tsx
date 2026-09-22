@@ -42,10 +42,10 @@ export function AdminExecutionSettingsPage() {
     if (settings) setConcurrencyText(String(settings.supervisionConcurrency));
   }, [settings?.supervisionConcurrency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [csvConcurrencyText, setCsvConcurrencyText] = useState("4");
+  const [bulkConcurrencyText, setBulkConcurrencyText] = useState("4");
   useEffect(() => {
-    if (settings) setCsvConcurrencyText(String(settings.csvFlowConcurrency));
-  }, [settings?.csvFlowConcurrency]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (settings) setBulkConcurrencyText(String(settings.bulkConcurrency));
+  }, [settings?.bulkConcurrency]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Bascule d'une méthode dans la liste de celles demandant confirmation. Enregistré
@@ -103,14 +103,14 @@ export function AdminExecutionSettingsPage() {
   }
 
   /** Enregistré à la perte de focus : borné à [1, 16], retombe sur la valeur courante si invalide. */
-  async function commitCsvConcurrency() {
-    const parsed = Number(csvConcurrencyText);
-    const fallback = settings?.csvFlowConcurrency ?? 4;
+  async function commitBulkConcurrency() {
+    const parsed = Number(bulkConcurrencyText);
+    const fallback = settings?.bulkConcurrency ?? 4;
     const next = Number.isFinite(parsed) && parsed >= 1 ? Math.min(Math.floor(parsed), 16) : fallback;
-    setCsvConcurrencyText(String(next));
-    if (next === settings?.csvFlowConcurrency) return;
+    setBulkConcurrencyText(String(next));
+    if (next === settings?.bulkConcurrency) return;
     try {
-      await updateSettings.mutateAsync({ csvFlowConcurrency: next });
+      await updateSettings.mutateAsync({ bulkConcurrency: next });
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("admin.executionSettings.updateFailed"));
     }
@@ -236,27 +236,27 @@ export function AdminExecutionSettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("admin.csvFlowConcurrency.title")}</CardTitle>
+          <CardTitle className="text-base">{t("admin.bulkConcurrency.title")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{t("admin.csvFlowConcurrency.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("admin.bulkConcurrency.description")}</p>
           <div className="space-y-1">
-            <Label htmlFor="csv-flow-concurrency" className="text-xs">
-              {t("admin.csvFlowConcurrency.label")}
+            <Label htmlFor="bulk-concurrency" className="text-xs">
+              {t("admin.bulkConcurrency.label")}
             </Label>
             <Input
-              id="csv-flow-concurrency"
+              id="bulk-concurrency"
               type="number"
               min={1}
               max={16}
               className="w-40 font-mono"
-              value={csvConcurrencyText}
-              onChange={(e) => setCsvConcurrencyText(e.target.value)}
-              onBlur={commitCsvConcurrency}
+              value={bulkConcurrencyText}
+              onChange={(e) => setBulkConcurrencyText(e.target.value)}
+              onBlur={commitBulkConcurrency}
               disabled={updateSettings.isPending}
             />
           </div>
-          <p className="text-xs text-muted-foreground">{t("admin.csvFlowConcurrency.hint")}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.bulkConcurrency.hint")}</p>
         </CardContent>
       </Card>
     </div>

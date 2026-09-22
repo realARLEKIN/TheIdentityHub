@@ -20,7 +20,7 @@ import { apiCatalogRouter } from "./routes/apiCatalog.route";
 import { dashboardRouter } from "./routes/dashboard.route";
 import { dashboardWidgetRouter } from "./routes/dashboardWidget.route";
 import { procedureRouter } from "./routes/procedure.route";
-import { csvFlowRouter } from "./routes/csvFlow.route";
+import { bulkScenarioRouter } from "./routes/bulkScenario.route";
 import { homeRouter } from "./routes/home.route";
 import { healthCheckRouter } from "./routes/healthCheck.route";
 import { uploadsRouter } from "./routes/uploads.route";
@@ -114,7 +114,7 @@ export function createApp() {
   app.use("/api/dashboards", dashboardRouter);
   app.use("/api/dashboard-widgets", dashboardWidgetRouter);
   app.use("/api/procedures", procedureRouter);
-  app.use("/api/csv-flows", csvFlowRouter);
+  app.use("/api/bulk-operations", bulkScenarioRouter);
   app.use("/api/home", homeRouter);
   app.use("/api", healthCheckRouter);
   app.use("/api/uploads", uploadsRouter);

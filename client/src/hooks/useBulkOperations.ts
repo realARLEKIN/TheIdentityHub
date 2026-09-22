@@ -1,80 +1,81 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  cancelCsvRun,
-  createCsvFlow,
-  csvRunEventsUrl,
-  deleteCsvFlow,
-  duplicateCsvFlow,
-  getCsvRunProgress,
-  listCsvFlows,
-  reorderCsvFlows,
-  runCsvFlow,
-  updateCsvFlow,
-  validateCsvFlow,
+  bulkRunEventsUrl,
+  cancelBulkRun,
+  createBulkScenario,
+  deleteBulkScenario,
+  duplicateBulkScenario,
+  getBulkRunProgress,
+  listBulkScenarios,
+  planBulkRun,
+  reorderBulkScenarios,
+  runBulkScenario,
+  updateBulkScenario,
 } from "@/lib/api";
-import type { CsvFlowPayload, CsvRunProgress } from "@/lib/types";
+import type { BulkRunProgress, BulkScenarioPayload } from "@/lib/types";
 
-const CLE = "csv-flows";
+const CLE = "bulk-scenarios";
 
-export function useCsvFlows(solutionId?: string) {
+/** Avec `clientId`, les scénarios reviennent annotés de ce qui les empêche de tourner chez lui. */
+export function useBulkScenarios(clientId?: string) {
   return useQuery({
-    queryKey: [CLE, solutionId ?? "all"],
-    queryFn: () => listCsvFlows(solutionId),
+    queryKey: [CLE, clientId ?? "all"],
+    queryFn: () => listBulkScenarios(clientId),
   });
 }
 
-export function useCreateCsvFlow(solutionId: string) {
+export function useCreateBulkScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: CsvFlowPayload) => createCsvFlow({ ...data, solutionId }),
+    mutationFn: (data: BulkScenarioPayload) => createBulkScenario(data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }
 
-export function useUpdateCsvFlow() {
+export function useUpdateBulkScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<CsvFlowPayload> }) => updateCsvFlow(id, data),
+    mutationFn: ({ id, data }: { id: string; data: Partial<BulkScenarioPayload> }) => updateBulkScenario(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }
 
-export function useDeleteCsvFlow() {
+export function useDeleteBulkScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: deleteCsvFlow,
+    mutationFn: deleteBulkScenario,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }
 
-export function useDuplicateCsvFlow() {
+export function useDuplicateBulkScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateCsvFlow(id, suffixe),
+    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateBulkScenario(id, suffixe),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }
 
-export function useReorderCsvFlows() {
+export function useReorderBulkScenarios() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ids: string[]) => reorderCsvFlows(ids.map((id) => ({ id }))),
+    mutationFn: (ids: string[]) => reorderBulkScenarios(ids.map((id) => ({ id }))),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }
 
-/** Validation des en-têtes : une action, jamais mise en cache. */
-export function useValidateCsvFlow() {
-  return useMutation({ mutationFn: validateCsvFlow });
+/** Plan du lot : une action, jamais mise en cache (elle dépend du fichier en cours). */
+export function usePlanBulkRun() {
+  return useMutation({ mutationFn: planBulkRun });
 }
 
-export function useRunCsvFlow() {
-  return useMutation({ mutationFn: runCsvFlow });
+export function useRunBulkScenario() {
+  return useMutation({ mutationFn: runBulkScenario });
 }
 
-export function useCancelCsvRun() {
-  return useMutation({ mutationFn: cancelCsvRun });
+export function useCancelBulkRun() {
+  return useMutation({ mutationFn: cancelBulkRun });
 }
 
 /**
@@ -88,8 +89,8 @@ export function useCancelCsvRun() {
  * Le flux est refermé dès que le run est terminé : laisser la connexion ouverte retiendrait un
  * abonné côté serveur pour rien.
  */
-export function useCsvRunProgress(runId: string | null): CsvRunProgress | null {
-  const [progress, setProgress] = useState<CsvRunProgress | null>(null);
+export function useBulkRunProgress(runId: string | null): BulkRunProgress | null {
+  const [progress, setProgress] = useState<BulkRunProgress | null>(null);
   // Évite d'écraser un état déjà avancé par la réponse tardive de l'amorçage.
   const dernierNumero = useRef(-1);
 
@@ -103,18 +104,18 @@ export function useCsvRunProgress(runId: string | null): CsvRunProgress | null {
     let vivant = true;
     dernierNumero.current = -1;
 
-    const appliquer = (p: CsvRunProgress) => {
+    const appliquer = (p: BulkRunProgress) => {
       if (!vivant || p.processedRows < dernierNumero.current) return;
       dernierNumero.current = p.processedRows;
       setProgress(p);
     };
 
-    getCsvRunProgress(runId).then(appliquer).catch(() => {});
+    getBulkRunProgress(runId).then(appliquer).catch(() => {});
 
-    const source = new EventSource(csvRunEventsUrl(runId));
+    const source = new EventSource(bulkRunEventsUrl(runId));
     source.onmessage = (e) => {
       try {
-        const p = JSON.parse(e.data) as CsvRunProgress;
+        const p = JSON.parse(e.data) as BulkRunProgress;
         appliquer(p);
         if (p.status !== "running") source.close();
       } catch {

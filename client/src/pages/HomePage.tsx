@@ -72,9 +72,9 @@ export function HomePage() {
       detail: (s) => t("home.details.widgets", { count: s.widgets }),
     },
     { guideId: "procedures", entree: nav("/procedures"), valeur: (s) => s.procedures },
-    // Le décompte est celui des FLUX (ce qui se conçoit et se conserve) ; le Runner, lui,
-    // n'a rien à compter : un lot ne laisse aucune trace.
-    { guideId: "csv-flows", entree: nav("/admin/csv-flows"), valeur: (s) => s.csvFlows },
+    // Le décompte est celui des SCÉNARIOS (ce qui se conçoit et se conserve) ; un lot, lui,
+    // ne laisse aucune trace.
+    { guideId: "bulk", entree: nav("/bulk-operations"), valeur: (s) => s.bulkScenarios },
     {
       guideId: "matrixTemplates",
       entree: nav("/admin/flow-matrix-templates"),

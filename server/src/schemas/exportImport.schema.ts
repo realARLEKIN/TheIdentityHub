@@ -13,7 +13,7 @@ import {
 } from "./apiCatalog.schema";
 import { widgetSchema } from "./dashboard.schema";
 import { templateContenuSchema } from "./flowMatrixTemplate.schema";
-import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES } from "./csvFlow.schema";
+import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES } from "./bulkScenario.schema";
 import { PACKAGE_FORMAT, SUPPORTED_PACKAGE_VERSIONS } from "../services/exportImport/types";
 
 /** Méthodes que les packages v1/v2 considéraient comme mutantes par dérivation. */
@@ -43,6 +43,7 @@ export const exportSelectionSchema = z.object({
   clientIds: z.array(z.string()).default([]),
   dashboardIds: z.array(z.string()).default([]),
   flowMatrixTemplateIds: z.array(z.string()).default([]),
+  bulkScenarioIds: z.array(z.string()).default([]),
 });
 
 export const packageSchema = z.object({
@@ -222,11 +223,10 @@ export const packageSchema = z.object({
     .default([]),
   // Les étapes sont revalidées ici, cible comprise : un package trafiqué ne peut pas glisser
   // une étape informe, qui n'échouerait qu'au moment de lancer un lot sur un tenant réel.
-  csvFlows: z
+  bulkScenarios: z
     .array(
       z.object({
         ref: z.string(),
-        solutionRef: z.string(),
         nom: z.string(),
         description: z.string().nullable(),
         ordre: z.number().int().default(0),
@@ -236,7 +236,7 @@ export const packageSchema = z.object({
             target: z.discriminatedUnion("kind", [
               z.object({ kind: z.literal("request"), requestRef: z.string() }),
               z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),
-              z.object({ kind: z.literal("capability"), key: z.string() }),
+              z.object({ kind: z.literal("capability"), key: z.string(), solutionRef: z.string().nullable().default(null) }),
             ]),
             mappings: z.array(stepMappingSchema).default([]),
             outputs: z.array(stepOutputSchema).default([]),

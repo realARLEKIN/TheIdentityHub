@@ -22,7 +22,7 @@ type SettingsRow = {
   maxIterationItems: number;
   defaultPageSize: number;
   supervisionConcurrency: number;
-  csvFlowConcurrency: number;
+  bulkConcurrency: number;
   updatedAt: Date;
 };
 

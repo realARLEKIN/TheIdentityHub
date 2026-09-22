@@ -131,18 +131,18 @@ export type ExportedFlowMatrixTemplate = {
 };
 
 /**
- * Flux CSV : une chaîne d'appels rejouée par ligne de fichier. Secret-free — il ne porte que
- * des références et des noms de colonnes.
+ * Scénario d'opérations en masse : une chaîne d'appels rejouée par ligne de fichier.
+ * Secret-free — il ne porte que des références et des noms de colonnes.
  *
- * Ses étapes citent les requêtes et séquences par RÉF de package (remappées à l'import), mais
- * une capability par sa CLÉ : c'est ce qui rend un flux portable d'une solution à l'autre.
+ * N'appartenant à AUCUNE solution (ses étapes en traversent potentiellement plusieurs), il se
+ * sélectionne explicitement à l'export et entraîne les solutions dont ses étapes ont besoin.
  */
-export type ExportedCsvFlowStep = {
+export type ExportedBulkStep = {
   nom?: string;
   target:
     | { kind: "request"; requestRef: string }
     | { kind: "sequence"; sequenceRef: string }
-    | { kind: "capability"; key: string };
+    | { kind: "capability"; key: string; solutionRef: string | null };
   mappings: {
     param: string;
     source:
@@ -154,13 +154,12 @@ export type ExportedCsvFlowStep = {
   onError: "stopRow" | "continue";
 };
 
-export type ExportedCsvFlow = {
+export type ExportedBulkScenario = {
   ref: string;
-  solutionRef: string;
   nom: string;
   description: string | null;
   ordre: number;
-  steps: ExportedCsvFlowStep[];
+  steps: ExportedBulkStep[];
 };
 
 export const PACKAGE_FORMAT = "identityhub-package" as const;
@@ -177,9 +176,13 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 //   groupe inconnu à la validation, et afficherait un résultat plus large, donc faux, au lieu
 //   de refuser le package.
 // Version 11 : ajout des flux CSV (exécution en masse depuis un fichier).
-export const PACKAGE_FORMAT_VERSION = 11 as const;
+// Version 12 : le flux devient un SCÉNARIO détaché de la Solution — ses étapes peuvent en
+//   traverser plusieurs. Les packages v11 ne sont plus importables : leurs flux portaient une
+//   solution unique et un rattachement qui n'existe plus, et les réécrire en silence
+//   changerait le sens de ce qui a été exporté.
+export const PACKAGE_FORMAT_VERSION = 12 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;
@@ -201,8 +204,8 @@ export type ExportPackage = {
   procedures?: ExportedProcedure[];
   // Absents des packages antérieurs à la version 7.
   flowMatrixTemplates?: ExportedFlowMatrixTemplate[];
-  // Absents des packages antérieurs à la version 11.
-  csvFlows?: ExportedCsvFlow[];
+  // Absents des packages antérieurs à la version 12.
+  bulkScenarios?: ExportedBulkScenario[];
 };
 
 export type ImportItemType =
@@ -216,7 +219,7 @@ export type ImportItemType =
   | "dashboard"
   | "procedure"
   | "flowMatrixTemplate"
-  | "csvFlow";
+  | "bulkScenario";
 
 export type ImportPreviewItem = {
   type: ImportItemType;

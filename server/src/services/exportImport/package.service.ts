@@ -24,7 +24,12 @@ import {
   exportFlowMatrixTemplates,
   previewFlowMatrixTemplates,
 } from "./flowMatrixTemplate.ie";
-import { applyCsvFlows, exportCsvFlows, previewCsvFlows } from "./csvFlow.ie";
+import {
+  applyBulkScenarios,
+  exportBulkScenarios,
+  previewBulkScenarios,
+  solutionsDesScenarios,
+} from "./bulkScenario.ie";
 import {
   Db,
   ExportPackage,
@@ -52,6 +57,11 @@ export type ExportSelection = {
    * ils n'appartiennent à aucun client ni à aucune solution, rien ne peut donc les entraîner.
    */
   flowMatrixTemplateIds: string[];
+  /**
+   * Les scénarios d'opérations en masse se sélectionnent explicitement : n'appartenant à
+   * aucune solution, rien ne peut les entraîner. Ils entraînent en revanche LEURS solutions.
+   */
+  bulkScenarioIds: string[];
 };
 
 function validatePackage(pkg: ExportPackage) {
@@ -76,11 +86,19 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
   // Un tableau de bord entraîne sa Solution : sans elle, il serait inapplicable à l'import.
   const dashboards = await exportDashboards(prisma, selection.dashboardIds);
 
+  /*
+   * Un scénario entraîne les solutions de ses étapes, et le CATALOGUE de celles-ci : ses étapes
+   * désignent des requêtes et des séquences précises, qui doivent voyager avec lui — sans quoi
+   * l'import signalerait une dépendance manquante pour chaque étape.
+   */
+  const bulkScenarios = await exportBulkScenarios(prisma, selection.bulkScenarioIds);
+  const solutionsDesLots = await solutionsDesScenarios(prisma, selection.bulkScenarioIds);
+
   // Le catalogue ne suit QUE les solutions retenues pour elles-mêmes (choisies, ou tirées par
   // un environnement). Une solution amenée par un tableau de bord n'est là que comme cible de
   // rattachement : y accrocher tout son catalogue viderait de son sens l'export « à part ».
   const catalogSolutionIds = Array.from(
-    new Set([...selection.solutionIds, ...clientEnvironnements.map((e) => e.solutionId)])
+    new Set([...selection.solutionIds, ...clientEnvironnements.map((e) => e.solutionId), ...solutionsDesLots])
   );
   const solutionIds = Array.from(new Set([...catalogSolutionIds, ...dashboards.map((d) => d.solutionRef)]));
 
@@ -92,15 +110,13 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
 
   // Catalogue : une Solution retenue entraîne ses dossiers, ses requêtes et ses séquences,
   // qui entraînent à leur tour les capabilities qu'elles implémentent.
-  const [apiRequestFolders, apiRequests, apiSequences, procedures, csvFlows] = await Promise.all([
+  const [apiRequestFolders, apiRequests, apiSequences, procedures] = await Promise.all([
     exportApiRequestFolders(prisma, catalogSolutionIds),
     exportApiRequests(prisma, catalogSolutionIds),
     exportApiSequences(prisma, catalogSolutionIds),
     // Les procédures suivent la solution retenue pour elle-même, comme son catalogue :
     // un prépackage embarque ainsi sa documentation opératoire.
     exportProcedures(prisma, catalogSolutionIds),
-    // Les flux CSV suivent la même solution : ils n'enchaînent que SON catalogue.
-    exportCsvFlows(prisma, catalogSolutionIds),
   ]);
 
   // Les widgets citent des capabilities par CLÉ : on embarque leur définition pour que le
@@ -144,7 +160,7 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
     dashboards,
     procedures,
     flowMatrixTemplates,
-    csvFlows,
+    bulkScenarios,
   };
 }
 
@@ -161,7 +177,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     dashboards,
     procedures,
     flowMatrixTemplates,
-    csvFlows,
+    bulkScenarios,
   ] = await Promise.all([
     previewAuthMethods(prisma, pkg.authMethods),
     previewSolutions(prisma, pkg.solutions),
@@ -173,7 +189,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     previewDashboards(prisma, pkg.dashboards ?? [], pkg.solutions),
     previewProcedures(prisma, pkg.procedures ?? [], pkg.solutions),
     previewFlowMatrixTemplates(prisma, pkg.flowMatrixTemplates ?? []),
-    previewCsvFlows(prisma, pkg.csvFlows ?? [], pkg.solutions),
+    previewBulkScenarios(prisma, pkg.bulkScenarios ?? []),
   ]);
   return [
     ...authMethods,
@@ -186,7 +202,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     ...dashboards,
     ...procedures,
     ...flowMatrixTemplates,
-    ...csvFlows,
+    ...bulkScenarios,
   ];
 }
 
@@ -226,15 +242,15 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
     const dashboards = await applyDashboards(tx, pkg.dashboards ?? [], decisions, solutions.refMap);
     const procedures = await applyProcedures(tx, pkg.procedures ?? [], decisions, solutions.refMap);
 
-    // Flux CSV après les séquences : leurs étapes se remappent via les tables ref->id des
-    // requêtes ET des séquences.
-    const csvFlows = await applyCsvFlows(
+    // Scénarios après les séquences : leurs étapes se remappent via les tables ref->id des
+    // requêtes ET des séquences ; une capability épinglée passe par celle des solutions.
+    const bulkScenarios = await applyBulkScenarios(
       tx,
-      pkg.csvFlows ?? [],
+      pkg.bulkScenarios ?? [],
       decisions,
-      solutions.refMap,
       apiRequests.refMap,
-      apiSequences.refMap
+      apiSequences.refMap,
+      solutions.refMap
     );
 
     // Modèles de matrice : sans dépendance, leur place dans l'ordre est indifférente.
@@ -251,7 +267,7 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
       dashboards,
       procedures,
       flowMatrixTemplates,
-      csvFlows,
+      bulkScenarios,
     ].reduce(mergeApplyResults, authMethods.result);
   });
 }

@@ -1,7 +1,7 @@
 import { prisma } from "../lib/prisma";
 import {
   DEFAULT_CONFIRM_METHODS,
-  DEFAULT_CSV_FLOW_CONCURRENCY,
+  DEFAULT_BULK_CONCURRENCY,
   DEFAULT_MAX_ITERATION_ITEMS,
   DEFAULT_SUPERVISION_CONCURRENCY,
 } from "../schemas/appSettings.schema";
@@ -65,13 +65,13 @@ export async function getSupervisionConcurrency(): Promise<number> {
   return parseSupervisionConcurrency(settings?.supervisionConcurrency);
 }
 
-/** Lignes d'un fichier CSV traitées en parallèle par un flux (même logique de repli). */
-export function parseCsvFlowConcurrency(raw: number | null | undefined): number {
-  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) return DEFAULT_CSV_FLOW_CONCURRENCY;
+/** Lignes d'un fichier traitées en parallèle par une opération en masse (même repli). */
+export function parseBulkConcurrency(raw: number | null | undefined): number {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) return DEFAULT_BULK_CONCURRENCY;
   return Math.min(raw, 16);
 }
 
-export async function getCsvFlowConcurrency(): Promise<number> {
+export async function getBulkConcurrency(): Promise<number> {
   const settings = await prisma.appSettings.findUnique({ where: { id: SETTINGS_ID } });
-  return parseCsvFlowConcurrency(settings?.csvFlowConcurrency);
+  return parseBulkConcurrency(settings?.bulkConcurrency);
 }

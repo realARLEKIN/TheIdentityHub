@@ -16,12 +16,12 @@ import "@xyflow/react/dist/style.css";
 import { Badge } from "@/components/ui/badge";
 
 /**
- * Vue d'ensemble d'un flux CSV : une chaîne linéaire, en LECTURE SEULE.
+ * Vue d'ensemble d'un scénario : une chaîne linéaire, en LECTURE SEULE.
  *
  * Volontairement pas un éditeur de graphe : les étapes s'enchaînent dans un ordre unique, que la
  * liste ordonnée au-dessus exprime mieux qu'une toile libre (et où l'on ne peut pas décrire un
  * ordre invalide). Le diagramme sert à relire la chaîne d'un coup d'œil — quelles colonnes
- * entrent, quelles valeurs passent d'une étape à la suivante.
+ * entrent, quelles valeurs passent d'une étape à la suivante, et sur quelle solution.
  *
  * Aucun placement automatique n'est nécessaire (pas d'elkjs ici) : la chaîne est verticale.
  */
@@ -29,6 +29,8 @@ import { Badge } from "@/components/ui/badge";
 export type DiagramStep = {
   label: string;
   method?: string;
+  /** Solution qui sert l'étape — ce qu'on vient vérifier dans un scénario qui en mêle plusieurs. */
+  solution?: string;
   /** Colonnes du fichier consommées par l'étape. */
   columns: string[];
   /** Alias produits pour les étapes suivantes. */
@@ -36,7 +38,7 @@ export type DiagramStep = {
 };
 
 const LARGEUR = 260;
-const ESPACEMENT = 132;
+const ESPACEMENT = 146;
 
 type EtapeNodeData = DiagramStep & { rang: number };
 
@@ -53,6 +55,11 @@ function EtapeNode({ data }: NodeProps) {
           {d.label}
         </span>
       </div>
+      {d.solution && (
+        <p className="truncate text-[11px] text-muted-foreground" title={d.solution}>
+          {d.solution}
+        </p>
+      )}
       {d.columns.length > 0 && (
         <p className="mt-1 truncate text-xs text-muted-foreground" title={d.columns.join(", ")}>
           ← {d.columns.join(", ")}
@@ -69,7 +76,7 @@ function EtapeNode({ data }: NodeProps) {
 
 const nodeTypes = { etapeNode: EtapeNode };
 
-export function CsvFlowDiagram({ steps }: { steps: DiagramStep[] }) {
+export function ScenarioDiagram({ steps }: { steps: DiagramStep[] }) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
 
@@ -103,7 +110,7 @@ export function CsvFlowDiagram({ steps }: { steps: DiagramStep[] }) {
   if (steps.length === 0) {
     return (
       <div className="flex h-64 items-center justify-center rounded-lg border text-sm text-muted-foreground">
-        {t("csvFlow.designer.diagramEmpty")}
+        {t("bulk.designer.diagramEmpty")}
       </div>
     );
   }

@@ -9,6 +9,7 @@ import { useSolutions } from "@/hooks/useSolutions";
 import { useAuthMethods } from "@/hooks/useAuthMethods";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useAllDashboards } from "@/hooks/useDashboards";
+import { useBulkScenarios } from "@/hooks/useBulkOperations";
 import { useFlowMatrixTemplates } from "@/hooks/useFlowMatrixTemplates";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -41,8 +42,8 @@ import type { ExportPackage, ImportDecision, ImportDecisions, ImportPreviewItem 
 const BARRE_ACTIONS =
   "sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-6 pt-3 pb-6";
 
-/** Les cinq natures d'objet qu'un package peut transporter, dans l'ordre d'affichage du panier. */
-const TYPES_EXPORT = ["client", "solution", "authMethod", "dashboard", "flowMatrixTemplate"] as const;
+/** Les natures d'objet qu'un package peut transporter, dans l'ordre d'affichage du panier. */
+const TYPES_EXPORT = ["client", "solution", "authMethod", "dashboard", "flowMatrixTemplate", "bulkScenario"] as const;
 type TypeExport = (typeof TYPES_EXPORT)[number];
 
 /** Un objet proposé à l'ajout, ou déjà posé dans le panier. */
@@ -93,6 +94,7 @@ function ExportPanel() {
   const { data: environnements } = useEnvironnements();
   const { data: dashboards } = useAllDashboards();
   const { data: flowMatrixTemplates } = useFlowMatrixTemplates();
+  const { data: bulkScenarios } = useBulkScenarios();
 
   // Une liste ORDONNÉE d'ajouts, et non cinq ensembles séparés : le panier se relit dans
   // l'ordre où il a été constitué, et le regroupement par type n'est qu'un affichage.
@@ -107,6 +109,7 @@ function ExportPanel() {
     authMethod: t("admin.importExport.export.authMethodsTitle"),
     dashboard: t("admin.importExport.export.dashboardsTitle"),
     flowMatrixTemplate: t("admin.importExport.export.flowMatrixTemplatesTitle"),
+    bulkScenario: t("admin.importExport.export.bulkScenariosTitle"),
   };
 
   const environnementsByClient = useMemo(() => {
@@ -150,14 +153,22 @@ function ExportPanel() {
           connexions: tpl.counts.connexions,
         }),
       })),
+      // Un scénario n'appartient à aucune solution : il emporte celles de ses étapes.
+      bulkScenario: (bulkScenarios ?? []).map((sc) => ({
+        id: sc.id,
+        label: sc.nom,
+        description: sc.description,
+        meta: t("bulk.stepCount", { count: sc.steps.length }),
+      })),
     }),
-    [authMethods, clients, dashboards, environnementsByClient, flowMatrixTemplates, solutions, t]
+    [authMethods, bulkScenarios, clients, dashboards, environnementsByClient, flowMatrixTemplates, solutions, t]
   );
 
   const idsParType = useMemo(() => {
     const map: Record<TypeExport, Set<string>> = {
       client: new Set(),
       solution: new Set(),
+      bulkScenario: new Set(),
       authMethod: new Set(),
       dashboard: new Set(),
       flowMatrixTemplate: new Set(),
@@ -294,6 +305,7 @@ function ExportPanel() {
     idsParType.client.size +
     idsParType.dashboard.size +
     idsParType.flowMatrixTemplate.size +
+    idsParType.bulkScenario.size +
     effectiveSolutionIds.size +
     new Set([...idsParType.authMethod, ...requiredAuthMethodIds]).size;
 
@@ -306,6 +318,7 @@ function ExportPanel() {
         clientIds: Array.from(idsParType.client),
         dashboardIds: Array.from(idsParType.dashboard),
         flowMatrixTemplateIds: Array.from(idsParType.flowMatrixTemplate),
+        bulkScenarioIds: Array.from(idsParType.bulkScenario),
       });
       const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -539,7 +552,7 @@ function ImportPanel() {
     dashboard: t("admin.importExport.types.dashboard"),
     procedure: t("admin.importExport.types.procedure"),
     flowMatrixTemplate: t("admin.importExport.types.flowMatrixTemplate"),
-    csvFlow: t("admin.importExport.types.csvFlow"),
+    bulkScenario: t("admin.importExport.types.bulkScenario"),
   } as const;
 
   const [pkg, setPkg] = useState<ExportPackage | null>(null);
@@ -601,7 +614,7 @@ function ImportPanel() {
       queryClient.invalidateQueries({ queryKey: ["dashboards"] });
       queryClient.invalidateQueries({ queryKey: ["procedures"] });
       queryClient.invalidateQueries({ queryKey: ["procedure-tags"] });
-      queryClient.invalidateQueries({ queryKey: ["csv-flows"] });
+      queryClient.invalidateQueries({ queryKey: ["bulk-scenarios"] });
       setPkg(null);
       setPreview(null);
       setDecisions({});

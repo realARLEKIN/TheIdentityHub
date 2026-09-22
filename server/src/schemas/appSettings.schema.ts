@@ -27,9 +27,9 @@ export const updateAppSettingsSchema = z.object({
   // 1 = séquentiel (comportement d'origine). Plafonné à 16 : au-delà, on empile surtout des
   // connexions simultanées vers le tenant appelé, au risque d'une limitation de débit.
   supervisionConcurrency: z.number().int().min(1).max(16).optional(),
-  // Lignes d'un fichier CSV traitées en parallèle par un flux. Même plafond, même raison :
+  // Lignes d'un fichier traitées en parallèle par une opération en masse. Même plafond :
   // au-delà, on empile surtout des connexions simultanées vers le tenant.
-  csvFlowConcurrency: z.number().int().min(1).max(16).optional(),
+  bulkConcurrency: z.number().int().min(1).max(16).optional(),
 });
 
 export const UI_CONTRAST_LEVELS = ["flat", "soft", "strong"] as const;
@@ -41,4 +41,4 @@ export const DEFAULT_CONFIRM_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as con
 export const DEFAULT_MAX_ITERATION_ITEMS = 0;
 export const DEFAULT_PAGE_SIZE = 50;
 export const DEFAULT_SUPERVISION_CONCURRENCY = 4;
-export const DEFAULT_CSV_FLOW_CONCURRENCY = 4;
+export const DEFAULT_BULK_CONCURRENCY = 4;

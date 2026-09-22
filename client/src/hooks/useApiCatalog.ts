@@ -249,6 +249,19 @@ export function useRunApiRequest() {
 // Séquences (chaînage / itération) — cadrées par la Solution, comme les requêtes.
 // ---------------------------------------------------------------------------
 
+/**
+ * Catalogue ENTIER, toutes solutions confondues — ce que demande un scénario d'opérations en
+ * masse, dont une étape peut cibler n'importe quelle solution. Les écrans rattachés à une
+ * solution gardent, eux, la variante filtrée et conditionnée ci-dessus.
+ */
+export function useAllApiRequests() {
+  return useQuery({ queryKey: ["api-requests", "all"], queryFn: () => listApiRequests() });
+}
+
+export function useAllApiSequences() {
+  return useQuery({ queryKey: ["api-sequences", "all"], queryFn: () => listApiSequences() });
+}
+
 export function useApiSequences(solutionId: string | undefined) {
   return useQuery({
     queryKey: ["api-sequences", solutionId],

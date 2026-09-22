@@ -1,28 +1,38 @@
 import { z } from "zod";
 
 /**
- * Schémas des flux CSV : une chaîne d'appels du catalogue rejouée pour chaque ligne d'un
- * fichier CSV.
+ * Schémas des scénarios d'opérations en masse : une chaîne d'appels du catalogue rejouée pour
+ * chaque ligne d'un fichier.
  *
  * Le fichier lui-même n'apparaît nulle part ici : il est lu dans le navigateur, et seules les
  * LIGNES (déjà découpées en valeurs) transitent au moment de l'exécution.
+ *
+ * Un scénario n'appartient à AUCUNE solution : chaque étape porte sa cible, donc sa solution.
+ * C'est ce qui permet d'enchaîner deux plateformes sur la même ligne.
  */
 
 export const STEP_TARGET_KINDS = ["request", "sequence", "capability"] as const;
 export const STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
 
 /**
- * Cible d'une étape : une requête ou une séquence précise, ou une CLÉ de capability.
- * Le ciblage par capability rend le flux portable : la Solution fournit l'implémentation.
+ * Cible d'une étape : une requête ou une séquence précise (qui désignent leur solution par
+ * elles-mêmes), ou une CLÉ de capability — portable, servie par la solution qui l'implémente.
+ *
+ * `solutionId` épingle facultativement la solution qui doit servir la capability : utile quand
+ * plusieurs environnements du lot l'implémentent, cas qui serait sinon ambigu (cf. plan).
  */
 export const stepTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("request"), id: z.string().trim().min(1) }),
   z.object({ kind: z.literal("sequence"), id: z.string().trim().min(1) }),
-  z.object({ kind: z.literal("capability"), key: z.string().trim().min(1) }),
+  z.object({
+    kind: z.literal("capability"),
+    key: z.string().trim().min(1),
+    solutionId: z.string().trim().min(1).nullable().optional(),
+  }),
 ]);
 
 /**
- * Ce qui alimente un paramètre déclaré : une COLONNE du CSV, la SORTIE d'une étape
+ * Ce qui alimente un paramètre déclaré : une COLONNE du fichier, la SORTIE d'une étape
  * précédente (par son alias), ou une valeur FIXE identique pour toutes les lignes.
  *
  * Correspondance explicite, jamais une égalité de noms : un extrait métier garde ses
@@ -50,7 +60,7 @@ export const stepOutputSchema = z.object({
   fromPath: z.string().trim().min(1),
 });
 
-export const csvFlowStepSchema = z.object({
+export const bulkStepSchema = z.object({
   nom: z.string().trim().min(1).optional(),
   target: stepTargetSchema,
   mappings: z.array(stepMappingSchema).default([]),
@@ -60,11 +70,11 @@ export const csvFlowStepSchema = z.object({
   onError: z.enum(STEP_ERROR_POLICIES).default("stopRow"),
 });
 
-export type CsvFlowStep = z.infer<typeof csvFlowStepSchema>;
+export type BulkStep = z.infer<typeof bulkStepSchema>;
 
 const stepsSchema = z
-  .array(csvFlowStepSchema)
-  .min(1, "Un flux doit comporter au moins une étape")
+  .array(bulkStepSchema)
+  .min(1, "Un scénario doit comporter au moins une étape")
   .superRefine((steps, ctx) => {
     const alias = new Set<string>();
     steps.forEach((step, index) => {
@@ -90,34 +100,34 @@ const stepsSchema = z
     });
   });
 
-export const createCsvFlowSchema = z.object({
-  solutionId: z.string().trim().min(1),
+export const createBulkScenarioSchema = z.object({
   nom: z.string().trim().min(1, "Le nom est obligatoire"),
   description: z.string().trim().nullable().optional(),
   steps: stepsSchema,
 });
 
-export const updateCsvFlowSchema = z.object({
+export const updateBulkScenarioSchema = z.object({
   nom: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   steps: stepsSchema.optional(),
 });
 
-export const reorderCsvFlowsSchema = z.object({
+export const reorderBulkScenariosSchema = z.object({
   items: z.array(z.object({ id: z.string().trim().min(1) })).min(1),
 });
 
-/** Une ligne du CSV : colonnes → valeurs, telles que lues dans le navigateur. */
-export const csvRowSchema = z.record(z.string(), z.string());
+/** Une ligne du fichier : colonnes → valeurs, telles que lues dans le navigateur. */
+export const bulkRowSchema = z.record(z.string(), z.string());
 
 /**
- * Exécution d'un flux. Les lignes arrivent par lots ; `simulate` résout tout sans rien
- * envoyer ; `pilotRows` limite le lot aux N premières lignes (exécution pilote).
+ * Exécution d'un scénario. Les environnements ciblés sont fournis d'abord (ils décident quelle
+ * solution sert quelle étape) ; `simulate` résout tout sans rien envoyer ; `pilotRows` limite
+ * le lot aux N premières lignes.
  */
-export const runCsvFlowSchema = z.object({
-  flowId: z.string().trim().min(1),
+export const runBulkScenarioSchema = z.object({
+  scenarioId: z.string().trim().min(1),
   environnementIds: z.array(z.string().trim().min(1)).min(1),
-  rows: z.array(csvRowSchema).min(1),
+  rows: z.array(bulkRowSchema).min(1),
   simulate: z.boolean().default(false),
   confirmed: z.boolean().default(false),
   pilotRows: z.number().int().positive().nullable().optional(),
@@ -125,8 +135,14 @@ export const runCsvFlowSchema = z.object({
   stopAfterConsecutiveErrors: z.number().int().positive().nullable().optional(),
 });
 
-/** Validation d'en-têtes : ce que l'écran d'exécution envoie avant de proposer le lancement. */
-export const validateCsvFlowSchema = z.object({
-  flowId: z.string().trim().min(1),
+/**
+ * Plan d'exécution : ce que l'écran demande avant de proposer le lancement.
+ *
+ * `columns` est facultatif — l'aperçu des étapes est affiché AVANT le choix du fichier, et ne
+ * demande donc que les environnements.
+ */
+export const planBulkScenarioSchema = z.object({
+  scenarioId: z.string().trim().min(1),
+  environnementIds: z.array(z.string().trim().min(1)).default([]),
   columns: z.array(z.string()).default([]),
 });

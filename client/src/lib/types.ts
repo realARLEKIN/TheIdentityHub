@@ -145,8 +145,8 @@ export type AppSettings = {
   defaultPageSize: number;
   /** Appels de capability menés en parallèle par une exécution de tableaux de bord (1 = séquentiel). */
   supervisionConcurrency: number;
-  /** Lignes d'un fichier CSV traitées en parallèle par un flux (1 = ligne après ligne). */
-  csvFlowConcurrency: number;
+  /** Lignes d'un fichier traitées en parallèle par une opération en masse (1 = l'une après l'autre). */
+  bulkConcurrency: number;
   updatedAt: string;
 };
 
@@ -205,7 +205,7 @@ export type ImportItemType =
   | "apiSequence"
   | "dashboard"
   | "procedure"
-  | "csvFlow";
+  | "bulkScenario";
 
 export type ImportPreviewItem = {
   type: ImportItemType;
@@ -783,57 +783,70 @@ export type SourcesHealthResponse = {
 /** Résultat d'exécution sans le corps brut (les agrégats ne renvoient jamais le rawBody). */
 export type LeanExecutionResult = Omit<ApiExecutionResult, "rawBody" | "method" | "url">;
 
+
 // ---------------------------------------------------------------------------
-// Flux CSV — une chaîne d'appels du catalogue rejouée pour chaque ligne d'un
-// fichier déposé. Miroir manuel de server/src/schemas/csvFlow.schema.ts et de
-// server/src/services/csvFlow/{plan,runner}.service.ts.
+// Opérations en masse — un SCÉNARIO est une chaîne d'appels rejouée pour chaque
+// ligne d'un fichier. Miroir manuel de server/src/schemas/bulkScenario.schema.ts
+// et de server/src/services/bulk/{plan,runner}.service.ts.
 // ---------------------------------------------------------------------------
 
-export const CSV_STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
-export type CsvStepErrorPolicy = (typeof CSV_STEP_ERROR_POLICIES)[number];
+export const BULK_STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
+export type BulkStepErrorPolicy = (typeof BULK_STEP_ERROR_POLICIES)[number];
 
-/** Cible d'une étape : une requête, une séquence, ou une CLÉ de capability (flux portable). */
-export type CsvStepTarget =
+/**
+ * Cible d'une étape. Une requête ou une séquence désigne sa solution par elle-même ; une
+ * capability est servie par la solution du lot qui l'implémente, `solutionId` permettant de
+ * l'épingler quand plusieurs le pourraient.
+ */
+export type BulkStepTarget =
   | { kind: "request"; id: string }
   | { kind: "sequence"; id: string }
-  | { kind: "capability"; key: string };
+  | { kind: "capability"; key: string; solutionId?: string | null };
 
 /** Ce qui alimente un paramètre : une colonne du fichier, une sortie précédente, ou une constante. */
-export type CsvStepSource =
+export type BulkStepSource =
   | { kind: "column"; name: string }
   | { kind: "output"; alias: string }
   | { kind: "constant"; value: string };
 
-export type CsvStepMapping = { param: string; source: CsvStepSource };
-export type CsvStepOutput = { as: string; fromPath: string };
+export type BulkStepMapping = { param: string; source: BulkStepSource };
+export type BulkStepOutput = { as: string; fromPath: string };
 
-export type CsvFlowStep = {
+export type BulkStep = {
   nom?: string;
-  target: CsvStepTarget;
-  mappings: CsvStepMapping[];
-  outputs: CsvStepOutput[];
-  onError: CsvStepErrorPolicy;
+  target: BulkStepTarget;
+  mappings: BulkStepMapping[];
+  outputs: BulkStepOutput[];
+  onError: BulkStepErrorPolicy;
 };
 
-export type CsvFlow = {
+/** Ce qui empêche un scénario de tourner chez un client donné (listing annoté par `clientId`). */
+export type BulkAvailability = {
+  runnable: boolean;
+  missingSolutions: string[];
+  missingCapabilities: string[];
+};
+
+export type BulkScenario = {
   id: string;
-  solutionId: string;
   nom: string;
   description: string | null;
-  steps: CsvFlowStep[];
+  steps: BulkStep[];
   ordre: number;
   createdAt: string;
   updatedAt: string;
+  /** Présent seulement quand la liste est demandée pour un client. */
+  availability?: BulkAvailability;
 };
 
-export type CsvFlowPayload = {
+export type BulkScenarioPayload = {
   nom: string;
   description?: string | null;
-  steps: CsvFlowStep[];
+  steps: BulkStep[];
 };
 
 /** Un paramètre attendu par une étape, et ce qui l'alimente (`null` = rien). */
-export type CsvParamNeed = {
+export type BulkParamNeed = {
   cle: string;
   label: string;
   type: string;
@@ -846,41 +859,46 @@ export type CsvParamNeed = {
     | null;
 };
 
-export type CsvStepPlan = {
+export type BulkStepPlan = {
   index: number;
   label: string;
-  target: CsvStepTarget;
-  /** `false` si la solution n'implémente pas la capability, ou si la cible a disparu. */
+  target: BulkStepTarget;
   resolved: boolean;
+  /** Solution qui sert l'étape, et environnement du lot retenu pour elle. */
+  solution?: { id: string; nom: string };
+  environnementId?: string;
   request?: { id: string; nom: string };
   sequence?: { id: string; nom: string };
   method?: string;
   requiresConfirmation: boolean;
-  params: CsvParamNeed[];
-  /** Paramètres obligatoires que rien n'alimente : ils bloquent le lancement. */
+  params: BulkParamNeed[];
   missing: { cle: string; label: string }[];
-  /** Colonnes citées par les correspondances mais absentes du fichier. */
   unknownColumns: string[];
-  outputs: CsvStepOutput[];
-  onError: CsvStepErrorPolicy;
+  /** Solution exigée par la cible, mais dont aucun environnement n'est retenu. */
+  missingSolution?: { id: string; nom: string };
+  /** Capability servie par plusieurs solutions du lot : à épingler dans le scénario. */
+  ambiguousSolutions?: { id: string; nom: string }[];
+  outputs: BulkStepOutput[];
+  onError: BulkStepErrorPolicy;
 };
 
-export type CsvFlowPlan = {
-  steps: CsvStepPlan[];
+export type BulkPlan = {
+  steps: BulkStepPlan[];
   runnable: boolean;
   requiredColumns: string[];
   methods: string[];
   confirmationRequired: boolean;
+  solutions: { id: string; nom: string }[];
 };
 
-export type CsvRunStatus = "running" | "done" | "cancelled";
+export type BulkRunStatus = "running" | "done" | "cancelled";
 
-export type CsvRowFailure = {
+export type BulkRowFailure = {
   /** Numéro de ligne du fichier tel que l'utilisateur le voit (1 = première ligne de données). */
   row: number;
-  environnementId: string;
   stepIndex: number;
   stepLabel: string;
+  solutionNom?: string;
   httpStatus?: number;
   /** Message à plat, tel qu'écrit dans le CSV téléchargé. */
   message: string;
@@ -888,9 +906,9 @@ export type CsvRowFailure = {
   i18n?: I18nMessage;
 };
 
-export type CsvRunProgress = {
+export type BulkRunProgress = {
   runId: string;
-  status: CsvRunStatus;
+  status: BulkRunStatus;
   simulate: boolean;
   totalRows: number;
   processedRows: number;
@@ -900,21 +918,19 @@ export type CsvRunProgress = {
   callsMade: number;
   callsSaved: number;
   throttled: number;
-  currentEnvironnementId?: string;
   startedAt: number;
   finishedAt?: number;
-  failures: CsvRowFailure[];
+  failures: BulkRowFailure[];
   stoppedByCircuitBreaker: boolean;
 };
 
 /** Une ligne traitée, telle que l'écran la lit (le CSV téléchargé reste, lui, exhaustif). */
-export type CsvRowResult = {
+export type BulkRowResult = {
   row: number;
-  environnementId: string;
   source: Record<string, string>;
   outputs: Record<string, string>;
   ok: boolean;
-  failure?: CsvRowFailure;
+  failure?: BulkRowFailure;
   /** Mode simulation : l'appel résolu, sans AUCUNE valeur d'en-tête (elles peuvent porter un secret). */
   simulated?: { step: string; method: string; url: string; headerNames: string[]; body?: string }[];
 };

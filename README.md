@@ -31,15 +31,17 @@ Supporting several customers on several identity platforms usually means jugglin
 - **Capabilities**: named output contracts (e.g. `sources.list`) that dashboards consume, whatever the platform. Field detection samples a real response (names and types only, never values).
 - Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.
 
-### CSV flows — bulk runs
-- Replay a chain of catalog calls **for each row of a CSV**: create hundreds of accounts, revoke a list of accesses, attach identities to roles.
-- The **file never leaves the page**: it is read in the browser, and only the selected rows are sent, in batches, when the run starts.
+### Bulk operations
+- Replay a chain of catalog calls **for each row of a CSV**: create hundreds of accounts, revoke a list of accesses, open tickets.
+- A scenario belongs to **no single solution**: each step carries its own, so one row can **read on one platform and write on another**, feeding the second call with a value extracted from the first.
+- Guided run: **customer → scenario → environments → what will happen → file**. Only the scenarios that customer's environments can serve are offered, the tenant is picked for you when there is only one, and the steps are shown before the file is asked for.
+- The **file never leaves the page**: it is read in the browser, only the retained rows are sent at launch, and they are released when the batch ends.
 - **Blocked before it starts** if a required parameter is fed by neither a column nor an earlier step's output — the missing headers are named.
-- **Simulate mode** resolves every row into the exact call without sending anything; a preview, a single confirmation naming the methods and row count, a pilot run on the first rows, and a circuit breaker after repeated failures.
-- **Live progress** in a side panel: rows done, failures, calls sent and calls saved by memoisation, elapsed time; every failure is listed as it happens with its row number, the step that broke and why.
+- **Simulate mode** resolves every row into the exact call without sending anything; plus a single confirmation naming the methods, the row count and every tenant targeted, a pilot run on the first rows, and a circuit breaker after repeated failures.
+- **Live progress** in a side panel: rows done, failures, calls sent and calls saved by memoisation, elapsed time; every failure is listed as it happens with its row number, the step that broke, the solution that refused and why.
 - **Failed rows download as a CSV** you can re-upload to finish the job — nothing is stored by the application.
-- Steps can target a **capability**, so the same flow runs on any platform that implements it; repeated **read-only** lookups are called **once per distinct value** (rows sharing a value join the call already in flight), and a `429` slows the run down instead of failing it.
-- Flows are designed under **Administration → CSV flows** as an ordered, drag-and-drop list of steps with a read-only diagram, and run from the **CSV runner**; they travel in export packages with their solution.
+- Steps can target a **capability**, so the same scenario runs on any platform that implements it; repeated **read-only** lookups are called **once per distinct value** (rows sharing a value join the call already in flight, per tenant), and a `429` slows the batch down instead of failing it.
+- One menu, two tabs: **Run** and **Scenarios**. Scenarios travel in export packages, pulling the solutions and catalog their steps need.
 
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).

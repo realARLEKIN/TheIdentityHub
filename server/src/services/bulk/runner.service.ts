@@ -3,8 +3,8 @@ import crypto from "node:crypto";
 import { mapBounded } from "../../lib/concurrency";
 import type { I18nMessage } from "../../lib/i18nMessage";
 import { getByPath } from "../../lib/objectPath";
-import type { CsvFlowStep } from "../../schemas/csvFlow.schema";
-import { getCsvFlowConcurrency } from "../appSettings.service";
+import type { BulkStep } from "../../schemas/bulkScenario.schema";
+import { getBulkConcurrency } from "../appSettings.service";
 import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import {
   executePreparedRequest,
@@ -16,14 +16,17 @@ import {
 import { executeSequence, resolveSequenceSteps } from "../apiCatalog/sequenceExecutor.service";
 import { parseSequenceSteps } from "../apiCatalog/serialization";
 import { prisma } from "../../lib/prisma";
-import type { FlowPlan, StepPlan } from "./plan.service";
+import type { ScenarioPlan, StepPlan } from "./plan.service";
 
 /**
- * Moteur d'exécution d'un flux CSV.
+ * Moteur d'exécution d'une opération en masse.
  *
- * Chaque LIGNE du fichier rejoue la chaîne d'étapes du flux ; les lignes sont indépendantes
+ * Chaque LIGNE du fichier rejoue la chaîne d'étapes du scénario ; les lignes sont indépendantes
  * et traitées en parallèle borné. Rien n'est persisté : les lignes vivent dans l'état du run,
  * en mémoire, et disparaissent avec lui.
+ *
+ * Une même ligne peut traverser PLUSIEURS solutions : le lot retient un environnement par
+ * solution, et chaque étape s'exécute dans le contexte de la sienne.
  */
 
 export type RunStatus = "running" | "done" | "cancelled";
@@ -31,9 +34,10 @@ export type RunStatus = "running" | "done" | "cancelled";
 export type RowFailure = {
   /** Numéro de ligne du fichier, tel que l'utilisateur le voit (1 = première ligne de données). */
   row: number;
-  environnementId: string;
   stepIndex: number;
   stepLabel: string;
+  /** Solution qui a refusé — utile dès qu'un scénario en traverse plusieurs. */
+  solutionNom?: string;
   httpStatus?: number;
   /** Message à plat, seul écrit dans le CSV téléchargé (qui ne connaît aucune langue). */
   message: string;
@@ -52,9 +56,8 @@ export type RunProgress = {
   /** Appels réellement émis, et appels évités par la mémoïsation des recherches. */
   callsMade: number;
   callsSaved: number;
-  /** Nombre de fois où le tenant a répondu 429 (le flux a ralenti). */
+  /** Nombre de fois où un tenant a répondu 429 (le lot a ralenti). */
   throttled: number;
-  currentEnvironnementId?: string;
   startedAt: number;
   finishedAt?: number;
   /** Échecs au fil de l'eau (plafonnés pour l'affichage ; le CSV d'échecs, lui, est complet). */
@@ -64,7 +67,6 @@ export type RunProgress = {
 
 type RowResult = {
   row: number;
-  environnementId: string;
   source: Record<string, string>;
   outputs: Record<string, string>;
   ok: boolean;
@@ -134,7 +136,7 @@ const BACKOFF_MS = [1000, 3000, 8000];
 export const MARQUEUR_SIMULATION = "«";
 
 function valeurEntree(
-  mapping: CsvFlowStep["mappings"][number] | undefined,
+  mapping: BulkStep["mappings"][number] | undefined,
   row: Record<string, string>,
   alias: Record<string, string>
 ): string | undefined {
@@ -151,7 +153,7 @@ function valeurEntree(
 
 /** Entrées d'une étape pour une ligne donnée : colonnes, sorties précédentes et valeurs fixes. */
 function construireEntrees(
-  step: CsvFlowStep,
+  step: BulkStep,
   plan: StepPlan,
   row: Record<string, string>,
   alias: Record<string, string>
@@ -165,22 +167,22 @@ function construireEntrees(
   return entrees;
 }
 
-export async function startCsvFlowRun(input: {
-  flow: { solutionId: string; nom: string; steps: CsvFlowStep[] };
-  plan: FlowPlan;
+export type RunInput = {
+  scenario: { nom: string; steps: BulkStep[] };
+  plan: ScenarioPlan;
   rows: Record<string, string>[];
-  environnementIds: string[];
   simulate: boolean;
   stopAfterConsecutiveErrors?: number | null;
-}): Promise<string> {
+};
+
+export async function startBulkRun(input: RunInput): Promise<string> {
   const runId = crypto.randomUUID();
-  const total = input.rows.length * input.environnementIds.length;
   const state: RunState = {
     progress: {
       runId,
       status: "running",
       simulate: input.simulate,
-      totalRows: total,
+      totalRows: input.rows.length,
       processedRows: 0,
       okRows: 0,
       failedRows: 0,
@@ -203,7 +205,6 @@ export async function startCsvFlowRun(input: {
   void executer(state, input).catch((e) => {
     state.progress.failures.unshift({
       row: 0,
-      environnementId: "",
       stepIndex: -1,
       stepLabel: "",
       message: e instanceof Error ? e.message : String(e),
@@ -215,129 +216,123 @@ export async function startCsvFlowRun(input: {
 }
 
 function terminer(state: RunState) {
-  state.progress.status = state.cancelled ? "cancelled" : state.progress.status === "running" ? "done" : state.progress.status;
+  state.progress.status = state.cancelled
+    ? "cancelled"
+    : state.progress.status === "running"
+      ? "done"
+      : state.progress.status;
   state.progress.finishedAt = Date.now();
   state.purgeAt = Date.now() + RETENTION_MS;
   publier(state);
 }
 
-async function executer(
-  state: RunState,
-  input: {
-    flow: { solutionId: string; nom: string; steps: CsvFlowStep[] };
-    plan: FlowPlan;
-    rows: Record<string, string>[];
-    environnementIds: string[];
-    simulate: boolean;
-    stopAfterConsecutiveErrors?: number | null;
+async function executer(state: RunState, input: RunInput) {
+  const concurrence = await getBulkConcurrency();
+
+  /*
+   * Un contexte d'exécution par ENVIRONNEMENT retenu (authentification, URL de base). Une étape
+   * s'exécute dans celui de sa solution : c'est ce qui permet à une même ligne de traverser
+   * deux plateformes.
+   */
+  const contextes = new Map<string, EnvironnementExecutionContext>();
+  for (const environnementId of new Set(input.plan.steps.map((s) => s.environnementId).filter(Boolean))) {
+    contextes.set(environnementId!, await loadEnvironnementExecutionContext(environnementId!));
   }
-) {
-  const concurrence = await getCsvFlowConcurrency();
+
   /**
-   * Mémoïsation des recherches : une étape SÛRE (GET/HEAD) appelée avec les mêmes entrées
-   * n'est jouée qu'une fois pour tout le lot. Sur 5 000 lignes et 50 valeurs distinctes,
-   * 50 appels au lieu de 5 000. Jamais pour une méthode mutante : rejouer un POST créerait
-   * un doublon.
+   * Mémoïsation des recherches : une étape SÛRE (GET/HEAD) appelée avec les mêmes entrées n'est
+   * jouée qu'une fois pour tout le lot. Sur 5 000 lignes et 50 valeurs distinctes, 50 appels au
+   * lieu de 5 000. Jamais pour une méthode mutante : rejouer un POST créerait un doublon.
    */
   const memo = new Map<string, Promise<ExecutionResult>>();
   let echecsConsecutifs = 0;
 
-  for (const environnementId of input.environnementIds) {
-    if (state.cancelled) break;
-    state.progress.currentEnvironnementId = environnementId;
-    publier(state);
+  await mapBounded(input.rows, concurrence, async (row, index) => {
+    if (state.cancelled || state.progress.stoppedByCircuitBreaker) return;
 
-    const context = await loadEnvironnementExecutionContext(environnementId);
+    const numero = index + 1;
+    const alias: Record<string, string> = {};
+    const resultat: RowResult = {
+      row: numero,
+      source: row,
+      outputs: {},
+      ok: true,
+      simulated: input.simulate ? [] : undefined,
+    };
 
-    await mapBounded(input.rows, concurrence, async (row, index) => {
-      if (state.cancelled || state.progress.stoppedByCircuitBreaker) return;
+    for (const [i, step] of input.scenario.steps.entries()) {
+      if (state.cancelled) return;
+      const plan = input.plan.steps[i];
+      const entrees = construireEntrees(step, plan, row, alias);
 
-      const numero = index + 1;
-      const alias: Record<string, string> = {};
-      const resultat: RowResult = {
-        row: numero,
-        environnementId,
-        source: row,
-        outputs: {},
-        ok: true,
-        simulated: input.simulate ? [] : undefined,
-      };
+      try {
+        const issue = await jouerEtape({
+          state,
+          step,
+          plan,
+          entrees,
+          context: plan.environnementId ? contextes.get(plan.environnementId) : undefined,
+          simulate: input.simulate,
+          memo,
+          resultat,
+        });
 
-      for (const [i, step] of input.flow.steps.entries()) {
-        if (state.cancelled) return;
-        const plan = input.plan.steps[i];
-        const entrees = construireEntrees(step, plan, row, alias);
-
-        try {
-          const issue = await jouerEtape({
-            state,
-            step,
-            plan,
-            entrees,
-            environnementId,
-            context,
-            simulate: input.simulate,
-            memo,
-            resultat,
-          });
-
-          if (issue.ok) {
-            for (const output of step.outputs) {
-              if (input.simulate) {
-                // Rien n'a été envoyé : la valeur réelle est inconnue. Un marqueur visible garde
-                // les étapes suivantes résolvables — sans lui, l'aperçu échouerait sur TOUT flux
-                // chaîné, alors que montrer la chaîne entière est précisément son rôle.
-                alias[output.as] = `${MARQUEUR_SIMULATION}${output.as}»`;
-                continue;
-              }
-              const valeur = getByPath(issue.extracted, output.fromPath);
-              if (valeur !== undefined && valeur !== null) alias[output.as] = String(valeur);
+        if (issue.ok) {
+          for (const output of step.outputs) {
+            if (input.simulate) {
+              // Rien n'a été envoyé : la valeur réelle est inconnue. Un marqueur visible garde
+              // les étapes suivantes résolvables — sans lui, l'aperçu échouerait sur TOUT
+              // scénario chaîné, alors que montrer la chaîne entière est précisément son rôle.
+              alias[output.as] = `${MARQUEUR_SIMULATION}${output.as}»`;
+              continue;
             }
-            Object.assign(resultat.outputs, alias);
-          } else {
-            resultat.ok = false;
-            resultat.failure = {
-              row: numero,
-              environnementId,
-              stepIndex: i,
-              stepLabel: plan.label,
-              httpStatus: issue.httpStatus,
-              message: issue.message,
-              i18n: issue.i18n,
-            };
-            if (step.onError === "stopRow") break;
+            const valeur = getByPath(issue.extracted, output.fromPath);
+            if (valeur !== undefined && valeur !== null) alias[output.as] = String(valeur);
           }
-        } catch (e) {
+          Object.assign(resultat.outputs, alias);
+        } else {
           resultat.ok = false;
           resultat.failure = {
             row: numero,
-            environnementId,
             stepIndex: i,
             stepLabel: plan.label,
-            message: e instanceof Error ? e.message : String(e),
+            solutionNom: plan.solution?.nom,
+            httpStatus: issue.httpStatus,
+            message: issue.message,
+            i18n: issue.i18n,
           };
           if (step.onError === "stopRow") break;
         }
+      } catch (e) {
+        resultat.ok = false;
+        resultat.failure = {
+          row: numero,
+          stepIndex: i,
+          stepLabel: plan.label,
+          solutionNom: plan.solution?.nom,
+          message: e instanceof Error ? e.message : String(e),
+        };
+        if (step.onError === "stopRow") break;
       }
+    }
 
-      state.results.push(resultat);
-      state.progress.processedRows += 1;
-      if (resultat.ok) {
-        state.progress.okRows += 1;
-        echecsConsecutifs = 0;
-      } else {
-        state.progress.failedRows += 1;
-        echecsConsecutifs += 1;
-        if (state.progress.failures.length < MAX_FAILURES_AFFICHEES && resultat.failure) {
-          state.progress.failures.push(resultat.failure);
-        }
-        // Coupe-circuit : une URL fausse ne doit pas produire 5 000 erreurs identiques.
-        const seuil = input.stopAfterConsecutiveErrors;
-        if (seuil && echecsConsecutifs >= seuil) state.progress.stoppedByCircuitBreaker = true;
+    state.results.push(resultat);
+    state.progress.processedRows += 1;
+    if (resultat.ok) {
+      state.progress.okRows += 1;
+      echecsConsecutifs = 0;
+    } else {
+      state.progress.failedRows += 1;
+      echecsConsecutifs += 1;
+      if (state.progress.failures.length < MAX_FAILURES_AFFICHEES && resultat.failure) {
+        state.progress.failures.push(resultat.failure);
       }
-      publier(state);
-    });
-  }
+      // Coupe-circuit : une URL fausse ne doit pas produire 5 000 erreurs identiques.
+      const seuil = input.stopAfterConsecutiveErrors;
+      if (seuil && echecsConsecutifs >= seuil) state.progress.stoppedByCircuitBreaker = true;
+    }
+    publier(state);
+  });
 
   terminer(state);
 }
@@ -348,25 +343,24 @@ type IssueEtape =
 
 async function jouerEtape(args: {
   state: RunState;
-  step: CsvFlowStep;
+  step: BulkStep;
   plan: StepPlan;
   entrees: Record<string, unknown>;
-  environnementId: string;
-  context: EnvironnementExecutionContext;
+  context: EnvironnementExecutionContext | undefined;
   simulate: boolean;
   memo: Map<string, Promise<ExecutionResult>>;
   resultat: RowResult;
 }): Promise<IssueEtape> {
-  const { state, step, plan, entrees, environnementId, context, simulate, memo, resultat } = args;
+  const { state, step, plan, entrees, context, simulate, memo, resultat } = args;
 
-  if (!plan.resolved || !plan.request) {
-    return { ok: false, message: `Cible introuvable pour cette solution : ${plan.label}` };
+  if (!plan.resolved || !plan.request || !plan.environnementId || !context) {
+    return { ok: false, message: `Étape non résolue sur ce lot : ${plan.label}` };
   }
 
   // --- Simulation : tout est résolu, rien n'est envoyé -----------------------------------
   if (simulate) {
     const prepared = await prepareApiRequest({
-      environnementId,
+      environnementId: plan.environnementId,
       request: { ...plan.request.definition, requiresConfirmation: false },
       inputs: entrees,
       context,
@@ -382,7 +376,8 @@ async function jouerEtape(args: {
     return { ok: true, extracted: null };
   }
 
-  const cle = `${plan.index}:${JSON.stringify(entrees)}`;
+  // La clé inclut l'environnement : deux tenants ne partagent jamais une réponse.
+  const cle = `${plan.environnementId}:${plan.index}:${JSON.stringify(entrees)}`;
   const memoisable = plan.method !== undefined && METHODES_SURES.has(plan.method) && !plan.sequence;
 
   /*
@@ -400,7 +395,7 @@ async function jouerEtape(args: {
       : { ok: false, httpStatus: cache.httpStatus, message: messageDe(cache), i18n: cache.message };
   }
 
-  const promesse = executerAvecReprise({ state, step, plan, entrees, environnementId, context });
+  const promesse = executerAvecReprise({ state, step, plan, entrees, context });
   if (memoisable) memo.set(cle, promesse);
 
   const execution = await promesse;
@@ -411,10 +406,9 @@ async function jouerEtape(args: {
 /** Exécute la cible, en ralentissant et rejouant tant que le tenant répond 429. */
 async function executerAvecReprise(args: {
   state: RunState;
-  step: CsvFlowStep;
+  step: BulkStep;
   plan: StepPlan;
   entrees: Record<string, unknown>;
-  environnementId: string;
   context: EnvironnementExecutionContext;
 }): Promise<ExecutionResult> {
   const { state, ...cible } = args;
@@ -450,13 +444,13 @@ function messageDe(execution: ExecutionResult): string {
 }
 
 async function executerCible(args: {
-  step: CsvFlowStep;
+  step: BulkStep;
   plan: StepPlan;
   entrees: Record<string, unknown>;
-  environnementId: string;
   context: EnvironnementExecutionContext;
 }): Promise<ExecutionResult> {
-  const { step, plan, entrees, environnementId, context } = args;
+  const { step, plan, entrees, context } = args;
+  const environnementId = plan.environnementId!;
 
   if (step.target.kind === "capability") {
     const outcome = await runCapability(environnementId, step.target.key, entrees, context, { confirmed: true });

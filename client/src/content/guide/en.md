@@ -40,16 +40,17 @@ Your operating procedures in Markdown, organised by solution and tags, printable
 - “Print” produces a complete document: choose “Microsoft Print to PDF”.
 - “Duplicate” creates a variant from an existing procedure.
 
-## CSV runner
-<!-- guide: id=csv-runner; route=/csv-runner; tour=nav-csv-runner -->
-Replay a chain of calls for every row of a CSV file: create hundreds of accounts, revoke a list of accesses, attach identities to roles.
+## Bulk operations
+<!-- guide: id=bulk; route=/bulk-operations; tour=nav-bulk -->
+Replay a chain of calls for every row of a CSV file: create hundreds of accounts, revoke a list of accesses, open tickets. One menu, two tabs: **Run** and **Scenarios**.
 
-- **Your file never leaves the page**: it is read in the browser, and only the selected rows are sent when the run starts. They are released once processing ends.
-- **Headers are checked before any call**: if a required parameter is fed by nothing, the screen names it and the launch stays blocked.
+- **Run**: pick the customer — only the scenarios its environments can serve are offered. The tenant is selected for you when there is only one. The screen then shows the steps that will fire, and asks for the file.
+- **Your file never leaves the page**: it is read in the browser, and only the retained rows are sent at launch. They are released once processing ends.
+- **Headers are checked before any call**: a required parameter with nothing feeding it blocks the launch, and the screen names it.
 - **Preview**: every row resolved into the real call, without sending anything. Use it before any batch.
-- **Pilot run** (the first N rows) and **circuit breaker** (stop after X consecutive failures) to limit the damage.
+- **Guard-rails** (collapsed): a pilot run on the first N rows, and a circuit breaker after X consecutive failures.
 - The **side panel** follows the batch live and lists every failed row with its reason; the failures CSV can be dropped back in once the cause is fixed.
-- The flows themselves are designed under **Administration → CSV flows**.
+- **Scenarios**: the chain of steps, drag and drop. A step targets a request, a sequence or a **capability**, from **any solution** — one scenario can read on one platform and write on another. Give a value from the response an alias (`teamId`) so a later step can reuse it.
 
 ## Toolbox
 <!-- guide: id=toolbox; route=/toolbox; tour=nav-toolbox -->
@@ -105,16 +106,6 @@ A named output contract (for example `sources.list`) that dashboards and tools c
 
 - **Detect fields** runs a request and suggests the fields it finds: names and types only, never values.
 - A list of objects is described item by item: `conditions[].attribute`.
-
-## CSV flows
-<!-- guide: id=csv-flows; route=/admin/csv-flows; tour=nav-csv-flows -->
-The chain of calls the CSV runner replays for every row of a file, attached to a solution.
-
-- **A step** targets a request, a sequence or a **capability** — the latter makes the flow portable across platforms.
-- **Inputs**: each parameter is fed by a column of the file, an earlier step's output, or a fixed value. The column name is the one in your file, not the parameter's.
-- **Outputs**: give a value from the response an alias (`teamId`) so a later step can reuse it, on the same row.
-- **On error**: stop the row (default) or carry on with the next steps.
-- Drag steps to reorder them; the **overview** shows the chain and what travels from one step to the next.
 
 ## Dashboards
 <!-- guide: id=dashboards; route=/admin/dashboards; tour=nav-dashboards -->

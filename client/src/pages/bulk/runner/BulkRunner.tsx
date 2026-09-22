@@ -1,0 +1,546 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { ChevronDown, ChevronUp, CircleAlert, Eye, FileUp, Play, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { useClients } from "@/hooks/useClients";
+import { useEnvironnements } from "@/hooks/useEnvironnements";
+import { useBulkRunProgress, useCancelBulkRun, usePlanBulkRun, useRunBulkScenario } from "@/hooks/useBulkOperations";
+import { getBulkRunRows } from "@/lib/api";
+import { calculerBesoins, selectionParDefaut } from "@/lib/bulk/besoins";
+import type { CatalogueBulk } from "@/lib/bulk/target";
+import { parseCsv } from "@/lib/toolbox/csv";
+import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
+import type { BulkPlan, BulkRowResult, BulkScenario, Environnement } from "@/lib/types";
+import { BulkConfirmDialog, type BulkConfirmation } from "./BulkConfirmDialog";
+import { RunProgressPanel } from "./RunProgressPanel";
+
+/** Un fichier plus gros que ça n'est plus un extrait métier : mieux vaut le découper. */
+const MAX_LIGNES = 20000;
+
+type Fichier = { nom: string; columns: string[]; rows: Record<string, string>[]; delimiter: string };
+
+function libelleEnvironnement(env: Environnement): string {
+  return [env.nomTenant, env.classification].filter(Boolean).join(" · ");
+}
+
+/**
+ * Exécution guidée d'une opération en masse : client → scénario → environnements → aperçu des
+ * étapes → fichier → garde-fous → lancement.
+ *
+ * L'ordre n'est pas décoratif. Le CLIENT vient en premier parce qu'il détermine ce qui est
+ * exécutable : on ne propose que les scénarios que ses environnements peuvent servir. Le
+ * SCÉNARIO vient avant le fichier parce que c'est lui qui dit de quel fichier on a besoin.
+ * Tout ce qui peut être déduit l'est : une solution dont le client n'a qu'un environnement ne
+ * pose aucune question.
+ *
+ * Le fichier est lu DANS LE NAVIGATEUR : il n'est jamais déposé sur le serveur, et les lignes
+ * sont relâchées à la fin du lot — la reprise passe par le CSV des échecs.
+ */
+export function BulkRunner({
+  scenarios,
+  catalogue,
+  clientId,
+  onClientChange,
+}: {
+  scenarios: BulkScenario[];
+  catalogue: CatalogueBulk;
+  clientId: string;
+  onClientChange: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const getErrorMessage = useApiErrorMessage();
+  const tMessage = useI18nMessage();
+
+  const { data: clients } = useClients();
+  const { data: tousEnvironnements } = useEnvironnements();
+
+  const [scenarioId, setScenarioId] = useState("");
+  const [arbitrages, setArbitrages] = useState<Record<number, string>>({});
+  const [selection, setSelection] = useState<Record<string, string>>({});
+  const [fichier, setFichier] = useState<Fichier | null>(null);
+  const [plan, setPlan] = useState<BulkPlan | null>(null);
+  const [pilotRows, setPilotRows] = useState("");
+  const [coupeCircuit, setCoupeCircuit] = useState("");
+  const [optionsOuvertes, setOptionsOuvertes] = useState(false);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [apercu, setApercu] = useState<BulkRowResult[] | null>(null);
+  const [confirmation, setConfirmation] = useState<BulkConfirmation | null>(null);
+  const [fichierRelache, setFichierRelache] = useState(false);
+  const inputFichier = useRef<HTMLInputElement>(null);
+  /** Ce qui attend la confirmation : rejoué à l'identique, une fois validé. */
+  const enAttente = useRef<{ simulate: boolean } | null>(null);
+
+  const planifier = usePlanBulkRun();
+  const lancer = useRunBulkScenario();
+  const annuler = useCancelBulkRun();
+  const progress = useBulkRunProgress(runId);
+
+  const environnementsDuClient = useMemo(
+    () => (tousEnvironnements ?? []).filter((e) => e.clientId === clientId && e.actif),
+    [tousEnvironnements, clientId]
+  );
+
+  const scenario = useMemo(() => scenarios.find((s) => s.id === scenarioId) ?? null, [scenarios, scenarioId]);
+
+  const besoins = useMemo(
+    () => (scenario ? calculerBesoins(scenario, catalogue, environnementsDuClient, arbitrages) : null),
+    [scenario, catalogue, environnementsDuClient, arbitrages]
+  );
+
+  // Un seul environnement pour une solution ? Il est retenu sans rien demander.
+  useEffect(() => {
+    if (!besoins) return;
+    setSelection((precedente) => selectionParDefaut(besoins, precedente));
+  }, [besoins]);
+
+  const environnementIds = useMemo(
+    () => (besoins ? besoins.solutions.map((s) => selection[s.id]).filter(Boolean) : []),
+    [besoins, selection]
+  );
+
+  const pret = !!besoins && besoins.choix.length === 0 && besoins.manquantes.length === 0 && environnementIds.length > 0;
+
+  /**
+   * Le plan est redemandé au serveur à chaque changement d'assiette : c'est LUI qui fait foi,
+   * l'écran ne fait que l'afficher. Sans fichier, il décrit les étapes ; avec, il valide les
+   * en-têtes.
+   */
+  useEffect(() => {
+    if (!scenarioId || !pret) {
+      setPlan(null);
+      return;
+    }
+    let vivant = true;
+    planifier
+      .mutateAsync({ scenarioId, environnementIds, columns: fichier?.columns ?? [] })
+      .then((p) => vivant && setPlan(p))
+      .catch(() => vivant && setPlan(null));
+    return () => {
+      vivant = false;
+    };
+    // `planifier` est une mutation stable de react-query ; la lister relancerait la boucle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenarioId, pret, environnementIds.join(","), fichier]);
+
+  /*
+   * Fin d'un lot réel : les lignes sont relâchées. Le fichier déposé ne reste pas en mémoire
+   * après le traitement — c'est une contrainte de l'outil, pas une commodité.
+   */
+  useEffect(() => {
+    if (!progress || progress.status === "running" || progress.simulate) return;
+    setFichier(null);
+    setFichierRelache(true);
+    if (inputFichier.current) inputFichier.current.value = "";
+    // Volontairement indexé sur le seul STATUT : `progress` change à chaque ligne traitée, et
+    // dépendre de l'objet entier relancerait ce nettoyage des dizaines de fois par seconde.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress?.status, progress?.simulate]);
+
+  /** Aperçu : le run de simulation terminé, on lit les appels résolus ligne par ligne. */
+  useEffect(() => {
+    if (!runId || !progress || progress.status === "running" || !progress.simulate) return;
+    getBulkRunRows(runId)
+      .then((r) => setApercu(r.rows))
+      .catch(() => setApercu(null));
+    // Même raison que ci-dessus : on ne lit les lignes qu'au passage à un état terminal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runId, progress?.status, progress?.simulate]);
+
+  async function onFichier(file: File | undefined) {
+    if (!file) return;
+    const texte = await file.text();
+    const { columns, rows, delimiter } = parseCsv(texte, true);
+    if (rows.length === 0) return toast.error(t("bulk.run.emptyFile"));
+    if (rows.length > MAX_LIGNES) return toast.error(t("bulk.run.tooManyRows", { max: MAX_LIGNES }));
+    setFichier({ nom: file.name, columns, rows, delimiter });
+    setFichierRelache(false);
+    setApercu(null);
+    setRunId(null);
+  }
+
+  async function executer(simulate: boolean, confirmed = false) {
+    if (!fichier || !scenarioId || environnementIds.length === 0) return;
+    enAttente.current = { simulate };
+    try {
+      const issue = await lancer.mutateAsync({
+        scenarioId,
+        environnementIds,
+        rows: fichier.rows,
+        simulate,
+        confirmed,
+        pilotRows: pilotRows.trim() ? Number(pilotRows) : null,
+        stopAfterConsecutiveErrors: coupeCircuit.trim() ? Number(coupeCircuit) : null,
+      });
+
+      if (issue.kind === "blocked") {
+        // Le serveur a le dernier mot sur « ce lot peut-il partir » : on réaffiche SON plan.
+        setPlan(issue.plan);
+        toast.error(t("bulk.run.blocked"));
+        return;
+      }
+      if (issue.kind === "confirm") {
+        setConfirmation({ methods: issue.methods, rows: issue.rows, environnements: issue.environnements });
+        return;
+      }
+
+      setConfirmation(null);
+      setApercu(null);
+      setRunId(issue.runId);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "bulk.run.failed"));
+    }
+  }
+
+  const scenarioOptions = useMemo(
+    () =>
+      scenarios.map((s) => ({
+        value: s.id,
+        label: s.availability && !s.availability.runnable ? `${s.nom} — ${t("bulk.run.notAvailable")}` : s.nom,
+      })),
+    [scenarios, t]
+  );
+
+  const lignesRetenues = fichier
+    ? pilotRows.trim()
+      ? Math.min(Number(pilotRows), fichier.rows.length)
+      : fichier.rows.length
+    : 0;
+  const peutLancer = pret && !!fichier && !!plan?.runnable;
+
+  return (
+    <div className="flex min-h-0 flex-1 gap-4">
+      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        {/* 1. Pour qui, et quoi */}
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="text-sm font-medium">{t("bulk.run.step1")}</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label>{t("bulk.run.clientLabel")}</Label>
+              <SearchableSelect
+                value={clientId}
+                onValueChange={(v) => {
+                  onClientChange(v);
+                  setScenarioId("");
+                  setPlan(null);
+                  setRunId(null);
+                }}
+                className="w-full"
+                placeholder={t("bulk.run.clientPlaceholder")}
+                options={(clients ?? []).map((c) => ({ value: c.id, label: c.nom }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>{t("bulk.run.scenarioLabel")}</Label>
+              <SearchableSelect
+                value={scenarioId}
+                onValueChange={(v) => {
+                  setScenarioId(v);
+                  setArbitrages({});
+                  setRunId(null);
+                  setApercu(null);
+                }}
+                className="w-full"
+                disabled={!clientId}
+                placeholder={t("bulk.run.scenarioPlaceholder")}
+                options={scenarioOptions}
+              />
+              {/* Un scénario que ce client ne peut pas servir reste visible, mais dit pourquoi :
+                  le masquer laisserait l'utilisateur chercher un scénario qu'il sait exister. */}
+              {scenario?.availability && !scenario.availability.runnable && (
+                <p className="text-xs text-destructive">
+                  {t("bulk.run.unavailableReason", {
+                    reason: [...scenario.availability.missingSolutions, ...scenario.availability.missingCapabilities].join(
+                      ", "
+                    ),
+                  })}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Où — réduit au strict nécessaire */}
+        {scenario && besoins && (
+          <section className="space-y-3 rounded-lg border p-4">
+            <h2 className="text-sm font-medium">{t("bulk.run.step2")}</h2>
+
+            {besoins.manquantes.length > 0 && (
+              <p className="flex items-start gap-1 text-xs text-destructive">
+                <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+                {t("bulk.run.unavailableReason", { reason: besoins.manquantes.join(", ") })}
+              </p>
+            )}
+
+            {/* Ambiguïtés : une capability que plusieurs solutions du client savent servir. */}
+            {besoins.choix.map((choix) => (
+              <div key={choix.stepIndex} className="space-y-1">
+                <Label className="text-xs">
+                  {t("bulk.run.pickServingSolution", { step: choix.stepIndex + 1, key: choix.key })}
+                </Label>
+                <SearchableSelect
+                  value={arbitrages[choix.stepIndex] ?? ""}
+                  onValueChange={(v) => setArbitrages((prev) => ({ ...prev, [choix.stepIndex]: v }))}
+                  className="w-full"
+                  placeholder={t("bulk.run.pickSolutionPlaceholder")}
+                  options={choix.candidates.map((c) => ({ value: c.id, label: c.nom }))}
+                />
+              </div>
+            ))}
+
+            {besoins.solutions.map((solution) => (
+              <div key={solution.id} className="flex flex-wrap items-center gap-2">
+                <span className="w-40 shrink-0 truncate text-sm" title={solution.nom}>
+                  {solution.nom}
+                </span>
+                {solution.environnements.length === 1 ? (
+                  // Un seul environnement : rien à demander, on l'annonce simplement.
+                  <Badge variant="secondary">{libelleEnvironnement(solution.environnements[0])}</Badge>
+                ) : (
+                  <div className="min-w-48 flex-1">
+                    <SearchableSelect
+                      value={selection[solution.id] ?? ""}
+                      onValueChange={(v) => setSelection((prev) => ({ ...prev, [solution.id]: v }))}
+                      className="w-full"
+                      options={solution.environnements.map((e) => ({ value: e.id, label: libelleEnvironnement(e) }))}
+                    />
+                  </div>
+                )}
+                {solution.environnements.find((e) => e.id === selection[solution.id])?.classification.toLowerCase() ===
+                  "production" && <Badge variant="destructive">production</Badge>}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* 3. Ce qui va se passer — affiché AVANT de demander le fichier */}
+        {plan && (
+          <section className="space-y-2 rounded-lg border p-4">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-medium">{t("bulk.run.step3")}</h2>
+              {fichier && (
+                <Badge variant={plan.runnable ? "secondary" : "destructive"}>
+                  {plan.runnable ? t("bulk.run.planOk") : t("bulk.run.planBlocked")}
+                </Badge>
+              )}
+            </div>
+
+            <ol className="space-y-2">
+              {plan.steps.map((step) => (
+                <li key={step.index} className="rounded-md border p-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary">{step.index + 1}</Badge>
+                    {step.method && <span className="font-mono text-[10px] text-muted-foreground">{step.method}</span>}
+                    <span className="min-w-0 flex-1 truncate font-medium">{step.label}</span>
+                    {step.solution && <Badge variant="outline">{step.solution.nom}</Badge>}
+                    {step.requiresConfirmation && <Badge variant="outline">{t("bulk.run.mutating")}</Badge>}
+                  </div>
+                  {step.missingSolution && (
+                    <p className="mt-1 text-destructive">
+                      {t("bulk.run.stepMissingSolution", { name: step.missingSolution.nom })}
+                    </p>
+                  )}
+                  {step.ambiguousSolutions && (
+                    <p className="mt-1 text-destructive">
+                      {t("bulk.run.stepAmbiguous", {
+                        solutions: step.ambiguousSolutions.map((s) => s.nom).join(", "),
+                      })}
+                    </p>
+                  )}
+                  {!step.resolved && !step.missingSolution && !step.ambiguousSolutions && (
+                    <p className="mt-1 text-destructive">{t("bulk.run.stepUnresolved")}</p>
+                  )}
+                  {step.missing.length > 0 && fichier && (
+                    <p className="mt-1 text-destructive">
+                      {t("bulk.run.missingParams", {
+                        params: step.missing.map((m) => `${m.label} (${m.cle})`).join(", "),
+                      })}
+                    </p>
+                  )}
+                  {step.unknownColumns.length > 0 && (
+                    <p className="mt-1 text-destructive">
+                      {t("bulk.run.unknownColumns", { columns: step.unknownColumns.join(", ") })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+
+            <div>
+              <p className="text-xs font-medium">{t("bulk.run.requiredColumns")}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {plan.requiredColumns.length === 0 && (
+                  <span className="text-xs text-muted-foreground">{t("bulk.run.noRequiredColumns")}</span>
+                )}
+                {plan.requiredColumns.map((c) => {
+                  const presente = fichier?.columns.includes(c);
+                  return (
+                    <Badge
+                      key={c}
+                      variant={!fichier ? "outline" : presente ? "secondary" : "destructive"}
+                      className="font-mono text-[11px]"
+                    >
+                      {c}
+                    </Badge>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 4. Le fichier */}
+        {pret && (
+          <section className="space-y-3 rounded-lg border p-4">
+            <h2 className="text-sm font-medium">{t("bulk.run.step4")}</h2>
+            <p className="text-xs text-muted-foreground">{t("bulk.run.fileHint")}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={inputFichier}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => onFichier(e.target.files?.[0])}
+              />
+              <Button type="button" variant="outline" size="sm" onClick={() => inputFichier.current?.click()}>
+                <FileUp /> {t("bulk.run.pickFile")}
+              </Button>
+              {fichier && (
+                <>
+                  <Badge variant="secondary">{fichier.nom}</Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {t("bulk.run.fileSummary", {
+                      rows: fichier.rows.length,
+                      columns: fichier.columns.length,
+                      delimiter: fichier.delimiter,
+                    })}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setFichier(null);
+                      if (inputFichier.current) inputFichier.current.value = "";
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </>
+              )}
+            </div>
+            {fichierRelache && <p className="text-xs text-muted-foreground">{t("bulk.run.fileReleased")}</p>}
+
+            {/* Garde-fous : repliés, parce qu'ils sont facultatifs — mais toujours à portée. */}
+            <div className="rounded-md border">
+              <button
+                type="button"
+                onClick={() => setOptionsOuvertes(!optionsOuvertes)}
+                className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium"
+              >
+                {optionsOuvertes ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                {t("bulk.run.optionsTitle")}
+                {(pilotRows || coupeCircuit) && <Badge variant="secondary">{t("bulk.run.optionsActive")}</Badge>}
+              </button>
+              {optionsOuvertes && (
+                <div className="grid grid-cols-1 gap-3 border-t p-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="bulk-pilot" className="text-xs">
+                      {t("bulk.run.pilotLabel")}
+                    </Label>
+                    <Input
+                      id="bulk-pilot"
+                      value={pilotRows}
+                      inputMode="numeric"
+                      placeholder={t("bulk.run.pilotPlaceholder")}
+                      onChange={(e) => setPilotRows(e.target.value.replace(/\D/g, ""))}
+                    />
+                    <p className="text-xs text-muted-foreground">{t("bulk.run.pilotHint")}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="bulk-breaker" className="text-xs">
+                      {t("bulk.run.breakerLabel")}
+                    </Label>
+                    <Input
+                      id="bulk-breaker"
+                      value={coupeCircuit}
+                      inputMode="numeric"
+                      placeholder={t("bulk.run.breakerPlaceholder")}
+                      onChange={(e) => setCoupeCircuit(e.target.value.replace(/\D/g, ""))}
+                    />
+                    <p className="text-xs text-muted-foreground">{t("bulk.run.breakerHint")}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!peutLancer || lancer.isPending}
+                onClick={() => executer(true)}
+              >
+                <Eye /> {t("bulk.run.preview")}
+              </Button>
+              <Button type="button" disabled={!peutLancer || lancer.isPending} onClick={() => executer(false)}>
+                <Play /> {t("bulk.run.launch", { count: lignesRetenues })}
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {/* Aperçu : les appels tels qu'ils partiraient, sans rien envoyer. */}
+        {apercu && (
+          <section className="space-y-2 rounded-lg border p-4">
+            <h2 className="text-sm font-medium">{t("bulk.run.previewTitle")}</h2>
+            <p className="text-xs text-muted-foreground">{t("bulk.run.previewHint")}</p>
+            <ul className="space-y-2">
+              {apercu.slice(0, 20).map((ligne) => (
+                <li key={ligne.row} className="rounded-md border p-2 text-xs">
+                  <p className="font-medium">{t("bulk.run.rowNumber", { row: ligne.row })}</p>
+                  <ol className="mt-1 space-y-1">
+                    {(ligne.simulated ?? []).map((appel, i) => (
+                      <li key={i} className="break-all">
+                        <span className="font-mono font-semibold">{appel.method}</span>{" "}
+                        <span className="font-mono">{appel.url}</span>
+                        {appel.body && <div className="mt-0.5 font-mono text-muted-foreground">{appel.body}</div>}
+                      </li>
+                    ))}
+                  </ol>
+                  {ligne.failure && (
+                    <p className="mt-1 text-destructive">
+                      {ligne.failure.i18n ? tMessage(ligne.failure.i18n) : ligne.failure.message}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {/* Barre latérale de suivi : présente dès qu'un lot tourne, sur toute la hauteur. */}
+      {progress && (
+        <aside className="w-72 shrink-0 overflow-hidden rounded-lg border p-3 xl:w-80">
+          <RunProgressPanel
+            progress={progress}
+            isCancelling={annuler.isPending}
+            onCancel={() => runId && annuler.mutate(runId)}
+          />
+        </aside>
+      )}
+
+      <BulkConfirmDialog
+        confirmation={confirmation}
+        isRunning={lancer.isPending}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => executer(enAttente.current?.simulate ?? false, true)}
+      />
+    </div>
+  );
+}

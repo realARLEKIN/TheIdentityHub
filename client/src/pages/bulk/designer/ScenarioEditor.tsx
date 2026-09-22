@@ -12,30 +12,22 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { PathCombobox } from "@/components/PathCombobox";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { DuplicateButton } from "@/components/DuplicateButton";
+import { applyDropToGroups, SortableProvider, SortableRow, type SortableDropTarget } from "@/components/Sortable";
 import {
-  applyDropToGroups,
-  SortableProvider,
-  SortableRow,
-  type SortableDropTarget,
-} from "@/components/Sortable";
-import { useCreateCsvFlow, useDeleteCsvFlow, useDuplicateCsvFlow, useUpdateCsvFlow } from "@/hooks/useCsvFlows";
+  useCreateBulkScenario,
+  useDeleteBulkScenario,
+  useDuplicateBulkScenario,
+  useUpdateBulkScenario,
+} from "@/hooks/useBulkOperations";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
-import { resoudreCible } from "@/lib/csvFlow/target";
-import type {
-  ApiCapability,
-  ApiRequest,
-  ApiSequence,
-  CsvFlow,
-  CsvFlowStep,
-  CsvStepSource,
-  CsvStepTarget,
-} from "@/lib/types";
-import { MethodBadge } from "../api-catalog/MethodBadge";
+import { resoudreCible, solutionsImplementant, type CatalogueBulk } from "@/lib/bulk/target";
+import type { ApiRequest, BulkScenario, BulkStep, BulkStepSource, BulkStepTarget } from "@/lib/types";
+import { MethodBadge } from "@/pages/admin/api-catalog/MethodBadge";
 
 /** Le diagramme embarque le moteur de rendu de graphe : chargé seulement quand on le déplie. */
-const CsvFlowDiagram = lazy(() => import("./CsvFlowDiagram").then((m) => ({ default: m.CsvFlowDiagram })));
+const ScenarioDiagram = lazy(() => import("./ScenarioDiagram").then((m) => ({ default: m.ScenarioDiagram })));
 
-const STEP_GROUP = "csv-flow-steps";
+const STEP_GROUP = "bulk-steps";
 
 /**
  * Libellés des valeurs de listes déroulantes.
@@ -45,40 +37,39 @@ const STEP_GROUP = "csv-flow-steps";
  * « request » ou « stopRow ».
  */
 const LIBELLES_CIBLE: Record<string, string> = {
-  request: "csvFlow.designer.targetRequest",
-  sequence: "csvFlow.designer.targetSequence",
-  capability: "csvFlow.designer.targetCapability",
+  request: "bulk.designer.targetRequest",
+  sequence: "bulk.designer.targetSequence",
+  capability: "bulk.designer.targetCapability",
 };
 
 const LIBELLES_ERREUR: Record<string, string> = {
-  stopRow: "csvFlow.designer.onErrorStopRow",
-  continue: "csvFlow.designer.onErrorContinue",
+  stopRow: "bulk.designer.onErrorStopRow",
+  continue: "bulk.designer.onErrorContinue",
 };
 
 const LIBELLES_SOURCE: Record<string, string> = {
-  none: "csvFlow.designer.sourceNone",
-  column: "csvFlow.designer.sourceColumn",
-  output: "csvFlow.designer.sourceOutput",
-  constant: "csvFlow.designer.sourceConstant",
+  none: "bulk.designer.sourceNone",
+  column: "bulk.designer.sourceColumn",
+  output: "bulk.designer.sourceOutput",
+  constant: "bulk.designer.sourceConstant",
 };
 
-type DraftState = {
-  nom: string;
-  description: string;
-  steps: CsvFlowStep[];
-};
+/** Valeur du sélecteur « servie par » quand aucune solution n'est épinglée. */
+const AUTO = "__auto";
 
-function etapeVide(): CsvFlowStep {
+type DraftState = { nom: string; description: string; steps: BulkStep[] };
+
+function etapeVide(): BulkStep {
   return { target: { kind: "request", id: "" }, mappings: [], outputs: [], onError: "stopRow" };
 }
 
-function initialDraft(flow: CsvFlow | null): DraftState {
-  if (!flow) return { nom: "", description: "", steps: [etapeVide()] };
+function initialDraft(scenario: BulkScenario | null): DraftState {
+  if (!scenario) return { nom: "", description: "", steps: [etapeVide()] };
   return {
-    nom: flow.nom,
-    description: flow.description ?? "",
+    nom: scenario.nom,
+    description: scenario.description ?? "",
     // Copie en profondeur : le brouillon ne doit pas muter l'objet du cache de requêtes.
-    steps: flow.steps.map((s) => ({
+    steps: scenario.steps.map((s) => ({
       ...s,
       target: { ...s.target },
       mappings: s.mappings.map((m) => ({ param: m.param, source: { ...m.source } })),
@@ -87,40 +78,33 @@ function initialDraft(flow: CsvFlow | null): DraftState {
   };
 }
 
-export function CsvFlowEditor({
-  solutionId,
-  flow,
-  requests,
-  sequences,
-  capabilities,
+export function ScenarioEditor({
+  scenario,
+  catalogue,
   onSaved,
   onDeleted,
 }: {
-  solutionId: string;
-  flow: CsvFlow | null;
-  requests: ApiRequest[];
-  sequences: ApiSequence[];
-  capabilities: ApiCapability[];
+  scenario: BulkScenario | null;
+  catalogue: CatalogueBulk;
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const getErrorMessage = useApiErrorMessage();
-  const isEdit = !!flow;
+  const isEdit = !!scenario;
 
-  const [draft, setDraft] = useState<DraftState>(() => initialDraft(flow));
-  const initialSnapshot = useRef(JSON.stringify(initialDraft(flow)));
+  const [draft, setDraft] = useState<DraftState>(() => initialDraft(scenario));
+  const initialSnapshot = useRef(JSON.stringify(initialDraft(scenario)));
   const [diagrammeOuvert, setDiagrammeOuvert] = useState(false);
 
-  const createFlow = useCreateCsvFlow(solutionId);
-  const updateFlow = useUpdateCsvFlow();
-  const deleteFlow = useDeleteCsvFlow();
-  const duplicateFlow = useDuplicateCsvFlow();
+  const createScenario = useCreateBulkScenario();
+  const updateScenario = useUpdateBulkScenario();
+  const deleteScenario = useDeleteBulkScenario();
+  const duplicateScenario = useDuplicateBulkScenario();
 
   const dirty = JSON.stringify(draft) !== initialSnapshot.current;
-  const catalogue = useMemo(() => ({ requests, sequences, capabilities }), [requests, sequences, capabilities]);
 
-  /** Cible résolue de chaque étape : ses paramètres déclarés et ses champs extraits. */
+  /** Cible résolue de chaque étape : sa solution, ses paramètres déclarés, ses champs extraits. */
   const cibles = useMemo(
     () => draft.steps.map((step) => resoudreCible(step.target, catalogue)),
     [draft.steps, catalogue]
@@ -130,24 +114,24 @@ export function CsvFlowEditor({
     setDraft((prev) => ({ ...prev, ...p }));
   }
 
-  function patchStep(index: number, p: Partial<CsvFlowStep>) {
+  function patchStep(index: number, p: Partial<BulkStep>) {
     patch({ steps: draft.steps.map((s, i) => (i === index ? { ...s, ...p } : s)) });
   }
 
-  /** Changer de type de cible remet à zéro les correspondances : les paramètres ne sont plus les mêmes. */
-  function setTargetKind(index: number, kind: CsvStepTarget["kind"]) {
-    const target: CsvStepTarget = kind === "capability" ? { kind, key: "" } : { kind, id: "" };
+  /** Changer de type de cible remet à zéro les correspondances : les paramètres diffèrent. */
+  function setTargetKind(index: number, kind: BulkStepTarget["kind"]) {
+    const target: BulkStepTarget = kind === "capability" ? { kind, key: "" } : { kind, id: "" };
     patchStep(index, { target, mappings: [] });
   }
 
   function setTargetValue(index: number, valeur: string) {
     const courant = draft.steps[index].target;
-    const target: CsvStepTarget =
+    const target: BulkStepTarget =
       courant.kind === "capability" ? { kind: "capability", key: valeur } : { kind: courant.kind, id: valeur };
     patchStep(index, { target, mappings: [] });
   }
 
-  function setSource(index: number, param: string, source: CsvStepSource | null) {
+  function setSource(index: number, param: string, source: BulkStepSource | null) {
     const autres = draft.steps[index].mappings.filter((m) => m.param !== param);
     patchStep(index, { mappings: source ? [...autres, { param, source }] : autres });
   }
@@ -179,33 +163,33 @@ export function CsvFlowEditor({
     };
     try {
       if (isEdit) {
-        const maj = await updateFlow.mutateAsync({ id: flow!.id, data: payload });
-        toast.success(t("csvFlow.designer.saveSuccess"));
+        const maj = await updateScenario.mutateAsync({ id: scenario!.id, data: payload });
+        toast.success(t("bulk.designer.saveSuccess"));
         initialSnapshot.current = JSON.stringify(draft);
         onSaved(maj.id);
       } else {
-        const cree = await createFlow.mutateAsync(payload);
-        toast.success(t("csvFlow.designer.createSuccess"));
+        const cree = await createScenario.mutateAsync(payload);
+        toast.success(t("bulk.designer.createSuccess"));
         onSaved(cree.id);
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "csvFlow.designer.saveFailed"));
+      toast.error(getErrorMessage(err, "bulk.designer.saveFailed"));
     }
   }
 
   async function onDelete() {
     try {
-      await deleteFlow.mutateAsync(flow!.id);
-      toast.success(t("csvFlow.designer.deleteSuccess"));
+      await deleteScenario.mutateAsync(scenario!.id);
+      toast.success(t("bulk.designer.deleteSuccess"));
       onDeleted();
     } catch (err) {
-      toast.error(getErrorMessage(err, "csvFlow.designer.deleteFailed"));
+      toast.error(getErrorMessage(err, "bulk.designer.deleteFailed"));
     }
   }
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateFlow.mutateAsync({ id: flow!.id, suffixe: t("common.copySuffix") });
+      const copie = await duplicateScenario.mutateAsync({ id: scenario!.id, suffixe: t("common.copySuffix") });
       toast.success(t("common.duplicateSuccess", { name: copie.nom }));
       onSaved(copie.id);
     } catch (err) {
@@ -213,47 +197,69 @@ export function CsvFlowEditor({
     }
   }
 
-  const requestOptions = useMemo(() => requests.map((r) => ({ value: r.id, label: r.nom })), [requests]);
-  const sequenceOptions = useMemo(() => sequences.map((s) => ({ value: s.id, label: s.nom })), [sequences]);
+  /*
+   * Les cibles sont préfixées de leur SOLUTION : un scénario peut en enchaîner plusieurs, et
+   * deux solutions ont souvent une requête du même nom (« Rechercher un utilisateur »).
+   */
+  const nomSolution = useMemo(
+    () => new Map(catalogue.solutions.map((s) => [s.id, s.nom])),
+    [catalogue.solutions]
+  );
+  const requestOptions = useMemo(
+    () =>
+      catalogue.requests.map((r) => ({
+        value: r.id,
+        label: `${nomSolution.get(r.solutionId) ?? ""} · ${r.nom}`,
+      })),
+    [catalogue.requests, nomSolution]
+  );
+  const sequenceOptions = useMemo(
+    () =>
+      catalogue.sequences.map((s) => ({
+        value: s.id,
+        label: `${nomSolution.get(s.solutionId) ?? ""} · ${s.nom}`,
+      })),
+    [catalogue.sequences, nomSolution]
+  );
   const capabilityOptions = useMemo(
-    () => capabilities.map((c) => ({ value: c.cle, label: `${c.cle} — ${c.label}` })),
-    [capabilities]
+    () => catalogue.capabilities.map((c) => ({ value: c.cle, label: `${c.cle} — ${c.label}` })),
+    [catalogue.capabilities]
   );
 
-  const isSaving = createFlow.isPending || updateFlow.isPending;
+  const isSaving = createScenario.isPending || updateScenario.isPending;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b px-4 py-3">
-        <Badge variant="outline">{t("csvFlow.designer.badge")}</Badge>
+        <Badge variant="outline">{t("bulk.designer.badge")}</Badge>
         <span className="min-w-0 flex-1 truncate font-medium">
-          {draft.nom.trim() || t("csvFlow.designer.newTitle")}
+          {draft.nom.trim() || t("bulk.designer.newTitle")}
         </span>
         {dirty && <span className="text-xs text-amber-600 dark:text-amber-400">{t("apiCatalog.unsavedChanges")}</span>}
-        <Button type="submit" form="csv-flow-form" size="sm" disabled={isSaving}>
+        <Button type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
         </Button>
         {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
         {isEdit && (
           <ConfirmDeleteButton
             onConfirm={onDelete}
-            title={t("csvFlow.designer.deleteTitle")}
-            description={t("csvFlow.designer.deleteConfirm")}
+            title={t("bulk.designer.deleteTitle")}
+            description={t("bulk.designer.deleteConfirm")}
           />
         )}
       </div>
 
       <div className="@container min-h-0 flex-1 overflow-y-auto p-4">
-        <form id="csv-flow-form" onSubmit={onSubmit} className="space-y-4">
+        <form id="bulk-scenario-form" onSubmit={onSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="csv-flow-nom">{t("csvFlow.designer.nameLabel")}</Label>
-              <Input id="csv-flow-nom" value={draft.nom} onChange={(e) => patch({ nom: e.target.value })} required />
+              <Label htmlFor="bulk-nom">{t("bulk.designer.nameLabel")}</Label>
+              <Input id="bulk-nom" value={draft.nom} onChange={(e) => patch({ nom: e.target.value })} required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="csv-flow-desc">{t("apiCatalog.general.descriptionLabel")}</Label>
+              <Label htmlFor="bulk-desc">{t("apiCatalog.general.descriptionLabel")}</Label>
               <Input
-                id="csv-flow-desc"
+                id="bulk-desc"
                 value={draft.description}
                 onChange={(e) => patch({ description: e.target.value })}
               />
@@ -261,14 +267,16 @@ export function CsvFlowEditor({
           </div>
 
           <div className="space-y-3">
-            <Label>{t("csvFlow.designer.stepsTitle")}</Label>
-            <p className="text-xs text-muted-foreground">{t("csvFlow.designer.stepsHint")}</p>
+            <Label>{t("bulk.designer.stepsTitle")}</Label>
+            <p className="text-xs text-muted-foreground">{t("bulk.designer.stepsHint")}</p>
 
             <SortableProvider onDrop={handleDrop}>
               {draft.steps.map((step, index) => {
                 const cible = cibles[index];
                 const alias = aliasDisponibles(index);
                 const valeurCible = step.target.kind === "capability" ? step.target.key : step.target.id;
+                const solutionsPossibles =
+                  step.target.kind === "capability" ? solutionsImplementant(step.target.key, catalogue) : [];
 
                 return (
                   <SortableRow key={index} id={String(index)} groupId={STEP_GROUP} className="block">
@@ -282,17 +290,15 @@ export function CsvFlowEditor({
                         <Badge variant="secondary">{index + 1}</Badge>
                         <Select
                           value={step.target.kind}
-                          onValueChange={(v) => setTargetKind(index, v as CsvStepTarget["kind"])}
+                          onValueChange={(v) => setTargetKind(index, v as BulkStepTarget["kind"])}
                         >
                           <SelectTrigger className="w-36">
-                            {/* Base UI rend la VALEUR brute par défaut : sans cette projection,
-                                le déclencheur afficherait « request » au lieu de « Requête ». */}
                             <SelectValue>{(v: string) => t(LIBELLES_CIBLE[v] ?? v)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="request">{t("csvFlow.designer.targetRequest")}</SelectItem>
-                            <SelectItem value="sequence">{t("csvFlow.designer.targetSequence")}</SelectItem>
-                            <SelectItem value="capability">{t("csvFlow.designer.targetCapability")}</SelectItem>
+                            <SelectItem value="request">{t("bulk.designer.targetRequest")}</SelectItem>
+                            <SelectItem value="sequence">{t("bulk.designer.targetSequence")}</SelectItem>
+                            <SelectItem value="capability">{t("bulk.designer.targetCapability")}</SelectItem>
                           </SelectContent>
                         </Select>
                         {cible.method && <MethodBadge method={cible.method as ApiRequest["method"]} />}
@@ -301,7 +307,7 @@ export function CsvFlowEditor({
                             value={valeurCible}
                             onValueChange={(v) => setTargetValue(index, v)}
                             className="w-full"
-                            placeholder={t("csvFlow.designer.pickTarget")}
+                            placeholder={t("bulk.designer.pickTarget")}
                             options={
                               step.target.kind === "request"
                                 ? requestOptions
@@ -323,9 +329,42 @@ export function CsvFlowEditor({
                         )}
                       </div>
 
+                      {/* Quelle solution sert l'étape — l'information clé d'un scénario qui en mêle plusieurs. */}
+                      {cible.solution && (
+                        <p className="text-xs text-muted-foreground">
+                          {cible.solutionIndicative
+                            ? t("bulk.designer.solutionAtRunTime", { name: cible.solution.nom })
+                            : t("bulk.designer.solutionFixed", { name: cible.solution.nom })}
+                        </p>
+                      )}
+
+                      {/* Épinglage : seulement utile quand plusieurs solutions implémentent la clé. */}
+                      {step.target.kind === "capability" && solutionsPossibles.length > 1 && (
+                        <div className="space-y-1">
+                          <Label className="text-xs">{t("bulk.designer.servedByLabel")}</Label>
+                          <SearchableSelect
+                            value={step.target.solutionId ?? AUTO}
+                            onValueChange={(v) =>
+                              patchStep(index, {
+                                target: {
+                                  kind: "capability",
+                                  key: (step.target as { key: string }).key,
+                                  solutionId: v === AUTO ? null : v,
+                                },
+                              })
+                            }
+                            className="w-full"
+                            options={[
+                              { value: AUTO, label: t("bulk.designer.servedByAuto") },
+                              ...solutionsPossibles.map((s) => ({ value: s.id, label: s.nom })),
+                            ]}
+                          />
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("csvFlow.designer.stepNameLabel")}</Label>
+                          <Label className="text-xs">{t("bulk.designer.stepNameLabel")}</Label>
                           <Input
                             value={step.nom ?? ""}
                             placeholder={cible.label ?? ""}
@@ -333,17 +372,17 @@ export function CsvFlowEditor({
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("csvFlow.designer.onErrorLabel")}</Label>
+                          <Label className="text-xs">{t("bulk.designer.onErrorLabel")}</Label>
                           <Select
                             value={step.onError}
-                            onValueChange={(v) => patchStep(index, { onError: v as CsvFlowStep["onError"] })}
+                            onValueChange={(v) => patchStep(index, { onError: v as BulkStep["onError"] })}
                           >
                             <SelectTrigger className="w-full">
                               <SelectValue>{(v: string) => t(LIBELLES_ERREUR[v] ?? v)}</SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="stopRow">{t("csvFlow.designer.onErrorStopRow")}</SelectItem>
-                              <SelectItem value="continue">{t("csvFlow.designer.onErrorContinue")}</SelectItem>
+                              <SelectItem value="stopRow">{t("bulk.designer.onErrorStopRow")}</SelectItem>
+                              <SelectItem value="continue">{t("bulk.designer.onErrorContinue")}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -351,12 +390,12 @@ export function CsvFlowEditor({
 
                       {/* Correspondances : ce qui alimente chaque paramètre déclaré. */}
                       {!cible.label ? (
-                        <p className="text-xs text-muted-foreground">{t("csvFlow.designer.targetUnresolved")}</p>
+                        <p className="text-xs text-muted-foreground">{t("bulk.designer.targetUnresolved")}</p>
                       ) : cible.params.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">{t("csvFlow.designer.noParams")}</p>
+                        <p className="text-xs text-muted-foreground">{t("bulk.designer.noParams")}</p>
                       ) : (
                         <div className="space-y-2">
-                          <p className="text-xs font-medium">{t("csvFlow.designer.mappingsTitle")}</p>
+                          <p className="text-xs font-medium">{t("bulk.designer.mappingsTitle")}</p>
                           {cible.params.map((param) => {
                             const mapping = step.mappings.find((m) => m.param === param.cle);
                             const kind = mapping?.source.kind ?? "none";
@@ -381,12 +420,12 @@ export function CsvFlowEditor({
                                     <SelectValue>{(v: string) => t(LIBELLES_SOURCE[v] ?? v)}</SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>
-                                    <SelectItem value="none">{t("csvFlow.designer.sourceNone")}</SelectItem>
-                                    <SelectItem value="column">{t("csvFlow.designer.sourceColumn")}</SelectItem>
+                                    <SelectItem value="none">{t("bulk.designer.sourceNone")}</SelectItem>
+                                    <SelectItem value="column">{t("bulk.designer.sourceColumn")}</SelectItem>
                                     <SelectItem value="output" disabled={alias.length === 0}>
-                                      {t("csvFlow.designer.sourceOutput")}
+                                      {t("bulk.designer.sourceOutput")}
                                     </SelectItem>
-                                    <SelectItem value="constant">{t("csvFlow.designer.sourceConstant")}</SelectItem>
+                                    <SelectItem value="constant">{t("bulk.designer.sourceConstant")}</SelectItem>
                                   </SelectContent>
                                 </Select>
 
@@ -394,7 +433,7 @@ export function CsvFlowEditor({
                                   <Input
                                     className="min-w-40 flex-1"
                                     value={mapping.source.name}
-                                    placeholder={t("csvFlow.designer.columnPlaceholder")}
+                                    placeholder={t("bulk.designer.columnPlaceholder")}
                                     onChange={(e) =>
                                       setSource(index, param.cle, { kind: "column", name: e.target.value })
                                     }
@@ -404,7 +443,7 @@ export function CsvFlowEditor({
                                   <Input
                                     className="min-w-40 flex-1"
                                     value={mapping.source.value}
-                                    placeholder={t("csvFlow.designer.constantPlaceholder")}
+                                    placeholder={t("bulk.designer.constantPlaceholder")}
                                     onChange={(e) =>
                                       setSource(index, param.cle, { kind: "constant", value: e.target.value })
                                     }
@@ -416,7 +455,7 @@ export function CsvFlowEditor({
                                       value={mapping.source.alias}
                                       onValueChange={(v) => setSource(index, param.cle, { kind: "output", alias: v })}
                                       className="w-full"
-                                      placeholder={t("csvFlow.designer.pickAlias")}
+                                      placeholder={t("bulk.designer.pickAlias")}
                                       options={alias.map((a) => ({ value: a, label: a }))}
                                     />
                                   </div>
@@ -429,18 +468,16 @@ export function CsvFlowEditor({
 
                       {/* Sorties : ce que l'étape rend disponible aux suivantes, pour la MÊME ligne. */}
                       <div className="space-y-2">
-                        <p className="text-xs font-medium">{t("csvFlow.designer.outputsTitle")}</p>
+                        <p className="text-xs font-medium">{t("bulk.designer.outputsTitle")}</p>
                         {step.outputs.map((output, oIndex) => (
                           <div key={oIndex} className="flex flex-wrap items-center gap-2">
                             <Input
                               className="w-40"
                               value={output.as}
-                              placeholder={t("csvFlow.designer.aliasPlaceholder")}
+                              placeholder={t("bulk.designer.aliasPlaceholder")}
                               onChange={(e) =>
                                 patchStep(index, {
-                                  outputs: step.outputs.map((o, i) =>
-                                    i === oIndex ? { ...o, as: e.target.value } : o
-                                  ),
+                                  outputs: step.outputs.map((o, i) => (i === oIndex ? { ...o, as: e.target.value } : o)),
                                 })
                               }
                             />
@@ -450,7 +487,7 @@ export function CsvFlowEditor({
                               size="sm"
                               value={output.fromPath}
                               options={cible.fields}
-                              placeholder={t("csvFlow.designer.pathPlaceholder")}
+                              placeholder={t("bulk.designer.pathPlaceholder")}
                               onValueChange={(fromPath) =>
                                 patchStep(index, {
                                   outputs: step.outputs.map((o, i) => (i === oIndex ? { ...o, fromPath } : o)),
@@ -461,9 +498,7 @@ export function CsvFlowEditor({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              onClick={() =>
-                                patchStep(index, { outputs: step.outputs.filter((_, i) => i !== oIndex) })
-                              }
+                              onClick={() => patchStep(index, { outputs: step.outputs.filter((_, i) => i !== oIndex) })}
                             >
                               <Trash2 />
                             </Button>
@@ -475,7 +510,7 @@ export function CsvFlowEditor({
                           size="sm"
                           onClick={() => patchStep(index, { outputs: [...step.outputs, { as: "", fromPath: "" }] })}
                         >
-                          <Plus /> {t("csvFlow.designer.addOutput")}
+                          <Plus /> {t("bulk.designer.addOutput")}
                         </Button>
                       </div>
                     </div>
@@ -490,7 +525,7 @@ export function CsvFlowEditor({
               size="sm"
               onClick={() => patch({ steps: [...draft.steps, etapeVide()] })}
             >
-              <Plus /> {t("csvFlow.designer.addStep")}
+              <Plus /> {t("bulk.designer.addStep")}
             </Button>
           </div>
         </form>
@@ -503,15 +538,16 @@ export function CsvFlowEditor({
             className="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium"
           >
             {diagrammeOuvert ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-            {t("csvFlow.designer.diagramTitle")}
+            {t("bulk.designer.diagramTitle")}
           </button>
           {diagrammeOuvert && (
             <div className="border-t p-3">
               <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-                <CsvFlowDiagram
+                <ScenarioDiagram
                   steps={draft.steps.map((step, index) => ({
-                    label: step.nom || cibles[index].label || t("csvFlow.designer.unresolvedStep"),
+                    label: step.nom || cibles[index].label || t("bulk.designer.unresolvedStep"),
                     method: cibles[index].method,
+                    solution: cibles[index].solution?.nom,
                     columns: step.mappings
                       .filter((m) => m.source.kind === "column")
                       .map((m) => (m.source as { name: string }).name)
