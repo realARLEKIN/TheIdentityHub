@@ -12,7 +12,8 @@
     "copy:public": "node scripts/copy-client-build.js",
     "build:all": "npm run build:client && npm run copy:public && npm run build:server",
     "electron:dev": "npm run build:all && electron .",
-    "dist": "npm run build:all && electron-builder --win portable"
+    "dist": "npm run build:all && electron-builder --win portable",
+    "build:exe": "node scripts/build-exe.js"
   },
   "devDependencies": {
     "electron": "^43.2.0",
@@ -61,7 +62,10 @@
           ]
         }
       ],
-      "electronLanguages": ["en-US", "fr"]
+      "electronLanguages": [
+        "en-US",
+        "fr"
+      ]
     },
     "portable": {
       "artifactName": "IdentityHub-Portable-${version}.exe",

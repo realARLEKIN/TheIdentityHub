@@ -112,10 +112,20 @@ Database migrations run automatically at container start; data lives in the `/da
 ### Portable Windows executable
 
 ```bash
-npm run dist
+npm run build:exe
 ```
 
-Produces `release/IdentityHub-Portable-<version>.exe` — no installation and no admin rights required. The database, encryption key and uploads are stored in a `data/` folder **next to the executable**, so the app can travel on a USB stick. Place the exe in a writable folder (Desktop, Documents…), not in *Program Files*.
+Or double-click `build-exe.cmd` at the root. The script refuses straight away if the app is still
+open (a running exe is locked, and the build would only fail at the very end), reports the file
+and its size, and with `--smoke` starts the exe to check it actually serves its page before
+closing it again:
+
+```bash
+npm run build:exe -- --smoke
+```
+
+`npm run dist` remains the raw electron-builder command the script wraps. Either produces
+`release/IdentityHub-Portable-<version>.exe` — no installation and no admin rights required. The database, encryption key and uploads are stored in a `data/` folder **next to the executable**, so the app can travel on a USB stick. Place the exe in a writable folder (Desktop, Documents…), not in *Program Files*.
 
 ## Project structure
 
