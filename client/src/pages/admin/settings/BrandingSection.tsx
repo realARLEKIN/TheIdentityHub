@@ -1,44 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { RotateCcw, Upload } from "lucide-react";
-import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
-import { useResetSettings, useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { PageHeader } from "@/components/PageHeader";
+import { Upload } from "lucide-react";
+import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { ColorCustomSwatch, ColorPresets, estCouleurPersonnalisee } from "@/components/ColorPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { applyContrast } from "@/lib/branding";
 import { UI_CONTRAST_LEVELS, type UiContrast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function AdminBrandingPage() {
+/**
+ * Apparence : couleur, contraste, logo — la moitié « identité visuelle » des Paramètres.
+ *
+ * Extraite de l'ancienne page Branding telle quelle : c'est la même configuration, elle a
+ * seulement cessé de mériter un menu à elle. Le bouton de réinitialisation remonte à la page
+ * qui l'accueille, car il remet à zéro TOUS les réglages, pas seulement l'apparence.
+ */
+export function BrandingSection() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.branding") }]);
-
   const { data: settings, isLoading } = useSettings();
   const updateSettings = useUpdateSettings();
-  const resetSettings = useResetSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [primaryColor, setPrimaryColor] = useState("#2563eb");
   const [uploading, setUploading] = useState(false);
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   useEffect(() => {
     if (settings) setPrimaryColor(settings.primaryColor);
@@ -90,43 +80,10 @@ export function AdminBrandingPage() {
     }
   }
 
-  async function onReset() {
-    try {
-      const reset = await resetSettings.mutateAsync();
-      setPrimaryColor(reset.primaryColor);
-      toast.success(t("admin.branding.resetSuccess"));
-      setResetDialogOpen(false);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("admin.branding.resetFailed"));
-    }
-  }
-
   if (isLoading || !settings) return <Skeleton className="h-64 w-full" />;
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <PageHeader
-        title={t("admin.branding.title")}
-        description={t("admin.branding.description")}
-        actions={
-          <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-            <AlertDialogTrigger render={<Button variant="outline" />}>
-              <RotateCcw /> {t("admin.branding.reset")}
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("admin.branding.resetDialogTitle")}</AlertDialogTitle>
-                <AlertDialogDescription>{t("admin.branding.resetDialogDescription")}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                <AlertDialogAction onClick={onReset}>{t("admin.branding.reset")}</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        }
-      />
-
+    <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("admin.branding.primaryColorTitle")}</CardTitle>

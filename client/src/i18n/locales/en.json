@@ -5,13 +5,11 @@
   "nav": {
     "clients": "Clients",
     "administration": "Administration",
-    "branding": "Branding",
     "solutions": "Solutions",
     "authMethods": "Authentication Methods",
     "importExport": "Import / Export",
     "apiCatalog": "API catalog",
     "apiCapabilities": "API capabilities",
-    "executionSettings": "Settings",
     "dashboards": "Dashboards",
     "supervision": "Supervision",
     "procedures": "Procedures",
@@ -19,7 +17,9 @@
     "flowMatrixTemplates": "Matrix templates",
     "home": "Home",
     "guide": "Help guide",
-    "bulkOperations": "Bulk operations"
+    "bulkOperations": "Bulk operations",
+    "settings": "Settings",
+    "apis": "APIs"
   },
   "common": {
     "save": "Save",
@@ -185,8 +185,6 @@
   },
   "admin": {
     "branding": {
-      "title": "Branding",
-      "description": "Visual customization of the application (primary color and logo).",
       "reset": "Reset",
       "resetDialogTitle": "Reset branding?",
       "resetDialogDescription": "The primary color and logo will be restored to their default values.",
@@ -403,8 +401,6 @@
       "hint": "Each request can override this setting — useful for a POST that only lists data."
     },
     "executionSettings": {
-      "title": "Settings",
-      "description": "How the application behaves when running API catalog requests.",
       "updateFailed": "Could not save the setting"
     },
     "maxIterationItems": {
@@ -430,6 +426,12 @@
       "description": "How many rows of a file are processed in parallel. Each row replays the chain on its own: rows are independent.",
       "label": "Concurrent rows",
       "hint": "1 = one row after another. A higher value speeds up a large batch but puts more load on the called tenant, which may throttle it (the batch then slows down by itself)."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "How the application looks, and how it behaves when it runs.",
+      "appearance": "Appearance",
+      "execution": "Execution"
     }
   },
   "flowMatrix": {
@@ -1625,5 +1627,11 @@
       "rowsPromptLabel": "Type the number of rows ({{count}}) to confirm:",
       "confirmButton": "Launch the batch"
     }
+  },
+  "zoom": {
+    "label": "Zoom {{percent}}%",
+    "in": "Zoom in",
+    "out": "Zoom out",
+    "reset": "100%"
   }
 }

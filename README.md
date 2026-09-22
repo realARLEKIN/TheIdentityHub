@@ -57,7 +57,7 @@ Supporting several customers on several identity platforms usually means jugglin
 
 ### Sharing & personalisation
 - **Import / Export** configurations as a JSON package (never credentials): a cart of objects with automatic dependencies, and conflict resolution on import (skip / overwrite / duplicate).
-- Branding (primary colour, contrast, logo), light / dark / system theme, **French and English** interface.
+- One **Settings** screen: appearance (primary colour, contrast, logo) and execution behaviour. Light / dark / system theme, **French and English** interface, and an application **zoom** (`Ctrl + wheel`, `Ctrl +/-`, `Ctrl 0`).
 - **Home page** with object counts and custom shortcuts, a built-in **help guide**, a **guided tour** and a first-launch welcome screen.
 
 ## Tech stack

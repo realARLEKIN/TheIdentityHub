@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,13 +11,12 @@ import { ApiError } from "@/lib/api";
 import { API_METHODS, type ApiMethod } from "@/lib/types";
 
 /**
- * Réglages de comportement de l'application, distincts du Branding (identité visuelle).
- * Vocation à accueillir les futurs réglages d'exécution du catalogue d'API.
+ * Exécution : ce que l'application fait quand elle appelle un tenant — confirmations,
+ * plafonds, parallélisme. La moitié « comportement » des Paramètres, en regard de
+ * l'apparence.
  */
-export function AdminExecutionSettingsPage() {
+export function ExecutionSection() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.executionSettings") }]);
-
   const { data: settings, isLoading } = useSettings();
   const updateSettings = useUpdateSettings();
 
@@ -116,25 +113,10 @@ export function AdminExecutionSettingsPage() {
     }
   }
 
-  if (isLoading || !settings) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title={t("admin.executionSettings.title")}
-          description={t("admin.executionSettings.description")}
-        />
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
-  }
+  if (isLoading || !settings) return <Skeleton className="h-64 w-full" />;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t("admin.executionSettings.title")}
-        description={t("admin.executionSettings.description")}
-      />
-
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("admin.confirmMethods.title")}</CardTitle>

@@ -25,8 +25,7 @@ import { ToolboxUsageTracker } from "@/pages/toolbox/components/ToolboxUsageTrac
 const ClientDetailPage = lazy(() => import("@/pages/clients/ClientDetailPage").then((m) => ({ default: m.ClientDetailPage })));
 const EnvironnementFormPage = lazy(() => import("@/pages/clients/EnvironnementFormPage").then((m) => ({ default: m.EnvironnementFormPage })));
 const FlowMatrixPage = lazy(() => import("@/pages/clients/flow-matrix/FlowMatrixPage").then((m) => ({ default: m.FlowMatrixPage })));
-const AdminBrandingPage = lazy(() => import("@/pages/admin/AdminBrandingPage").then((m) => ({ default: m.AdminBrandingPage })));
-const AdminExecutionSettingsPage = lazy(() => import("@/pages/admin/AdminExecutionSettingsPage").then((m) => ({ default: m.AdminExecutionSettingsPage })));
+const AdminSettingsPage = lazy(() => import("@/pages/admin/AdminSettingsPage").then((m) => ({ default: m.AdminSettingsPage })));
 const DashboardsPage = lazy(() => import("@/pages/admin/DashboardsPage").then((m) => ({ default: m.DashboardsPage })));
 const SupervisionPage = lazy(() => import("@/pages/SupervisionPage").then((m) => ({ default: m.SupervisionPage })));
 const ProceduresPage = lazy(() => import("@/pages/procedures/ProceduresPage").then((m) => ({ default: m.ProceduresPage })));
@@ -65,8 +64,7 @@ export default function App() {
         <Route path="/clients/:clientId/environnements/:environnementId" element={<EnvironnementFormPage />} />
         <Route path="/clients/:clientId/flow-matrices/:matrixId" element={<FlowMatrixPage />} />
 
-        <Route path="/admin/branding" element={<AdminBrandingPage />} />
-        <Route path="/admin/execution" element={<AdminExecutionSettingsPage />} />
+        <Route path="/admin/settings" element={<AdminSettingsPage />} />
         <Route path="/admin/dashboards" element={<DashboardsPage />} />
         <Route path="/supervision" element={<SupervisionPage />} />
         <Route path="/procedures" element={<ProceduresPage />} />

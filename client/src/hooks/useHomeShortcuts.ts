@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ADMIN_NAV, GUIDE_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
+import { ADMIN_NAV, aplatir, GUIDE_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
 
 const CLE = "home.shortcuts.v1";
@@ -14,7 +14,7 @@ export type ShortcutGroup = { key: "main" | "admin" | "toolbox" | "other"; entri
  */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { key: "main", entries: MAIN_NAV.filter((e) => e.href !== "/") },
-  { key: "admin", entries: ADMIN_NAV },
+  { key: "admin", entries: aplatir(ADMIN_NAV) },
   {
     key: "toolbox",
     entries: TOOLBOX_TOOLS.map((tool) => ({ href: tool.href, labelKey: tool.titleKey, icon: tool.icon })),

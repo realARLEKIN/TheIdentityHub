@@ -130,13 +130,14 @@ Partagez vos configurations sous forme de package JSON — jamais les identifian
 - **Export** : ajoutez des objets au panier (type, filtre, case d'en-tête pour tout sélectionner) ; leurs dépendances suivent automatiquement.
 - **Import** : un aperçu signale les conflits ; pour chacun, choisissez d'ignorer, de remplacer ou de dupliquer.
 
-## Branding et exécution
-<!-- guide: id=branding; route=/admin/branding -->
-Adaptez l'apparence (couleur, contraste, logo) et le comportement (confirmation avant exécution).
+## Paramètres
+<!-- guide: id=branding; route=/admin/settings -->
+L'apparence de l'application et son comportement à l'exécution, sur un seul écran.
 
-- **Branding** : cinq couleurs proposées ou la vôtre, trois niveaux de contraste, logo.
-- **Exécution** : les méthodes HTTP qui demandent une confirmation avant l'appel.
-- Le thème clair / sombre et la langue se règlent en bas de la barre latérale.
+- **Apparence** : cinq couleurs proposées ou la vôtre, trois niveaux de contraste, logo.
+- **Exécution** : méthodes HTTP qui demandent une confirmation, plafond d'items récupérés, lignes par page, parallélisme de la supervision et des opérations en masse.
+- « Réinitialiser » en haut de page remet TOUS ces réglages à leur valeur d'origine.
+- Le thème clair / sombre, la langue et le **zoom** se règlent en bas de la barre latérale. Le zoom s'ajuste aussi au clavier et à la souris : `Ctrl + molette`, `Ctrl +`, `Ctrl -`, et `Ctrl 0` pour revenir à 100 %.
 
 ## Dupliquer un objet
 <!-- guide: id=duplicate -->

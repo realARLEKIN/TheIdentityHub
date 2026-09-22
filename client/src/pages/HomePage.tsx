@@ -14,7 +14,7 @@ import { useTour } from "@/components/tour/TourProvider";
 import { useGuide } from "@/hooks/useGuide";
 import { SHORTCUT_GROUPS, useHomeShortcuts } from "@/hooks/useHomeShortcuts";
 import { getHomeSummary, type HomeSummary } from "@/lib/api";
-import { ADMIN_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
+import { ADMIN_NAV, aplatir, MAIN_NAV, type NavEntry } from "@/lib/navigation";
 import { getToolUsageCount } from "@/lib/toolbox/preferences";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
 
@@ -26,7 +26,7 @@ type CarteObjet = {
   detail?: (s: HomeSummary) => string;
 };
 
-const nav = (href: string) => [...MAIN_NAV, ...ADMIN_NAV].find((e) => e.href === href)!;
+const nav = (href: string) => [...MAIN_NAV, ...aplatir(ADMIN_NAV)].find((e) => e.href === href)!;
 
 /**
  * Accueil : ce que contient l'outil, où aller, et comment s'y retrouver.
@@ -116,7 +116,10 @@ export function HomePage() {
         <h2 className="text-sm font-medium text-muted-foreground">{t("home.glance")}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {cartes.map(({ guideId, entree, valeur, detail }) => (
-            <Link key={guideId} to={entree.href} className="group">
+            // La phrase du guide n'est plus écrite sur la carte (l'accueil doit se parcourir
+            // d'un coup d'œil), mais reste en infobulle : l'information n'est pas perdue,
+            // seulement mise au second plan.
+            <Link key={guideId} to={entree.href} className="group" title={resumeGuide.get(guideId)}>
               <Card className="h-full transition-shadow group-hover:shadow-md">
                 <CardContent className="flex h-full flex-col gap-2 pt-4">
                   <div className="flex items-center justify-between gap-2">
@@ -134,7 +137,6 @@ export function HomePage() {
                       {detail && <span className="text-xs text-muted-foreground">{detail(resume)}</span>}
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">{resumeGuide.get(guideId)}</p>
                 </CardContent>
               </Card>
             </Link>

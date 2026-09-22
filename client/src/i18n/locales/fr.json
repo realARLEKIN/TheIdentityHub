@@ -5,13 +5,11 @@
   "nav": {
     "clients": "Clients",
     "administration": "Administration",
-    "branding": "Branding",
     "solutions": "Solutions",
     "authMethods": "Méthodes d'authentification",
     "importExport": "Import / Export",
     "apiCatalog": "Catalogue d'API",
     "apiCapabilities": "Capabilities API",
-    "executionSettings": "Paramètres",
     "dashboards": "Dashboards",
     "supervision": "Supervision",
     "procedures": "Procédures",
@@ -19,7 +17,9 @@
     "flowMatrixTemplates": "Modèles de matrice",
     "home": "Accueil",
     "guide": "Guide d’aide",
-    "bulkOperations": "Opérations en masse"
+    "bulkOperations": "Opérations en masse",
+    "settings": "Paramètres",
+    "apis": "APIs"
   },
   "common": {
     "save": "Enregistrer",
@@ -185,8 +185,6 @@
   },
   "admin": {
     "branding": {
-      "title": "Branding",
-      "description": "Personnalisation visuelle de l'application (couleur primaire et logo).",
       "reset": "Réinitialiser",
       "resetDialogTitle": "Réinitialiser le branding ?",
       "resetDialogDescription": "La couleur primaire et le logo seront remis à leurs valeurs par défaut.",
@@ -403,8 +401,6 @@
       "hint": "Chaque requête peut surcharger ce réglage — utile pour un POST qui ne fait que lister des données."
     },
     "executionSettings": {
-      "title": "Paramètres",
-      "description": "Comportement de l’application lors de l’exécution des requêtes du catalogue d’API.",
       "updateFailed": "Impossible d’enregistrer le réglage"
     },
     "maxIterationItems": {
@@ -430,6 +426,12 @@
       "description": "Nombre de lignes d'un fichier traitées en parallèle. Chaque ligne rejoue la chaîne d'appels pour son compte : les lignes sont indépendantes.",
       "label": "Lignes simultanées",
       "hint": "1 = une ligne après l'autre. Une valeur élevée accélère un gros lot mais sollicite davantage le tenant appelé, qui peut limiter le débit (le lot ralentit alors de lui-même)."
+    },
+    "settings": {
+      "title": "Paramètres",
+      "description": "L'apparence de l'application et son comportement à l'exécution.",
+      "appearance": "Apparence",
+      "execution": "Exécution"
     }
   },
   "flowMatrix": {
@@ -1625,5 +1627,11 @@
       "rowsPromptLabel": "Saisissez le nombre de lignes ({{count}}) pour confirmer :",
       "confirmButton": "Lancer le lot"
     }
+  },
+  "zoom": {
+    "label": "Zoom {{percent}} %",
+    "in": "Agrandir",
+    "out": "Réduire",
+    "reset": "100 %"
   }
 }

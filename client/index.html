@@ -26,6 +26,23 @@
           /* localStorage indisponible (mode privé strict) : on reste en clair. */
         }
       })();
+
+      /*
+       * Même raison pour le zoom : appliqué avant le premier rendu, sinon l'interface s'affiche
+       * à 100 % puis saute à la taille choisie. Tout étant exprimé en `rem`, la taille de police
+       * de base suffit à mettre l'interface entière à l'échelle (cf. lib/zoom.ts, qui explique
+       * aussi pourquoi la propriété `zoom` a été écartée).
+       */
+      (function () {
+        try {
+          var facteur = parseFloat(localStorage.getItem("ih.zoom"));
+          if (facteur && facteur !== 1 && facteur >= 0.5 && facteur <= 2) {
+            document.documentElement.style.fontSize = 16 * facteur + "px";
+          }
+        } catch (e) {
+          /* localStorage indisponible : on reste à 100 %. */
+        }
+      })();
     </script>
   </head>
   <body>

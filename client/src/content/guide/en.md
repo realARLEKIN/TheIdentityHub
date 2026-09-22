@@ -130,13 +130,14 @@ Share your configurations as a JSON package — never the credentials.
 - **Export**: add objects to the cart (type, filter, header checkbox to select all); their dependencies follow automatically.
 - **Import**: a preview flags conflicts; for each one, choose to skip, overwrite or duplicate.
 
-## Branding and execution
-<!-- guide: id=branding; route=/admin/branding -->
-Adjust the look (colour, contrast, logo) and the behaviour (confirmation before execution).
+## Settings
+<!-- guide: id=branding; route=/admin/settings -->
+How the application looks and how it behaves when it runs, on a single screen.
 
-- **Branding**: five suggested colours or your own, three contrast levels, logo.
-- **Execution**: the HTTP methods that ask for confirmation before the call.
-- Light / dark theme and language are set at the bottom of the sidebar.
+- **Appearance**: five suggested colours or your own, three contrast levels, logo.
+- **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.
+- “Reset” at the top of the page restores ALL of these settings to their original values.
+- Light / dark theme, language and **zoom** are set at the bottom of the sidebar. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
 
 ## Duplicating an object
 <!-- guide: id=duplicate -->

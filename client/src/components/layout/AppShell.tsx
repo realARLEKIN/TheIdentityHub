@@ -22,13 +22,15 @@ import { AppBreadcrumbs } from "./AppBreadcrumbs";
 import { GlobalSearch } from "./GlobalSearch";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
+import { ZoomControl } from "./ZoomControl";
+import { NavGroupItem } from "./NavGroupItem";
 import { ConsoleFooter } from "./ConsoleFooter";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { ConsoleProvider } from "@/contexts/console-context";
 import { AppLogo } from "@/components/AppLogo";
 import { bienvenueFaite } from "@/lib/firstRun";
 import { TourProvider } from "@/components/tour/TourProvider";
-import { ADMIN_NAV, GUIDE_NAV, MAIN_NAV } from "@/lib/navigation";
+import { ADMIN_NAV, estGroupe, GUIDE_NAV, MAIN_NAV } from "@/lib/navigation";
 
 function isActivePath(current: string, target: string) {
   if (target === "/") return current === "/";
@@ -54,7 +56,6 @@ export function AppShell() {
 
   // Entrées décrites une seule fois (lib/navigation.ts), partagées avec l'accueil et la visite.
   const mainNav = MAIN_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
-  const adminNav = ADMIN_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
 
   // Premier lancement : langue et thème d'abord (après les hooks, qui ne doivent pas être
   // appelés conditionnellement).
@@ -102,19 +103,23 @@ export function AppShell() {
               <SidebarGroupLabel>{t("nav.administration")}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {adminNav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        render={<Link to={item.href} />}
-                        isActive={isActivePath(location.pathname, item.href)}
-                        tooltip={item.label}
-                        data-tour={item.tour}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                  {ADMIN_NAV.map((item) =>
+                    estGroupe(item) ? (
+                      <NavGroupItem key={item.labelKey} groupe={item} />
+                    ) : (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          render={<Link to={item.href} />}
+                          isActive={isActivePath(location.pathname, item.href)}
+                          tooltip={t(item.labelKey)}
+                          data-tour={item.tour}
+                        >
+                          <item.icon />
+                          <span>{t(item.labelKey)}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -132,6 +137,9 @@ export function AppShell() {
                   <GUIDE_NAV.icon />
                   <span>{t(GUIDE_NAV.labelKey)}</span>
                 </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <ZoomControl />
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <ThemeSwitcher />
