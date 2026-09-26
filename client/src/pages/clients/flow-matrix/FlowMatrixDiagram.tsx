@@ -252,6 +252,24 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
 const nodeTypes = { zoneNode: ZoneNode, systemeNode: SystemeNode };
 const edgeTypes = { connexionEdge: ConnexionEdge };
 
+/*
+ * Deux vues distinctes du graphe ELK, et c'est VOLONTAIRE : ce qu'on ENVOIE et ce qu'on RELIT
+ * n'ont pas la même forme. En entrée, un nœud n'a ni position ni tracé ; en sortie, ELK garnit
+ * les positions, les sections d'arête et la place des étiquettes. Les avoir confondus dans un
+ * seul type « minimal » compilait tant que ce type restait pauvre, puis est devenu incompatible
+ * avec les déclarations d'elkjs dès qu'on a décrit les champs de sortie (l'identifiant de
+ * section y est obligatoire, les coordonnées d'étiquette facultatives — l'inverse de ce que
+ * la lecture veut). Deux types, aucun compromis, et la conversion tient en une ligne.
+ */
+
+type ElkNoeudEntree = {
+  id: string;
+  width?: number;
+  height?: number;
+  layoutOptions?: Record<string, string>;
+  children?: ElkNoeudEntree[];
+};
+
 type ElkPoint = { x: number; y: number };
 type ElkNode = {
   id: string;
@@ -290,7 +308,7 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
    * plus, et rien n'indiquait que la zone attendait son premier système. Un cadre vide est
    * précisément ce qu'il faut montrer : la zone existe, elle est à remplir.
    */
-  const noeudDeZone = (zone: Zone): ElkNode => {
+  const noeudDeZone = (zone: Zone): ElkNoeudEntree => {
     const enfantsZones = zones.filter((z) => z.parentId === zone.id).map(noeudDeZone);
     const enfantsSystemes = systemes
       .filter((s) => s.zoneId === zone.id)
@@ -302,13 +320,12 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
     }
     return {
       id: `zone-${zone.id}`,
-      // @ts-expect-error layoutOptions n'est pas dans notre type minimal
       layoutOptions: { "elk.padding": "[top=36,left=20,bottom=20,right=20]" },
       children: [...enfantsZones, ...enfantsSystemes],
     };
   };
 
-  const elkChildren: ElkNode[] = [];
+  const elkChildren: ElkNoeudEntree[] = [];
   // Une zone dont la parente a disparu est traitée comme une racine : elle reste visible.
   for (const zone of zones) {
     if (zone.parentId && zoneIds.has(zone.parentId)) continue;
@@ -366,7 +383,10 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
   };
 
   const elk = await getElk();
-  return elk.layout(elkGraph);
+  // Conversion unique à la frontière : en entrée le graphe est celui qu'elkjs attend, en sortie
+  // on le relit avec la vue de lecture ci-dessus.
+  const resultat = await elk.layout(elkGraph as Parameters<Elk["layout"]>[0]);
+  return resultat as unknown as ElkNode;
 }
 
 type AbsoluteBox = { x: number; y: number; width: number; height: number };
