@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Boxes, Layers, Share2, Trash2 } from "lucide-react";
+import { Boxes, Layers, Pencil, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { ColorSwatchInput } from "@/components/ColorPicker";
 import { PanelEmpty, PanelRow, PanelShell } from "@/pages/clients/flow-matrix/PanelShell";
 import type { TemplateContenu } from "@/lib/types";
+import {
+  EditTemplateConnexionDialog,
+  EditTemplateSystemeDialog,
+  EditTemplateZoneDialog,
+} from "./TemplateEditDialogs";
 
 /**
  * Édition du contenu d'un modèle — zones, systèmes, connexions.
@@ -44,13 +49,19 @@ export function TemplateContentEditor({
   const [cnxProtocole, setCnxProtocole] = useState("HTTPS");
   const [cnxPort, setCnxPort] = useState("443");
 
+  // Ce qui est en cours d'édition — désigné par son NOM (ou son rang pour une connexion),
+  // jamais par une copie : le contenu reste la seule source de vérité.
+  const [zoneEditee, setZoneEditee] = useState<string | null>(null);
+  const [systemeEdite, setSystemeEdite] = useState<string | null>(null);
+  const [connexionEditee, setConnexionEditee] = useState<number | null>(null);
+
   const nomsZones = contenu.zones.map((z) => z.nom);
   const nomsSystemes = contenu.systemes.map((s) => s.nom);
 
   function ajouterZone() {
     const nom = zoneNom.trim();
     if (!nom || nomsZones.includes(nom)) return;
-    onChange({ ...contenu, zones: [...contenu.zones, { nom, couleur: zoneCouleur }] });
+    onChange({ ...contenu, zones: [...contenu.zones, { nom, couleur: zoneCouleur, parent: null }] });
     setZoneNom("");
   }
 
@@ -59,7 +70,11 @@ export function TemplateContentEditor({
     if (!nom || (nom !== ancien && nomsZones.includes(nom))) return;
     onChange({
       ...contenu,
-      zones: contenu.zones.map((z) => (z.nom === ancien ? { ...z, nom } : z)),
+      zones: contenu.zones.map((z) => ({
+        ...z,
+        nom: z.nom === ancien ? nom : z.nom,
+        parent: z.parent === ancien ? nom : z.parent,
+      })),
       systemes: contenu.systemes.map((s) => (s.zone === ancien ? { ...s, zone: nom } : s)),
     });
   }
@@ -68,7 +83,9 @@ export function TemplateContentEditor({
     // Les systèmes de la zone ne sont pas supprimés : ils repassent simplement « hors zone ».
     onChange({
       ...contenu,
-      zones: contenu.zones.filter((z) => z.nom !== nom),
+      zones: contenu.zones
+        .filter((z) => z.nom !== nom)
+        .map((z) => (z.parent === nom ? { ...z, parent: null } : z)),
       systemes: contenu.systemes.map((s) => (s.zone === nom ? { ...s, zone: null } : s)),
     });
   }
@@ -164,12 +181,21 @@ export function TemplateContentEditor({
           <PanelRow
             key={zone.nom}
             actions={
-              <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.nom)}>
-                <Trash2 />
-              </Button>
+              <>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setZoneEditee(zone.nom)}>
+                  <Pencil />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.nom)}>
+                  <Trash2 />
+                </Button>
+              </>
             }
           >
-            <span className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: zone.couleur }} />
+            <span
+              className="size-3 shrink-0 rounded-sm"
+              style={{ backgroundColor: zone.couleur, marginLeft: zone.parent ? 14 : 0 }}
+              title={zone.parent ?? undefined}
+            />
             <Input
               className="h-7 border-transparent bg-transparent px-1 shadow-none hover:border-input focus:border-input"
               defaultValue={zone.nom}
@@ -218,9 +244,14 @@ export function TemplateContentEditor({
           <PanelRow
             key={systeme.nom}
             actions={
-              <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(systeme.nom)}>
-                <Trash2 />
-              </Button>
+              <>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setSystemeEdite(systeme.nom)}>
+                  <Pencil />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(systeme.nom)}>
+                  <Trash2 />
+                </Button>
+              </>
             }
           >
             <div className="min-w-0 flex-1">
@@ -277,16 +308,21 @@ export function TemplateContentEditor({
           <PanelRow
             key={`${connexion.source}->${connexion.destination}-${index}`}
             actions={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() =>
-                  onChange({ ...contenu, connexions: contenu.connexions.filter((_, i) => i !== index) })
-                }
-              >
-                <Trash2 />
-              </Button>
+              <>
+                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setConnexionEditee(index)}>
+                  <Pencil />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() =>
+                    onChange({ ...contenu, connexions: contenu.connexions.filter((_, i) => i !== index) })
+                  }
+                >
+                  <Trash2 />
+                </Button>
+              </>
             }
           >
             <span className="min-w-0 flex-1 truncate text-xs">
@@ -298,6 +334,28 @@ export function TemplateContentEditor({
           </PanelRow>
         ))}
       </PanelShell>
+
+      <EditTemplateZoneDialog
+        contenu={contenu}
+        zone={contenu.zones.find((z) => z.nom === zoneEditee) ?? null}
+        open={zoneEditee !== null}
+        onOpenChange={(v) => !v && setZoneEditee(null)}
+        onChange={onChange}
+      />
+      <EditTemplateSystemeDialog
+        contenu={contenu}
+        systeme={contenu.systemes.find((s) => s.nom === systemeEdite) ?? null}
+        open={systemeEdite !== null}
+        onOpenChange={(v) => !v && setSystemeEdite(null)}
+        onChange={onChange}
+      />
+      <EditTemplateConnexionDialog
+        contenu={contenu}
+        index={connexionEditee}
+        open={connexionEditee !== null}
+        onOpenChange={(v) => !v && setConnexionEditee(null)}
+        onChange={onChange}
+      />
     </div>
   );
 }

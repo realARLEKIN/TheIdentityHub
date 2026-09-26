@@ -258,9 +258,9 @@ export const applyFlowMatrixTemplate = (matrixId: string, templateId: string) =>
 
 // Matrice de flux : Zones
 export const listZones = (matrixId: string) => request<Zone[]>(`/zones?matrixId=${matrixId}`);
-export const createZone = (data: { matrixId: string; nom: string; couleur?: string }) =>
+export const createZone = (data: { matrixId: string; nom: string; couleur?: string; parentId?: string | null }) =>
   request<Zone>("/zones", { method: "POST", body: JSON.stringify(data) });
-export const updateZone = (id: string, data: Partial<{ nom: string; couleur: string }>) =>
+export const updateZone = (id: string, data: Partial<{ nom: string; couleur: string; parentId: string | null }>) =>
   request<Zone>(`/zones/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteZone = (id: string) => request<void>(`/zones/${id}`, { method: "DELETE" });
 

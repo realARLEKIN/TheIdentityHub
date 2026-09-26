@@ -449,7 +449,8 @@
     },
     "diagram": {
       "empty": "No systems yet. Add systems in the \"Systems\" section to see the diagram.",
-      "connectHint": "Drag from a system's edge to another to create a connection."
+      "connectHint": "Drag from a system's edge to another to create a connection.",
+      "editHint": "Click a system or a connection to edit it."
     },
     "zones": {
       "new": "New zone",
@@ -466,7 +467,9 @@
       "deleteTitle": "Delete zone \"{{name}}\"?",
       "deleteDescription": "Systems in this zone will be kept but will no longer belong to any zone.",
       "systemeCount_one": "{{count}} system",
-      "systemeCount_other": "{{count}} systems"
+      "systemeCount_other": "{{count}} systems",
+      "parentLabel": "Parent zone",
+      "noParent": "None (top level)"
     },
     "systemes": {
       "new": "New system",
@@ -506,6 +509,9 @@
       "deleteTitle": "Delete this connection?",
       "deleteDescription": "This action cannot be undone.",
       "newDescription": "From {{source}} to {{destination}}. Specify the protocol and port to open."
+    },
+    "templates": {
+      "nameTaken": "That name is already taken."
     }
   },
   "deleteDialog": {

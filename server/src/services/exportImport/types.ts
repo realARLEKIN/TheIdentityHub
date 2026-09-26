@@ -124,7 +124,7 @@ export type ExportedFlowMatrixTemplate = {
   nom: string;
   description: string | null;
   contenu: {
-    zones: { nom: string; couleur: string }[];
+    zones: { nom: string; couleur: string; parent?: string | null }[];
     systemes: { nom: string; description: string | null; ip: string | null; domaine: string | null; zone: string | null }[];
     connexions: { source: string; destination: string; protocole: string; port: string }[];
   };
@@ -176,13 +176,16 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 //   groupe inconnu à la validation, et afficherait un résultat plus large, donc faux, au lieu
 //   de refuser le package.
 // Version 11 : ajout des flux CSV (exécution en masse depuis un fichier).
+// Version 13 : zones imbriquées — une zone d'un modèle peut en désigner une autre comme
+//   parente. Montée obligatoire et non cosmétique : un exe antérieur ignorerait le champ et
+//   aplatirait la hiérarchie sans rien dire, au lieu de refuser le package.
 // Version 12 : le flux devient un SCÉNARIO détaché de la Solution — ses étapes peuvent en
 //   traverser plusieurs. Les packages v11 ne sont plus importables : leurs flux portaient une
 //   solution unique et un rattachement qui n'existe plus, et les réécrire en silence
 //   changerait le sens de ce qui a été exporté.
-export const PACKAGE_FORMAT_VERSION = 12 as const;
+export const PACKAGE_FORMAT_VERSION = 13 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;

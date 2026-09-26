@@ -64,7 +64,8 @@ export function useZones(matrixId: string) {
 export function useCreateZone(matrixId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { nom: string; couleur?: string }) => createZone({ matrixId, ...data }),
+    mutationFn: (data: { nom: string; couleur?: string; parentId?: string | null }) =>
+      createZone({ matrixId, ...data }),
     onSuccess: () => invalidateFlowMatrix(queryClient, matrixId),
   });
 }

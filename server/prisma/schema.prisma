@@ -165,11 +165,18 @@ model Zone {
   matrix    FlowMatrix @relation(fields: [matrixId], references: [id], onDelete: Cascade)
   nom       String
   couleur   String     @default("#64748b")
+  // Zone contenante, facultative : une zone sans parent est à la racine. Supprimer un parent
+  // ne supprime pas ses enfants (ils remontent à la racine), comme un système dont la zone
+  // disparaît repasse « hors zone ».
+  parentId  String?    @map("parent_id")
+  parent    Zone?      @relation("ZoneParent", fields: [parentId], references: [id], onDelete: SetNull)
+  enfants   Zone[]     @relation("ZoneParent")
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
   systemes  Systeme[]
 
   @@index([matrixId])
+  @@index([parentId])
   @@map("zones")
 }
 

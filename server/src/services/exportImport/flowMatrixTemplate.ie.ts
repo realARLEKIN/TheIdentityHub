@@ -59,7 +59,13 @@ export async function applyFlowMatrixTemplates(
   const result = emptyApplyResult();
 
   for (const item of items) {
-    const data = { description: item.description, contenu: serialiseContenu(item.contenu) };
+    // `parent` est absent des packages antérieurs à la version 13 : une zone sans parente
+    // déclarée est une zone de premier niveau, ce qui est exactement ce qu'ils décrivaient.
+    const contenu = {
+      ...item.contenu,
+      zones: item.contenu.zones.map((z) => ({ ...z, parent: z.parent ?? null })),
+    };
+    const data = { description: item.description, contenu: serialiseContenu(contenu) };
     const existing = await db.flowMatrixTemplate.findUnique({ where: { nom: item.nom } });
 
     if (!existing) {

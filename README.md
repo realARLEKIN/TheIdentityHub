@@ -50,7 +50,7 @@ Supporting several customers on several identity platforms usually means jugglin
 
 ### Procedures & flow matrices
 - Markdown **procedures** per solution, with tags, side-by-side preview and PDF printing.
-- **Flow matrices** mapping zones, systems and connections, with an automatically laid-out diagram, Excel import/export and reusable **matrix templates**.
+- **Flow matrices** mapping zones (nestable to any depth), systems and connections, with an automatically laid-out diagram — connections coloured by protocol, click a system or a connection to edit it, drag from one system to another to create one — plus Excel import/export and reusable **matrix templates**.
 
 ### Toolbox (100 % local)
 - JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.

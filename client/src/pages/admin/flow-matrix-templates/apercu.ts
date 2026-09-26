@@ -30,6 +30,9 @@ export function contenuVersApercu(contenu: TemplateContenu): {
     matrixId: ID_MATRICE_FICTIVE,
     nom: z.nom,
     couleur: z.couleur,
+    // Le parent est nommé dans le contenu ; l'aperçu lui rend son identifiant fictif, pour que
+    // le schéma montre la même imbrication que la matrice à laquelle le modèle s'appliquera.
+    parentId: z.parent ? idZone(z.parent) : null,
     ...DATES,
   }));
 

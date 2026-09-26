@@ -33,6 +33,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api";
+import { couleurDuProtocole } from "@/lib/flowMatrix/zones";
+import { EditSystemeDialog } from "./SystemesPanel";
+import { EditConnexionDialog } from "./ConnexionsPanel";
 import type { Connexion, Systeme, Zone } from "@/lib/types";
 
 /**
@@ -94,22 +97,31 @@ function SystemeNode({ data }: NodeProps) {
       style={{ borderColor: d.couleur, width: SYSTEME_WIDTH }}
       title={d.description ?? undefined}
     >
-      {/* Les poignées sont discrètes au repos (le diagramme se lit d'abord) et grossissent au
-          survol du système : c'est le seul indice visuel qu'on peut tirer un lien depuis là.
-          La cible de saisie reste volontairement plus large que le point dessiné. */}
+      {/*
+       * Poignées INVISIBLES au repos, révélées au survol du système.
+       *
+       * Dessinées en permanence, elles parsemaient le schéma de petits points gris détachés :
+       * les quatre points d'un système se lisaient comme des pastilles flottant à côté des
+       * cadres — surtout à l'intérieur d'une zone, où ils semblaient appartenir à la zone et
+       * non au système. Un diagramme se lit d'abord ; l'indice « on peut tirer un lien d'ici »
+       * n'a besoin d'exister qu'au moment où la souris est sur un système.
+       *
+       * `opacity` et non `hidden` : une poignée retirée du rendu ne peut plus RECEVOIR de lien,
+       * et le tracé échouerait à l'arrivée. La cible de saisie reste là, seule sa peinture change.
+       */}
       {HANDLE_SIDES.map((side) => (
         <Fragment key={side}>
           <Handle
             id={`${side}-tgt`}
             type="target"
             position={side}
-            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary"
+            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
           />
           <Handle
             id={`${side}-src`}
             type="source"
             position={side}
-            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary"
+            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
           />
         </Fragment>
       ))}
@@ -140,7 +152,14 @@ function SystemeNode({ data }: NodeProps) {
  * droite ; sinon elle bombe visiblement, dans la direction qui lui a été assignée.
  */
 function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEnd, data }: EdgeProps) {
-  const d = data as unknown as { label: string; offsetDx: number; offsetDy: number };
+  const d = data as unknown as {
+    label: string;
+    offsetDx: number;
+    offsetDy: number;
+    couleur: string;
+    onEdit?: () => void;
+  };
+  const [survole, setSurvole] = useState(false);
   const controlX = (sourceX + targetX) / 2 + d.offsetDx;
   const controlY = (sourceY + targetY) / 2 + d.offsetDy;
   const edgePath = `M${sourceX},${sourceY} Q${controlX},${controlY} ${targetX},${targetY}`;
@@ -150,15 +169,56 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
 
   return (
     <>
-      <BaseEdge id={id} path={edgePath} style={style} markerEnd={markerEnd} />
+      {/*
+       * Un tracé TRANSPARENT et large posé sous le trait visible : une courbe de 2 px est
+       * presque impossible à survoler ou à cliquer à la souris. Ce doublon porte les
+       * interactions, le trait visible ne porte que la couleur.
+       */}
+      <path
+        d={edgePath}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={18}
+        style={{ cursor: d.onEdit ? "pointer" : "default" }}
+        onMouseEnter={() => setSurvole(true)}
+        onMouseLeave={() => setSurvole(false)}
+        onClick={d.onEdit}
+      />
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        markerEnd={markerEnd}
+        style={{
+          ...style,
+          stroke: d.couleur,
+          // Au survol : trait plus épais et pleinement opaque — le lien se détache de ses
+          // voisins, ce qui est précisément ce qu'on cherche dans un faisceau serré.
+          strokeWidth: survole ? 3.5 : 2,
+          opacity: survole ? 1 : 0.75,
+          // Flèches animées qui remontent de la source vers la destination : le SENS d'un flux
+          // est l'information la plus disputée d'une matrice, et une pointe fixe à l'arrivée ne
+          // le donne qu'une fois. Animé seulement au survol : quinze traits qui défilent en
+          // permanence rendraient le schéma illisible.
+          strokeDasharray: survole ? "10 6" : undefined,
+          animation: survole ? "ih-flux 0.6s linear infinite" : undefined,
+        }}
+      />
       <EdgeLabelRenderer>
         <div
-          className="nodrag nopan rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-muted-foreground shadow-sm"
+          className="nodrag nopan rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap shadow-sm transition-colors"
           style={{
             position: "absolute",
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-            pointerEvents: "none",
+            // L'étiquette suit le survol du trait, et devient elle-même cliquable : c'est la
+            // cible la plus évidente pour « modifier cette connexion ».
+            pointerEvents: d.onEdit ? "all" : "none",
+            cursor: d.onEdit ? "pointer" : "default",
+            borderColor: survole ? d.couleur : undefined,
+            color: survole ? d.couleur : undefined,
           }}
+          onMouseEnter={() => setSurvole(true)}
+          onMouseLeave={() => setSurvole(false)}
+          onClick={d.onEdit}
         >
           {d.label}
         </div>
@@ -185,18 +245,40 @@ function estimateLabelWidth(label: string): number {
 }
 
 async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Connexion[]): Promise<ElkNode> {
-  const elkChildren: ElkNode[] = [];
   const zoneIds = new Set(zones.map((z) => z.id));
 
-  for (const zone of zones) {
-    const zoneSystemes = systemes.filter((s) => s.zoneId === zone.id);
-    if (zoneSystemes.length === 0) continue;
-    elkChildren.push({
+  /*
+   * Les zones peuvent s'imbriquer : le graphe donné à ELK est donc RÉCURSIF — une zone contient
+   * ses systèmes ET ses zones filles. ELK met en page une telle hiérarchie nativement, et
+   * `elk.hierarchyHandling: INCLUDE_CHILDREN` (déjà posé) laisse les arêtes traverser les
+   * frontières de zone, sans quoi un lien inter-zones serait rabattu sur leur bordure.
+   *
+   * Une zone sans aucun contenu — ni système, ni descendance qui en porte — est omise : un cadre
+   * vide n'apprend rien et occuperait de la place au milieu du schéma.
+   */
+  const noeudDeZone = (zone: Zone): ElkNode | null => {
+    const enfantsZones = zones
+      .filter((z) => z.parentId === zone.id)
+      .map(noeudDeZone)
+      .filter((n): n is ElkNode => n !== null);
+    const enfantsSystemes = systemes
+      .filter((s) => s.zoneId === zone.id)
+      .map((s) => ({ id: `sys-${s.id}`, width: SYSTEME_WIDTH, height: SYSTEME_HEIGHT }));
+    if (enfantsZones.length === 0 && enfantsSystemes.length === 0) return null;
+    return {
       id: `zone-${zone.id}`,
       // @ts-expect-error layoutOptions n'est pas dans notre type minimal
       layoutOptions: { "elk.padding": "[top=36,left=20,bottom=20,right=20]" },
-      children: zoneSystemes.map((s) => ({ id: `sys-${s.id}`, width: SYSTEME_WIDTH, height: SYSTEME_HEIGHT })),
-    });
+      children: [...enfantsZones, ...enfantsSystemes],
+    };
+  };
+
+  const elkChildren: ElkNode[] = [];
+  // Une zone dont la parente a disparu est traitée comme une racine : elle reste visible.
+  for (const zone of zones) {
+    if (zone.parentId && zoneIds.has(zone.parentId)) continue;
+    const noeud = noeudDeZone(zone);
+    if (noeud) elkChildren.push(noeud);
   }
 
   for (const s of systemes) {
@@ -250,63 +332,81 @@ function buildNodes(
   const zoneById = new Map(zones.map((z) => [z.id, z]));
   const systemeById = new Map(systemes.map((s) => [s.id, s]));
 
-  for (const child of layout.children ?? []) {
-    if (child.id.startsWith("zone-")) {
-      const zone = zoneById.get(child.id.replace("zone-", ""));
-      if (!zone) continue;
-      const zoneX = child.x ?? 0;
-      const zoneY = child.y ?? 0;
-      nodes.push({
-        id: child.id,
-        type: "zoneNode",
-        position: { x: zoneX, y: zoneY },
-        style: { width: child.width, height: child.height },
-        data: { label: zone.nom, couleur: zone.couleur },
-        draggable: false,
-        selectable: false,
-        zIndex: -1,
-      });
-      for (const grandchild of child.children ?? []) {
-        const sys = systemeById.get(grandchild.id.replace("sys-", ""));
-        if (!sys) continue;
-        const relX = grandchild.x ?? 0;
-        const relY = grandchild.y ?? 0;
+  /*
+   * Descente RÉCURSIVE, en miroir de la mise en page : une zone peut contenir des zones.
+   *
+   * Deux référentiels cohabitent et ne doivent pas être confondus :
+   *  - React Flow attend la position d'un nœud RELATIVE à son parent (`parentId`) ;
+   *  - le choix du côté d'attache d'une arête compare deux systèmes entre eux, donc exige des
+   *    coordonnées ABSOLUES — d'où `originX/originY`, cumulés à chaque niveau.
+   *
+   * `zIndex` décroît avec la profondeur pour que les cadres imbriqués se peignent AU-DESSUS de
+   * leur zone contenante : sans cela une zone fille disparaîtrait derrière le fond de sa mère.
+   */
+  const descendre = (
+    enfants: ElkNode[],
+    parentNodeId: string | undefined,
+    originX: number,
+    originY: number,
+    couleurHeritee: string,
+    profondeur: number
+  ) => {
+    for (const child of enfants) {
+      const relX = child.x ?? 0;
+      const relY = child.y ?? 0;
+      const absX = originX + relX;
+      const absY = originY + relY;
+
+      if (child.id.startsWith("zone-")) {
+        const zone = zoneById.get(child.id.replace("zone-", ""));
+        if (!zone) continue;
         nodes.push({
-          id: grandchild.id,
-          type: "systemeNode",
-          parentId: child.id,
-          extent: "parent",
+          id: child.id,
+          type: "zoneNode",
+          ...(parentNodeId ? { parentId: parentNodeId, extent: "parent" as const } : {}),
           position: { x: relX, y: relY },
-          // Dimensions explicites : la minimap ne dessine que les nœuds dont elle connaît la
-          // taille. Sans elles, elle n'affichait que son cadre et le rectangle de visée —
-          // un grand rectangle vide, sans aucun aperçu du graphe.
-          width: SYSTEME_WIDTH,
-          height: SYSTEME_HEIGHT,
-          data: { nom: sys.nom, ip: sys.ip, domaine: sys.domaine, description: sys.description, couleur: zone.couleur },
+          style: { width: child.width, height: child.height },
+          data: { label: zone.nom, couleur: zone.couleur, profondeur },
           draggable: false,
+          selectable: false,
+          zIndex: -100 + profondeur,
         });
-        // Coordonnées ABSOLUES (zone + décalage) : ELK ne donne les enfants qu'en relatif à
-        // leur parent, mais choisir le côté d'attache d'une arête exige de comparer deux
-        // systèmes dans un référentiel commun, même s'ils sont dans des zones différentes.
-        boxes.set(sys.id, { x: zoneX + relX, y: zoneY + relY, width: grandchild.width ?? SYSTEME_WIDTH, height: grandchild.height ?? SYSTEME_HEIGHT });
+        descendre(child.children ?? [], child.id, absX, absY, zone.couleur, profondeur + 1);
+        continue;
       }
-    } else if (child.id.startsWith("sys-")) {
+
+      if (!child.id.startsWith("sys-")) continue;
       const sys = systemeById.get(child.id.replace("sys-", ""));
       if (!sys) continue;
-      const x = child.x ?? 0;
-      const y = child.y ?? 0;
       nodes.push({
         id: child.id,
         type: "systemeNode",
-        position: { x, y },
+        ...(parentNodeId ? { parentId: parentNodeId, extent: "parent" as const } : {}),
+        position: { x: relX, y: relY },
+        // Dimensions explicites : la minimap ne dessine que les nœuds dont elle connaît la
+        // taille. Sans elles, elle n'affichait que son cadre et le rectangle de visée —
+        // un grand rectangle vide, sans aucun aperçu du graphe.
         width: SYSTEME_WIDTH,
         height: SYSTEME_HEIGHT,
-        data: { nom: sys.nom, ip: sys.ip, domaine: sys.domaine, description: sys.description, couleur: NEUTRAL_COLOR },
+        data: {
+          nom: sys.nom,
+          ip: sys.ip,
+          domaine: sys.domaine,
+          description: sys.description,
+          couleur: couleurHeritee,
+        },
         draggable: false,
       });
-      boxes.set(sys.id, { x, y, width: child.width ?? SYSTEME_WIDTH, height: child.height ?? SYSTEME_HEIGHT });
+      boxes.set(sys.id, {
+        x: absX,
+        y: absY,
+        width: child.width ?? SYSTEME_WIDTH,
+        height: child.height ?? SYSTEME_HEIGHT,
+      });
     }
-  }
+  };
+
+  descendre(layout.children ?? [], undefined, 0, 0, NEUTRAL_COLOR, 0);
 
   return { nodes, boxes };
 }
@@ -332,7 +432,11 @@ function pickHandles(a: AbsoluteBox, b: AbsoluteBox): { sourceHandle: string; ta
  *  qu'un décalage même minimal (2 connexions) sépare visiblement deux étiquettes accolées. */
 const PARALLEL_OFFSET_STEP = 46;
 
-function buildEdges(connexions: Connexion[], boxes: Map<string, AbsoluteBox>): Edge[] {
+function buildEdges(
+  connexions: Connexion[],
+  boxes: Map<string, AbsoluteBox>,
+  onEdit?: (connexion: Connexion) => void
+): Edge[] {
   // Regroupement NON directionnel : A→B et B→A comptent pour la MÊME paire, sans quoi deux
   // connexions en sens inverse entre les deux mêmes systèmes se superposeraient (chacune se
   // croyant seule, avec l'indice 0) au lieu d'être écartées l'une de l'autre comme le reste.
@@ -377,15 +481,25 @@ function buildEdges(connexions: Connexion[], boxes: Map<string, AbsoluteBox>): E
       offsetDy = perpY * spread;
     }
 
+    // La couleur vient du PROTOCOLE, pas d'un choix : toutes les connexions HTTPS partagent la
+    // même teinte, sur toutes les matrices, sans que personne ait à la régler ni à la retenir.
+    const couleur = couleurDuProtocole(c.protocole);
+
     return {
       id: `edge-${c.id}`,
       type: "connexionEdge",
       source: `sys-${c.sourceId}`,
       target: `sys-${c.destinationId}`,
       ...handles,
-      data: { label: `${c.protocole}/${c.port}`, offsetDx, offsetDy },
-      style: { stroke: "#64748b" },
-      markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b", width: 18, height: 18 },
+      data: {
+        label: `${c.protocole}/${c.port}`,
+        offsetDx,
+        offsetDy,
+        couleur,
+        onEdit: onEdit ? () => onEdit(c) : undefined,
+      },
+      style: { stroke: couleur },
+      markerEnd: { type: MarkerType.ArrowClosed, color: couleur, width: 18, height: 18 },
     };
   });
 }
@@ -519,6 +633,10 @@ export function FlowMatrixDiagram({
   const [edges, setEdges] = useState<Edge[]>([]);
   const [isLayouting, setIsLayouting] = useState(true);
   const [pending, setPending] = useState<{ sourceId: string; destinationId: string } | null>(null);
+  // Édition ouverte DEPUIS le schéma : on retient l'identifiant, et l'objet est relu dans la
+  // liste à jour — sans quoi la boîte rouvrirait sur des valeurs périmées après enregistrement.
+  const [systemeEdite, setSystemeEdite] = useState<string | null>(null);
+  const [connexionEditee, setConnexionEditee] = useState<string | null>(null);
 
   const systemeById = new Map(systemes.map((s) => [s.id, s]));
 
@@ -529,6 +647,22 @@ export function FlowMatrixDiagram({
       const destinationId = systemeIdFromNode(params.target);
       if (!sourceId || !destinationId || sourceId === destinationId) return;
       setPending({ sourceId, destinationId });
+    },
+    [readOnly]
+  );
+
+  /*
+   * Clic sur un système : ouverture de sa fiche. C'est le geste attendu sur un schéma — lire
+   * une adresse ou corriger une zone sans repasser par la liste latérale.
+   *
+   * En lecture seule (aperçu d'un modèle) il ne se passe rien : les nœuds n'y ont que des
+   * identifiants synthétiques, il n'y a aucune fiche à ouvrir.
+   */
+  const onNodeClick = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      if (readOnly) return;
+      const id = systemeIdFromNode(node.id);
+      if (id) setSystemeEdite(id);
     },
     [readOnly]
   );
@@ -552,13 +686,13 @@ export function FlowMatrixDiagram({
       if (cancelled) return;
       const { nodes: builtNodes, boxes } = buildNodes(layout, zones, systemes);
       setNodes(builtNodes);
-      setEdges(buildEdges(connexions, boxes));
+      setEdges(buildEdges(connexions, boxes, readOnly ? undefined : (c) => setConnexionEditee(c.id)));
       setIsLayouting(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [zones, systemes, connexions]);
+  }, [zones, systemes, connexions, readOnly]);
 
   if (systemes.length === 0) {
     return (
@@ -577,6 +711,7 @@ export function FlowMatrixDiagram({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onConnect={onConnect}
+          onNodeClick={onNodeClick}
           isValidConnection={isValidConnection}
           fitView
           proOptions={{ hideAttribution: true }}
@@ -606,7 +741,7 @@ export function FlowMatrixDiagram({
       {/* Indice d'usage : rien dans un diagramme ne dit qu'on peut y tracer un lien. */}
       {!isLayouting && !readOnly && systemes.length >= 2 && (
         <p className="pointer-events-none absolute top-2 left-2 z-10 rounded-md border bg-card/90 px-2 py-1 text-[11px] text-muted-foreground shadow-sm">
-          {t("flowMatrix.diagram.connectHint")}
+          {t("flowMatrix.diagram.connectHint")} {t("flowMatrix.diagram.editHint")}
         </p>
       )}
 
@@ -616,6 +751,25 @@ export function FlowMatrixDiagram({
         onClose={() => setPending(null)}
         systemeById={systemeById}
       />
+
+      {/* Mêmes boîtes que les panneaux latéraux, pilotées de l'extérieur : un système se corrige
+          de la même façon, qu'on parte de la liste ou du schéma. */}
+      {systemeEdite && systemeById.get(systemeEdite) && (
+        <EditSystemeDialog
+          matrixId={matrixId}
+          systeme={systemeById.get(systemeEdite)!}
+          open
+          onOpenChange={(v) => !v && setSystemeEdite(null)}
+        />
+      )}
+      {connexionEditee && connexions.find((c) => c.id === connexionEditee) && (
+        <EditConnexionDialog
+          matrixId={matrixId}
+          connexion={connexions.find((c) => c.id === connexionEditee)!}
+          open
+          onOpenChange={(v) => !v && setConnexionEditee(null)}
+        />
+      )}
     </div>
   );
 }

@@ -235,6 +235,8 @@ export type Zone = {
   matrixId: string;
   nom: string;
   couleur: string;
+  /** Zone contenante, ou `null` pour une zone de premier niveau. */
+  parentId: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -274,7 +276,8 @@ export type FlowMatrixImportResult = { zones: number; systemes: number; connexio
  * base, c'est ce qui lui permet de s'appliquer à n'importe quelle matrice et de voyager dans
  * un package d'export.
  */
-export type TemplateZone = { nom: string; couleur: string };
+/** `parent` désigne une autre zone du contenu PAR SON NOM (jamais un identifiant). */
+export type TemplateZone = { nom: string; couleur: string; parent: string | null };
 export type TemplateSysteme = {
   nom: string;
   description: string | null;

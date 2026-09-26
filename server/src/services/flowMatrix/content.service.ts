@@ -27,7 +27,13 @@ export async function contenuDepuisMatrice(matrixId: string): Promise<MatrixCont
   ]);
 
   return {
-    zones: zones.map((z) => ({ nom: z.nom, couleur: z.couleur })),
+    zones: zones.map((z) => ({
+      nom: z.nom,
+      couleur: z.couleur,
+      // Par NOM, comme tout le reste du contenu : un identifiant n'aurait aucun sens dans un
+      // modèle réappliqué à une autre matrice.
+      parent: z.parentId ? (zones.find((p) => p.id === z.parentId)?.nom ?? null) : null,
+    })),
     systemes: systemes.map((s) => ({
       nom: s.nom,
       description: s.description,
@@ -64,10 +70,18 @@ export async function appliquerContenu(
     await db.systeme.deleteMany({ where: { matrixId } });
     await db.zone.deleteMany({ where: { matrixId } });
 
+    // Deux passes : toutes les zones sont créées d'abord, puis rattachées. Une zone peut
+    // citer une parente déclarée APRÈS elle dans le document, et l'ordre du contenu n'a pas
+    // à porter cette contrainte.
     const zoneIdByName = new Map<string, string>();
     for (const zone of contenu.zones) {
       const cree = await db.zone.create({ data: { matrixId, nom: zone.nom, couleur: zone.couleur } });
       zoneIdByName.set(zone.nom, cree.id);
+    }
+    for (const zone of contenu.zones) {
+      if (!zone.parent) continue;
+      const parentId = zoneIdByName.get(zone.parent);
+      if (parentId) await db.zone.update({ where: { id: zoneIdByName.get(zone.nom)! }, data: { parentId } });
     }
 
     const systemeIdByName = new Map<string, string>();

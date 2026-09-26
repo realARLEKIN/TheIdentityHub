@@ -449,7 +449,8 @@
     },
     "diagram": {
       "empty": "Aucun système pour l'instant. Ajoutez des systèmes dans la section \"Systèmes\" pour voir le diagramme.",
-      "connectHint": "Tirez depuis le bord d'un système vers un autre pour créer une connexion."
+      "connectHint": "Tirez depuis le bord d'un système vers un autre pour créer une connexion.",
+      "editHint": "Cliquez sur un système ou une connexion pour la modifier."
     },
     "zones": {
       "new": "Nouvelle zone",
@@ -466,7 +467,9 @@
       "deleteTitle": "Supprimer la zone \"{{name}}\" ?",
       "deleteDescription": "Les systèmes de cette zone seront conservés mais n'appartiendront plus à aucune zone.",
       "systemeCount_one": "{{count}} système",
-      "systemeCount_other": "{{count}} systèmes"
+      "systemeCount_other": "{{count}} systèmes",
+      "parentLabel": "Zone parente",
+      "noParent": "Aucune (premier niveau)"
     },
     "systemes": {
       "new": "Nouveau système",
@@ -506,6 +509,9 @@
       "deleteTitle": "Supprimer cette connexion ?",
       "deleteDescription": "Cette action est irréversible.",
       "newDescription": "De {{source}} vers {{destination}}. Précisez le protocole et le port à ouvrir."
+    },
+    "templates": {
+      "nameTaken": "Ce nom est déjà utilisé."
     }
   },
   "deleteDialog": {

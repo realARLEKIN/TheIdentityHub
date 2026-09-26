@@ -51,17 +51,25 @@ function SystemeSelect({
   );
 }
 
-function EditConnexionDialog({
+export function EditConnexionDialog({
   matrixId,
   connexion,
   trigger,
+  open: openControle,
+  onOpenChange: onOpenChangeControle,
 }: {
   matrixId: string;
   connexion: Connexion;
-  trigger: React.ReactElement;
+  /** Absent quand la boîte est pilotée de l'extérieur (clic dans le diagramme). */
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [openInterne, setOpenInterne] = useState(false);
+  const controle = openControle !== undefined;
+  const open = controle ? openControle : openInterne;
+  const setOpen = (v: boolean) => (controle ? onOpenChangeControle?.(v) : setOpenInterne(v));
   const { data: systemes } = useSystemes(matrixId);
   const [sourceId, setSourceId] = useState(connexion.sourceId);
   const [destinationId, setDestinationId] = useState(connexion.destinationId);
@@ -92,7 +100,7 @@ function EditConnexionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={trigger} />
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("flowMatrix.connexions.editTitle")}</DialogTitle>

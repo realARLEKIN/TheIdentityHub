@@ -18,15 +18,55 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { ApiError } from "@/lib/api";
+import { descendanceEtSoi, zonesAPlat } from "@/lib/flowMatrix/zones";
 import { nextZoneColor } from "@/lib/colorPalette";
 import type { Zone } from "@/lib/types";
 
-function EditZoneDialog({ matrixId, zone, trigger }: { matrixId: string; zone: Zone; trigger: React.ReactElement }) {
+/** Valeur du sélecteur de zone parente quand la zone reste au premier niveau. */
+const RACINE = "__racine__";
+
+/**
+ * Options de rattachement pour une zone : toutes les autres, décalées selon leur profondeur
+ * pour que la hiérarchie se lise. La zone elle-même et SA DESCENDANCE sont retirées — les
+ * proposer reviendrait à offrir un rattachement que le serveur refuse (boucle).
+ */
+function optionsDeParent(zones: Zone[], zoneId: string | null, libelleRacine: string) {
+  const exclues = zoneId ? descendanceEtSoi(zoneId, zones) : new Set<string>();
+  return [
+    { value: RACINE, label: libelleRacine },
+    ...zonesAPlat(zones)
+      .filter((n) => !exclues.has(n.zone.id))
+      .map((n) => ({
+        value: n.zone.id,
+        label: n.zone.nom,
+        render: (
+          <span className="flex items-center gap-2" style={{ paddingLeft: n.profondeur * 12 }}>
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: n.zone.couleur }} />
+            {n.zone.nom}
+          </span>
+        ),
+      })),
+  ];
+}
+
+function EditZoneDialog({
+  matrixId,
+  zone,
+  zones,
+  trigger,
+}: {
+  matrixId: string;
+  zone: Zone;
+  zones: Zone[];
+  trigger: React.ReactElement;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [nom, setNom] = useState(zone.nom);
   const [couleur, setCouleur] = useState(zone.couleur);
+  const [parentId, setParentId] = useState(zone.parentId ?? RACINE);
   const updateZone = useUpdateZone(matrixId);
 
   function onOpenChange(next: boolean) {
@@ -34,13 +74,17 @@ function EditZoneDialog({ matrixId, zone, trigger }: { matrixId: string; zone: Z
     if (next) {
       setNom(zone.nom);
       setCouleur(zone.couleur);
+      setParentId(zone.parentId ?? RACINE);
     }
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await updateZone.mutateAsync({ id: zone.id, data: { nom, couleur } });
+      await updateZone.mutateAsync({
+        id: zone.id,
+        data: { nom, couleur, parentId: parentId === RACINE ? null : parentId },
+      });
       toast.success(t("flowMatrix.zones.updateSuccess"));
       setOpen(false);
     } catch (err) {
@@ -71,6 +115,16 @@ function EditZoneDialog({ matrixId, zone, trigger }: { matrixId: string; zone: Z
               hexLabel={t("flowMatrix.zones.colorHexLabel")}
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="zone-parent">{t("flowMatrix.zones.parentLabel")}</Label>
+            <SearchableSelect
+              id="zone-parent"
+              value={parentId}
+              onValueChange={(v) => setParentId(v || RACINE)}
+              className="w-full"
+              options={optionsDeParent(zones, zone.id, t("flowMatrix.zones.noParent"))}
+            />
+          </div>
           <DialogFooter>
             <Button type="submit" disabled={updateZone.isPending}>
               {t("common.save")}
@@ -92,12 +146,13 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
   const [nom, setNom] = useState("");
   const suggestedColor = nextZoneColor(zones?.length ?? 0);
   const [couleur, setCouleur] = useState(suggestedColor);
+  const [parentId, setParentId] = useState(RACINE);
 
   async function onQuickAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!nom.trim()) return;
     try {
-      await createZone.mutateAsync({ nom: nom.trim(), couleur });
+      await createZone.mutateAsync({ nom: nom.trim(), couleur, parentId: parentId === RACINE ? null : parentId });
       setNom("");
       setCouleur(nextZoneColor((zones?.length ?? 0) + 1));
     } catch (err) {
@@ -123,29 +178,42 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
       count={zones?.length ?? 0}
       addLabel={t("flowMatrix.zones.namePlaceholder")}
       form={
-        <form className="flex items-center gap-2" onSubmit={onQuickAdd}>
-          <ColorSwatchInput
-            value={couleur}
-            onChange={setCouleur}
-            className="size-8 shrink-0"
-            ariaLabel={t("flowMatrix.zones.colorLabel")}
-          />
-          <Input
-            value={nom}
-            onChange={(e) => setNom(e.target.value)}
-            placeholder={t("flowMatrix.zones.namePlaceholder")}
-            className="h-8"
-            autoFocus
-          />
-          <Button type="submit" size="icon-sm" disabled={!nom.trim() || createZone.isPending}>
-            <Plus />
-          </Button>
+        <form className="space-y-2" onSubmit={onQuickAdd}>
+          <div className="flex items-center gap-2">
+            <ColorSwatchInput
+              value={couleur}
+              onChange={setCouleur}
+              className="size-8 shrink-0"
+              ariaLabel={t("flowMatrix.zones.colorLabel")}
+            />
+            <Input
+              value={nom}
+              onChange={(e) => setNom(e.target.value)}
+              placeholder={t("flowMatrix.zones.namePlaceholder")}
+              className="h-8"
+              autoFocus
+            />
+            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createZone.isPending}>
+              <Plus />
+            </Button>
+          </div>
+          {/* Le rattachement n'est proposé qu'à partir de la deuxième zone : avec une seule,
+              il n'y a rien à imbriquer et la ligne serait du bruit. */}
+          {(zones?.length ?? 0) > 0 && (
+            <SearchableSelect
+              value={parentId}
+              onValueChange={(v) => setParentId(v || RACINE)}
+              className="h-8 w-full"
+              options={optionsDeParent(zones ?? [], null, t("flowMatrix.zones.noParent"))}
+            />
+          )}
         </form>
       }
     >
       {isLoading && <Skeleton className="h-8 w-full" />}
       {!isLoading && zones?.length === 0 && <PanelEmpty>{t("flowMatrix.zones.empty")}</PanelEmpty>}
-      {zones?.map((zone) => (
+      {/* La liste suit l'ARBRE : une zone imbriquée apparaît sous sa parente, décalée. */}
+      {zonesAPlat(zones ?? []).map(({ zone, profondeur }) => (
         <PanelRow
           key={zone.id}
           actions={
@@ -153,6 +221,7 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
               <EditZoneDialog
                 matrixId={matrixId}
                 zone={zone}
+                zones={zones ?? []}
                 trigger={
                   <Button type="button" variant="ghost" size="icon-xs">
                     <Pencil />
@@ -172,7 +241,7 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
               de la zone dans le diagramme, elle doit se retrouver telle quelle dans la liste. */}
           <span
             className="size-3 shrink-0 rounded-[4px] ring-1 ring-inset ring-black/10"
-            style={{ backgroundColor: zone.couleur }}
+            style={{ backgroundColor: zone.couleur, marginLeft: profondeur * 14 }}
           />
           <span className="min-w-0 flex-1 truncate text-sm">{zone.nom}</span>
           <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">

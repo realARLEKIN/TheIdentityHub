@@ -277,3 +277,16 @@
    Aucune règle @media print ici : l'ancienne approche « masquer tout sauf la zone,
    sortie du flux en position:absolute » tronquait le PDF à la première page. */
 
+
+/*
+ * Flèches qui remontent de la source vers la destination le long d'une connexion survolée.
+ *
+ * Le tiret défile en décalant l'origine du pointillé ; la valeur négative fait avancer le motif
+ * DANS le sens du tracé (source -> destination), l'inverse le ferait reculer. La longueur du
+ * cycle vaut celle du motif (`strokeDasharray: 10 6`), sans quoi le défilement saccaderait.
+ */
+@keyframes ih-flux {
+  to {
+    stroke-dashoffset: -16;
+  }
+}

@@ -1,0 +1,395 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { ColorField } from "@/components/ColorPicker";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { TemplateConnexion, TemplateContenu, TemplateSysteme, TemplateZone } from "@/lib/types";
+
+/**
+ * Boîtes d'édition du contenu d'un modèle.
+ *
+ * L'éditeur ne permettait que de RENOMMER en ligne : la couleur d'une zone, l'adresse d'un
+ * système ou le port d'une connexion, une fois saisis, ne se reprenaient plus — il fallait
+ * supprimer la ligne et la refaire, en perdant au passage les connexions du système supprimé.
+ *
+ * Tout se passe en mémoire (le modèle est un document enregistré d'un bloc), donc chaque boîte
+ * rend un contenu MODIFIÉ à l'appelant plutôt que d'appeler le serveur. Les renommages restent
+ * propagés ici comme ailleurs : une zone renommée l'est dans les systèmes qui la citent, un
+ * système renommé dans ses connexions et dans la parenté des zones.
+ */
+
+const RACINE = "__racine__";
+const SANS_ZONE = "__sans_zone__";
+
+/** Renomme une zone partout où elle est citée : systèmes rattachés et zones filles. */
+function renommerZonePartout(contenu: TemplateContenu, ancien: string, nouveau: string): TemplateContenu {
+  if (ancien === nouveau) return contenu;
+  return {
+    ...contenu,
+    zones: contenu.zones.map((z) => ({
+      ...z,
+      nom: z.nom === ancien ? nouveau : z.nom,
+      parent: z.parent === ancien ? nouveau : z.parent,
+    })),
+    systemes: contenu.systemes.map((s) => (s.zone === ancien ? { ...s, zone: nouveau } : s)),
+  };
+}
+
+/** Zones qu'une zone ne peut pas prendre pour parente : elle-même et sa descendance. */
+function descendanceEtSoi(contenu: TemplateContenu, nom: string): Set<string> {
+  const exclues = new Set([nom]);
+  let ajout = true;
+  for (let pas = 0; ajout && pas <= contenu.zones.length; pas += 1) {
+    ajout = false;
+    for (const zone of contenu.zones) {
+      if (zone.parent && exclues.has(zone.parent) && !exclues.has(zone.nom)) {
+        exclues.add(zone.nom);
+        ajout = true;
+      }
+    }
+  }
+  return exclues;
+}
+
+export function EditTemplateZoneDialog({
+  contenu,
+  zone,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  contenu: TemplateContenu;
+  zone: TemplateZone | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (contenu: TemplateContenu) => void;
+}) {
+  const { t } = useTranslation();
+  const [nom, setNom] = useState("");
+  const [couleur, setCouleur] = useState("#64748b");
+  const [parent, setParent] = useState(RACINE);
+
+  useEffect(() => {
+    if (!zone) return;
+    setNom(zone.nom);
+    setCouleur(zone.couleur);
+    setParent(zone.parent ?? RACINE);
+  }, [zone, open]);
+
+  if (!zone) return null;
+
+  const exclues = descendanceEtSoi(contenu, zone.nom);
+  const nomLibre = nom.trim() && (nom.trim() === zone.nom || !contenu.zones.some((z) => z.nom === nom.trim()));
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!zone || !nomLibre) return;
+    const renomme = renommerZonePartout(contenu, zone.nom, nom.trim());
+    onChange({
+      ...renomme,
+      zones: renomme.zones.map((z) =>
+        z.nom === nom.trim() ? { ...z, couleur, parent: parent === RACINE ? null : parent } : z
+      ),
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("flowMatrix.zones.editTitle")}</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-zone-nom">{t("flowMatrix.zones.nameLabel")}</Label>
+            <Input id="tpl-zone-nom" value={nom} onChange={(e) => setNom(e.target.value)} required />
+            {!nomLibre && nom.trim() && (
+              <p className="text-xs text-destructive">{t("flowMatrix.templates.nameTaken")}</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-zone-couleur">{t("flowMatrix.zones.colorLabel")}</Label>
+            <ColorField
+              swatchId="tpl-zone-couleur"
+              hexId="tpl-zone-couleur-hex"
+              value={couleur}
+              onChange={setCouleur}
+              ariaLabel={t("flowMatrix.zones.colorLabel")}
+              hexLabel={t("flowMatrix.zones.colorHexLabel")}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-zone-parent">{t("flowMatrix.zones.parentLabel")}</Label>
+            <SearchableSelect
+              id="tpl-zone-parent"
+              value={parent}
+              onValueChange={(v) => setParent(v || RACINE)}
+              className="w-full"
+              options={[
+                { value: RACINE, label: t("flowMatrix.zones.noParent") },
+                ...contenu.zones
+                  .filter((z) => !exclues.has(z.nom))
+                  .map((z) => ({ value: z.nom, label: z.nom })),
+              ]}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!nomLibre}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditTemplateSystemeDialog({
+  contenu,
+  systeme,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  contenu: TemplateContenu;
+  systeme: TemplateSysteme | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (contenu: TemplateContenu) => void;
+}) {
+  const { t } = useTranslation();
+  const [nom, setNom] = useState("");
+  const [description, setDescription] = useState("");
+  const [ip, setIp] = useState("");
+  const [domaine, setDomaine] = useState("");
+  const [zone, setZone] = useState(SANS_ZONE);
+
+  useEffect(() => {
+    if (!systeme) return;
+    setNom(systeme.nom);
+    setDescription(systeme.description ?? "");
+    setIp(systeme.ip ?? "");
+    setDomaine(systeme.domaine ?? "");
+    setZone(systeme.zone ?? SANS_ZONE);
+  }, [systeme, open]);
+
+  if (!systeme) return null;
+
+  const nomLibre =
+    nom.trim() && (nom.trim() === systeme.nom || !contenu.systemes.some((s) => s.nom === nom.trim()));
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!systeme || !nomLibre) return;
+    const nouveauNom = nom.trim();
+    onChange({
+      ...contenu,
+      systemes: contenu.systemes.map((s) =>
+        s.nom === systeme.nom
+          ? {
+              nom: nouveauNom,
+              description: description.trim() || null,
+              ip: ip.trim() || null,
+              domaine: domaine.trim() || null,
+              zone: zone === SANS_ZONE ? null : zone,
+            }
+          : s
+      ),
+      // Un système renommé emporte ses connexions : sans cela le document citerait une extrémité
+      // qui n'existe plus, et l'enregistrement serait refusé sur une ligne non touchée.
+      connexions: contenu.connexions.map((c) => ({
+        ...c,
+        source: c.source === systeme.nom ? nouveauNom : c.source,
+        destination: c.destination === systeme.nom ? nouveauNom : c.destination,
+      })),
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("flowMatrix.systemes.editTitle")}</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-sys-nom">{t("flowMatrix.systemes.nameLabel")}</Label>
+            <Input id="tpl-sys-nom" value={nom} onChange={(e) => setNom(e.target.value)} required />
+            {!nomLibre && nom.trim() && (
+              <p className="text-xs text-destructive">{t("flowMatrix.templates.nameTaken")}</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-sys-description">{t("flowMatrix.systemes.descriptionLabel")}</Label>
+            <Textarea
+              id="tpl-sys-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="tpl-sys-ip">{t("flowMatrix.systemes.ipLabel")}</Label>
+              <Input id="tpl-sys-ip" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="10.0.0.1" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tpl-sys-domaine">{t("flowMatrix.systemes.domainLabel")}</Label>
+              <Input
+                id="tpl-sys-domaine"
+                value={domaine}
+                onChange={(e) => setDomaine(e.target.value)}
+                placeholder="app.exemple.com"
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-sys-zone">{t("flowMatrix.systemes.zoneLabel")}</Label>
+            <SearchableSelect
+              id="tpl-sys-zone"
+              value={zone}
+              onValueChange={(v) => setZone(v || SANS_ZONE)}
+              className="w-full"
+              options={[
+                { value: SANS_ZONE, label: t("flowMatrix.systemes.noZone") },
+                ...contenu.zones.map((z) => ({
+                  value: z.nom,
+                  label: z.nom,
+                  render: (
+                    <span className="flex items-center gap-2">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: z.couleur }} />
+                      {z.nom}
+                    </span>
+                  ),
+                })),
+              ]}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!nomLibre}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditTemplateConnexionDialog({
+  contenu,
+  index,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  contenu: TemplateContenu;
+  /** Position dans la liste : deux connexions peuvent relier les mêmes extrémités. */
+  index: number | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (contenu: TemplateContenu) => void;
+}) {
+  const { t } = useTranslation();
+  const connexion: TemplateConnexion | null = index === null ? null : (contenu.connexions[index] ?? null);
+  const [source, setSource] = useState("");
+  const [destination, setDestination] = useState("");
+  const [protocole, setProtocole] = useState("");
+  const [port, setPort] = useState("");
+
+  useEffect(() => {
+    if (!connexion) return;
+    setSource(connexion.source);
+    setDestination(connexion.destination);
+    setProtocole(connexion.protocole);
+    setPort(connexion.port);
+  }, [connexion, open]);
+
+  if (!connexion || index === null) return null;
+
+  const valide = source && destination && source !== destination && protocole.trim() && port.trim();
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valide || index === null) return;
+    onChange({
+      ...contenu,
+      connexions: contenu.connexions.map((c, i) =>
+        i === index ? { source, destination, protocole: protocole.trim(), port: port.trim() } : c
+      ),
+    });
+    onOpenChange(false);
+  }
+
+  const noms = contenu.systemes.map((s) => s.nom);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("flowMatrix.connexions.editTitle")}</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-cnx-source">{t("flowMatrix.connexions.sourceLabel")}</Label>
+            <SearchableSelect
+              id="tpl-cnx-source"
+              value={source}
+              onValueChange={setSource}
+              className="w-full"
+              options={noms.map((n) => ({ value: n, label: n }))}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tpl-cnx-destination">{t("flowMatrix.connexions.destinationLabel")}</Label>
+            <SearchableSelect
+              id="tpl-cnx-destination"
+              value={destination}
+              onValueChange={setDestination}
+              className="w-full"
+              options={noms.filter((n) => n !== source).map((n) => ({ value: n, label: n }))}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="tpl-cnx-protocole">{t("flowMatrix.connexions.protocolLabel")}</Label>
+              <Input
+                id="tpl-cnx-protocole"
+                value={protocole}
+                onChange={(e) => setProtocole(e.target.value)}
+                placeholder="HTTPS"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tpl-cnx-port">{t("flowMatrix.connexions.portLabel")}</Label>
+              <Input
+                id="tpl-cnx-port"
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+                placeholder="443"
+                required
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!valide}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

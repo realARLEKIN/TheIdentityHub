@@ -15,6 +15,8 @@ const COULEUR = /^#[0-9a-fA-F]{6}$/;
 export const templateZoneSchema = z.object({
   nom: z.string().trim().min(1, "Le nom de la zone est requis"),
   couleur: z.string().regex(COULEUR, "Couleur invalide (format #rrggbb attendu)").default("#64748b"),
+  /** Nom d'une autre zone du contenu, ou null pour une zone de premier niveau. */
+  parent: z.string().trim().nullish().transform((v) => v || null),
 });
 
 export const templateSystemeSchema = z.object({
@@ -47,6 +49,33 @@ export const templateContenuSchema = z
         ctx.addIssue({ code: "custom", path: ["zones", index, "nom"], message: `Zone en double : "${zone.nom}"` });
       }
       zoneNames.add(zone.nom);
+    });
+
+    // La hiérarchie est vérifiée ICI, au même titre que les références de systèmes : un contenu
+    // accepté doit pouvoir s'appliquer sans que l'affichage, qui descend l'arbre, ne boucle.
+    const parentParNom = new Map(contenu.zones.map((z) => [z.nom, z.parent]));
+    contenu.zones.forEach((zone, index) => {
+      if (!zone.parent) return;
+      if (!zoneNames.has(zone.parent)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["zones", index, "parent"],
+          message: `La zone "${zone.nom}" référence une zone parente inconnue : "${zone.parent}"`,
+        });
+        return;
+      }
+      let courant: string | null | undefined = zone.parent;
+      for (let pas = 0; courant && pas <= contenu.zones.length; pas += 1) {
+        if (courant === zone.nom) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["zones", index, "parent"],
+            message: `Boucle de zones : "${zone.nom}" se contient elle-même`,
+          });
+          return;
+        }
+        courant = parentParNom.get(courant);
+      }
     });
 
     const systemeNames = new Set<string>();

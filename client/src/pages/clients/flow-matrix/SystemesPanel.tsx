@@ -40,17 +40,25 @@ function zoneOptions(zones: Zone[] | undefined, noZoneLabel: string): Searchable
   ];
 }
 
-function EditSystemeDialog({
+export function EditSystemeDialog({
   matrixId,
   systeme,
   trigger,
+  open: openControle,
+  onOpenChange: onOpenChangeControle,
 }: {
   matrixId: string;
   systeme: Systeme;
-  trigger: React.ReactElement;
+  /** Absent quand la boîte est pilotée de l'extérieur (clic dans le diagramme). */
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [openInterne, setOpenInterne] = useState(false);
+  const controle = openControle !== undefined;
+  const open = controle ? openControle : openInterne;
+  const setOpen = (v: boolean) => (controle ? onOpenChangeControle?.(v) : setOpenInterne(v));
   const { data: zones } = useZones(matrixId);
   const [nom, setNom] = useState(systeme.nom);
   const [description, setDescription] = useState(systeme.description ?? "");
@@ -92,7 +100,7 @@ function EditSystemeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={trigger} />
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("flowMatrix.systemes.editTitle")}</DialogTitle>

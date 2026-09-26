@@ -38,9 +38,12 @@ export async function buildFlowMatrixXlsx(matrixId: string): Promise<Buffer> {
     }),
   ]);
 
+  // Le parent est écrit par son NOM : le classeur se relit et se retouche à la main, un
+  // identifiant n'y voudrait rien dire.
+  const nomZoneParId = new Map(zones.map((z) => [z.id, z.nom]));
   const zonesData = [
-    [header("Nom"), header("Couleur")],
-    ...zones.map((z) => [cell(z.nom), cell(z.couleur)]),
+    [header("Nom"), header("Couleur"), header("Parent")],
+    ...zones.map((z) => [cell(z.nom), cell(z.couleur), cell(z.parentId ? (nomZoneParId.get(z.parentId) ?? "") : "")]),
   ];
 
   const systemesData = [
@@ -66,7 +69,7 @@ export async function buildFlowMatrixXlsx(matrixId: string): Promise<Buffer> {
 
   return writeXlsxFile(
     [
-      { sheet: SHEET_ZONES, columns: [{ width: 30 }, { width: 15 }], data: zonesData },
+      { sheet: SHEET_ZONES, columns: [{ width: 30 }, { width: 15 }, { width: 30 }], data: zonesData },
       {
         sheet: SHEET_SYSTEMES,
         columns: [{ width: 30 }, { width: 40 }, { width: 18 }, { width: 30 }, { width: 30 }],
@@ -123,7 +126,7 @@ export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffe
   const systemesSheet = await readSheetOrThrow(buffer, SHEET_SYSTEMES);
   const connexionsSheet = await readSheetOrThrow(buffer, SHEET_CONNEXIONS);
 
-  const zoneRows = readRows(zonesSheet, ["nom", "couleur"]);
+  const zoneRows = readRows(zonesSheet, ["nom", "couleur", "parent"]);
   const systemeRows = readRows(systemesSheet, ["nom", "description", "ip", "domaine", "zone"]);
   const connexionRows = readRows(connexionsSheet, ["source", "destination", "protocole", "port"]);
 
@@ -134,6 +137,23 @@ export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffe
     zoneNames.add(row.nom);
     if (row.couleur && !/^#[0-9a-fA-F]{6}$/.test(row.couleur)) {
       throw badRequest(`Feuille "${SHEET_ZONES}" : couleur invalide pour "${row.nom}" (format #rrggbb attendu)`);
+    }
+  }
+
+  // Hiérarchie : parent connu, et aucune boucle — mêmes règles que pour un modèle, avec des
+  // messages qui nomment la feuille fautive.
+  const parentParNom = new Map(zoneRows.map((r) => [r.nom, r.parent || ""]));
+  for (const row of zoneRows) {
+    if (!row.parent) continue;
+    if (!zoneNames.has(row.parent)) {
+      throw badRequest(`Feuille "${SHEET_ZONES}" : la zone "${row.nom}" référence une zone parente inconnue "${row.parent}"`);
+    }
+    let courant = row.parent;
+    for (let pas = 0; courant && pas <= zoneRows.length; pas += 1) {
+      if (courant === row.nom) {
+        throw badRequest(`Feuille "${SHEET_ZONES}" : boucle de zones autour de "${row.nom}"`);
+      }
+      courant = parentParNom.get(courant) || "";
     }
   }
 
@@ -168,7 +188,7 @@ export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffe
   // remplacement intégral, même ordre, même transaction. Les contrôles ci-dessus restent ici
   // car leurs messages nomment la FEUILLE fautive, ce qui n'aurait pas de sens ailleurs.
   return appliquerContenu(matrixId, {
-    zones: zoneRows.map((row) => ({ nom: row.nom, couleur: row.couleur || "#64748b" })),
+    zones: zoneRows.map((row) => ({ nom: row.nom, couleur: row.couleur || "#64748b", parent: row.parent || null })),
     systemes: systemeRows.map((row) => ({
       nom: row.nom,
       description: row.description || null,
