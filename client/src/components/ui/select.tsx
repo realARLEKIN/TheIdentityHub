@@ -20,7 +20,12 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   return (
     <SelectPrimitive.Value
       data-slot="select-value"
-      className={cn("flex flex-1 text-left", className)}
+      // `min-w-0` + `truncate` : le déclencheur porte `whitespace-nowrap`, donc `line-clamp-1`
+      // (qui coupe en NOMBRE DE LIGNES) ne coupe rien — la valeur reste une ligne unique dont la
+      // largeur min-content pousse le déclencheur, et avec lui son conteneur. Un libellé long
+      // (« SailPoint, VA, IQService & AD (6 zones, 7 systèmes, 8 connexions) ») débordait ainsi
+      // d'un dialogue. Un enfant flex ne rétrécit sous son contenu que si on l'y autorise.
+      className={cn("flex min-w-0 flex-1 truncate text-left", className)}
       {...props}
     />
   )

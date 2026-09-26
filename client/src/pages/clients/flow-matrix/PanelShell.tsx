@@ -13,6 +13,13 @@ import type { LucideIcon } from "lucide-react";
  * de place que les listes elles-mêmes, si bien que l'inventaire réel — ce qu'on vient lire —
  * était repoussé hors de l'écran. La saisie est ponctuelle, la lecture continue : c'est donc
  * la lecture qui garde la place.
+ *
+ * Chaque panneau DÉFILE CHEZ LUI (à partir de `xl`, là où la colonne a une hauteur à partager).
+ * Les trois listes empilées dans une seule zone de défilement obligeaient à traverser toutes
+ * les zones pour atteindre les systèmes, et l'en-tête « Zones » — avec son compteur et son
+ * bouton d'ajout — sortait de l'écran dès que la liste s'allongeait : on ne voyait alors plus
+ * ni combien il y avait de zones, ni comment en ajouter une. Les trois en-têtes restent
+ * désormais visibles en permanence, chaque liste défilant sous le sien.
  */
 export function PanelShell({
   icon: Icon,
@@ -35,8 +42,10 @@ export function PanelShell({
   const [open, setOpen] = useState(false);
 
   return (
-    <Card size="sm" className="gap-0 py-0">
-      <CardHeader className="flex flex-row items-center justify-between border-b px-3 py-2.5">
+    /* `flex-auto` et non `flex-1` : la base reste le contenu, donc un panneau de 20 systèmes
+       reçoit plus de hauteur qu'un panneau de 2 zones, au lieu d'un tiers chacun. */
+    <Card size="sm" className="gap-0 py-0 xl:flex xl:min-h-0 xl:flex-auto xl:flex-col">
+      <CardHeader className="flex shrink-0 flex-row items-center justify-between border-b px-3 py-2.5">
         <CardTitle className="flex items-center gap-2 text-sm font-medium">
           <Icon className="size-3.5 text-muted-foreground" />
           {title}
@@ -60,9 +69,9 @@ export function PanelShell({
         )}
       </CardHeader>
 
-      {canAdd && open && <div className="border-b bg-muted/30 px-3 py-2.5">{form}</div>}
+      {canAdd && open && <div className="shrink-0 border-b bg-muted/30 px-3 py-2.5">{form}</div>}
 
-      <CardContent className="px-1.5 py-1.5">{children}</CardContent>
+      <CardContent className="px-1.5 py-1.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">{children}</CardContent>
     </Card>
   );
 }

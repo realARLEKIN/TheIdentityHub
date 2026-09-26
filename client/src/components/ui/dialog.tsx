@@ -52,7 +52,13 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // `*:min-w-0` : le dialogue est une GRILLE, et un élément de grille vaut `min-width:auto`,
+          // c'est-à-dire « jamais plus étroit que mon contenu ». Un libellé long et insécable (un
+          // nom de modèle suivi de ses compteurs) imposait donc sa largeur à la grille, qui
+          // débordait la largeur maximale du dialogue au lieu de la faire respecter — le contenu
+          // sortait du cadre par la droite. Autoriser les enfants à rétrécir rend `max-w`
+          // effectif ; à eux ensuite de tronquer ou de passer à la ligne.
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none *:min-w-0 sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}

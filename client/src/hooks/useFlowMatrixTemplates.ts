@@ -5,6 +5,7 @@ import {
   deleteFlowMatrixTemplate,
   duplicateFlowMatrixTemplate,
   getFlowMatrixTemplate,
+  importFlowMatrixTemplate,
   listFlowMatrixTemplates,
   updateFlowMatrixTemplate,
 } from "@/lib/api";
@@ -33,6 +34,15 @@ export function useUpdateFlowMatrixTemplate(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: Parameters<typeof updateFlowMatrixTemplate>[1]) => updateFlowMatrixTemplate(id, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["flow-matrix-templates"] }),
+  });
+}
+
+/** Import Excel : REMPLACE le contenu du modèle, comme pour une matrice. */
+export function useImportFlowMatrixTemplate(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => importFlowMatrixTemplate(id, file),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["flow-matrix-templates"] }),
   });
 }

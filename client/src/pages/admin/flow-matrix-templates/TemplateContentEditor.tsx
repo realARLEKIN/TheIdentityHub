@@ -148,7 +148,9 @@ export function TemplateContentEditor({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    // `min-h-0` + `flex-1` : ce conteneur intermédiaire doit transmettre la hauteur de la colonne
+    // aux panneaux, sinon ils retombent sur leur hauteur de contenu et ne défilent jamais.
+    <div className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
       <PanelShell
         icon={Layers}
         title={t("flowMatrix.tabs.zones")}

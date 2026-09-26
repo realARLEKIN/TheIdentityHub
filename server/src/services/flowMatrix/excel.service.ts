@@ -1,11 +1,16 @@
 import writeXlsxFile from "write-excel-file/node";
 import { readSheet, SheetNotFoundError } from "read-excel-file/node";
-import { prisma } from "../../lib/prisma";
 import { badRequest } from "../../lib/httpError";
-import { appliquerContenu } from "./content.service";
+import { appliquerContenu, contenuDepuisMatrice, type MatrixContenu } from "./content.service";
 
 /**
- * Export/import Excel de la matrice de flux.
+ * Export/import Excel du CONTENU d'une matrice de flux.
+ *
+ * Le classeur est produit et relu à partir du document « par noms » (`MatrixContenu`), pas de
+ * la base : c'est ce qui permet au MÊME format de servir une matrice de client et un modèle
+ * d'architecture, qui n'ont en commun que ce document. Les deux portes d'entrée ne diffèrent
+ * plus que par ce qu'elles font du résultat — écrire dans une matrice, ou remplacer le contenu
+ * d'un modèle.
  *
  * `exceljs` a été remplacé par le couple `write-excel-file` / `read-excel-file` : il tirait
  * 70 paquets transitifs (dayjs, jszip, pako, bluebird, archiver, unzipper, fast-csv…) pour
@@ -27,41 +32,29 @@ function cell(value: string) {
   return { value, type: String };
 }
 
-export async function buildFlowMatrixXlsx(matrixId: string): Promise<Buffer> {
-  const [zones, systemes, connexions] = await Promise.all([
-    prisma.zone.findMany({ where: { matrixId }, orderBy: { nom: "asc" } }),
-    prisma.systeme.findMany({ where: { matrixId }, include: { zone: true }, orderBy: { nom: "asc" } }),
-    prisma.connexion.findMany({
-      where: { source: { matrixId } },
-      include: { source: true, destination: true },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
-
-  // Le parent est écrit par son NOM : le classeur se relit et se retouche à la main, un
-  // identifiant n'y voudrait rien dire.
-  const nomZoneParId = new Map(zones.map((z) => [z.id, z.nom]));
+/** Classeur à partir du document par noms — le contenu y est déjà sous sa forme portable. */
+export async function buildXlsxFromContenu(contenu: MatrixContenu): Promise<Buffer> {
   const zonesData = [
     [header("Nom"), header("Couleur"), header("Parent")],
-    ...zones.map((z) => [cell(z.nom), cell(z.couleur), cell(z.parentId ? (nomZoneParId.get(z.parentId) ?? "") : "")]),
+    ...contenu.zones.map((z) => [cell(z.nom), cell(z.couleur), cell(z.parent ?? "")]),
   ];
 
   const systemesData = [
     [header("Nom"), header("Description"), header("IP"), header("Domaine"), header("Zone")],
-    ...systemes.map((s) => [
+    ...contenu.systemes.map((s) => [
       cell(s.nom),
       cell(s.description ?? ""),
       cell(s.ip ?? ""),
       cell(s.domaine ?? ""),
-      cell(s.zone?.nom ?? ""),
+      cell(s.zone ?? ""),
     ]),
   ];
 
   const connexionsData = [
     [header("Source"), header("Destination"), header("Protocole"), header("Port")],
-    ...connexions.map((c) => [
-      cell(c.source.nom),
-      cell(c.destination.nom),
+    ...contenu.connexions.map((c) => [
+      cell(c.source),
+      cell(c.destination),
       cell(c.protocole),
       cell(c.port),
     ]),
@@ -121,7 +114,8 @@ async function readSheetOrThrow(buffer: Buffer, name: string): Promise<unknown[]
 
 export type FlowMatrixImportResult = { zones: number; systemes: number; connexions: number };
 
-export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffer): Promise<FlowMatrixImportResult> {
+/** Classeur -> document par noms, intégralement validé. N'écrit RIEN : l'appelant décide. */
+export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> {
   const zonesSheet = await readSheetOrThrow(buffer, SHEET_ZONES);
   const systemesSheet = await readSheetOrThrow(buffer, SHEET_SYSTEMES);
   const connexionsSheet = await readSheetOrThrow(buffer, SHEET_CONNEXIONS);
@@ -184,10 +178,9 @@ export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffe
     if (!row.port) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : port manquant (${row.source} -> ${row.destination})`);
   }
 
-  // L'écriture elle-même est partagée avec l'application d'un modèle (`content.service`) :
-  // remplacement intégral, même ordre, même transaction. Les contrôles ci-dessus restent ici
-  // car leurs messages nomment la FEUILLE fautive, ce qui n'aurait pas de sens ailleurs.
-  return appliquerContenu(matrixId, {
+  // Les contrôles ci-dessus restent ici et non dans le schéma partagé : leurs messages nomment
+  // la FEUILLE fautive, ce qui n'aurait aucun sens pour un contenu venu d'ailleurs.
+  return {
     zones: zoneRows.map((row) => ({ nom: row.nom, couleur: row.couleur || "#64748b", parent: row.parent || null })),
     systemes: systemeRows.map((row) => ({
       nom: row.nom,
@@ -202,5 +195,16 @@ export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffe
       protocole: row.protocole,
       port: row.port,
     })),
-  });
+  };
+}
+
+/* Les deux usages concrets. L'écriture passe par le seul écrivain (`appliquerContenu`) :
+   remplacement intégral, même ordre, même transaction que l'application d'un modèle. */
+
+export async function buildFlowMatrixXlsx(matrixId: string): Promise<Buffer> {
+  return buildXlsxFromContenu(await contenuDepuisMatrice(matrixId));
+}
+
+export async function importFlowMatrixFromBuffer(matrixId: string, buffer: Buffer): Promise<FlowMatrixImportResult> {
+  return appliquerContenu(matrixId, await contenuDepuisXlsx(buffer));
 }

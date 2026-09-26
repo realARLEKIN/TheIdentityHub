@@ -9,6 +9,7 @@ import { ColorField } from "@/components/ColorPicker";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -279,6 +280,95 @@ export function EditTemplateSystemeDialog({
           <DialogFooter>
             <Button type="submit" disabled={!nomLibre}>
               {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Création d'une connexion tracée à la souris dans le schéma du modèle.
+ *
+ * Pendant du dialogue des matrices : le geste ne porte que les deux extrémités, or une connexion
+ * n'a pas de sens sans son couple protocole/port. Rien n'est ajouté au relâchement, la ligne
+ * n'existe qu'une fois ces deux champs renseignés.
+ */
+export function NewTemplateConnexionDialog({
+  contenu,
+  paire,
+  onClose,
+  onChange,
+}: {
+  contenu: TemplateContenu;
+  paire: { source: string; destination: string } | null;
+  onClose: () => void;
+  onChange: (contenu: TemplateContenu) => void;
+}) {
+  const { t } = useTranslation();
+  const [protocole, setProtocole] = useState("");
+  const [port, setPort] = useState("");
+
+  useEffect(() => {
+    if (paire) {
+      setProtocole("");
+      setPort("");
+    }
+  }, [paire]);
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!paire || !protocole.trim() || !port.trim()) return;
+    onChange({
+      ...contenu,
+      connexions: [
+        ...contenu.connexions,
+        { source: paire.source, destination: paire.destination, protocole: protocole.trim(), port: port.trim() },
+      ],
+    });
+    onClose();
+  }
+
+  return (
+    <Dialog open={!!paire} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("flowMatrix.connexions.newTitle")}</DialogTitle>
+          <DialogDescription>
+            {t("flowMatrix.connexions.newDescription", {
+              source: paire?.source ?? "?",
+              destination: paire?.destination ?? "?",
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="tpl-new-cnx-protocole">{t("flowMatrix.connexions.protocolLabel")}</Label>
+              <Input
+                id="tpl-new-cnx-protocole"
+                value={protocole}
+                onChange={(e) => setProtocole(e.target.value)}
+                placeholder="HTTPS"
+                autoFocus
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tpl-new-cnx-port">{t("flowMatrix.connexions.portLabel")}</Label>
+              <Input
+                id="tpl-new-cnx-port"
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+                placeholder="443"
+                required
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!protocole.trim() || !port.trim()}>
+              {t("common.create")}
             </Button>
           </DialogFooter>
         </form>

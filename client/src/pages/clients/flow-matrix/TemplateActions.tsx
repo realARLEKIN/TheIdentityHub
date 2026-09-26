@@ -201,7 +201,9 @@ function ApplyTemplateDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        {/* Plus large que le défaut : un nom de modèle suivi de ses trois compteurs est long,
+            et le tronquer dès l'ouverture rendrait le choix illisible. */}
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("flowMatrixTemplates.applyTemplate")}</DialogTitle>
             <DialogDescription>{t("flowMatrixTemplates.applyTemplateDescription")}</DialogDescription>

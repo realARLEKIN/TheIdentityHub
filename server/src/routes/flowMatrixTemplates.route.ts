@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { badRequest, notFound } from "../lib/httpError";
@@ -8,10 +9,13 @@ import {
   updateFlowMatrixTemplateSchema,
 } from "../schemas/flowMatrixTemplate.schema";
 import { contenuDepuisMatrice, parseContenu, serialiseContenu } from "../services/flowMatrix/content.service";
+import { buildXlsxFromContenu, contenuDepuisXlsx } from "../services/flowMatrix/excel.service";
 import { nomDeCopie } from "../lib/copyName";
 import { duplicateSchema } from "../schemas/duplicate.schema";
 
 export const flowMatrixTemplatesRouter = Router();
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 /** Le contenu voyage en OBJET vers le client, jamais en chaîne JSON à reparser côté écran. */
 function toDto(row: { id: string; nom: string; description: string | null; contenu: string; createdAt: Date; updatedAt: Date }) {
@@ -118,6 +122,42 @@ flowMatrixTemplatesRouter.patch(
         ...(description !== undefined ? { description } : {}),
         ...(contenu !== undefined ? { contenu: serialiseContenu(contenu) } : {}),
       },
+    });
+    res.json(toDto(row));
+  })
+);
+
+/*
+ * Excel, exactement comme pour une matrice de client : même classeur à trois feuilles, mêmes
+ * références par nom, même service. Un modèle EST un contenu de matrice — il n'y avait aucune
+ * raison que le format ne serve que d'un côté, et l'aller-retour Excel est souvent le moyen le
+ * plus rapide de saisir une architecture type un peu fournie.
+ */
+flowMatrixTemplatesRouter.get(
+  "/:id/export",
+  asyncHandler(async (req, res) => {
+    const row = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
+    if (!row) throw notFound("Modèle de matrice de flux");
+    const xlsx = await buildXlsxFromContenu(parseContenu(row.contenu));
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="flow-matrix-template-${encodeURIComponent(row.nom)}.xlsx"`);
+    res.end(xlsx);
+  })
+);
+
+/** Remplacement INTÉGRAL du contenu, comme l'import d'une matrice : le fichier fait foi. */
+flowMatrixTemplatesRouter.post(
+  "/:id/import",
+  upload.single("file"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw badRequest("Fichier manquant");
+    const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
+    if (!existant) throw notFound("Modèle de matrice de flux");
+
+    const contenu = await contenuDepuisXlsx(req.file.buffer);
+    const row = await prisma.flowMatrixTemplate.update({
+      where: { id: req.params.id },
+      data: { contenu: serialiseContenu(contenu) },
     });
     res.json(toDto(row));
   })

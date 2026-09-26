@@ -317,6 +317,28 @@ export async function importFlowMatrix(matrixId: string, file: File): Promise<Fl
   return res.json();
 }
 
+// Modèles de matrice : MÊME classeur, même format. Un modèle est un contenu de matrice, il n'y
+// avait pas de raison que l'aller-retour Excel ne serve que du côté client.
+export async function exportFlowMatrixTemplate(templateId: string): Promise<Blob> {
+  const res = await fetch(`/api/flow-matrix-templates/${templateId}/export`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? "Échec de l'export");
+  }
+  return res.blob();
+}
+
+export async function importFlowMatrixTemplate(templateId: string, file: File): Promise<FlowMatrixTemplate> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch(`/api/flow-matrix-templates/${templateId}/import`, { method: "POST", body: formData });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? "Échec de l'import");
+  }
+  return res.json();
+}
+
 // Uploads
 export async function uploadLogo(file: File): Promise<{ path: string }> {
   const formData = new FormData();

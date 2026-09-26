@@ -92,7 +92,7 @@ export function FlowMatrixPage() {
 
         {/* Les panneaux portent désormais leur propre en-tête (icône, compteur, bouton d'ajout
             repliable) : ils sont autonomes, la page ne fait plus que les empiler. */}
-        <div className="flex flex-col gap-3 overflow-y-auto pr-1 xl:h-full xl:w-[380px] xl:shrink-0">
+        <div className="flex flex-col gap-3 overflow-y-auto pr-1 xl:h-full xl:min-h-0 xl:w-[380px] xl:shrink-0 xl:overflow-hidden">
           <ZonesPanel matrixId={matrixId!} />
           <SystemesPanel matrixId={matrixId!} />
           <ConnexionsPanel matrixId={matrixId!} />

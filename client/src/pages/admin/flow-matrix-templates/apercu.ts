@@ -17,6 +17,21 @@ const ID_MATRICE_FICTIVE = "apercu-modele";
 const idZone = (nom: string) => `zone:${nom}`;
 const idSysteme = (nom: string) => `systeme:${nom}`;
 
+/* Chemin INVERSE : le schéma rend un identifiant synthétique quand on clique un système ou une
+   connexion, et l'éditeur ne connaît que des noms (et le rang d'une connexion). Ces deux
+   fonctions sont le seul endroit où la convention d'encodage est lue — elle n'est écrite qu'au
+   même endroit, juste au-dessus. */
+
+export function nomDuSystemeApercu(id: string): string | null {
+  return id.startsWith("systeme:") ? id.slice("systeme:".length) : null;
+}
+
+export function indexDeConnexionApercu(id: string): number | null {
+  if (!id.startsWith("connexion:")) return null;
+  const index = Number.parseInt(id.slice("connexion:".length), 10);
+  return Number.isInteger(index) && index >= 0 ? index : null;
+}
+
 /** Champs de date exigés par les types, sans signification ici. */
 const DATES = { createdAt: "", updatedAt: "" };
 

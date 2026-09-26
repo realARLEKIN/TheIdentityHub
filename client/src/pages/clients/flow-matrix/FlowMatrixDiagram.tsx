@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -57,6 +57,9 @@ function getElk(): Promise<Elk> {
 
 const SYSTEME_WIDTH = 190;
 const SYSTEME_HEIGHT = 64;
+/** Gabarit d'une zone encore sans contenu : juste de quoi lire son titre. */
+const ZONE_VIDE_WIDTH = 170;
+const ZONE_VIDE_HEIGHT = 52;
 const NEUTRAL_COLOR = "#94a3b8";
 
 /**
@@ -157,15 +160,34 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
     offsetDx: number;
     offsetDy: number;
     couleur: string;
+    route?: RouteArete;
     onEdit?: () => void;
   };
   const [survole, setSurvole] = useState(false);
-  const controlX = (sourceX + targetX) / 2 + d.offsetDx;
-  const controlY = (sourceY + targetY) / 2 + d.offsetDy;
-  const edgePath = `M${sourceX},${sourceY} Q${controlX},${controlY} ${targetX},${targetY}`;
-  // Point réel de la courbe à t=0.5 (et non le point de contrôle lui-même, qui l'exagérerait).
-  const labelX = 0.25 * sourceX + 0.5 * controlX + 0.25 * targetX;
-  const labelY = 0.25 * sourceY + 0.5 * controlY + 0.25 * targetY;
+
+  /*
+   * Deux tracés possibles, dans cet ordre de préférence :
+   *  - le chemin ORTHOGONAL calculé par ELK, qui contourne les nœuds (cas normal) ;
+   *  - à défaut (arête qu'ELK n'a pas routée), la quadratique d'origine, décalée
+   *    perpendiculairement pour que des connexions parallèles ne se superposent pas.
+   * Le repli n'est pas décoratif : une arête sans tracé disparaîtrait purement et simplement.
+   */
+  let edgePath: string;
+  let labelX: number;
+  let labelY: number;
+  if (d.route && d.route.points.length >= 2) {
+    edgePath = cheminArrondi(d.route.points);
+    const ancre = d.route.label ?? milieuDuTrace(d.route.points);
+    labelX = ancre.x;
+    labelY = ancre.y;
+  } else {
+    const controlX = (sourceX + targetX) / 2 + d.offsetDx;
+    const controlY = (sourceY + targetY) / 2 + d.offsetDy;
+    edgePath = `M${sourceX},${sourceY} Q${controlX},${controlY} ${targetX},${targetY}`;
+    // Point réel de la courbe à t=0.5 (et non le point de contrôle lui-même, qui l'exagérerait).
+    labelX = 0.25 * sourceX + 0.5 * controlX + 0.25 * targetX;
+    labelY = 0.25 * sourceY + 0.5 * controlY + 0.25 * targetY;
+  }
 
   return (
     <>
@@ -230,6 +252,7 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
 const nodeTypes = { zoneNode: ZoneNode, systemeNode: SystemeNode };
 const edgeTypes = { connexionEdge: ConnexionEdge };
 
+type ElkPoint = { x: number; y: number };
 type ElkNode = {
   id: string;
   x?: number;
@@ -237,6 +260,14 @@ type ElkNode = {
   width?: number;
   height?: number;
   children?: ElkNode[];
+  edges?: ElkEdge[];
+};
+type ElkEdge = {
+  id: string;
+  sources?: string[];
+  targets?: string[];
+  sections?: { startPoint: ElkPoint; endPoint: ElkPoint; bendPoints?: ElkPoint[] }[];
+  labels?: (ElkPoint & { width?: number; height?: number })[];
 };
 
 /** Largeur estimée d'une étiquette "PROTO/PORT" en pixels, pour réserver de la place dans ELK. */
@@ -253,18 +284,22 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
    * `elk.hierarchyHandling: INCLUDE_CHILDREN` (déjà posé) laisse les arêtes traverser les
    * frontières de zone, sans quoi un lien inter-zones serait rabattu sur leur bordure.
    *
-   * Une zone sans aucun contenu — ni système, ni descendance qui en porte — est omise : un cadre
-   * vide n'apprend rien et occuperait de la place au milieu du schéma.
+   * Une zone encore VIDE est dessinée quand même, en cadre réduit. Elle était auparavant omise
+   * (« un cadre vide n'apprend rien ») : on créait une zone, elle apparaissait dans la liste,
+   * et le schéma restait identique — sans rien dire. Le compte des deux côtés ne correspondait
+   * plus, et rien n'indiquait que la zone attendait son premier système. Un cadre vide est
+   * précisément ce qu'il faut montrer : la zone existe, elle est à remplir.
    */
-  const noeudDeZone = (zone: Zone): ElkNode | null => {
-    const enfantsZones = zones
-      .filter((z) => z.parentId === zone.id)
-      .map(noeudDeZone)
-      .filter((n): n is ElkNode => n !== null);
+  const noeudDeZone = (zone: Zone): ElkNode => {
+    const enfantsZones = zones.filter((z) => z.parentId === zone.id).map(noeudDeZone);
     const enfantsSystemes = systemes
       .filter((s) => s.zoneId === zone.id)
       .map((s) => ({ id: `sys-${s.id}`, width: SYSTEME_WIDTH, height: SYSTEME_HEIGHT }));
-    if (enfantsZones.length === 0 && enfantsSystemes.length === 0) return null;
+    if (enfantsZones.length === 0 && enfantsSystemes.length === 0) {
+      // Taille imposée : sans enfant, ELK réduirait le cadre à quelques pixels et le titre
+      // déborderait d'un rectangle minuscule.
+      return { id: `zone-${zone.id}`, width: ZONE_VIDE_WIDTH, height: ZONE_VIDE_HEIGHT, children: [] };
+    }
     return {
       id: `zone-${zone.id}`,
       // @ts-expect-error layoutOptions n'est pas dans notre type minimal
@@ -277,8 +312,7 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
   // Une zone dont la parente a disparu est traitée comme une racine : elle reste visible.
   for (const zone of zones) {
     if (zone.parentId && zoneIds.has(zone.parentId)) continue;
-    const noeud = noeudDeZone(zone);
-    if (noeud) elkChildren.push(noeud);
+    elkChildren.push(noeudDeZone(zone));
   }
 
   for (const s of systemes) {
@@ -294,6 +328,21 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
       "elk.direction": "RIGHT",
       "elk.hierarchyHandling": "INCLUDE_CHILDREN",
       "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+      /*
+       * Routage ORTHOGONAL, et surtout : on LIT le tracé calculé (voir `collecterRoutes`).
+       *
+       * Jusqu'ici seules les positions des nœuds étaient reprises, et chaque arête était
+       * redessinée en droite (ou en courbe) d'un système à l'autre — donc à travers tout ce qui
+       * se trouvait entre les deux. Sur une architecture réaliste (cf. le schéma SailPoint :
+       * 4 appliances, 2 clusters, 3 zones imbriquées), des traits traversaient les cadres et
+       * une étiquette se retrouvait sous un système. ELK, lui, contourne : ses tracés suivent
+       * les couloirs laissés libres entre les nœuds, avec des virages à 90°.
+       */
+      "elk.edgeRouting": "ORTHOGONAL",
+      // Couloirs entre arêtes parallèles : sans cette réserve, deux liens empruntant le même
+      // couloir se superposent au pixel près et on ne lit plus qu'un seul trait.
+      "elk.spacing.edgeEdge": "18",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "18",
       // Espacements généreux : un système porte désormais son étiquette de port/protocole en
       // évidence à côté de l'arête, il faut de la place pour qu'elle ne colle à rien.
       "elk.spacing.nodeNode": "64",
@@ -321,6 +370,123 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
 }
 
 type AbsoluteBox = { x: number; y: number; width: number; height: number };
+
+export type RouteArete = { points: ElkPoint[]; label?: ElkPoint };
+
+/**
+ * Récupère le TRACÉ calculé par ELK pour chaque connexion, ramené en coordonnées absolues.
+ *
+ * Le repère d'une arête est le PLUS PETIT ANCÊTRE COMMUN de ses deux extrémités — et non le
+ * nœud où ELK a rangé l'arête. La nuance a l'air scolastique ; elle ne l'est pas. Avec
+ * `hierarchyHandling: INCLUDE_CHILDREN`, ELK laisse toutes les arêtes déclarées à la racine
+ * RANGÉES à la racine, mais exprime leurs points dans le repère de cet ancêtre commun. Prendre
+ * le conteneur de rangement revient donc à ne décaler que les arêtes dont l'ancêtre est déjà la
+ * racine — les autres se retrouvent décalées de la position de leur zone englobante, et le
+ * trait part visuellement d'un système voisin. C'est passé inaperçu sur un premier jeu d'essai
+ * où presque toutes les arêtes sortaient au niveau racine, et c'est un lien entre deux zones
+ * sœurs qui l'a révélé.
+ */
+function collecterRoutes(layout: ElkNode): Map<string, RouteArete> {
+  // Position absolue et chaîne d'ancêtres de chaque nœud, en une seule descente.
+  const absolu = new Map<string, ElkPoint>();
+  const ancetres = new Map<string, string[]>();
+  const situer = (noeud: ElkNode, x: number, y: number, chemin: string[]) => {
+    for (const enfant of noeud.children ?? []) {
+      const ex = x + (enfant.x ?? 0);
+      const ey = y + (enfant.y ?? 0);
+      absolu.set(enfant.id, { x: ex, y: ey });
+      ancetres.set(enfant.id, chemin);
+      situer(enfant, ex, ey, [...chemin, enfant.id]);
+    }
+  };
+  situer(layout, 0, 0, []);
+
+  /** Plus long préfixe commun des deux chaînes d'ancêtres ; `null` = la racine. */
+  const ancetreCommun = (a: string, b: string): string | null => {
+    const ca = ancetres.get(a) ?? [];
+    const cb = ancetres.get(b) ?? [];
+    let commun: string | null = null;
+    for (let i = 0; i < Math.min(ca.length, cb.length) && ca[i] === cb[i]; i += 1) commun = ca[i];
+    return commun;
+  };
+
+  const routes = new Map<string, RouteArete>();
+  const parcourir = (noeud: ElkNode) => {
+    for (const edge of noeud.edges ?? []) {
+      const section = edge.sections?.[0];
+      const source = edge.sources?.[0];
+      const cible = edge.targets?.[0];
+      if (!section || !source || !cible) continue;
+
+      const repere = ancetreCommun(source, cible);
+      const o = repere ? (absolu.get(repere) ?? { x: 0, y: 0 }) : { x: 0, y: 0 };
+      const decale = (p: ElkPoint) => ({ x: p.x + o.x, y: p.y + o.y });
+
+      const brut = edge.labels?.[0];
+      routes.set(edge.id, {
+        points: [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(decale),
+        // ELK donne le coin haut-gauche de l'étiquette ; l'écran la centre sur un point.
+        label: brut ? decale({ x: brut.x + (brut.width ?? 0) / 2, y: brut.y + (brut.height ?? 0) / 2 }) : undefined,
+      });
+    }
+    for (const enfant of noeud.children ?? []) parcourir(enfant);
+  };
+
+  parcourir(layout);
+  return routes;
+}
+
+/** Rayon des virages. Un angle vif se lit mal à l'écran et accroche l'œil plus que le trait. */
+const RAYON_VIRAGE = 10;
+
+/**
+ * Polyligne à angles ARRONDIS à partir des points de passage.
+ *
+ * Chaque sommet intermédiaire est remplacé par une quadratique tangente aux deux segments : le
+ * virage reste franchement à 90° (c'est ce qui rend un schéma réseau lisible) sans l'angle vif.
+ * Le rayon est rogné à la moitié du plus court segment adjacent, sans quoi deux virages proches
+ * se mangeraient l'un l'autre et le trait ferait une boucle.
+ */
+function cheminArrondi(points: ElkPoint[]): string {
+  if (points.length < 2) return "";
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const prec = points[i - 1];
+    const cur = points[i];
+    const suiv = points[i + 1];
+    const lPrec = Math.hypot(cur.x - prec.x, cur.y - prec.y);
+    const lSuiv = Math.hypot(suiv.x - cur.x, suiv.y - cur.y);
+    const r = Math.min(RAYON_VIRAGE, lPrec / 2, lSuiv / 2);
+    if (r < 1 || lPrec === 0 || lSuiv === 0) {
+      d += ` L${cur.x},${cur.y}`;
+      continue;
+    }
+    const entree = { x: cur.x + ((prec.x - cur.x) / lPrec) * r, y: cur.y + ((prec.y - cur.y) / lPrec) * r };
+    const sortie = { x: cur.x + ((suiv.x - cur.x) / lSuiv) * r, y: cur.y + ((suiv.y - cur.y) / lSuiv) * r };
+    d += ` L${entree.x},${entree.y} Q${cur.x},${cur.y} ${sortie.x},${sortie.y}`;
+  }
+  const fin = points[points.length - 1];
+  return `${d} L${fin.x},${fin.y}`;
+}
+
+/** Point situé à la moitié de la LONGUEUR du tracé (et non le sommet du milieu, qui peut être
+ *  collé à une extrémité quand les segments sont très inégaux). */
+function milieuDuTrace(points: ElkPoint[]): ElkPoint {
+  const longueurs = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  const total = longueurs.reduce((a, b) => a + b, 0);
+  let reste = total / 2;
+  for (let i = 0; i < longueurs.length; i += 1) {
+    if (reste <= longueurs[i]) {
+      const t = longueurs[i] === 0 ? 0 : reste / longueurs[i];
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * t,
+        y: points[i].y + (points[i + 1].y - points[i].y) * t,
+      };
+    }
+    reste -= longueurs[i];
+  }
+  return points[points.length - 1];
+}
 
 function buildNodes(
   layout: ElkNode,
@@ -432,9 +598,41 @@ function pickHandles(a: AbsoluteBox, b: AbsoluteBox): { sourceHandle: string; ta
  *  qu'un décalage même minimal (2 connexions) sépare visiblement deux étiquettes accolées. */
 const PARALLEL_OFFSET_STEP = 46;
 
+/** Côté d'un système par lequel le tracé ELK arrive/repart, pour que la poignée affichée
+ *  coïncide avec le trait au lieu de pointer ailleurs. */
+function coteDepuisPoint(boite: AbsoluteBox, p: ElkPoint): Position {
+  const dLeft = Math.abs(p.x - boite.x);
+  const dRight = Math.abs(p.x - (boite.x + boite.width));
+  const dTop = Math.abs(p.y - boite.y);
+  const dBottom = Math.abs(p.y - (boite.y + boite.height));
+  const min = Math.min(dLeft, dRight, dTop, dBottom);
+  if (min === dLeft) return Position.Left;
+  if (min === dRight) return Position.Right;
+  return min === dTop ? Position.Top : Position.Bottom;
+}
+
+/**
+ * Un tracé n'est retenu que s'il TOUCHE vraiment ses deux systèmes.
+ *
+ * Garde-fou délibéré : une erreur de repère sur les coordonnées d'ELK ne lève aucune exception,
+ * elle dessine simplement un trait qui part d'ailleurs — exactement le genre de défaut qu'on ne
+ * voit pas en relisant du code et qu'un diagramme un peu fourni rend indétectable à l'œil. Si
+ * le tracé ne colle pas à ses extrémités, on préfère la courbe directe, moins belle mais juste.
+ */
+const TOLERANCE_ACCROCHE = 6;
+function routeAccrochee(route: RouteArete, source: AbsoluteBox, cible: AbsoluteBox): boolean {
+  const surLeBord = (p: ElkPoint, b: AbsoluteBox) =>
+    p.x >= b.x - TOLERANCE_ACCROCHE &&
+    p.x <= b.x + b.width + TOLERANCE_ACCROCHE &&
+    p.y >= b.y - TOLERANCE_ACCROCHE &&
+    p.y <= b.y + b.height + TOLERANCE_ACCROCHE;
+  return surLeBord(route.points[0], source) && surLeBord(route.points[route.points.length - 1], cible);
+}
+
 function buildEdges(
   connexions: Connexion[],
   boxes: Map<string, AbsoluteBox>,
+  routes: Map<string, RouteArete>,
   onEdit?: (connexion: Connexion) => void
 ): Edge[] {
   // Regroupement NON directionnel : A→B et B→A comptent pour la MÊME paire, sans quoi deux
@@ -455,7 +653,22 @@ function buildEdges(
 
     const a = boxes.get(c.sourceId);
     const b = boxes.get(c.destinationId);
-    const handles = a && b ? pickHandles(a, b) : { sourceHandle: `${Position.Right}-src`, targetHandle: `${Position.Left}-tgt` };
+    const routeBrute = routes.get(`edge-${c.id}`);
+    const route =
+      routeBrute && routeBrute.points.length >= 2 && a && b && routeAccrochee(routeBrute, a, b)
+        ? routeBrute
+        : undefined;
+
+    // Les côtés d'attache suivent le tracé RÉEL quand ELK en a produit un ; la déduction
+    // géométrique ne sert plus que de repli.
+    let handles =
+      a && b ? pickHandles(a, b) : { sourceHandle: `${Position.Right}-src`, targetHandle: `${Position.Left}-tgt` };
+    if (route && route.points.length >= 2 && a && b) {
+      handles = {
+        sourceHandle: `${coteDepuisPoint(a, route.points[0])}-src`,
+        targetHandle: `${coteDepuisPoint(b, route.points[route.points.length - 1])}-tgt`,
+      };
+    }
 
     // Le vecteur perpendiculaire est calculé sur la paire TRIÉE (indépendante du sens de CETTE
     // connexion), pas sur source/cible de la connexion elle-même : pour un aller-retour A→B et
@@ -464,7 +677,7 @@ function buildEdges(
     // point), ce qui était précisément le bug observé sur les paires bidirectionnelles.
     let offsetDx = 0;
     let offsetDy = 0;
-    if (group.length > 1 && a && b) {
+    if (!route && group.length > 1 && a && b) {
       const [idA, idB] = [c.sourceId, c.destinationId].sort();
       const boxA = boxes.get(idA)!;
       const boxB = boxes.get(idB)!;
@@ -496,6 +709,7 @@ function buildEdges(
         offsetDx,
         offsetDy,
         couleur,
+        route,
         onEdit: onEdit ? () => onEdit(c) : undefined,
       },
       style: { stroke: couleur },
@@ -607,25 +821,39 @@ function ConnectDialog({
   );
 }
 
+/**
+ * Ce que le schéma déclenche quand on agit dessus.
+ *
+ * Fourni par l'appelant, il détourne les trois gestes vers SES propres boîtes de dialogue.
+ * C'est ce qui donne à l'éditeur de modèles exactement les mêmes gestes qu'une matrice —
+ * tracer un lien, cliquer un système, cliquer une connexion — alors que son contenu ne vit pas
+ * en base : les identifiants qu'il reçoit ici sont ceux qu'il a lui-même fabriqués, et il les
+ * retraduit en noms. Sans ce détour, un lien tracé dans un modèle serait parti créer une ligne
+ * rattachée à des systèmes inexistants, d'où l'ancien verrou « lecture seule ».
+ *
+ * Non fourni, le schéma pilote ses propres boîtes contre l'API de la matrice.
+ */
+export type DiagramInteractions = {
+  onConnecter: (sourceId: string, destinationId: string) => void;
+  onModifierSysteme: (systemeId: string) => void;
+  onModifierConnexion: (connexionId: string) => void;
+};
+
 export function FlowMatrixDiagram({
   matrixId,
   zones,
   systemes,
   connexions,
   readOnly = false,
+  interactions,
 }: {
   matrixId: string;
   zones: Zone[];
   systemes: Systeme[];
   connexions: Connexion[];
-  /**
-   * Aperçu seul : ni tracé de lien, ni boîte de dialogue de création.
-   *
-   * Sert à l'éditeur de MODÈLES, dont le contenu ne vit pas en base : ses zones et systèmes
-   * n'ont que des identifiants synthétiques, une connexion tracée ici partirait donc créer
-   * une ligne rattachée à des systèmes inexistants.
-   */
+  /** Aperçu figé : aucun geste, aucune boîte. */
   readOnly?: boolean;
+  interactions?: DiagramInteractions;
 }) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
@@ -640,31 +868,50 @@ export function FlowMatrixDiagram({
 
   const systemeById = new Map(systemes.map((s) => [s.id, s]));
 
+  /*
+   * Les callbacks de l'appelant passent par une RÉFÉRENCE, jamais par les dépendances de l'effet
+   * de mise en page. Un parent qui les déclare en ligne en fabrique un objet neuf à chaque
+   * rendu ; mis en dépendance, l'effet recalculerait la mise en page à chaque rendu, laquelle
+   * provoque un rendu — boucle sans fin. La référence donne toujours la version courante sans
+   * participer à l'identité de l'effet.
+   */
+  const interactionsRef = useRef(interactions);
+  interactionsRef.current = interactions;
+
   const onConnect = useCallback(
     (params: Connection) => {
       if (readOnly) return;
       const sourceId = systemeIdFromNode(params.source);
       const destinationId = systemeIdFromNode(params.target);
       if (!sourceId || !destinationId || sourceId === destinationId) return;
-      setPending({ sourceId, destinationId });
+      const ext = interactionsRef.current;
+      if (ext) ext.onConnecter(sourceId, destinationId);
+      else setPending({ sourceId, destinationId });
     },
     [readOnly]
   );
 
-  /*
-   * Clic sur un système : ouverture de sa fiche. C'est le geste attendu sur un schéma — lire
-   * une adresse ou corriger une zone sans repasser par la liste latérale.
-   *
-   * En lecture seule (aperçu d'un modèle) il ne se passe rien : les nœuds n'y ont que des
-   * identifiants synthétiques, il n'y a aucune fiche à ouvrir.
-   */
+  /* Clic sur un système : ouverture de sa fiche. C'est le geste attendu sur un schéma — lire
+     une adresse ou corriger une zone sans repasser par la liste latérale. */
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       if (readOnly) return;
       const id = systemeIdFromNode(node.id);
-      if (id) setSystemeEdite(id);
+      if (!id) return;
+      const ext = interactionsRef.current;
+      if (ext) ext.onModifierSysteme(id);
+      else setSystemeEdite(id);
     },
     [readOnly]
+  );
+
+  const onEditConnexion = useCallback(
+    (c: Connexion) => {
+      const ext = interactionsRef.current;
+      if (ext) ext.onModifierConnexion(c.id);
+      else setConnexionEditee(c.id);
+    },
+    []
   );
 
   // Un système ne se connecte pas à lui-même : React Flow refuse alors le tracé pendant le
@@ -686,15 +933,18 @@ export function FlowMatrixDiagram({
       if (cancelled) return;
       const { nodes: builtNodes, boxes } = buildNodes(layout, zones, systemes);
       setNodes(builtNodes);
-      setEdges(buildEdges(connexions, boxes, readOnly ? undefined : (c) => setConnexionEditee(c.id)));
+      setEdges(buildEdges(connexions, boxes, collecterRoutes(layout), readOnly ? undefined : onEditConnexion));
       setIsLayouting(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [zones, systemes, connexions, readOnly]);
+  }, [zones, systemes, connexions, readOnly, onEditConnexion]);
 
-  if (systemes.length === 0) {
+  // Des zones sans aucun système méritent déjà d'être dessinées : c'est le début normal d'une
+  // matrice (on pose le découpage réseau, puis on le remplit). Le message d'invite ne reste
+  // que pour une matrice réellement vide.
+  if (systemes.length === 0 && zones.length === 0) {
     return (
       <div className="flex h-[420px] min-h-0 items-center justify-center rounded-lg border text-sm text-muted-foreground xl:h-auto xl:flex-1">
         {t("flowMatrix.diagram.empty")}
@@ -745,16 +995,20 @@ export function FlowMatrixDiagram({
         </p>
       )}
 
-      <ConnectDialog
-        matrixId={matrixId}
-        pending={pending}
-        onClose={() => setPending(null)}
-        systemeById={systemeById}
-      />
+      {/* Boîtes internes : seulement quand l'appelant n'a pas pris la main. Dans le cas
+          contraire (éditeur de modèles), ce sont les siennes qui s'ouvrent, sur son contenu. */}
+      {!interactions && (
+        <ConnectDialog
+          matrixId={matrixId}
+          pending={pending}
+          onClose={() => setPending(null)}
+          systemeById={systemeById}
+        />
+      )}
 
       {/* Mêmes boîtes que les panneaux latéraux, pilotées de l'extérieur : un système se corrige
           de la même façon, qu'on parte de la liste ou du schéma. */}
-      {systemeEdite && systemeById.get(systemeEdite) && (
+      {!interactions && systemeEdite && systemeById.get(systemeEdite) && (
         <EditSystemeDialog
           matrixId={matrixId}
           systeme={systemeById.get(systemeEdite)!}
@@ -762,7 +1016,7 @@ export function FlowMatrixDiagram({
           onOpenChange={(v) => !v && setSystemeEdite(null)}
         />
       )}
-      {connexionEditee && connexions.find((c) => c.id === connexionEditee) && (
+      {!interactions && connexionEditee && connexions.find((c) => c.id === connexionEditee) && (
         <EditConnexionDialog
           matrixId={matrixId}
           connexion={connexions.find((c) => c.id === connexionEditee)!}
