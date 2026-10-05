@@ -1,0 +1,8 @@
+# `false` laisserait la possibilité d'ouvrir une issue vide, qui revient presque toujours
+# sans étapes de reproduction ni version — donc à relancer. Les deux formulaires couvrent
+# les deux seuls cas attendus d'un bêta-test.
+blank_issues_enabled: false
+contact_links:
+  - name: 📘 Comment faire une demande — guide de 2 minutes
+    url: https://github.com/realARLEKIN/TheIdentityHub/blob/master/GUIDE-BETA.md
+    about: Installation, premiers pas, et ce qu'il faut mettre dans une demande.

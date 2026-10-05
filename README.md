@@ -4,6 +4,8 @@
 
 > No account, no remote server: the application runs on your machine, and credentials are encrypted at rest with a key stored next to your data.
 
+> 🧪 **Beta testers** — start with the [**beta guide**](GUIDE-BETA.md) (in French): install, first steps, and how to file a request. Requests go through the repository's [Issues](../../issues) tab.
+
 ## Why
 
 Supporting several customers on several identity platforms usually means juggling Postman collections, ad-hoc scripts, spreadsheets and scattered notes. Identity Hub replaces that with one consistent workspace:

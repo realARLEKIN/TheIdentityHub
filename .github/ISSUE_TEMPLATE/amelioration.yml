@@ -1,0 +1,79 @@
+name: 💡 Demande d'amélioration
+description: Proposer une évolution, un manque à combler, une idée.
+title: "[Amélioration] "
+labels: ["amélioration"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps. Trois champs suffisent — les autres sont facultatifs.
+
+        Pas besoin de proposer une solution technique : décrivez ce que vous essayez de faire
+        et ce qui vous bloque, c'est le plus utile.
+
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Qu'essayiez-vous de faire ?
+      description: Le besoin réel, dans vos mots. Pas la solution.
+      placeholder: |
+        Exemple : je dois envoyer la matrice de flux d'un client à son RSSI, et je n'ai
+        pas de moyen de la sortir en PDF — je fais des captures d'écran une par une.
+    validations:
+      required: true
+
+  - type: textarea
+    id: aujourdhui
+    attributes:
+      label: Comment faites-vous aujourd'hui ?
+      description: Le contournement actuel, même s'il est bancal. C'est ce qui montre le coût du manque.
+      placeholder: Exemple : j'exporte en Excel puis je remets en forme à la main dans Word.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequence
+    attributes:
+      label: À quelle fréquence le rencontrez-vous ?
+      options:
+        - Tous les jours
+        - Toutes les semaines
+        - De temps en temps
+        - Une seule fois pour l'instant
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ecran
+    attributes:
+      label: Quel écran est concerné ?
+      description: Si la demande ne concerne pas un écran précis, choisissez « Autre ».
+      options:
+        - Accueil
+        - Clients / Environnements
+        - Matrices de flux
+        - Supervision
+        - Tableaux de bord
+        - Procédures
+        - Opérations en masse
+        - Toolbox
+        - Catalogue d'API / Capabilities
+        - Solutions / Méthodes d'authentification
+        - Import / Export
+        - Paramètres
+        - Autre
+    validations:
+      required: true
+
+  - type: textarea
+    id: idee
+    attributes:
+      label: Une idée de ce qui vous irait ? (facultatif)
+      description: Si vous avez une forme en tête. Une capture ou un croquis est parfait — glissez l'image ici.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version utilisée (facultatif)
+      description: Visible en bas de la barre latérale, ou dans le nom du fichier .exe.
+      placeholder: "0.1.0"
