@@ -33,7 +33,7 @@ body:
     id: attendu
     attributes:
       label: Qu'attendiez-vous ?
-      placeholder: Exemple : que la ligne passe en « Inactive » dans le tableau.
+      placeholder: "Exemple : que la ligne passe en « Inactive » dans le tableau."
     validations:
       required: true
 

@@ -27,7 +27,7 @@ body:
     attributes:
       label: Comment faites-vous aujourd'hui ?
       description: Le contournement actuel, même s'il est bancal. C'est ce qui montre le coût du manque.
-      placeholder: Exemple : j'exporte en Excel puis je remets en forme à la main dans Word.
+      placeholder: "Exemple : j'exporte en Excel puis je remets en forme à la main dans Word."
     validations:
       required: true
 
