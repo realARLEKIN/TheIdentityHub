@@ -123,7 +123,8 @@
       },
       "suggestTitle": "Ajouter un premier environnement",
       "suggestDescription": "{{name}} n’a encore aucun environnement. Sans environnement, ni vérification de santé ni supervision ne sont possibles.",
-      "suggestLater": "Plus tard"
+      "suggestLater": "Plus tard",
+      "superviseOne": "Superviser cet environnement"
     },
     "deleteTitle": "Supprimer le client « {{name}} » ?",
     "deleteDescription": "Le client sera définitivement supprimé.",
@@ -181,7 +182,11 @@
       "supervisionHint": "Vous pouvez enchaîner sur une vérification complète : la supervision exécutera les tableaux de bord de cet environnement.",
       "runSupervision": "Lancer la supervision",
       "later": "Plus tard"
-    }
+    },
+    "deleteTitle": "Supprimer l’environnement {{name}} — {{tenant}} ?",
+    "deleteDescription": "L’environnement et ses credentials enregistrés seront définitivement effacés. Pour seulement l’écarter sans rien perdre, décochez « Environnement actif ».",
+    "deleteSuccess": "Environnement supprimé",
+    "deleteFailed": "Échec de la suppression de l’environnement"
   },
   "admin": {
     "branding": {

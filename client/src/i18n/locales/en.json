@@ -123,7 +123,8 @@
       },
       "suggestTitle": "Add a first environment",
       "suggestDescription": "{{name}} has no environment yet. Without one, neither health checks nor supervision are possible.",
-      "suggestLater": "Later"
+      "suggestLater": "Later",
+      "superviseOne": "Supervise this environment"
     },
     "deleteTitle": "Delete customer \"{{name}}\"?",
     "deleteDescription": "The customer will be permanently deleted.",
@@ -181,7 +182,11 @@
       "supervisionHint": "You can follow up with a full check: supervision will run this environment’s dashboards.",
       "runSupervision": "Run supervision",
       "later": "Later"
-    }
+    },
+    "deleteTitle": "Delete the {{name}} — {{tenant}} environment?",
+    "deleteDescription": "The environment and its stored credentials will be permanently erased. To set it aside without losing anything, untick \"Environment active\" instead.",
+    "deleteSuccess": "Environment deleted",
+    "deleteFailed": "Could not delete the environment"
   },
   "admin": {
     "branding": {

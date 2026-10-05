@@ -165,6 +165,8 @@ export const updateEnvironnement = (
     credentials: Record<string, string>;
   }>
 ) => request<Environnement>(`/environnements/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteEnvironnement = (id: string) =>
+  request<void>(`/environnements/${id}`, { method: "DELETE" });
 
 /**
  * Test d'authentification AVANT création. Rien n'est écrit côté serveur : un échec ne

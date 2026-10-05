@@ -195,3 +195,26 @@ environnementsRouter.patch(
     res.json(await toApi(updated));
   })
 );
+
+/**
+ * Suppression franche d'un environnement.
+ *
+ * Il manquait : on ne pouvait que le désactiver, ce qui laisse en base un tenant qu'on ne
+ * veut plus — et surtout ses CREDENTIALS. Désactiver masque, supprimer efface : les deux
+ * gestes sont distincts et l'un ne remplace pas l'autre.
+ *
+ * Aucune confirmation « en cascade » ici, contrairement au Client : rien ne conserve de
+ * référence persistante vers un environnement hormis son `Credential` (FK `onDelete:
+ * Cascade`, donc effacé avec lui). Les tableaux de bord, le catalogue et les opérations en
+ * masse ne le citent qu'au moment d'exécuter — jamais en base. L'avertissement sur les
+ * secrets perdus est porté par l'écran, là où il se lit.
+ */
+environnementsRouter.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const existing = await prisma.environnement.findUnique({ where: { id: req.params.id } });
+    if (!existing) throw notFound("Environnement");
+    await prisma.environnement.delete({ where: { id: existing.id } });
+    res.status(204).send();
+  })
+);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Activity, LayoutDashboard, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConsole } from "@/contexts/console-context";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
@@ -197,6 +197,31 @@ export function ClientDetailPage() {
                       >
                         <Activity />
                       </Button>
+                      {/*
+                       * Supervision en un clic, sur CET environnement : le lien porte déjà le
+                       * client, l'environnement et l'ordre de lancer (`autorun=1`), donc on
+                       * arrive sur des résultats et non sur deux sélecteurs à re-remplir avec
+                       * ce qu'on venait de désigner. C'est le même point d'entrée que le
+                       * rebond proposé après la création d'un environnement.
+                       *
+                       * Absent sur un environnement inactif : la page de supervision ne
+                       * propose que les environnements actifs, le lien y arriverait sans
+                       * sélection et sans rien exécuter.
+                       */}
+                      {env.actif && (
+                        <Button
+                          render={
+                            <Link
+                              to={`/supervision?clientId=${clientId}&environnementId=${env.id}&autorun=1`}
+                            />
+                          }
+                          variant="ghost"
+                          size="icon-xs"
+                          title={t("clientDetail.environments.superviseOne")}
+                        >
+                          <LayoutDashboard />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

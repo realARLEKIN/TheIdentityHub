@@ -1,10 +1,13 @@
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClient } from "@/hooks/useClients";
-import { useEnvironnement } from "@/hooks/useEnvironnements";
+import { useDeleteEnvironnement, useEnvironnement } from "@/hooks/useEnvironnements";
 import { PageHeader } from "@/components/PageHeader";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { Card, CardContent } from "@/components/ui/card";
+import { ApiError } from "@/lib/api";
 import { EnvironnementForm } from "./EnvironnementForm";
 
 /**
@@ -22,6 +25,20 @@ export function EnvironnementFormPage() {
 
   const { data: client } = useClient(clientId);
   const { data: environnement } = useEnvironnement(environnementId);
+  const supprimer = useDeleteEnvironnement();
+  const navigate = useNavigate();
+
+  async function onDelete() {
+    try {
+      await supprimer.mutateAsync(environnementId!);
+      toast.success(t("environnementForm.deleteSuccess"));
+      // Retour à la fiche client : rester sur l'écran d'un objet qui n'existe plus n'aurait
+      // plus rien à afficher.
+      navigate(`/clients/${clientId}`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("environnementForm.deleteFailed"));
+    }
+  }
 
   useSetBreadcrumb([
     { label: t("nav.clients"), href: "/clients" },
@@ -34,6 +51,20 @@ export function EnvironnementFormPage() {
       <PageHeader
         title={t("environnementForm.titleEdit")}
         description={client ? t("environnementForm.clientLabel", { name: client.nom }) : undefined}
+        actions={
+          /* La suppression se tient à côté de l'interrupteur « actif », parce que c'est là
+             qu'on vient quand on ne veut plus d'un tenant — et que désactiver était jusqu'ici
+             la seule issue proposée. L'avertissement nomme les secrets : c'est ce qui est
+             réellement détruit et qu'aucune réactivation ne rendra. */
+          <ConfirmDeleteButton
+            title={t("environnementForm.deleteTitle", {
+              name: environnement?.solution?.nom ?? "",
+              tenant: environnement?.nomTenant ?? "",
+            })}
+            description={t("environnementForm.deleteDescription")}
+            onConfirm={onDelete}
+          />
+        }
       />
 
       <Card>
