@@ -1397,7 +1397,22 @@
         "title": "Différences",
         "onlyDiffs": "Différences uniquement",
         "noDiffs": "Aucune différence.",
-        "emptyResult": "Rien à comparer pour le moment."
+        "emptyResult": "Rien à comparer pour le moment.",
+        "ignoreFormatting": "Ignorer la mise en forme",
+        "ignoreFormattingUnavailable": "Disponible quand les deux côtés sont du JSON",
+        "ignoreKeyOrder": "Ignorer l’ordre des clés",
+        "ignoreKeyOrderUnavailable": "Activez d’abord « Ignorer la mise en forme »",
+        "removedCount_one": "{{count}} suppression",
+        "removedCount_other": "{{count}} suppressions",
+        "addedCount_one": "{{count}} ajout",
+        "addedCount_other": "{{count}} ajouts",
+        "lineCount_one": "{{count}} ligne",
+        "lineCount_other": "{{count}} lignes",
+        "fold_one": "⋯ {{count}} ligne identique — afficher",
+        "fold_other": "⋯ {{count}} lignes identiques — afficher",
+        "copyAll": "Copier tout",
+        "copied": "Copié dans le presse-papiers",
+        "copyFailed": "Impossible de copier dans le presse-papiers"
       },
       "table": {
         "key": "Élément",
@@ -1414,7 +1429,13 @@
         "different": "{{count}} différent(s)",
         "onlyLeft": "{{count}} à gauche",
         "onlyRight": "{{count}} à droite",
-        "both": "{{count}} identique(s)"
+        "both": "{{count}} identique(s)",
+        "equalLines_one": "{{count}} identique",
+        "equalLines_other": "{{count}} identiques",
+        "removedLines_one": "{{count}} retirée",
+        "removedLines_other": "{{count}} retirées",
+        "addedLines_one": "{{count}} ajoutée",
+        "addedLines_other": "{{count}} ajoutées"
       }
     }
   },

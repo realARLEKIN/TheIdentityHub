@@ -58,13 +58,13 @@ Rejouez une chaîne d'appels pour chaque ligne d'un fichier CSV : créer des cen
 
 ## Toolbox
 <!-- guide: id=toolbox; route=/toolbox; tour=nav-toolbox -->
-Des outils autonomes pour vos données : formater, convertir en CSV, tester un chemin JSON, dédoublonner, comparer deux environnements.
+Des outils autonomes pour vos données : formater, convertir en CSV, tester un chemin JSON, dédoublonner, comparer deux contenus.
 
 - **Formatter JSON / XML** : mise en forme, validation, correction automatique du JSON.
 - **JSON / XML → CSV** : aplatit objets et tableaux, compatible Excel.
 - **Testeur JSONPath** : évalue vos expressions en direct.
 - **Qualité de données** : regroupe les valeurs proches (fautes, casse) pour les corriger.
-- **Comparateur** : compare la sortie d'une capability entre deux environnements.
+- **Comparateur** : compare deux contenus — collés, importés ou récupérés par un appel API — clé par clé pour du JSON, ou **ligne à ligne côte à côte**. Le ligne à ligne aligne les deux versions, hachure ce qui n'existe que d'un côté et surligne seulement les caractères modifiés. **Ignorer la mise en forme** (actif par défaut) fait abstraction de l'indentation et des espaces d'un JSON, sans jamais masquer une vraie différence ; **Différences uniquement** replie les lignes identiques, dépliables d'un clic.
 - Vos données ne quittent pas le poste ; une étoile épingle vos outils favoris.
 
 ## Recherche globale

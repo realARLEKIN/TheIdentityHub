@@ -10,10 +10,11 @@ import { Switch } from "@/components/ui/switch";
 import { SortableTableHead, useTableSort } from "@/components/SortableTableHead";
 import { cn } from "@/lib/utils";
 import { diffExtracted, summarizeDiff, type DiffRow, type DiffStatus } from "@/lib/capabilityDiff";
-import { diffLines, toDiffText } from "@/lib/toolbox/textDiff";
+import { diffSideBySide, summarizeSideBySide, toDiffText, type SideBySideRow } from "@/lib/toolbox/textDiff";
 import { isStructuredComparable, type CompareSideState } from "@/lib/toolbox/compareSource";
 import { CompareSourcePanel } from "@/pages/toolbox/components/CompareSourcePanel";
 import { OutputPanel } from "@/pages/toolbox/components/OutputPanel";
+import { SideBySideDiff } from "@/pages/toolbox/components/SideBySideDiff";
 
 type Engine = "structured" | "text";
 
@@ -39,9 +40,16 @@ function buildStructuredReport(rows: DiffRow[]): string {
     .join("\n\n");
 }
 
-function buildTextReport(lines: ReturnType<typeof diffLines>): string {
-  const prefix = { equal: "  ", added: "+ ", removed: "- " } as const;
-  return lines.map((l) => `${prefix[l.type]}${l.text}`).join("\n");
+/** Rapport texte au format diff unifié, sur les textes AFFICHÉS (normalisés le cas échéant). */
+function buildTextReport(rows: SideBySideRow[]): string {
+  return rows
+    .map((r) => {
+      if (r.type === "equal") return `  ${r.left.text}`;
+      if (r.type === "removed") return `- ${r.left.text}`;
+      if (r.type === "added") return `+ ${r.right.text}`;
+      return `- ${r.left.text}\n+ ${r.right.text}`;
+    })
+    .join("\n");
 }
 
 export function ToolboxComparePage() {
@@ -52,6 +60,8 @@ export function ToolboxComparePage() {
   const [rightSide, setRightSide] = useState<CompareSideState | null>(null);
   const [manualEngine, setManualEngine] = useState<Engine | null>(null);
   const [onlyDiffs, setOnlyDiffs] = useState(true);
+  const [ignoreFormatting, setIgnoreFormatting] = useState(true);
+  const [ignoreKeyOrder, setIgnoreKeyOrder] = useState(false);
 
   const bothLoaded = !!leftSide && !!rightSide;
   const bothStructured = bothLoaded && isStructuredComparable(leftSide.comparable) && isStructuredComparable(rightSide.comparable);
@@ -73,13 +83,29 @@ export function ToolboxComparePage() {
     cle: (r) => r.label,
   });
 
-  const textLines = useMemo(() => {
-    if (!bothLoaded || engine !== "text") return [];
-    return diffLines(toDiffText(leftSide), toDiffText(rightSide));
-  }, [bothLoaded, engine, leftSide, rightSide]);
-  const visibleTextLines = onlyDiffs ? textLines.filter((l) => l.type !== "equal") : textLines;
+  /*
+   * La mise en forme ne peut être ignorée que si les DEUX côtés sont du JSON : normaliser un seul
+   * côté comparerait une forme canonique à un texte brut, et toutes les lignes différeraient. Les
+   * interrupteurs restent alors visibles mais inactifs, avec la raison en info-bulle.
+   */
+  const formattingApplicable = bothStructured;
+  const textOptions = useMemo(
+    () => ({
+      ignoreFormatting: ignoreFormatting && formattingApplicable,
+      ignoreKeyOrder: ignoreKeyOrder && ignoreFormatting && formattingApplicable,
+    }),
+    [ignoreFormatting, ignoreKeyOrder, formattingApplicable]
+  );
+  const textDiff = useMemo(() => {
+    if (!bothLoaded || engine !== "text") return null;
+    const leftText = toDiffText(leftSide, textOptions);
+    const rightText = toDiffText(rightSide, textOptions);
+    return { leftText, rightText, rows: diffSideBySide(leftText, rightText) };
+  }, [bothLoaded, engine, leftSide, rightSide, textOptions]);
+  const textSummary = useMemo(() => summarizeSideBySide(textDiff?.rows ?? []), [textDiff]);
 
-  const reportContent = engine === "structured" ? buildStructuredReport(structuredRows) : buildTextReport(textLines);
+  const reportContent =
+    engine === "structured" ? buildStructuredReport(structuredRows) : buildTextReport(textDiff?.rows ?? []);
 
   return (
     <div className="flex h-full flex-col gap-4">
@@ -91,7 +117,10 @@ export function ToolboxComparePage() {
       </div>
 
       {bothLoaded && (
-        <Card className="flex min-h-0 flex-1 flex-col">
+        /* `min-h-96` : la carte occupe la hauteur restante, et défile en interne. Sans plancher,
+           une fenêtre étroite — où les deux sources s'empilent — ne lui en laissait aucune, et le
+           diff s'écrasait à une bande vide sous les zones de saisie. */
+        <Card className="flex min-h-96 flex-1 flex-col">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
             <CardTitle className="text-base">{t("toolbox.compare.diff.title")}</CardTitle>
             <div className="flex flex-wrap items-center gap-4">
@@ -111,10 +140,48 @@ export function ToolboxComparePage() {
                   <Badge variant="secondary">{t("toolbox.compare.summary.both", { count: structuredSummary.both })}</Badge>
                 </div>
               )}
+              {engine === "text" && (
+                <div className="flex items-center gap-2 text-xs">
+                  <Badge variant="secondary">{t("toolbox.compare.summary.equalLines", { count: textSummary.equal })}</Badge>
+                  <Badge variant="destructive">{t("toolbox.compare.summary.removedLines", { count: textSummary.removed })}</Badge>
+                  <Badge className="border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    {t("toolbox.compare.summary.addedLines", { count: textSummary.added })}
+                  </Badge>
+                </div>
+              )}
               <label className="flex items-center gap-2 text-sm">
                 <Switch checked={onlyDiffs} onCheckedChange={setOnlyDiffs} />
                 {t("toolbox.compare.diff.onlyDiffs")}
               </label>
+              {engine === "text" && (
+                <>
+                  <label
+                    className={cn("flex items-center gap-2 text-sm", !formattingApplicable && "text-muted-foreground")}
+                    title={formattingApplicable ? undefined : t("toolbox.compare.diff.ignoreFormattingUnavailable")}
+                  >
+                    <Switch
+                      checked={ignoreFormatting && formattingApplicable}
+                      disabled={!formattingApplicable}
+                      onCheckedChange={setIgnoreFormatting}
+                    />
+                    {t("toolbox.compare.diff.ignoreFormatting")}
+                  </label>
+                  <label
+                    className={cn(
+                      "flex items-center gap-2 text-sm",
+                      !textOptions.ignoreFormatting && "text-muted-foreground"
+                    )}
+                    title={textOptions.ignoreFormatting ? undefined : t("toolbox.compare.diff.ignoreKeyOrderUnavailable")}
+                  >
+                    <Switch
+                      checked={textOptions.ignoreKeyOrder}
+                      disabled={!textOptions.ignoreFormatting}
+                      onCheckedChange={setIgnoreKeyOrder}
+                    />
+                    {t("toolbox.compare.diff.ignoreKeyOrder")}
+                  </label>
+                </>
+              )}
             </div>
           </CardHeader>
           <CardContent className="min-h-0 flex-1 overflow-y-auto">
@@ -156,27 +223,14 @@ export function ToolboxComparePage() {
                 </TableBody>
               </Table>
             ) : (
-              <pre className="overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs">
-                {visibleTextLines.length === 0 ? (
-                  <span className="text-muted-foreground">
-                    {onlyDiffs ? t("toolbox.compare.diff.noDiffs") : t("toolbox.compare.diff.emptyResult")}
-                  </span>
-                ) : (
-                  visibleTextLines.map((line, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "whitespace-pre-wrap break-all",
-                        line.type === "added" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-                        line.type === "removed" && "bg-red-500/10 text-red-700 dark:text-red-400"
-                      )}
-                    >
-                      {line.type === "added" ? "+ " : line.type === "removed" ? "- " : "  "}
-                      {line.text}
-                    </div>
-                  ))
-                )}
-              </pre>
+              textDiff && (
+                <SideBySideDiff
+                  rows={textDiff.rows}
+                  onlyDiffs={onlyDiffs}
+                  leftText={textDiff.leftText}
+                  rightText={textDiff.rightText}
+                />
+              )
             )}
 
             <div className="mt-4">

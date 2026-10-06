@@ -58,13 +58,13 @@ Replay a chain of calls for every row of a CSV file: create hundreds of accounts
 
 ## Toolbox
 <!-- guide: id=toolbox; route=/toolbox; tour=nav-toolbox -->
-Standalone tools for your data: format, convert to CSV, test a JSON path, deduplicate, compare two environments.
+Standalone tools for your data: format, convert to CSV, test a JSON path, deduplicate, compare two contents.
 
 - **JSON / XML formatter**: pretty-print, validate, auto-fix JSON.
 - **JSON / XML → CSV**: flattens objects and arrays, Excel compatible.
 - **JSONPath tester**: evaluates your expressions live.
 - **Data quality**: groups similar values (typos, letter case) so you can fix them.
-- **Comparator**: compares a capability's output between two environments.
+- **Comparator**: compares two contents — pasted, imported or fetched by an API call — key by key for JSON, or **line by line, side by side**. Line by line aligns both versions, hatches what exists on one side only and highlights just the characters that changed. **Ignore formatting** (on by default) disregards a JSON's indentation and spacing, without ever hiding a real difference; **Differences only** folds identical lines, unfolded with one click.
 - Your data never leaves your computer; a star pins your favourite tools.
 
 ## Global search

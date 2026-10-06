@@ -1397,7 +1397,22 @@
         "title": "Differences",
         "onlyDiffs": "Differences only",
         "noDiffs": "No differences.",
-        "emptyResult": "Nothing to compare yet."
+        "emptyResult": "Nothing to compare yet.",
+        "ignoreFormatting": "Ignore formatting",
+        "ignoreFormattingUnavailable": "Available when both sides are JSON",
+        "ignoreKeyOrder": "Ignore key order",
+        "ignoreKeyOrderUnavailable": "Turn on “Ignore formatting” first",
+        "removedCount_one": "{{count}} removal",
+        "removedCount_other": "{{count}} removals",
+        "addedCount_one": "{{count}} addition",
+        "addedCount_other": "{{count}} additions",
+        "lineCount_one": "{{count}} line",
+        "lineCount_other": "{{count}} lines",
+        "fold_one": "⋯ {{count}} identical line — show",
+        "fold_other": "⋯ {{count}} identical lines — show",
+        "copyAll": "Copy all",
+        "copied": "Copied to clipboard",
+        "copyFailed": "Could not copy to clipboard"
       },
       "table": {
         "key": "Item",
@@ -1414,7 +1429,13 @@
         "different": "{{count}} different",
         "onlyLeft": "{{count}} left only",
         "onlyRight": "{{count}} right only",
-        "both": "{{count}} identical"
+        "both": "{{count}} identical",
+        "equalLines_one": "{{count}} identical",
+        "equalLines_other": "{{count}} identical",
+        "removedLines_one": "{{count}} removed",
+        "removedLines_other": "{{count}} removed",
+        "addedLines_one": "{{count}} added",
+        "addedLines_other": "{{count}} added"
       }
     }
   },
