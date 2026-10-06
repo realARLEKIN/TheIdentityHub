@@ -212,7 +212,7 @@ export function SupervisionPage() {
     try {
       const res = await runSupervision.mutateAsync({ environnementId, confirmed });
       setAttente(null);
-      memoriserSupervision({ clientId, environnementId, result: res, executeeLe: Date.now(), rafraichies: {} });
+      memoriserSupervision({ clientId, environnementId, result: res, executeeLe: Date.now() });
       logSources(res.sources, source);
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
@@ -261,7 +261,6 @@ export function SupervisionPage() {
       memoriserSupervision({
         ...actuelle,
         result: fusionnerRafraichissement(actuelle.result, partiel, capabilityKey),
-        rafraichies: { ...actuelle.rafraichies, [capabilityKey]: Date.now() },
       });
       logSources(partiel.sources, source);
     } catch (err) {
@@ -283,12 +282,6 @@ export function SupervisionPage() {
 
   const langue = i18n.resolvedLanguage ?? i18n.language;
   const heure = (ms: number) => formaterHeure(ms, maintenant, langue);
-  // Les tuiles actualisées APRÈS l'exécution complète portent leur propre heure : sans elle,
-  // l'heure globale ferait passer leurs chiffres pour plus anciens qu'ils ne le sont.
-  const etiquetteRafraichie = (widget: DashboardWidgetResult) => {
-    const le = derniere?.rafraichies[widget.capabilityKey];
-    return le ? t("dashboards.widget.refreshedAt", { time: heure(le) }) : undefined;
-  };
 
   const hasWidgets = (result?.dashboards ?? []).some((d) => d.widgets.length > 0);
 
@@ -401,7 +394,6 @@ export function SupervisionPage() {
                   onOpenDetail={setDetailWidget}
                   onRefresh={(widget) => void onRefresh(widget.capabilityKey)}
                   isRefreshing={(widget) => enCours.has(widget.capabilityKey)}
-                  refreshedLabel={etiquetteRafraichie}
                 />
               </section>
             ))}

@@ -23,13 +23,11 @@ export type DerniereSupervision = {
   clientId: string;
   environnementId: string;
   result: SupervisionResult;
-  /** Horodatage de l'exécution COMPLÈTE (ms). */
-  executeeLe: number;
   /**
-   * Rafraîchissements ciblés postérieurs, par capability. Une tuile actualisée est plus récente
-   * que le reste de l'écran : l'afficher sous l'heure globale laisserait croire l'inverse.
+   * Horodatage de l'exécution COMPLÈTE (ms). Un rafraîchissement ciblé ne le change pas — il
+   * sert aussi à reconnaître qu'une exécution complète a eu lieu pendant un rafraîchissement.
    */
-  rafraichies: Record<string, number>;
+  executeeLe: number;
 };
 
 let etat: DerniereSupervision | null = null;

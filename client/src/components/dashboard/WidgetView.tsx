@@ -422,7 +422,6 @@ export function WidgetCard({
   compliance,
   onRefresh,
   refreshing = false,
-  refreshedLabel,
 }: {
   titre: string;
   className?: string;
@@ -438,8 +437,6 @@ export function WidgetCard({
   /** Fournie : petit bouton qui relance la SOURCE de ce widget (et de ceux qui la partagent). */
   onRefresh?: () => void;
   refreshing?: boolean;
-  /** Heure d'actualisation déjà mise en forme, quand la tuile est plus récente que le reste. */
-  refreshedLabel?: string;
 }) {
   const { t } = useTranslation();
   return (
@@ -464,10 +461,7 @@ export function WidgetCard({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-medium">{titre}</h3>
-          {refreshedLabel && <p className="text-[11px] text-muted-foreground tabular-nums">{refreshedLabel}</p>}
-        </div>
+        <h3 className="text-sm font-medium">{titre}</h3>
         <div className="flex shrink-0 items-center gap-2">
           {compliance && <ComplianceBadge verdict={compliance} />}
           {onRefresh && (

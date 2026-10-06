@@ -1052,8 +1052,7 @@
       "dateHint": "today, now or a date, then ± offsets in min, h, d, w, mo, y — e.g. today - 30d",
       "datePreview": "= {{date}}",
       "dateInvalid": "Formula not understood. Examples: today - 30d, now - 12h, 2026-01-31. In Auto format, a date like 03/04/2026 is ambiguous: pick its format.",
-      "refresh": "Refresh this widget",
-      "refreshedAt": "Refreshed at {{time}}"
+      "refresh": "Refresh this widget"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",

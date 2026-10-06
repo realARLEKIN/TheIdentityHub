@@ -30,7 +30,6 @@ export function WidgetGroups({
   onOpenDetail,
   onRefresh,
   isRefreshing,
-  refreshedLabel,
 }: {
   widgets: DashboardWidgetResult[];
   /** Fournie : les cartes dont le détail est disponible deviennent cliquables. */
@@ -41,7 +40,6 @@ export function WidgetGroups({
    */
   onRefresh?: (widget: DashboardWidgetResult) => void;
   isRefreshing?: (widget: DashboardWidgetResult) => boolean;
-  refreshedLabel?: (widget: DashboardWidgetResult) => string | undefined;
 }) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
@@ -88,7 +86,6 @@ export function WidgetGroups({
                   // Une source que la solution n'implémente pas n'a rien à relancer.
                   onRefresh={onRefresh && widget.covered ? () => onRefresh(widget) : undefined}
                   refreshing={isRefreshing?.(widget) ?? false}
-                  refreshedLabel={refreshedLabel?.(widget)}
                 >
                   {!widget.covered ? (
                     <p className="text-xs text-muted-foreground">{t("dashboards.widget.uncovered")}</p>

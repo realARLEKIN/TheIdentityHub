@@ -1052,8 +1052,7 @@
       "dateHint": "today, now ou une date, puis des décalages ± en min, h, d, w, mo, y — ex. today - 30d",
       "datePreview": "= {{date}}",
       "dateInvalid": "Formule non comprise. Exemples : today - 30d, now - 12h, 2026-01-31. En format Auto, une date comme 03/04/2026 est ambiguë : choisissez son format.",
-      "refresh": "Actualiser ce widget",
-      "refreshedAt": "Actualisé à {{time}}"
+      "refresh": "Actualiser ce widget"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",
