@@ -22,6 +22,7 @@ Supporting several customers on several identity platforms usually means jugglin
 - **Create and test**: authentication is checked before anything is saved; a successful test offers to run a health check straight away.
 - Health checks per environment, with results in a collapsible **activity console**.
 - Demo tenants (`-demo` URLs) supported per solution.
+- An environment can be **deactivated** (set aside, nothing lost) or **deleted** for good along with its credentials.
 
 ### Platforms: solutions & authentication methods
 - **Authentication methods** described declaratively: token exchange (OAuth2-style or JSON login), Basic, or custom headers — secrets never shown back in clear.
@@ -48,7 +49,9 @@ Supporting several customers on several identity platforms usually means jugglin
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
 - Dashboards per solution, previewed on a reference environment.
-- **Supervision**: pick a customer and an environment, and every dashboard of its solution runs at once, with shared API calls.
+- **Supervision**: pick a customer and an environment, and every dashboard of its solution runs at once, with shared API calls. Launch it in one click from the customer's environment list.
+- The **last supervision is kept** while the application is open — leave the page and come back without re-running anything, with the time it ran shown above the results. It lives in memory only and is cleared when you quit.
+- **Refresh one widget**: re-runs only that widget's source, and updates every widget fed by it.
 
 ### Procedures & flow matrices
 - Markdown **procedures** per solution, with tags, side-by-side preview and PDF printing.

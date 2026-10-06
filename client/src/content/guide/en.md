@@ -20,7 +20,9 @@ Your customers, their environments (one tenant per platform) and their credentia
 - **New environment**: pick the solution, the classification (production, test…), the tenant name, then enter the credentials. Tick **demo tenant** if the solution offers it (`-demo` URLs).
 - **Create and test** checks authentication before saving: nothing is created if it fails, and a success offers to run a health check in Supervision.
 - **Check all** tests the connection of every environment; the details appear in the console.
-- **Flow matrices**: map zones, systems and connections, and the diagram draws itself. Excel import/export, and “Define as template” to reuse an architecture.
+- **Run supervision**, at the end of each active row, opens Supervision on that environment and runs it straight away.
+- **Deactivate or delete** an environment from its page: unticking “Environment active” sets it aside without losing anything, **Delete** erases it for good along with its credentials.
+- **Flow matrices**: map zones, systems and connections, and the diagram draws itself. Zones can be nested (a VLAN inside a datacenter), links route around systems and take their protocol's colour. Click a system or a connection to edit it; drag from one system to another to create one. Excel import/export, and “Define as template” to reuse an architecture.
 
 ## Supervision
 <!-- guide: id=supervision; route=/supervision; tour=nav-supervision -->
@@ -30,6 +32,8 @@ Pick a customer and an environment, run: every dashboard of its solution execute
 - A **compliance level** colours a tile green, amber or red according to its thresholds.
 - Click a tile to see its rows in detail.
 - Each source is called only once, even when several widgets use it.
+- **The last supervision is kept**: go to another menu and come back, the results are still there and nothing is re-run. The time it ran is shown above them. They are cleared when you quit the application, and never written to disk.
+- A tile's **refresh** icon re-runs its source only: every widget using it updates, everything else stays put. Handy to follow one change without re-running everything.
 
 ## Procedures
 <!-- guide: id=procedures; route=/procedures; tour=nav-procedures -->
@@ -122,6 +126,8 @@ Build widgets (tile, gauge, pie, bars, table), then assemble them into dashboard
 Reusable reference architectures to start a customer's flow matrix.
 
 Create them here, or from an existing matrix with “Define as template”. Applying a template replaces the matrix content.
+
+A template is edited just like a matrix: nested zones, click to edit a system or a connection, drag to draw a connection, Excel import/export.
 
 ## Import / Export
 <!-- guide: id=importExport; route=/admin/import-export; tour=nav-import-export -->

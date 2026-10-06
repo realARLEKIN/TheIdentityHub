@@ -59,7 +59,7 @@ Un parcours qui donne rapidement une idée de l'outil :
 ```
 Clients  →  créer un client  →  lui ajouter un environnement
          →  « Créer et tester » vérifie la connexion avant d'enregistrer
-         →  depuis le tableau, l'icône ▦ lance la supervision de cet environnement
+         →  « Lancer la supervision », au bout de la ligne, l'exécute aussitôt
 ```
 
 Vous pouvez tout casser : la base est locale, elle n'est partagée avec personne. Si vous

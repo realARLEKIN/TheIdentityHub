@@ -20,7 +20,9 @@ Vos clients, leurs environnements (un tenant par plateforme) et leurs identifian
 - **Nouvel environnement** : choisissez la solution, la classification (production, recette…), le nom du tenant, puis saisissez les identifiants. Cochez **tenant de démonstration** si la solution le propose (URL en `-demo`).
 - **Créer et tester** vérifie l'authentification avant d'enregistrer : rien n'est créé en cas d'échec, et une réussite propose de lancer un contrôle de santé en Supervision.
 - **Vérifier tout** teste la connexion de chaque environnement ; le détail s'affiche dans la console.
-- **Matrices de flux** : cartographiez zones, systèmes et connexions, le diagramme se dessine seul. Import/export Excel, et « Définir comme modèle » pour réutiliser une architecture.
+- **Lancer la supervision**, au bout de chaque ligne active, ouvre la Supervision sur cet environnement et l'exécute aussitôt.
+- **Désactiver ou supprimer** un environnement, depuis sa page : décocher « Environnement actif » l'écarte sans rien perdre, **Supprimer** l'efface définitivement avec ses identifiants.
+- **Matrices de flux** : cartographiez zones, systèmes et connexions, le diagramme se dessine seul. Les zones peuvent s'imbriquer (un VLAN dans un datacenter), les liens contournent les systèmes et prennent la couleur de leur protocole. Cliquez un système ou une connexion pour la modifier ; tirez d'un système à un autre pour en créer une. Import/export Excel, et « Définir comme modèle » pour réutiliser une architecture.
 
 ## Supervision
 <!-- guide: id=supervision; route=/supervision; tour=nav-supervision -->
@@ -30,6 +32,8 @@ Choisissez un client et un environnement, lancez : tous les tableaux de bord de 
 - Un **niveau de conformité** colore une tuile en vert, orange ou rouge selon ses seuils.
 - Cliquez sur une tuile pour voir le détail ligne à ligne.
 - Chaque source n'est appelée qu'une fois, même si plusieurs widgets l'utilisent.
+- **La dernière supervision est conservée** : passez par un autre menu et revenez, les résultats sont toujours là, sans rien relancer. L'heure d'exécution s'affiche au-dessus. Ils sont effacés en quittant l'application, et jamais écrits sur le disque.
+- L'icône **d'actualisation** d'une tuile relance uniquement sa source : tous les widgets qui l'utilisent se mettent à jour, le reste ne bouge pas. Pratique pour suivre un changement sans tout réexécuter.
 
 ## Procédures
 <!-- guide: id=procedures; route=/procedures; tour=nav-procedures -->
@@ -122,6 +126,8 @@ Composez des widgets (tuile, jauge, camembert, barres, tableau), puis assemblez-
 Des architectures types réutilisables pour démarrer la matrice de flux d'un client.
 
 Créez-les ici, ou depuis une matrice existante avec « Définir comme modèle ». Appliquer un modèle remplace le contenu de la matrice.
+
+Un modèle s'édite comme une matrice : zones imbriquées, clic pour modifier un système ou une connexion, tracé d'une connexion à la souris, import/export Excel.
 
 ## Import / Export
 <!-- guide: id=importExport; route=/admin/import-export; tour=nav-import-export -->
