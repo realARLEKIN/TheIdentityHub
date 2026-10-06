@@ -51,6 +51,7 @@ import { getConfirmMethods } from "../services/appSettings.service";
 import { normalizeRequestBody } from "../services/apiCatalog/formUrlEncoded";
 import { detectFields } from "../services/apiCatalog/fieldDetection.service";
 import { importPostmanCollection } from "../services/apiCatalog/postmanImport.service";
+import { attachCapabilities } from "../services/apiCatalog/attachCapabilities.service";
 import {
   assertFolderNameFree,
   assertNoFolderCycle,
@@ -375,6 +376,17 @@ apiCatalogRouter.delete(
  * Import d'une collection Postman : définitions déjà converties côté client, revalidées ici
  * une à une, créées en tout ou rien (cf. postmanImport.service.ts).
  */
+/**
+ * Rattachement en lot de requêtes à des capabilities (existantes ou créées), après un import
+ * Postman : couverture du contrat vérifiée, tout ou rien (cf. attachCapabilities.service.ts).
+ */
+apiCatalogRouter.post(
+  "/capabilities/attach",
+  asyncHandler(async (req, res) => {
+    res.json(await attachCapabilities(req.body));
+  })
+);
+
 apiCatalogRouter.post(
   "/import/postman",
   asyncHandler(async (req, res) => {

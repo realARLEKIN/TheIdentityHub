@@ -13,6 +13,7 @@ import {
   duplicateApiRequest,
   duplicateApiSequence,
   duplicateCapability,
+  attachCapabilities,
   getApiRequest,
   importPostmanCollection,
   getApiSequence,
@@ -182,6 +183,15 @@ export function useReorderApiRequests(solutionId: string) {
     },
     onError: (_e, _v, ctx) => ctx?.previous && queryClient.setQueryData(key, ctx.previous),
     onSettled: () => invalidateCatalog(queryClient, solutionId),
+  });
+}
+
+/** Rattachement en lot de requêtes à des capabilities (après un import Postman). */
+export function useAttachCapabilities(solutionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: attachCapabilities,
+    onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
 

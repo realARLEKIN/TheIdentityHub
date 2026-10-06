@@ -21,6 +21,8 @@ export type PostmanImportResult = {
   foldersReused: number;
   requestsCreated: number;
   renamed: { from: string; to: string }[];
+  /** Requêtes créées (id, nom final), dans l'ordre de la charge reçue — pour les rattacher ensuite. */
+  requests: { id: string; nom: string }[];
   /** Dossier où l'import est arrivé (regroupement ou destination), `null` = racine. */
   arrivalFolderId: string | null;
 };
@@ -97,7 +99,7 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
     }
 
     // 2. Dossiers : réutilisés quand le chemin existe, créés après leurs frères sinon.
-    const result: PostmanImportResult = { foldersCreated: 0, foldersReused: 0, requestsCreated: 0, renamed: [], arrivalFolderId: data.destinationFolderId };
+    const result: PostmanImportResult = { foldersCreated: 0, foldersReused: 0, requestsCreated: 0, renamed: [], requests: [], arrivalFolderId: data.destinationFolderId };
     const realId = new Map<string, string>();
     const nomOf = new Map<string, string>();
     for (const [index, folder] of data.folders.entries()) {
@@ -135,7 +137,7 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
       taken.add(nom);
       if (nom !== def.nom) result.renamed.push({ from: def.nom, to: nom });
 
-      await tx.apiRequest.create({
+      const created = await tx.apiRequest.create({
         data: {
           solutionId: data.solutionId,
           folderId,
@@ -155,6 +157,7 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
           expectedStatus: null,
         },
       });
+      result.requests.push({ id: created.id, nom });
       result.requestsCreated++;
     }
 

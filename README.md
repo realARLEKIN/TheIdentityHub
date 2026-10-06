@@ -30,7 +30,7 @@ Supporting several customers on several identity platforms usually means jugglin
 
 ### API catalog — a built-in "mini Postman"
 - Requests organised in nested folders (drag-and-drop), with parameters, body, pagination and **field extraction** — including lists of objects (`conditions[].attribute`).
-- **Postman collection import** (v2.0/v2.1): pick the folders and requests to bring over; `{{variables}}` become declared parameters, and no token or authentication header is ever imported.
+- **Postman collection import** (v2.0/v2.1): pick the folders and requests to bring over; `{{variables}}` become declared parameters, no token, authentication header or clear-text password is ever imported, and saved example responses suggest capability contracts.
 - **Sequences** chaining a list call with a per-item detail call.
 - **Capabilities**: named output contracts (e.g. `sources.list`) that dashboards consume, whatever the platform. Field detection samples a real response (names and types only, never values).
 - Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.

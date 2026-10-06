@@ -105,6 +105,7 @@ Your library of requests and sequences, runnable on any environment of the solut
 - **Capability**: bind a request to an output contract; “+” creates it without leaving the screen.
 - **Folders and subfolders**: arrange requests and folders by drag-and-drop, at any depth. Dropping on the middle of a folder puts the item inside it; a folder cannot go into one of its own subfolders. Deleting a folder deletes nothing else: its content moves up one level.
 - **Import a Postman collection** (v2.0 / v2.1): drop the `.json`, tick the folders and requests to bring over, and they arrive organised as in Postman. The file is not uploaded; no token, authentication header or variable value is imported (the solution provides authentication); each `{{variable}}` becomes a parameter filled in at run time. A **partial** request (XML body, `{{$guid}}` variable…) shows on hover what was not imported.
+- **After the import**, attach the requests to capabilities: the collection's example responses suggest a contract (field names and types, detected in the browser). A sensitive value written in clear text (password, token) becomes a parameter, never imported.
 - Duplication, confirmation before sensitive calls.
 
 ## Capabilities

@@ -877,7 +877,8 @@
       "folderDeleteConflictIn": "Impossible de supprimer « {{name}} » : son sous-dossier « {{child}} » remonterait dans « {{parent}} », qui contient déjà un dossier de ce nom. Renommez l'un des deux.",
       "folderDeleteConflictRoot": "Impossible de supprimer « {{name}} » : son sous-dossier « {{child}} » remonterait à la racine, qui contient déjà un dossier de ce nom. Renommez l'un des deux.",
       "postmanRequestInvalid": "La requête « {{requestNom}} » a une définition invalide : rien n'a été importé.",
-      "postmanInvalidTree": "Arborescence de dossiers invalide dans l'import : rien n'a été importé."
+      "postmanInvalidTree": "Arborescence de dossiers invalide dans l'import : rien n'a été importé.",
+      "capabilityKeyTaken": "La clé de capability « {{key}} » est déjà prise : rien n'a été rattaché."
     },
     "postman": {
       "errors": {
@@ -903,7 +904,9 @@
         "disabledHeader": "En-tête désactivé « {{name}} » non repris",
         "authHeader": "En-tête d'authentification « {{name}} » écarté : la Solution fournit l'authentification",
         "contentType": "En-tête Content-Type écarté : le moteur le pose selon le type de corps",
-        "requestAuth": "Authentification de la requête ({{type}}) non reprise"
+        "requestAuth": "Authentification de la requête ({{type}}) non reprise",
+        "placeholder": "Emplacement {{token}} de la collection devenu un paramètre à renseigner",
+        "sensitiveValue": "Valeur littérale du champ sensible « {{name}} » remplacée par un paramètre"
       },
       "notices": {
         "auth": "L'authentification de la collection ({{types}}) n'est pas reprise : les requêtes utiliseront la méthode d'authentification de la Solution.",
@@ -913,14 +916,16 @@
         "authHeaders_other": "{{count}} en-têtes d'authentification écartés.",
         "scripts_one": "{{count}} requête a des scripts Postman (pre-request ou test) : ils ne sont pas repris.",
         "scripts_other": "{{count}} requêtes ont des scripts Postman (pre-request ou test) : ils ne sont pas repris.",
-        "responses_one": "{{count}} requête a des exemples de réponse enregistrés : ils ne sont pas repris.",
-        "responses_other": "{{count}} requêtes ont des exemples de réponse enregistrés : ils ne sont pas repris.",
+        "responses_one": "{{count}} requête a un exemple de réponse : il n'est pas importé, mais sert à proposer une capability après l'import.",
+        "responses_other": "{{count}} requêtes ont des exemples de réponse : ils ne sont pas importés, mais servent à proposer des capabilities après l'import.",
         "disabled_one": "{{count}} paramètre ou en-tête désactivé dans Postman n'est pas repris.",
         "disabled_other": "{{count}} paramètres ou en-têtes désactivés dans Postman ne sont pas repris.",
         "folderDescriptions_one": "La description d'{{count}} dossier n'est pas reprise.",
         "folderDescriptions_other": "Les descriptions de {{count}} dossiers ne sont pas reprises.",
         "settings_one": "Les réglages Postman d'{{count}} requête ne sont pas repris.",
-        "settings_other": "Les réglages Postman de {{count}} requêtes ne sont pas repris."
+        "settings_other": "Les réglages Postman de {{count}} requêtes ne sont pas repris.",
+        "sensitiveValues_one": "{{count}} requête contenait une valeur sensible écrite en clair (mot de passe, jeton, secret) : elle est remplacée par un paramètre, jamais importée.",
+        "sensitiveValues_other": "{{count}} requêtes contenaient des valeurs sensibles écrites en clair (mot de passe, jeton, secret) : elles sont remplacées par des paramètres, jamais importées."
       }
     },
     "postmanImport": {
@@ -962,6 +967,34 @@
       "consoleDone": "Collection Postman importée : {{requests}} requête(s), {{created}} dossier(s) créé(s), {{reused}} réutilisé(s), {{renamed}} renommage(s).",
       "failed": "Échec de l'import",
       "rejected": "Requête « {{name}} » refusée : {{detail}}"
+    },
+    "capabilityAttach": {
+      "title": "Rattacher aux capabilities (facultatif)",
+      "description": "Les exemples de réponse de la collection proposent un contrat : noms et types de champs seulement, détectés dans votre navigateur, sans appeler le tenant. Rien n'est rattaché sans votre choix.",
+      "withoutExample_one": "{{count}} requête importée n'a pas d'exemple de réponse exploitable : rattachez-la depuis son éditeur.",
+      "withoutExample_other": "{{count}} requêtes importées n'ont pas d'exemple de réponse exploitable : rattachez-les depuis leur éditeur.",
+      "none": "Aucune requête importée n'a d'exemple de réponse JSON exploitable.",
+      "count_one": "{{count}} requête avec un exemple de réponse",
+      "count_other": "{{count}} requêtes avec un exemple de réponse",
+      "proposeAll": "Nouvelle capability pour chacune",
+      "clear": "Ne rien rattacher",
+      "skip": "Terminer sans rattacher",
+      "submit_one": "Rattacher {{count}} requête",
+      "submit_other": "Rattacher {{count}} requêtes",
+      "success_one": "{{count}} requête rattachée ({{created}} capability créée)",
+      "success_other": "{{count}} requêtes rattachées ({{created}} capabilities créées)",
+      "failed": "Échec du rattachement",
+      "keyInvalid": "Clé invalide (minuscules, chiffres, séparés par . _ ou -)",
+      "keyTaken": "Clé déjà prise",
+      "shapeList": "liste",
+      "shapeObject": "objet",
+      "detected_one": "{{count}} champ · {{shape}}",
+      "detected_other": "{{count}} champs · {{shape}}",
+      "choiceLabel": "Capability de « {{name}} »",
+      "noCapability": "— Ne pas rattacher —",
+      "newCapability": "+ Nouvelle capability",
+      "keyLabel": "Clé",
+      "missing": "L'exemple ne contient pas les champs obligatoires de cette capability : {{fields}}"
     }
   },
   "apiCapabilities": {

@@ -877,7 +877,8 @@
       "folderDeleteConflictIn": "Cannot delete \"{{name}}\": its subfolder \"{{child}}\" would move up into \"{{parent}}\", which already has a folder with that name. Rename one of them.",
       "folderDeleteConflictRoot": "Cannot delete \"{{name}}\": its subfolder \"{{child}}\" would move up to the root, which already has a folder with that name. Rename one of them.",
       "postmanRequestInvalid": "Request \"{{requestNom}}\" has an invalid definition: nothing was imported.",
-      "postmanInvalidTree": "Invalid folder tree in the import: nothing was imported."
+      "postmanInvalidTree": "Invalid folder tree in the import: nothing was imported.",
+      "capabilityKeyTaken": "The capability key \"{{key}}\" is already taken: nothing was attached."
     },
     "postman": {
       "errors": {
@@ -903,7 +904,9 @@
         "disabledHeader": "Disabled header \"{{name}}\" not imported",
         "authHeader": "Authentication header \"{{name}}\" dropped: the Solution provides authentication",
         "contentType": "Content-Type header dropped: the engine sets it from the body type",
-        "requestAuth": "Request authentication ({{type}}) not imported"
+        "requestAuth": "Request authentication ({{type}}) not imported",
+        "placeholder": "Collection placeholder {{token}} turned into a parameter to fill in",
+        "sensitiveValue": "Literal value of the sensitive field \"{{name}}\" replaced by a parameter"
       },
       "notices": {
         "auth": "The collection's authentication ({{types}}) is not imported: requests will use the Solution's authentication method.",
@@ -913,14 +916,16 @@
         "authHeaders_other": "{{count}} authentication headers dropped.",
         "scripts_one": "{{count}} request has Postman scripts (pre-request or test): they are not imported.",
         "scripts_other": "{{count}} requests have Postman scripts (pre-request or test): they are not imported.",
-        "responses_one": "{{count}} request has saved example responses: they are not imported.",
-        "responses_other": "{{count}} requests have saved example responses: they are not imported.",
+        "responses_one": "{{count}} request has an example response: it is not imported, but is used to suggest a capability after the import.",
+        "responses_other": "{{count}} requests have example responses: they are not imported, but are used to suggest capabilities after the import.",
         "disabled_one": "{{count}} parameter or header disabled in Postman is not imported.",
         "disabled_other": "{{count}} parameters or headers disabled in Postman are not imported.",
         "folderDescriptions_one": "The description of {{count}} folder is not imported.",
         "folderDescriptions_other": "The descriptions of {{count}} folders are not imported.",
         "settings_one": "The Postman settings of {{count}} request are not imported.",
-        "settings_other": "The Postman settings of {{count}} requests are not imported."
+        "settings_other": "The Postman settings of {{count}} requests are not imported.",
+        "sensitiveValues_one": "{{count}} request contained a sensitive value in clear text (password, token, secret): it is replaced by a parameter, never imported.",
+        "sensitiveValues_other": "{{count}} requests contained sensitive values in clear text (password, token, secret): they are replaced by parameters, never imported."
       }
     },
     "postmanImport": {
@@ -962,6 +967,34 @@
       "consoleDone": "Postman collection imported: {{requests}} request(s), {{created}} folder(s) created, {{reused}} reused, {{renamed}} renamed.",
       "failed": "Import failed",
       "rejected": "Request \"{{name}}\" rejected: {{detail}}"
+    },
+    "capabilityAttach": {
+      "title": "Attach to capabilities (optional)",
+      "description": "The collection's example responses suggest a contract: field names and types only, detected in your browser, without calling the tenant. Nothing is attached unless you choose.",
+      "withoutExample_one": "{{count}} imported request has no usable example response: attach it from its editor.",
+      "withoutExample_other": "{{count}} imported requests have no usable example response: attach them from their editor.",
+      "none": "No imported request has a usable JSON example response.",
+      "count_one": "{{count}} request with an example response",
+      "count_other": "{{count}} requests with an example response",
+      "proposeAll": "New capability for each",
+      "clear": "Attach nothing",
+      "skip": "Finish without attaching",
+      "submit_one": "Attach {{count}} request",
+      "submit_other": "Attach {{count}} requests",
+      "success_one": "{{count}} request attached ({{created}} capability created)",
+      "success_other": "{{count}} requests attached ({{created}} capabilities created)",
+      "failed": "Attachment failed",
+      "keyInvalid": "Invalid key (lowercase letters, digits, separated by . _ or -)",
+      "keyTaken": "Key already taken",
+      "shapeList": "list",
+      "shapeObject": "object",
+      "detected_one": "{{count}} field · {{shape}}",
+      "detected_other": "{{count}} fields · {{shape}}",
+      "choiceLabel": "Capability for \"{{name}}\"",
+      "noCapability": "— Do not attach —",
+      "newCapability": "+ New capability",
+      "keyLabel": "Key",
+      "missing": "The example lacks this capability's required fields: {{fields}}"
     }
   },
   "apiCapabilities": {

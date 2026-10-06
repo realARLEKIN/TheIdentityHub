@@ -23,8 +23,20 @@ import {
   uniqueRequestName,
   type PostmanImportNode,
 } from "@/lib/apiCatalog/postman";
+
+function findRequestNode(nodes: PostmanImportNode[], key: string): Extract<PostmanImportNode, { kind: "request" }> | undefined {
+  for (const node of nodes) {
+    if (node.kind === "request" && node.key === key) return node;
+    if (node.kind === "folder") {
+      const found = findRequestNode(node.enfants, key);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
 import type { ApiMethod, ApiRequest, ApiRequestFolder, I18nMessage } from "@/lib/types";
 import { MethodBadge } from "./MethodBadge";
+import { CapabilityAttachStep, type ImportedRequest } from "./CapabilityAttachStep";
 
 const ROOT = "__root__";
 const API_METHODS: readonly string[] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
@@ -75,6 +87,8 @@ export function PostmanImportDialog({
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [destination, setDestination] = useState<string>(ROOT);
   const [wrap, setWrap] = useState(true);
+  // Après l'import : requêtes créées, proposées au rattachement à des capabilities (lot E).
+  const [imported, setImported] = useState<ImportedRequest[] | null>(null);
 
   const tm = (message: I18nMessage) => t(message.key, message.params ?? {});
 
@@ -88,6 +102,7 @@ export function PostmanImportDialog({
     setCollapsed(new Set());
     setDestination(ROOT);
     setWrap(true);
+    setImported(null);
   }
 
   // Le préfixe modifié reconvertit l'arbre en direct : les clés de sélection sont stables.
@@ -223,8 +238,15 @@ export function PostmanImportDialog({
         detail: res.renamed.length > 0 ? res.renamed.map((r) => `${r.from} → ${r.to}`).join("\n") : undefined,
       });
       onImported(res.arrivalFolderId);
-      setOpen(false);
-      reset();
+      // Les exemples de réponse ne servent qu'ici : proposer un contrat de capability.
+      const examples = plan.requests.map((r) => findRequestNode(result!.tree, r.key)?.example);
+      const next = res.requests.map((r, i) => ({ id: r.id, nom: r.nom, method: plan.requests[i].definition.method, example: examples[i] }));
+      if (next.some((r) => r.example !== undefined)) {
+        setImported(next);
+      } else {
+        setOpen(false);
+        reset();
+      }
     } catch (err) {
       const i18n = err instanceof ApiError ? err.i18n : undefined;
       const detail = i18n ? t(i18n.key, i18n.params ?? {}) : err instanceof ApiError ? err.message : t("apiCatalog.postmanImport.failed");
@@ -318,7 +340,16 @@ export function PostmanImportDialog({
           <DialogDescription>{t("apiCatalog.postmanImport.description")}</DialogDescription>
         </DialogHeader>
 
-        {!result ? (
+        {imported ? (
+          <CapabilityAttachStep
+            solutionId={solutionId}
+            imported={imported}
+            onDone={() => {
+              setOpen(false);
+              reset();
+            }}
+          />
+        ) : !result ? (
           <div className="space-y-2">
             {/* Zone de dépôt : c'est un bouton (atteignable au clavier), qui accepte aussi un glisser. */}
             <button
@@ -437,16 +468,18 @@ export function PostmanImportDialog({
           </div>
         )}
 
-        <DialogFooter>
-          {result && (
-            <Button type="button" variant="ghost" onClick={reset}>
-              {t("apiCatalog.postmanImport.otherFile")}
+        {!imported && (
+          <DialogFooter>
+            {result && (
+              <Button type="button" variant="ghost" onClick={reset}>
+                {t("apiCatalog.postmanImport.otherFile")}
+              </Button>
+            )}
+            <Button type="button" disabled={!result || count === 0 || importMutation.isPending} onClick={onImport}>
+              {t("apiCatalog.postmanImport.submit", { count })}
             </Button>
-          )}
-          <Button type="button" disabled={!result || count === 0 || importMutation.isPending} onClick={onImport}>
-            {t("apiCatalog.postmanImport.submit", { count })}
-          </Button>
-        </DialogFooter>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

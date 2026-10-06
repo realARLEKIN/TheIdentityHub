@@ -7,6 +7,10 @@ import { getByPath, LIST_MARKER } from "../../lib/objectPath";
  * **Seuls les NOMS de champ et leur type inféré sortent d'ici — jamais les valeurs.** La
  * réponse brute peut contenir des données sensibles ; le contrat, lui, ne décrit qu'une forme.
  * C'est le même principe que la sanitisation des steps ailleurs dans le projet.
+ *
+ * NOTE : jumeau client dans `client/src/lib/apiCatalog/fieldDetection.ts` (import Postman : les
+ * exemples de réponse ne quittent pas le navigateur). Ce fichier fait autorité ; toute correction
+ * ici doit être reportée là-bas.
  */
 
 export type DetectedFieldType = "string" | "number" | "boolean" | "object" | "array";

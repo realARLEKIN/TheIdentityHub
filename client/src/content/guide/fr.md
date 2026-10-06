@@ -105,6 +105,7 @@ Votre bibliothèque de requêtes et de séquences, exécutables sur n'importe qu
 - **Capability** : liez une requête à un contrat de sortie ; « + » la crée sans quitter l'écran.
 - **Dossiers et sous-dossiers** : rangez requêtes et dossiers au glisser-déposer, à n'importe quel niveau. Déposer au milieu d'un dossier le range dedans ; un dossier ne peut pas aller dans l'un de ses sous-dossiers. Supprimer un dossier ne supprime rien d'autre : son contenu remonte d'un niveau.
 - **Importer une collection Postman** (v2.0 / v2.1) : déposez le `.json`, cochez les dossiers et requêtes à reprendre, ils arrivent rangés comme dans Postman. Le fichier n'est pas téléversé ; aucun jeton, en-tête d'authentification ni valeur de variable n'est repris (la solution fournit l'authentification) ; chaque `{{variable}}` devient un paramètre à renseigner à l'exécution. Une requête **partielle** (corps XML, variable `{{$guid}}`…) dit au survol ce qui n'a pas été repris.
+- **Après l'import**, rattachez les requêtes à des capabilities : les exemples de réponse de la collection proposent un contrat (noms et types de champs, détectés dans le navigateur). Une valeur sensible écrite en clair (mot de passe, jeton) devient un paramètre, jamais importée.
 - Duplication, confirmation avant les appels sensibles.
 
 ## Capabilities

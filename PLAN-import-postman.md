@@ -1,7 +1,9 @@
 # Plan d'implémentation — Import d'une collection Postman dans le catalogue d'API
 
-> **État (2026-10-06) : lots A à D livrés.** Décisions D1 à D7 prises selon leur recommandation
-> (voir le journal des décisions de la spec). Lot E (rattachement aux capabilities) non commencé.
+> **État (2026-10-06) : lots A à E livrés.** Décisions D1 à D7 prises selon leur recommandation
+> (voir le journal des décisions de la spec). Lot E : étape facultative après l'import, contrat
+> proposé depuis les exemples de réponse (détection dans le navigateur, sans appel au tenant).
+> Vérifié sur la collection Saviynt Delhi GA (296 requêtes) — cf. section Import Postman de la spec.
 
 > Document d'instructions destiné à Claude Code. À exécuter **lot par lot, dans l'ordre**.
 > Chaque lot est livrable et vérifiable seul. Ne pas démarrer un lot tant que le précédent n'est pas

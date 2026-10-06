@@ -384,3 +384,25 @@ export const importedRequestDefinitionSchema = requestDraftSchema
     nom: z.string().trim().min(1, "Le nom est obligatoire"),
     description: z.string().trim().nullable().optional(),
   });
+
+// ---------------------------------------------------------------------------
+// Rattachement en lot de requêtes à des capabilities (après un import Postman) : capability
+// existante OU créée dans le même geste, avec le mapping d'extraction qui couvre son contrat.
+// ---------------------------------------------------------------------------
+
+export const attachCapabilitiesSchema = z.object({
+  solutionId: z.string().trim().min(1),
+  items: z
+    .array(
+      z
+        .object({
+          requestId: z.string().trim().min(1),
+          capabilityId: z.string().trim().min(1).optional(),
+          create: createCapabilitySchema.optional(),
+          extraction: extractionSchema,
+        })
+        .refine((item) => !item.capabilityId !== !item.create, "Fournir exactement l'un de capabilityId ou create")
+    )
+    .min(1)
+    .max(POSTMAN_IMPORT_MAX_REQUESTS),
+});

@@ -49,6 +49,12 @@ export type PostmanImportNode =
       notes: I18nMessage[];
       /** Absente si "unsupported". */
       definition?: ApiRequestDefinitionDraft;
+      /**
+       * Premier exemple de réponse JSON enregistré dans Postman (un 2xx de préférence). Il ne
+       * quitte JAMAIS le navigateur : il sert seulement à proposer un contrat de capability
+       * (noms et types de champs) après l'import.
+       */
+      example?: unknown;
     };
 
 export type PostmanParseResult =
@@ -128,11 +134,8 @@ function authType(auth: unknown): string | null {
 // ---------------------------------------------------------------------------
 
 /** `{{var}}` Postman (espaces tolérés autour du nom). */
-const POSTMAN_VAR = /\{\{\s*([^{}]+?)\s*\}\}/g;
-/** Même motif sans `g` : `.test()` sur une regex globale avance `lastIndex` (résultats faux). */
 const HAS_POSTMAN_VAR = /\{\{\s*[^{}]+?\s*\}\}/;
 /** Jeton de gabarit Identity Hub — identique à celui reconnu par le serveur. */
-const IH_PLACEHOLDER = /\{([a-zA-Z0-9_.]+)\}/g;
 /** En-têtes qui portent une authentification : écartés, le moteur injecte celle de la Solution. */
 const AUTH_HEADER_EXACT = /^(authorization|proxy-authorization|cookie)$/i;
 const AUTH_HEADER_PATTERN = /api[-_]?key|token|secret/i;
@@ -172,16 +175,69 @@ class ParamRegistry {
   }
 }
 
+/** Accolade simple dans le texte Postman, éventuellement précédée d'un `$` (`${x}`). */
+// Le tiret est admis (`{redirect-uri}`) : invisible pour le moteur, mais c'est le même
+// emplacement de documentation, qui devient un paramètre à la clé assainie (`redirect_uri`).
+const LITERAL_BRACE = /(\$?)\{([a-zA-Z0-9_.-]+)\}/g;
+
 /**
- * Texte Postman → gabarit Identity Hub. Renvoie `conflict` si le texte contient DÉJÀ un jeton à
- * accolade simple (`{id}`) : Postman l'envoie tel quel, Identity Hub le substituerait — aucune
- * conversion n'est fidèle, la requête est alors non importable.
+ * Texte Postman → gabarit Identity Hub.
+ *
+ * Une accolade simple déjà présente dans le texte (`/sod-violations/{sodKey}`) est, dans une
+ * collection de documentation, un emplacement « à remplacer » : Postman l'enverrait tel quel
+ * (et l'appel échouerait), Identity Hub en fait un paramètre déclaré — c'est l'intention de
+ * l'auteur, et elle est signalée (`placeholders`). En revanche `${x}` (gabarit propre à la
+ * cible, ex. Saviynt `${task.accountName}`) et une clé pointée (`{env.tenant}`) doivent
+ * arriver INTACTS à la cible ; le moteur les substituerait sans échappement possible : ce sont
+ * des `conflicts`, et la requête est alors non importable.
  */
-function convertTemplate(text: string, registry: ParamRegistry): { value: string; conflict: string | null } {
-  const outside = text.replace(POSTMAN_VAR, "");
-  const literal = [...outside.matchAll(IH_PLACEHOLDER)][0];
-  const value = text.replace(POSTMAN_VAR, (_all, name: string) => registry.variable(name));
-  return { value, conflict: literal ? literal[0] : null };
+function convertTemplate(
+  text: string,
+  registry: ParamRegistry
+): { value: string; conflicts: string[]; placeholders: string[] } {
+  const conflicts: string[] = [];
+  const placeholders: string[] = [];
+  // Segments pairs : texte littéral ; impairs : noms des variables `{{…}}`.
+  const value = text
+    .split(/\{\{\s*([^{}]+?)\s*\}\}/)
+    .map((segment, index) => {
+      if (index % 2 === 1) return registry.variable(segment);
+      return segment.replace(LITERAL_BRACE, (all, dollar: string, name: string) => {
+        if (dollar || name.includes(".")) {
+          conflicts.push(all);
+          return all;
+        }
+        placeholders.push(`{${name}}`);
+        return registry.variable(name);
+      });
+    })
+    .join("");
+  return { value, conflicts, placeholders };
+}
+
+/**
+ * Champs dont la VALEUR littérale est un secret (`password`, `client_secret`, `refresh_token`,
+ * `apiKey`…). Le nom doit FINIR par le mot : `PASSWORD_MIN_LENGTH` ou `passwordExpired` ne sont
+ * pas des secrets. La valeur est remplacée par un paramètre à fournir à l'exécution.
+ */
+const SENSITIVE_KEY = /(password|passwd|pwd|secret|token|apikey|api[_-]key)$/i;
+
+/** Valeur qui n'est qu'une variable ou un emplacement : rien de littéral à protéger. */
+function isOnlyPlaceholder(value: string): boolean {
+  return /^\s*(\{\{[^{}]+\}\}|\$?\{[^{}]+\})\s*$/.test(value);
+}
+
+function sensitiveVariable(key: string): string {
+  return `{{${key}}}`;
+}
+
+/** Remplace, dans un corps JSON (valide ou gabarit), la valeur littérale des champs sensibles. */
+function maskSensitiveJson(raw: string, masked: string[]): string {
+  return raw.replace(/"([^"\\]*)"(\s*:\s*)"((?:[^"\\]|\\.)*)"/g, (all, key: string, sep: string, value: string) => {
+    if (!SENSITIVE_KEY.test(key) || !value || isOnlyPlaceholder(value)) return all;
+    masked.push(key);
+    return `"${key}"${sep}"${sensitiveVariable(key)}"`;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -260,6 +316,7 @@ function prefixCandidate(base: string): string | null {
 type RequestNode = Extract<PostmanImportNode, { kind: "request" }>;
 
 type Counters = {
+  sensitiveValues: number;
   scripts: number;
   responses: number;
   disabledQuery: number;
@@ -292,14 +349,27 @@ function convertRequest(
   const reasons: I18nMessage[] = [];
   const notes: I18nMessage[] = [];
   const conflicts: string[] = [];
+  const placeholders = new Set<string>();
+  const masked: string[] = [];
   const conv = (text: string) => {
     const result = convertTemplate(text, registry);
-    if (result.conflict) conflicts.push(result.conflict);
+    conflicts.push(...result.conflicts);
+    result.placeholders.forEach((p) => placeholders.add(p));
     return result.value;
+  };
+  /** Valeur d'un champ nommé : un secret littéral devient un paramètre. */
+  const convValue = (key: string, value: string) => {
+    if (SENSITIVE_KEY.test(key) && value && !isOnlyPlaceholder(value)) {
+      masked.push(key);
+      return conv(sensitiveVariable(key));
+    }
+    return conv(value);
   };
 
   // --- URL → chemin relatif à la base de la Solution
   const url = parseUrl(request.url);
+  // Les collections copiées depuis une documentation traînent des espaces (insécables compris).
+  url.base = url.base.trim();
   let rest: string;
   if (basePrefix && url.base.startsWith(basePrefix)) {
     rest = url.base.slice(basePrefix.length);
@@ -331,7 +401,7 @@ function convertRequest(
       reasons.push(m("reasons.variableInQueryKey", { name: q.key }));
       continue;
     }
-    queryParams.push({ cle: q.key, valueTemplate: conv(q.value) });
+    queryParams.push({ cle: q.key, valueTemplate: convValue(q.key, q.value) });
   }
 
   // --- Corps
@@ -353,7 +423,7 @@ function convertRequest(
         // Corps vide : rien à envoyer.
       } else if (looksJson) {
         bodyType = "json";
-        bodyTemplate = conv(raw);
+        bodyTemplate = conv(maskSensitiveJson(raw, masked));
       } else {
         reasons.push(m("reasons.rawBody", { language: language || "text" }));
       }
@@ -361,7 +431,7 @@ function convertRequest(
       const pairs = arr(body.urlencoded)
         .filter(isObject)
         .filter((p) => p.disabled !== true && str(p.key) !== "")
-        .map((p) => ({ cle: conv(str(p.key)), valeur: conv(str(p.value)) }));
+        .map((p) => ({ cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) }));
       if (pairs.length > 0) {
         bodyType = "form_urlencoded";
         bodyTemplate = buildFormTemplate(pairs);
@@ -399,6 +469,10 @@ function convertRequest(
 
   if (authType(request.auth)) notes.push(m("notes.requestAuth", { type: authType(request.auth)! }));
 
+  for (const token of placeholders) notes.push(m("notes.placeholder", { token }));
+  for (const name of new Set(masked)) notes.push(m("notes.sensitiveValue", { name }));
+  if (masked.length > 0) counters.sensitiveValues++;
+
   if (conflicts.length > 0) {
     return {
       kind: "request",
@@ -424,7 +498,34 @@ function convertRequest(
     bodyTemplate,
     params: registry.params,
   };
-  return { kind: "request", key, nom, method, status: reasons.length > 0 ? "partial" : "importable", reasons, notes, definition };
+  const example = readExample(item.response);
+  return {
+    kind: "request",
+    key,
+    nom,
+    method,
+    status: reasons.length > 0 ? "partial" : "importable",
+    reasons,
+    notes,
+    definition,
+    ...(example !== undefined ? { example } : {}),
+  };
+}
+
+/** Premier exemple de réponse dont le corps est du JSON — un 2xx de préférence. */
+function readExample(responses: unknown): unknown {
+  const parsed = arr(responses)
+    .filter(isObject)
+    .map((r) => {
+      try {
+        const body = str(r.body).trim();
+        return body ? { code: Number(r.code) || 0, json: JSON.parse(body) as unknown } : null;
+      } catch {
+        return null;
+      }
+    })
+    .filter((r): r is { code: number; json: unknown } => r !== null && typeof r.json === "object" && r.json !== null);
+  return (parsed.find((r) => r.code >= 200 && r.code < 300) ?? parsed.find((r) => r.code === 0))?.json;
 }
 
 // ---------------------------------------------------------------------------
@@ -471,7 +572,7 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
   const detectedPrefixes = detectBasePrefixes(json.item);
   const basePrefix = options.basePrefix ?? detectedPrefixes[0] ?? "";
 
-  const counters: Counters = { scripts: 0, responses: 0, disabledQuery: 0, disabledHeaders: 0, authHeaders: 0, settings: 0 };
+  const counters: Counters = { sensitiveValues: 0, scripts: 0, responses: 0, disabledQuery: 0, disabledHeaders: 0, authHeaders: 0, settings: 0 };
   const authTypes = new Set<string>();
   let folderDescriptions = 0;
   let requestCount = 0;
@@ -515,6 +616,7 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
   const variables = arr(json.variable).length;
   if (variables > 0) notices.push(m("notices.variableValues", { count: variables }));
   if (counters.authHeaders > 0) notices.push(m("notices.authHeaders", { count: counters.authHeaders }));
+  if (counters.sensitiveValues > 0) notices.push(m("notices.sensitiveValues", { count: counters.sensitiveValues }));
   if (counters.scripts > 0) notices.push(m("notices.scripts", { count: counters.scripts }));
   if (counters.responses > 0) notices.push(m("notices.responses", { count: counters.responses }));
   if (counters.disabledQuery + counters.disabledHeaders > 0)

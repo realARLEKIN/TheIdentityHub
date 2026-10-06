@@ -409,8 +409,24 @@ export const importPostmanCollection = (data: {
     foldersReused: number;
     requestsCreated: number;
     renamed: { from: string; to: string }[];
+    requests: { id: string; nom: string }[];
     arrivalFolderId: string | null;
   }>("/api-catalog/import/postman", { method: "POST", body: JSON.stringify(data) });
+
+/**
+ * Rattachement en lot de requêtes à des capabilities, existantes ou créées dans le même geste
+ * (étape qui suit un import Postman). Tout ou rien côté serveur.
+ */
+export const attachCapabilities = (data: {
+  solutionId: string;
+  items: {
+    requestId: string;
+    capabilityId?: string;
+    create?: { cle: string; label: string; kind: CapabilityKind; contract: CapabilityContract };
+    extraction: { rootPath: string; mapping: Record<string, string> };
+  }[];
+}) =>
+  request<{ created: number; attached: number }>("/api-catalog/capabilities/attach", { method: "POST", body: JSON.stringify(data) });
 
 // Catalogue d'appels API — Requêtes
 /** Sans `solutionId`, renvoie le catalogue de TOUTES les solutions (choix d'une cible de scénario). */
