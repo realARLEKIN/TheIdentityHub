@@ -20,6 +20,7 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { DuplicateButton } from "@/components/DuplicateButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
+import { flattenFolderTree } from "@/lib/apiCatalog/folderTree";
 import { cn } from "@/lib/utils";
 import type {
   ApiBodyType,
@@ -409,7 +410,7 @@ export function RequestEditor({
                     className="w-full"
                     options={[
                       { value: NONE, label: t("apiCatalog.general.noFolder") },
-                      ...folders.map((f) => ({ value: f.id, label: f.nom })),
+                      ...flattenFolderTree(folders).map(({ folder, path }) => ({ value: folder.id, label: path })),
                     ]}
                   />
                 </div>

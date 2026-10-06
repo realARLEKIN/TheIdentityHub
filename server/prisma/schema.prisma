@@ -224,18 +224,26 @@ model ApiCapability {
 }
 
 // Catalogue d'appels API — dossier de rangement des requêtes d'une Solution
+// Dossiers du catalogue, imbriqués à volonté (`parentId` null = racine de la Solution).
+// Unicité du nom PAR DOSSIER PARENT. Non exprimable ici : la migration ajoute un index unique
+// PARTIEL `api_request_folders_racine_nom_key` (solution_id, nom) WHERE parent_id IS NULL, car
+// SQLite tient deux NULL pour distincts et laisserait passer deux racines de même nom.
 model ApiRequestFolder {
-  id         String       @id @default(cuid())
-  solutionId String       @map("solution_id")
-  solution   Solution     @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  id         String             @id @default(cuid())
+  solutionId String             @map("solution_id")
+  solution   Solution           @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  parentId   String?            @map("parent_id")
+  parent     ApiRequestFolder?  @relation("FolderParent", fields: [parentId], references: [id], onDelete: SetNull)
+  enfants    ApiRequestFolder[] @relation("FolderParent")
   nom        String
-  ordre      Int          @default(0)
-  createdAt  DateTime     @default(now()) @map("created_at")
-  updatedAt  DateTime     @updatedAt @map("updated_at")
+  ordre      Int                @default(0)
+  createdAt  DateTime           @default(now()) @map("created_at")
+  updatedAt  DateTime           @updatedAt @map("updated_at")
   requests   ApiRequest[]
 
-  @@unique([solutionId, nom])
+  @@unique([solutionId, parentId, nom])
   @@index([solutionId])
+  @@index([parentId])
   @@map("api_request_folders")
 }
 

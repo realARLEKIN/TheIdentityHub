@@ -62,6 +62,7 @@ export const packageSchema = z.object({
     z.literal(SUPPORTED_PACKAGE_VERSIONS[9]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[10]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[11]),
+    z.literal(SUPPORTED_PACKAGE_VERSIONS[12]),
   ]),
   exportedAt: z.string(),
   authMethods: z.array(
@@ -124,6 +125,8 @@ export const packageSchema = z.object({
       z.object({
         ref: z.string(),
         solutionRef: z.string(),
+        // Absent des packages < v14 (dossiers à un seul niveau) : lu comme une racine.
+        parentRef: z.string().nullable().default(null),
         nom: z.string(),
         ordre: z.number().int(),
       })

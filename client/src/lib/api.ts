@@ -1,3 +1,4 @@
+import type { ApiRequestDefinitionDraft } from "./apiCatalog/postman";
 import type {
   ApiCapability,
   ApiExecutionResult,
@@ -381,14 +382,35 @@ export const duplicateCapability = (id: string, suffixe: string) =>
 // Catalogue d'appels API — Dossiers
 export const listApiFolders = (solutionId: string) =>
   request<ApiRequestFolder[]>(`/api-catalog/folders?solutionId=${solutionId}`);
-export const createApiFolder = (data: { solutionId: string; nom: string; ordre?: number }) =>
+export const createApiFolder = (data: { solutionId: string; nom: string; parentId?: string | null; ordre?: number }) =>
   request<ApiRequestFolder>("/api-catalog/folders", { method: "POST", body: JSON.stringify(data) });
-export const updateApiFolder = (id: string, data: Partial<{ nom: string; ordre: number }>) =>
+export const updateApiFolder = (id: string, data: Partial<{ nom: string; parentId: string | null; ordre: number }>) =>
   request<ApiRequestFolder>(`/api-catalog/folders/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteApiFolder = (id: string) => request<void>(`/api-catalog/folders/${id}`, { method: "DELETE" });
-/** Réordonne les dossiers : l'ordre du tableau `items` devient le rang persisté. */
-export const reorderApiFolders = (items: { id: string }[]) =>
+/**
+ * Réordonne les dossiers : l'ordre du tableau `items` devient le rang persisté, et chaque item
+ * porte son parent cible (`null` = racine) — un dépôt déplace et réordonne dans le même geste.
+ */
+export const reorderApiFolders = (items: { id: string; parentId: string | null }[]) =>
   request<void>("/api-catalog/folders/reorder", { method: "PUT", body: JSON.stringify({ items }) });
+
+/**
+ * Import d'une collection Postman : définitions DÉJÀ converties dans le navigateur (le fichier
+ * n'est jamais téléversé), revalidées intégralement par le serveur, créées en tout ou rien.
+ */
+export const importPostmanCollection = (data: {
+  solutionId: string;
+  destinationFolderId: string | null;
+  folders: { tempId: string; parentTempId: string | null; nom: string }[];
+  requests: { folderTempId: string | null; definition: ApiRequestDefinitionDraft }[];
+}) =>
+  request<{
+    foldersCreated: number;
+    foldersReused: number;
+    requestsCreated: number;
+    renamed: { from: string; to: string }[];
+    arrivalFolderId: string | null;
+  }>("/api-catalog/import/postman", { method: "POST", body: JSON.stringify(data) });
 
 // Catalogue d'appels API — Requêtes
 /** Sans `solutionId`, renvoie le catalogue de TOUTES les solutions (choix d'une cible de scénario). */

@@ -103,7 +103,9 @@ Votre bibliothèque de requêtes et de séquences, exécutables sur n'importe qu
 - **Requêtes** : méthode, chemin, paramètres, corps, pagination et **extraction** (les champs à garder, y compris `liste[].champ` dans une liste d'objets).
 - **Séquences** : enchaînez une liste puis une requête par élément (liste → détail).
 - **Capability** : liez une requête à un contrat de sortie ; « + » la crée sans quitter l'écran.
-- Classement par glisser-déposer, duplication, confirmation avant les appels sensibles.
+- **Dossiers et sous-dossiers** : rangez requêtes et dossiers au glisser-déposer, à n'importe quel niveau. Déposer au milieu d'un dossier le range dedans ; un dossier ne peut pas aller dans l'un de ses sous-dossiers. Supprimer un dossier ne supprime rien d'autre : son contenu remonte d'un niveau.
+- **Importer une collection Postman** (v2.0 / v2.1) : déposez le `.json`, cochez les dossiers et requêtes à reprendre, ils arrivent rangés comme dans Postman. Le fichier n'est pas téléversé ; aucun jeton, en-tête d'authentification ni valeur de variable n'est repris (la solution fournit l'authentification) ; chaque `{{variable}}` devient un paramètre à renseigner à l'exécution. Une requête **partielle** (corps XML, variable `{{$guid}}`…) dit au survol ce qui n'a pas été repris.
+- Duplication, confirmation avant les appels sensibles.
 
 ## Capabilities
 <!-- guide: id=capabilities; route=/admin/api-capabilities -->

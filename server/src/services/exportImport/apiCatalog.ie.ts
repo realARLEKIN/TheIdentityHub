@@ -104,13 +104,14 @@ export async function applyApiCapabilities(
 }
 
 // ---------------------------------------------------------------------------
-// Dossiers — appariés par (solution, nom)
+// Dossiers — appariés par (solution, CHEMIN complet) : deux dossiers `Users` sous `v1` et
+// `v2` ne sont pas le même dossier.
 // ---------------------------------------------------------------------------
 
 export async function exportApiRequestFolders(db: Db, solutionIds: string[]): Promise<ExportedApiRequestFolder[]> {
   if (solutionIds.length === 0) return [];
   const rows = await db.apiRequestFolder.findMany({ where: { solutionId: { in: solutionIds } } });
-  return rows.map((r) => ({ ref: r.id, solutionRef: r.solutionId, nom: r.nom, ordre: r.ordre }));
+  return rows.map((r) => ({ ref: r.id, solutionRef: r.solutionId, parentRef: r.parentId, nom: r.nom, ordre: r.ordre }));
 }
 
 export async function applyApiRequestFolders(
@@ -120,26 +121,43 @@ export async function applyApiRequestFolders(
 ): Promise<{ refMap: Map<string, string>; result: ImportApplyResult }> {
   const refMap = new Map<string, string>();
   const result = emptyApplyResult();
+  const byRef = new Map(items.map((item) => [item.ref, item]));
 
-  for (const item of items) {
+  // Parents d'abord : un dossier ne se résout qu'une fois son parent résolu. Un parent absent
+  // du package (ou une boucle dans un package forgé) ramène le dossier à la racine plutôt que
+  // de faire échouer tout l'import — c'est exactement le sens des packages v1 à v13.
+  const resolving = new Set<string>();
+  async function resolve(item: ExportedApiRequestFolder): Promise<string> {
+    const done = refMap.get(item.ref);
+    if (done) return done;
+
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
       throw badRequest(`Dépendance manquante : la solution du dossier "${item.nom}" n'est pas incluse dans le package`);
     }
 
+    resolving.add(item.ref);
+    const parentItem = item.parentRef ? byRef.get(item.parentRef) : undefined;
+    const parentId =
+      parentItem && !resolving.has(parentItem.ref) && parentItem.solutionRef === item.solutionRef ? await resolve(parentItem) : null;
+    resolving.delete(item.ref);
+
     // Un dossier est un simple rangement : pas de décision de conflit à demander à
-    // l'utilisateur, on réutilise l'existant s'il porte déjà ce nom sur cette solution.
-    const existing = await db.apiRequestFolder.findFirst({ where: { solutionId, nom: item.nom } });
+    // l'utilisateur, on réutilise l'existant s'il occupe déjà ce chemin sur cette solution.
+    const existing = await db.apiRequestFolder.findFirst({ where: { solutionId, parentId, nom: item.nom } });
     if (existing) {
       refMap.set(item.ref, existing.id);
       result.skipped++;
-      continue;
+      return existing.id;
     }
 
-    const created = await db.apiRequestFolder.create({ data: { solutionId, nom: item.nom, ordre: item.ordre } });
+    const created = await db.apiRequestFolder.create({ data: { solutionId, parentId, nom: item.nom, ordre: item.ordre } });
     refMap.set(item.ref, created.id);
     result.created++;
+    return created.id;
   }
+
+  for (const item of items) await resolve(item);
 
   return { refMap, result };
 }

@@ -14,6 +14,7 @@ import {
   duplicateApiSequence,
   duplicateCapability,
   getApiRequest,
+  importPostmanCollection,
   getApiSequence,
   listApiFolders,
   listApiRequests,
@@ -110,7 +111,7 @@ export function useApiFolders(solutionId: string | undefined) {
 export function useCreateApiFolder(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { nom: string; ordre?: number }) => createApiFolder({ solutionId, ...data }),
+    mutationFn: (data: { nom: string; parentId?: string | null; ordre?: number }) => createApiFolder({ solutionId, ...data }),
     onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
@@ -133,23 +134,22 @@ export function useDeleteApiFolder(solutionId: string) {
 }
 
 /**
- * Réordonnancement des dossiers (glisser-déposer). Mise à jour optimiste du cache pour un
- * classement instantané, puis réconciliation avec le serveur.
+ * Réordonnancement des dossiers (glisser-déposer), y compris changement de dossier parent.
+ * Mise à jour optimiste du cache pour un classement instantané, puis réconciliation.
  */
 export function useReorderApiFolders(solutionId: string) {
   const queryClient = useQueryClient();
   const key = ["api-folders", solutionId];
   return useMutation({
-    mutationFn: (orderedIds: string[]) => reorderApiFolders(orderedIds.map((id) => ({ id }))),
-    onMutate: async (orderedIds) => {
+    mutationFn: (items: { id: string; parentId: string | null }[]) => reorderApiFolders(items),
+    onMutate: async (items) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<ApiRequestFolder[]>(key);
       if (previous) {
         const byId = new Map(previous.map((f) => [f.id, f]));
-        queryClient.setQueryData<ApiRequestFolder[]>(
-          key,
-          orderedIds.map((id, ordre) => ({ ...byId.get(id)!, ordre }))
-        );
+        const patched = items.map((it, ordre) => ({ ...byId.get(it.id)!, parentId: it.parentId, ordre }));
+        const touched = new Set(items.map((i) => i.id));
+        queryClient.setQueryData<ApiRequestFolder[]>(key, [...patched, ...previous.filter((f) => !touched.has(f.id))]);
       }
       return { previous };
     },
@@ -182,6 +182,15 @@ export function useReorderApiRequests(solutionId: string) {
     },
     onError: (_e, _v, ctx) => ctx?.previous && queryClient.setQueryData(key, ctx.previous),
     onSettled: () => invalidateCatalog(queryClient, solutionId),
+  });
+}
+
+/** Import d'une collection Postman dans le catalogue de la Solution. */
+export function useImportPostmanCollection(solutionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: importPostmanCollection,
+    onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
 

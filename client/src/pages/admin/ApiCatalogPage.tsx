@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CatalogTree } from "./api-catalog/CatalogTree";
+import { PostmanImportDialog } from "./api-catalog/PostmanImportDialog";
 import { RequestEditor } from "./api-catalog/RequestEditor";
 import { SequenceList } from "./api-catalog/SequenceList";
 import { SequenceEditor } from "./api-catalog/SequenceEditor";
@@ -31,6 +32,8 @@ export function ApiCatalogPage() {
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(searchParams.get("request"));
   const [selectedSequenceId, setSelectedSequenceId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // Dossier d'arrivée d'un import Postman : déplié et mis en évidence dans l'arbre.
+  const [revealFolderId, setRevealFolderId] = useState<string | null>(null);
 
   const { data: folders } = useApiFolders(solutionId || undefined);
   const { data: requests } = useApiRequests(solutionId || undefined);
@@ -63,6 +66,7 @@ export function ApiCatalogPage() {
     setSelectedRequestId(null);
     setSelectedSequenceId(null);
     setCreating(false);
+    setRevealFolderId(null);
     setSearchParams({ solution: id }, { replace: true });
   }
 
@@ -132,6 +136,16 @@ export function ApiCatalogPage() {
                       setSelectedRequestId(null);
                       setCreating(true);
                     }}
+                    revealFolderId={revealFolderId}
+                    toolbarExtra={
+                      <PostmanImportDialog
+                        solutionId={solutionId}
+                        solutionApiUrl={selectedSolution?.formatUrlApi ?? ""}
+                        folders={folders}
+                        requests={requests}
+                        onImported={setRevealFolderId}
+                      />
+                    }
                   />
                 )
               ) : !sequences ? (

@@ -56,14 +56,17 @@ export const updateCapabilitySchema = z.object({
 // Dossiers
 // ---------------------------------------------------------------------------
 
+// `parentId` null ou absent = racine du catalogue de la Solution.
 export const createFolderSchema = z.object({
   solutionId: z.string().trim().min(1),
   nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  parentId: z.string().trim().min(1).nullable().optional(),
   ordre: z.number().int().optional(),
 });
 
 export const updateFolderSchema = z.object({
   nom: z.string().trim().min(1).optional(),
+  parentId: z.string().trim().min(1).nullable().optional(),
   ordre: z.number().int().optional(),
 });
 
@@ -89,8 +92,17 @@ export const reorderSequencesSchema = z.object({
   items: z.array(z.object({ id: z.string().trim().min(1) })).min(1),
 });
 
+// `parentId` OBLIGATOIRE (null = racine) : un défaut à `null` renverrait silencieusement à la
+// racine tout dossier qu'un client oublierait de renseigner. Un dépôt déplace ET réordonne.
 export const reorderFoldersSchema = z.object({
-  items: z.array(z.object({ id: z.string().trim().min(1) })).min(1),
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1),
+        parentId: z.string().trim().min(1).nullable(),
+      })
+    )
+    .min(1),
 });
 
 // ---------------------------------------------------------------------------
@@ -338,3 +350,37 @@ export type ApiRequestDefinition = {
   /** Statut HTTP attendu (optionnel) : si absent, tout 2xx vaut succès. */
   expectedStatus?: number | null;
 };
+
+// ---------------------------------------------------------------------------
+// Import d'une collection Postman — le serveur reçoit des définitions DÉJÀ converties (la
+// conversion vit dans un seul module, côté client) et garde le seul rôle qu'on ne délègue pas :
+// valider. Chaque définition est revalidée une à une pour nommer la requête fautive.
+// ---------------------------------------------------------------------------
+
+export const POSTMAN_IMPORT_MAX_REQUESTS = 5000;
+
+export const postmanImportSchema = z.object({
+  solutionId: z.string().trim().min(1),
+  destinationFolderId: z.string().trim().min(1).nullable(),
+  folders: z
+    .array(
+      z.object({
+        tempId: z.string().trim().min(1),
+        parentTempId: z.string().trim().min(1).nullable(),
+        nom: z.string().trim().min(1),
+      })
+    )
+    .max(POSTMAN_IMPORT_MAX_REQUESTS),
+  requests: z
+    .array(z.object({ folderTempId: z.string().trim().min(1).nullable(), definition: z.unknown() }))
+    .min(1)
+    .max(POSTMAN_IMPORT_MAX_REQUESTS),
+});
+
+/** Définition importée : le cœur d'une requête, sans capability ni surcharge de confirmation. */
+export const importedRequestDefinitionSchema = requestDraftSchema
+  .omit({ capabilityId: true, requiresConfirmation: true, expectedStatus: true })
+  .extend({
+    nom: z.string().trim().min(1, "Le nom est obligatoire"),
+    description: z.string().trim().nullable().optional(),
+  });

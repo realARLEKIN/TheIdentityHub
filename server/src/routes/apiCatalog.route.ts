@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
-import { badRequest, notFound } from "../lib/httpError";
+import { badRequest, HttpError, notFound } from "../lib/httpError";
 import {
   createApiRequestSchema,
   createApiSequenceSchema,
@@ -50,6 +50,14 @@ import {
 import { getConfirmMethods } from "../services/appSettings.service";
 import { normalizeRequestBody } from "../services/apiCatalog/formUrlEncoded";
 import { detectFields } from "../services/apiCatalog/fieldDetection.service";
+import { importPostmanCollection } from "../services/apiCatalog/postmanImport.service";
+import {
+  assertFolderNameFree,
+  assertNoFolderCycle,
+  assertSiblingNamesUnique,
+  folderPathLabel,
+  loadSolutionFolders,
+} from "../services/apiCatalog/folderTree";
 import { msg } from "../lib/i18nMessage";
 import { cleDeCopie, nomDeCopie } from "../lib/copyName";
 import { duplicateSchema } from "../schemas/duplicate.schema";
@@ -217,15 +225,33 @@ apiCatalogRouter.get(
 );
 
 // Réordonnancement des dossiers (glisser-déposer). Déclaré avant `/folders/:id`.
+// Chaque item porte son parent cible : un dépôt peut déplacer ET réordonner dans le même geste.
 apiCatalogRouter.put(
   "/folders/reorder",
   asyncHandler(async (req, res) => {
     const { items } = reorderFoldersSchema.parse(req.body);
-    await prisma.$transaction(
-      items.map((item, index) =>
-        prisma.apiRequestFolder.update({ where: { id: item.id }, data: { ordre: index } })
-      )
-    );
+    await prisma.$transaction(async (tx) => {
+      const first = await tx.apiRequestFolder.findUnique({ where: { id: items[0].id }, select: { solutionId: true } });
+      if (!first) throw notFound("Dossier", msg("apiCatalog.errors.folderNotFound"));
+      const folders = await loadSolutionFolders(tx, first.solutionId);
+
+      // Arbre APRÈS le dépôt : c'est lui qu'on contrôle (même Solution, pas de boucle, pas deux
+      // frères de même nom) avant d'écrire quoi que ce soit.
+      const parents = new Map([...folders.values()].map((f) => [f.id, f.parentId]));
+      for (const item of items) {
+        if (!folders.has(item.id)) throw badRequest("Dossier inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        if (item.parentId && !folders.has(item.parentId)) {
+          throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        }
+        parents.set(item.id, item.parentId);
+      }
+      for (const item of items) assertNoFolderCycle(parents, item.id, item.parentId);
+      assertSiblingNamesUnique(folders, parents);
+
+      for (const [index, item] of items.entries()) {
+        await tx.apiRequestFolder.update({ where: { id: item.id }, data: { ordre: index, parentId: item.parentId } });
+      }
+    });
     res.status(204).send();
   })
 );
@@ -237,7 +263,23 @@ apiCatalogRouter.post(
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
     if (!solution) throw badRequest("Solution inconnue", msg("apiCatalog.errors.solutionUnknown"));
 
-    const folder = await prisma.apiRequestFolder.create({ data });
+    const parentId = data.parentId ?? null;
+    if (parentId) {
+      const parent = await prisma.apiRequestFolder.findUnique({ where: { id: parentId } });
+      if (!parent || parent.solutionId !== data.solutionId) {
+        throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+      }
+    }
+    await assertFolderNameFree(prisma, data.solutionId, parentId, data.nom);
+
+    // Sans rang explicite, un nouveau dossier se range après ses frères.
+    const ordre =
+      data.ordre ??
+      ((await prisma.apiRequestFolder.aggregate({ where: { solutionId: data.solutionId, parentId }, _max: { ordre: true } }))._max
+        .ordre ?? -1) + 1;
+    const folder = await prisma.apiRequestFolder.create({
+      data: { solutionId: data.solutionId, nom: data.nom, parentId, ordre },
+    });
     res.status(201).json(folder);
   })
 );
@@ -246,18 +288,97 @@ apiCatalogRouter.put(
   "/folders/:id",
   asyncHandler(async (req, res) => {
     const data = updateFolderSchema.parse(req.body);
-    const folder = await prisma.apiRequestFolder.update({ where: { id: req.params.id }, data });
+    const existing = await prisma.apiRequestFolder.findUnique({ where: { id: req.params.id } });
+    if (!existing) throw notFound("Dossier", msg("apiCatalog.errors.folderNotFound"));
+
+    const parentId = data.parentId !== undefined ? data.parentId : existing.parentId;
+    if (data.parentId !== undefined) {
+      const folders = await loadSolutionFolders(prisma, existing.solutionId);
+      if (parentId && !folders.has(parentId)) {
+        throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+      }
+      const parents = new Map([...folders.values()].map((f) => [f.id, f.parentId]));
+      assertNoFolderCycle(parents, existing.id, parentId);
+    }
+    await assertFolderNameFree(prisma, existing.solutionId, parentId, data.nom ?? existing.nom, existing.id);
+
+    const folder = await prisma.apiRequestFolder.update({
+      where: { id: existing.id },
+      data: {
+        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
+        ...(data.ordre !== undefined ? { ordre: data.ordre } : {}),
+      },
+    });
     res.json(folder);
   })
 );
 
-// Les requêtes d'un dossier supprimé ne sont pas détruites : elles retournent
-// à la racine de la Solution (onDelete: SetNull).
+/**
+ * Suppression d'un dossier : on retire un niveau de rangement, rien d'autre. Ses sous-dossiers
+ * et ses requêtes REMONTENT D'UN NIVEAU, dans le parent du dossier supprimé (la racine pour un
+ * dossier racine) — jamais détruits. Le tout dans une transaction.
+ *
+ * Un sous-dossier qui remonterait à côté d'un frère de même nom bloque la suppression avec un
+ * message qui le nomme : le renommer en silence changerait un rangement que personne n'a choisi.
+ */
 apiCatalogRouter.delete(
   "/folders/:id",
   asyncHandler(async (req, res) => {
-    await prisma.apiRequestFolder.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (tx) => {
+      const folder = await tx.apiRequestFolder.findUnique({ where: { id: req.params.id } });
+      if (!folder) throw notFound("Dossier", msg("apiCatalog.errors.folderNotFound"));
+
+      const enfants = await tx.apiRequestFolder.findMany({ where: { parentId: folder.id }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+      const freres = await tx.apiRequestFolder.findMany({
+        where: { solutionId: folder.solutionId, parentId: folder.parentId, NOT: { id: folder.id } },
+        orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      });
+      const nomsFreres = new Set(freres.map((f) => f.nom));
+      const conflit = enfants.find((e) => nomsFreres.has(e.nom));
+      if (conflit) {
+        const folders = await loadSolutionFolders(tx, folder.solutionId);
+        const cible = folderPathLabel(folders, folder.parentId);
+        throw new HttpError(
+          409,
+          `Impossible de supprimer « ${folder.nom} » : son sous-dossier « ${conflit.nom} » remonterait à côté d'un dossier du même nom`,
+          cible
+            ? msg("apiCatalog.errors.folderDeleteConflictIn", { name: folder.nom, child: conflit.nom, parent: cible })
+            : msg("apiCatalog.errors.folderDeleteConflictRoot", { name: folder.nom, child: conflit.nom })
+        );
+      }
+
+      // Les sous-dossiers prennent la place du dossier supprimé parmi ses frères, dans leur ordre.
+      const position = freres.findIndex((f) => f.ordre > folder.ordre || (f.ordre === folder.ordre && f.nom > folder.nom));
+      const insertAt = position < 0 ? freres.length : position;
+      const ordered = [...freres.slice(0, insertAt), ...enfants, ...freres.slice(insertAt)];
+      for (const [index, f] of ordered.entries()) {
+        await tx.apiRequestFolder.update({ where: { id: f.id }, data: { ordre: index, parentId: folder.parentId } });
+      }
+
+      // Les requêtes rejoignent le parent, après celles qui s'y trouvent déjà.
+      const maxOrdre =
+        (await tx.apiRequest.aggregate({ where: { solutionId: folder.solutionId, folderId: folder.parentId }, _max: { ordre: true } }))._max
+          .ordre ?? -1;
+      const requetes = await tx.apiRequest.findMany({ where: { folderId: folder.id }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+      for (const [index, r] of requetes.entries()) {
+        await tx.apiRequest.update({ where: { id: r.id }, data: { folderId: folder.parentId, ordre: maxOrdre + 1 + index } });
+      }
+
+      await tx.apiRequestFolder.delete({ where: { id: folder.id } });
+    });
     res.status(204).send();
+  })
+);
+
+/**
+ * Import d'une collection Postman : définitions déjà converties côté client, revalidées ici
+ * une à une, créées en tout ou rien (cf. postmanImport.service.ts).
+ */
+apiCatalogRouter.post(
+  "/import/postman",
+  asyncHandler(async (req, res) => {
+    res.status(201).json(await importPostmanCollection(req.body));
   })
 );
 

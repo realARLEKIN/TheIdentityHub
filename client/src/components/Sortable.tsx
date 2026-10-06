@@ -52,29 +52,67 @@ export function useIsDragging(): boolean {
   return useSortableContext().draggingId !== null;
 }
 
+/** Identifiant de l'élément en cours de glisser (`null` hors glisser). */
+export function useDraggingId(): string | null {
+  return useSortableContext().draggingId;
+}
+
+export type SortableRowPosition = "before" | "after" | "inside";
+
 /**
  * Ligne déplaçable. Enveloppe le contenu existant sans le modifier : une poignée apparaît au
  * survol, la ligne s'estompe pendant son propre glisser, et un liseré indique le point d'insertion.
+ *
+ * Arbre : une ligne qui est AUSSI un conteneur (un dossier) reçoit `insideGroupId`. Son quart
+ * haut insère avant, son quart bas après, son milieu dépose DEDANS (rapporté comme un dépôt de
+ * groupe). `canDrop` refuse un geste : refusé, le survol n'est pas accepté et l'événement
+ * remonte au conteneur englobant — l'écran ne propose jamais un geste que le serveur refuserait.
  */
 export function SortableRow({
   id,
   groupId,
+  insideGroupId,
+  canDrop,
   children,
   className,
 }: {
   id: string;
   groupId: string;
+  insideGroupId?: string;
+  canDrop?: (dragId: string, position: SortableRowPosition) => boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   const { draggingId, setDraggingId, onDrop } = useSortableContext();
-  const [indicator, setIndicator] = useState<"before" | "after" | null>(null);
+  const [indicator, setIndicator] = useState<SortableRowPosition | null>(null);
   const isDragging = draggingId === id;
+
+  /** Position retenue sous le pointeur, ou `null` si le geste est refusé ici. */
+  function positionAt(e: React.DragEvent<HTMLDivElement>, dragId: string): SortableRowPosition | null {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientY - rect.top) / rect.height;
+    const natural: SortableRowPosition = insideGroupId
+      ? ratio < 0.25
+        ? "before"
+        : ratio > 0.75
+          ? "after"
+          : "inside"
+      : ratio < 0.5
+        ? "before"
+        : "after";
+    const allowed = (p: SortableRowPosition) => (p !== "inside" || !!insideGroupId) && (canDrop?.(dragId, p) ?? true);
+    if (allowed(natural)) return natural;
+    // Avant/après refusé sur un conteneur (ex. une requête parmi des dossiers) : y déposer dedans.
+    if (insideGroupId && allowed("inside")) return "inside";
+    return null;
+  }
 
   return (
     <div
       draggable
       onDragStart={(e) => {
+        // Lignes imbriquées (dossier dans un dossier) : seule la plus profonde est saisie.
+        e.stopPropagation();
         e.dataTransfer.setData("text/plain", id);
         e.dataTransfer.effectAllowed = "move";
         setDraggingId(id);
@@ -85,19 +123,30 @@ export function SortableRow({
       }}
       onDragOver={(e) => {
         if (!draggingId || draggingId === id) return;
+        const position = positionAt(e, draggingId);
+        if (!position) {
+          setIndicator(null);
+          return;
+        }
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
-        const rect = e.currentTarget.getBoundingClientRect();
-        setIndicator(e.clientY - rect.top < rect.height / 2 ? "before" : "after");
+        setIndicator(position);
       }}
       onDragLeave={() => setIndicator(null)}
       onDrop={(e) => {
         if (!draggingId || draggingId === id) return;
+        const position = positionAt(e, draggingId);
+        setIndicator(null);
+        if (!position) return;
         e.preventDefault();
         // Empêche la zone de groupe parente de traiter aussi ce dépôt.
         e.stopPropagation();
-        onDrop(draggingId, { kind: "item", groupId, overId: id, position: indicator ?? "before" });
-        setIndicator(null);
+        onDrop(
+          draggingId,
+          position === "inside" && insideGroupId
+            ? { kind: "group", groupId: insideGroupId }
+            : { kind: "item", groupId, overId: id, position: position === "inside" ? "after" : position }
+        );
         setDraggingId(null);
       }}
       className={cn(
@@ -106,6 +155,7 @@ export function SortableRow({
         // Liseré d'insertion : 2 px pleine couleur primaire, sans décaler la mise en page.
         indicator === "before" && "before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-primary",
         indicator === "after" && "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary",
+        indicator === "inside" && "bg-primary/10 ring-1 ring-primary/40",
         className
       )}
     >
@@ -126,11 +176,13 @@ export function SortableRow({
  */
 export function SortableZone({
   groupId,
+  canDrop,
   children,
   className,
   activeClassName,
 }: {
   groupId: string;
+  canDrop?: (dragId: string) => boolean;
   children: React.ReactNode;
   className?: string;
   activeClassName?: string;
@@ -141,15 +193,20 @@ export function SortableZone({
   return (
     <div
       onDragOver={(e) => {
-        if (!draggingId) return;
+        // Zones imbriquées : un élément intérieur (ligne ou zone) a déjà accepté ce survol.
+        if (!draggingId || e.defaultPrevented || !(canDrop?.(draggingId) ?? true)) {
+          setOver(false);
+          return;
+        }
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         setOver(true);
       }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
-        if (!draggingId) return;
+        if (!draggingId || e.defaultPrevented || !(canDrop?.(draggingId) ?? true)) return;
         e.preventDefault();
+        e.stopPropagation();
         onDrop(draggingId, { kind: "group", groupId });
         setOver(false);
         setDraggingId(null);

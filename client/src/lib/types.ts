@@ -369,6 +369,8 @@ export type ApiCapability = {
 export type ApiRequestFolder = {
   id: string;
   solutionId: string;
+  /** Dossier parent, `null` à la racine du catalogue de la Solution. */
+  parentId: string | null;
   nom: string;
   ordre: number;
 };

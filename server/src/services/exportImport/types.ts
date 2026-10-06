@@ -57,6 +57,8 @@ export type ExportedApiCapability = {
 export type ExportedApiRequestFolder = {
   ref: string;
   solutionRef: string;
+  // Ref (locale au package) du dossier parent, `null` à la racine. Absent avant la v14.
+  parentRef?: string | null;
   nom: string;
   ordre: number;
 };
@@ -183,9 +185,12 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 //   traverser plusieurs. Les packages v11 ne sont plus importables : leurs flux portaient une
 //   solution unique et un rattachement qui n'existe plus, et les réécrire en silence
 //   changerait le sens de ce qui a été exporté.
-export const PACKAGE_FORMAT_VERSION = 13 as const;
+// Version 14 : dossiers imbriqués dans le catalogue d'API (`parentRef`), appariés à l'import
+//   par CHEMIN complet. Montée obligatoire : un exe antérieur importerait le package en
+//   aplatissant l'arbre sans le dire. Les packages v1 à v13 restent lus, leurs dossiers à la racine.
+export const PACKAGE_FORMAT_VERSION = 14 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;

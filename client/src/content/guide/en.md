@@ -103,7 +103,9 @@ Your library of requests and sequences, runnable on any environment of the solut
 - **Requests**: method, path, parameters, body, pagination and **extraction** (the fields to keep, including `list[].field` inside a list of objects).
 - **Sequences**: chain a list, then one request per item (list → detail).
 - **Capability**: bind a request to an output contract; “+” creates it without leaving the screen.
-- Drag-and-drop ordering, duplication, confirmation before sensitive calls.
+- **Folders and subfolders**: arrange requests and folders by drag-and-drop, at any depth. Dropping on the middle of a folder puts the item inside it; a folder cannot go into one of its own subfolders. Deleting a folder deletes nothing else: its content moves up one level.
+- **Import a Postman collection** (v2.0 / v2.1): drop the `.json`, tick the folders and requests to bring over, and they arrive organised as in Postman. The file is not uploaded; no token, authentication header or variable value is imported (the solution provides authentication); each `{{variable}}` becomes a parameter filled in at run time. A **partial** request (XML body, `{{$guid}}` variable…) shows on hover what was not imported.
+- Duplication, confirmation before sensitive calls.
 
 ## Capabilities
 <!-- guide: id=capabilities; route=/admin/api-capabilities -->
