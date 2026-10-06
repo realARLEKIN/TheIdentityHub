@@ -127,7 +127,11 @@ export const bulkRowSchema = z.record(z.string(), z.string());
 export const runBulkScenarioSchema = z.object({
   scenarioId: z.string().trim().min(1),
   environnementIds: z.array(z.string().trim().min(1)).min(1),
-  rows: z.array(bulkRowSchema).min(1),
+  /**
+   * Lignes du fichier. VIDE = pas de fichier : le scénario s'exécute UNE fois. Admis seulement
+   * pour un scénario qui ne lit aucune colonne — le plan le refuse sinon.
+   */
+  rows: z.array(bulkRowSchema).default([]),
   simulate: z.boolean().default(false),
   confirmed: z.boolean().default(false),
   pilotRows: z.number().int().positive().nullable().optional(),

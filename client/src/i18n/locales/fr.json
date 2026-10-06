@@ -1590,7 +1590,7 @@
       "deleteFailed": "Échec de la suppression du scénario."
     },
     "run": {
-      "description": "Rejoue un scénario pour chaque ligne d'un fichier CSV. Le fichier est lu dans votre navigateur : il n'est jamais déposé sur le serveur, et il est relâché à la fin du traitement.",
+      "description": "Rejoue un scénario pour chaque ligne d’un fichier CSV, ou une seule fois quand le scénario n’a besoin d’aucun fichier. Le fichier est lu dans votre navigateur : il n’est jamais déposé sur le serveur, et il est relâché à la fin du traitement.",
       "step1": "1. Pour qui, et quoi",
       "step2": "2. Où",
       "step3": "3. Ce qui va se passer",
@@ -1652,7 +1652,12 @@
       "rowNumber": "Ligne {{row}}",
       "cancel": "Arrêter",
       "downloadResults": "Résultat (CSV)",
-      "downloadFailures": "Échecs (CSV)"
+      "downloadFailures": "Échecs (CSV)",
+      "fileOptional": "(facultatif)",
+      "fileOptionalHint": "Ce scénario ne lit aucune colonne : il peut se lancer sans fichier, et s’exécute alors une seule fois. Un fichier reste possible pour l’exécuter ligne par ligne.",
+      "planReady": "Prêt à lancer",
+      "launchOnce": "Lancer le scénario",
+      "previewNeedsFile": "L’aperçu montre les appels ligne par ligne : il demande un fichier."
     },
     "confirm": {
       "title": "Lancer une opération de masse ?",

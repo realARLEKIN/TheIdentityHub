@@ -133,8 +133,9 @@ export function BulkRunner({
    */
   useEffect(() => {
     if (!progress || progress.status === "running" || progress.simulate) return;
+    // « Fichier relâché » seulement s'il y en avait un : un lot lancé sans fichier n'a rien relâché.
+    if (fichier) setFichierRelache(true);
     setFichier(null);
-    setFichierRelache(true);
     if (inputFichier.current) inputFichier.current.value = "";
     // Volontairement indexé sur le seul STATUT : `progress` change à chaque ligne traitée, et
     // dépendre de l'objet entier relancerait ce nettoyage des dizaines de fois par seconde.
@@ -164,13 +165,16 @@ export function BulkRunner({
   }
 
   async function executer(simulate: boolean, confirmed = false) {
-    if (!fichier || !scenarioId || environnementIds.length === 0) return;
+    if (!scenarioId || environnementIds.length === 0) return;
+    // Sans fichier, rien à lancer si le scénario lit des colonnes, et pas d'aperçu du tout.
+    if (!fichier && (besoinFichier || simulate)) return;
     enAttente.current = { simulate };
     try {
       const issue = await lancer.mutateAsync({
         scenarioId,
         environnementIds,
-        rows: fichier.rows,
+        // Aucune ligne = une seule exécution du scénario (le serveur l'accepte s'il ne lit aucune colonne).
+        rows: fichier?.rows ?? [],
         simulate,
         confirmed,
         pilotRows: pilotRows.trim() ? Number(pilotRows) : null,
@@ -210,7 +214,17 @@ export function BulkRunner({
       ? Math.min(Number(pilotRows), fichier.rows.length)
       : fichier.rows.length
     : 0;
-  const peutLancer = pret && !!fichier && !!plan?.runnable;
+  /*
+   * Le fichier n'est nécessaire que si le scénario LIT des colonnes. Un scénario dont la première
+   * étape liste elle-même les éléments à traiter (puis les suivantes opèrent dessus) n'en a pas
+   * besoin : il se lance tel quel, et s'exécute une fois. C'est le plan du serveur qui le dit.
+   */
+  const besoinFichier = (plan?.requiredColumns.length ?? 0) > 0;
+  const peutLancer = pret && !!plan?.runnable && (!!fichier || !besoinFichier);
+  // L'aperçu montre les appels LIGNE PAR LIGNE : il n'a de sens qu'avec un fichier.
+  const peutApercu = peutLancer && !!fichier;
+  // Plan à juger : avec un fichier, ou sans quand le scénario n'en demande pas.
+  const planAJuger = !!fichier || !besoinFichier;
 
   return (
     <div className="flex min-h-0 flex-1 gap-4">
@@ -322,9 +336,13 @@ export function BulkRunner({
           <section className="space-y-2 rounded-lg border p-4">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-medium">{t("bulk.run.step3")}</h2>
-              {fichier && (
+              {planAJuger && (
                 <Badge variant={plan.runnable ? "secondary" : "destructive"}>
-                  {plan.runnable ? t("bulk.run.planOk") : t("bulk.run.planBlocked")}
+                  {plan.runnable
+                    ? fichier
+                      ? t("bulk.run.planOk")
+                      : t("bulk.run.planReady")
+                    : t("bulk.run.planBlocked")}
                 </Badge>
               )}
             </div>
@@ -354,7 +372,7 @@ export function BulkRunner({
                   {!step.resolved && !step.missingSolution && !step.ambiguousSolutions && (
                     <p className="mt-1 text-destructive">{t("bulk.run.stepUnresolved")}</p>
                   )}
-                  {step.missing.length > 0 && fichier && (
+                  {step.missing.length > 0 && planAJuger && (
                     <p className="mt-1 text-destructive">
                       {t("bulk.run.missingParams", {
                         params: step.missing.map((m) => `${m.label} (${m.cle})`).join(", "),
@@ -393,11 +411,18 @@ export function BulkRunner({
           </section>
         )}
 
-        {/* 4. Le fichier */}
+        {/* 4. Le fichier — facultatif quand le scénario ne lit aucune colonne */}
         {pret && (
           <section className="space-y-3 rounded-lg border p-4">
-            <h2 className="text-sm font-medium">{t("bulk.run.step4")}</h2>
-            <p className="text-xs text-muted-foreground">{t("bulk.run.fileHint")}</p>
+            <h2 className="text-sm font-medium">
+              {t("bulk.run.step4")}
+              {plan && !besoinFichier && (
+                <span className="ml-1.5 font-normal text-muted-foreground">{t("bulk.run.fileOptional")}</span>
+              )}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {plan && !besoinFichier ? t("bulk.run.fileOptionalHint") : t("bulk.run.fileHint")}
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={inputFichier}
@@ -435,7 +460,10 @@ export function BulkRunner({
             </div>
             {fichierRelache && <p className="text-xs text-muted-foreground">{t("bulk.run.fileReleased")}</p>}
 
-            {/* Garde-fous : repliés, parce qu'ils sont facultatifs — mais toujours à portée. */}
+            {/* Garde-fous : repliés, parce qu'ils sont facultatifs — mais toujours à portée. Ils
+                portent sur les LIGNES (N premières, N échecs consécutifs) : sans fichier, le
+                scénario s'exécute une fois et ils n'ont rien à limiter. */}
+            {fichier && (
             <div className="rounded-md border">
               <button
                 type="button"
@@ -477,18 +505,24 @@ export function BulkRunner({
                 </div>
               )}
             </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!peutLancer || lancer.isPending}
-                onClick={() => executer(true)}
-              >
-                <Eye /> {t("bulk.run.preview")}
-              </Button>
+              {/* L'aperçu reste visible sans fichier, mais inactif avec sa raison : un bouton qui
+                  disparaît laisse croire que la fonction n'existe pas. */}
+              <span title={peutLancer && !fichier ? t("bulk.run.previewNeedsFile") : undefined}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!peutApercu || lancer.isPending}
+                  onClick={() => executer(true)}
+                >
+                  <Eye /> {t("bulk.run.preview")}
+                </Button>
+              </span>
               <Button type="button" disabled={!peutLancer || lancer.isPending} onClick={() => executer(false)}>
-                <Play /> {t("bulk.run.launch", { count: lignesRetenues })}
+                <Play />{" "}
+                {fichier ? t("bulk.run.launch", { count: lignesRetenues }) : t("bulk.run.launchOnce")}
               </Button>
             </div>
           </section>

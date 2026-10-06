@@ -49,6 +49,7 @@ Your operating procedures in Markdown, organised by solution and tags, printable
 Replay a chain of calls for every row of a CSV file: create hundreds of accounts, revoke a list of accesses, open tickets. One menu, two tabs: **Run** and **Scenarios**.
 
 - **Run**: pick the customer — only the scenarios its environments can serve are offered. The tenant is selected for you when there is only one. The screen then shows the steps that will fire, and asks for the file.
+- **Without a file**: a scenario that reads no column — say, a first step that lists the accounts to process itself — runs straight away, once. The file section is then marked “(optional)”. The preview and the guard-rails, which work row by row, need a file.
 - **Your file never leaves the page**: it is read in the browser, and only the retained rows are sent at launch. They are released once processing ends.
 - **Headers are checked before any call**: a required parameter with nothing feeding it blocks the launch, and the screen names it.
 - **Preview**: every row resolved into the real call, without sending anything. Use it before any batch.

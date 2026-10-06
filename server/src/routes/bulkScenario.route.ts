@@ -222,7 +222,13 @@ bulkScenarioRouter.post(
     if (environnements.length !== data.environnementIds.length) throw badRequest("Environnement inconnu");
     refuserDoublonsDeSolution(environnements);
 
-    const lignes = data.pilotRows ? data.rows.slice(0, data.pilotRows) : data.rows;
+    /*
+     * Sans fichier, le lot est UNE exécution sur une ligne vide : le moteur reste le même, une
+     * ligne étant simplement l'unité d'exécution. Le passage pilote n'a alors pas d'objet. Un
+     * scénario qui lit des colonnes est refusé par le plan juste en dessous (aucun en-tête).
+     */
+    const sansFichier = data.rows.length === 0;
+    const lignes = sansFichier ? [{}] : data.pilotRows ? data.rows.slice(0, data.pilotRows) : data.rows;
     const colonnes = [...new Set(lignes.flatMap((r) => Object.keys(r)))];
     const plan = await planScenario(steps, environnements, colonnes);
 

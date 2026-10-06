@@ -288,10 +288,17 @@ export async function planScenario(
     plans.push(plan);
   }
 
-  // Sans en-têtes, le plan n'est qu'un APERÇU des étapes : il ne peut pas conclure qu'un
-  // paramètre obligatoire est alimenté, donc il ne se déclare jamais lançable.
+  /*
+   * Sans en-têtes, un scénario qui LIT des colonnes n'est qu'un aperçu de ses étapes : rien ne
+   * dit encore que le fichier les fournira, il ne se déclare donc pas lançable.
+   *
+   * Un scénario qui n'en lit AUCUNE n'a, lui, pas besoin de fichier : ses paramètres viennent de
+   * constantes, de valeurs par défaut ou des sorties d'étapes précédentes — une première étape
+   * peut lister les éléments sur lesquels les suivantes opèrent. Le plan est alors déjà exact
+   * sans en-têtes, et l'exiger revenait à demander un fichier vide pour pouvoir lancer.
+   */
   const runnable =
-    columns.length > 0 &&
+    (columns.length > 0 || requiredColumns.length === 0) &&
     plans.every((s) => s.resolved && s.missing.length === 0 && s.unknownColumns.length === 0);
 
   return {

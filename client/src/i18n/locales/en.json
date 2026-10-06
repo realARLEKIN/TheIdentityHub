@@ -1590,7 +1590,7 @@
       "deleteFailed": "Could not delete the scenario."
     },
     "run": {
-      "description": "Replays a scenario for every row of a CSV file. The file is read in your browser: it never reaches the server, and it is released once processing ends.",
+      "description": "Replays a scenario for every row of a CSV file, or once when the scenario needs no file. The file is read in your browser: it never reaches the server, and it is released once processing ends.",
       "step1": "1. For whom, and what",
       "step2": "2. Where",
       "step3": "3. What will happen",
@@ -1652,7 +1652,12 @@
       "rowNumber": "Row {{row}}",
       "cancel": "Stop",
       "downloadResults": "Results (CSV)",
-      "downloadFailures": "Failures (CSV)"
+      "downloadFailures": "Failures (CSV)",
+      "fileOptional": "(optional)",
+      "fileOptionalHint": "This scenario reads no column: it can run without a file, and then runs once. A file is still possible to run it row by row.",
+      "planReady": "Ready to run",
+      "launchOnce": "Run the scenario",
+      "previewNeedsFile": "The preview shows the calls row by row: it needs a file."
     },
     "confirm": {
       "title": "Launch a mass operation?",

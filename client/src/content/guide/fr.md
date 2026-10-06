@@ -49,6 +49,7 @@ Vos procédures opératoires en Markdown, rangées par solution et par tags, imp
 Rejouez une chaîne d'appels pour chaque ligne d'un fichier CSV : créer des centaines de comptes, retirer une liste d'accès, ouvrir des tickets. Un seul menu, deux onglets : **Exécution** et **Scénarios**.
 
 - **Exécution** : choisissez le client — seuls les scénarios que ses environnements savent servir sont proposés. Le tenant est retenu tout seul quand il n'y en a qu'un. L'écran montre alors les étapes qui vont partir, puis vous demande le fichier.
+- **Sans fichier** : un scénario qui ne lit aucune colonne — par exemple une première étape qui liste elle-même les comptes à traiter — se lance directement et s'exécute une fois. La section du fichier est alors marquée « (facultatif) ». L'aperçu et les garde-fous, qui travaillent ligne par ligne, demandent un fichier.
 - **Votre fichier ne quitte pas la page** : il est lu dans le navigateur, et seules les lignes retenues partent au lancement. Elles sont relâchées à la fin du traitement.
 - **Les en-têtes sont vérifiés avant tout appel** : un paramètre obligatoire que rien n'alimente bloque le lancement, et l'écran le nomme.
 - **Aperçu** : chaque ligne résolue en appel réel, sans rien envoyer. À utiliser avant tout lot.
