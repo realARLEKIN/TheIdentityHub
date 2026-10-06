@@ -119,12 +119,13 @@
         "classification": "Classification",
         "tenant": "Tenant",
         "status": "Status",
-        "health": "Health"
+        "health": "Health",
+        "actions": "Actions"
       },
       "suggestTitle": "Add a first environment",
       "suggestDescription": "{{name}} has no environment yet. Without one, neither health checks nor supervision are possible.",
       "suggestLater": "Later",
-      "superviseOne": "Supervise this environment"
+      "runSupervision": "Run supervision"
     },
     "deleteTitle": "Delete customer \"{{name}}\"?",
     "deleteDescription": "The customer will be permanently deleted.",
@@ -1050,7 +1051,9 @@
       "dateValuePlaceholder": "today - 30d",
       "dateHint": "today, now or a date, then ± offsets in min, h, d, w, mo, y — e.g. today - 30d",
       "datePreview": "= {{date}}",
-      "dateInvalid": "Formula not understood. Examples: today - 30d, now - 12h, 2026-01-31. In Auto format, a date like 03/04/2026 is ambiguous: pick its format."
+      "dateInvalid": "Formula not understood. Examples: today - 30d, now - 12h, 2026-01-31. In Auto format, a date like 03/04/2026 is ambiguous: pick its format.",
+      "refresh": "Refresh this widget",
+      "refreshedAt": "Refreshed at {{time}}"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",
@@ -1175,7 +1178,9 @@
     "noDashboards": "No dashboard defined for the {{solution}} solution.",
     "noWidgets": "The dashboards of this solution contain no widget.",
     "sourcesHint": "Sources called once for the whole set of dashboards.",
-    "runFailed": "Run failed"
+    "runFailed": "Run failed",
+    "ranAt": "Ran at {{time}}",
+    "refreshFailed": "Refresh failed"
   },
   "procedures": {
     "title": "Procedures",

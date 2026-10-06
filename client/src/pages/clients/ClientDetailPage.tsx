@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, LayoutDashboard, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Activity, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useConsole } from "@/contexts/console-context";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
@@ -146,20 +146,25 @@ export function ClientDetailPage() {
                   {t("clientDetail.environments.table.status")}
                 </SortableTableHead>
                 <TableHead className="text-right">{t("clientDetail.environments.table.health")}</TableHead>
+                {/* Colonne d'action : pas de titre visible (le bouton se nomme lui-même), mais
+                    un libellé pour les lecteurs d'écran, qui annoncent l'en-tête de chaque cellule. */}
+                <TableHead className="w-0">
+                  <span className="sr-only">{t("clientDetail.environments.table.actions")}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {envLoading &&
                 Array.from({ length: 3 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={5}>
+                    <TableCell colSpan={6}>
                       <Skeleton className="h-5 w-full" />
                     </TableCell>
                   </TableRow>
                 ))}
               {!envLoading && environnements?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                     {t("clientDetail.environments.empty")}
                   </TableCell>
                 </TableRow>
@@ -197,32 +202,34 @@ export function ClientDetailPage() {
                       >
                         <Activity />
                       </Button>
-                      {/*
-                       * Supervision en un clic, sur CET environnement : le lien porte déjà le
-                       * client, l'environnement et l'ordre de lancer (`autorun=1`), donc on
-                       * arrive sur des résultats et non sur deux sélecteurs à re-remplir avec
-                       * ce qu'on venait de désigner. C'est le même point d'entrée que le
-                       * rebond proposé après la création d'un environnement.
-                       *
-                       * Absent sur un environnement inactif : la page de supervision ne
-                       * propose que les environnements actifs, le lien y arriverait sans
-                       * sélection et sans rien exécuter.
-                       */}
-                      {env.actif && (
-                        <Button
-                          render={
-                            <Link
-                              to={`/supervision?clientId=${clientId}&environnementId=${env.id}&autorun=1`}
-                            />
-                          }
-                          variant="ghost"
-                          size="icon-xs"
-                          title={t("clientDetail.environments.superviseOne")}
-                        >
-                          <LayoutDashboard />
-                        </Button>
-                      )}
                     </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {/*
+                     * Supervision en un clic, sur CET environnement : le lien porte déjà le
+                     * client, l'environnement et l'ordre de lancer (`autorun=1`), donc on arrive
+                     * sur des résultats et non sur deux sélecteurs à re-remplir avec ce qu'on
+                     * venait de désigner. C'est le même point d'entrée que le rebond proposé après
+                     * la création d'un environnement.
+                     *
+                     * Un bouton NOMMÉ, et non plus une icône : la petite icône seule passait
+                     * inaperçue au bout de la ligne, et une action qu'on ne voit pas n'est pas
+                     * utilisée. Absent sur un environnement inactif — la supervision ne propose
+                     * que les actifs, le lien y arriverait sans rien exécuter ; la colonne
+                     * « Statut » dit déjà pourquoi.
+                     */}
+                    {env.actif && (
+                      <Button
+                        render={
+                          <Link to={`/supervision?clientId=${clientId}&environnementId=${env.id}&autorun=1`} />
+                        }
+                        variant="outline"
+                        size="sm"
+                        className="whitespace-nowrap"
+                      >
+                        <Play /> {t("clientDetail.environments.runSupervision")}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

@@ -293,3 +293,16 @@ export const runDashboardSchema = z.object({
   environnementId: z.string().trim().min(1),
   confirmed: z.boolean().default(false),
 });
+
+/**
+ * Supervision : la même exécution, éventuellement RESTREINTE à une capability.
+ *
+ * C'est le rafraîchissement d'un widget. On ne rejoue pas « ce widget » mais sa SOURCE : tous
+ * les widgets qui consomment la même capability — fussent-ils dans d'autres dashboards — sont
+ * recalculés ensemble, sur un seul appel. Rafraîchir widget par widget aurait appelé trois
+ * fois la même API pour trois tuiles qui la partagent, et laissé les deux autres afficher
+ * l'ancienne valeur à côté de la nouvelle.
+ */
+export const runSupervisionSchema = runDashboardSchema.extend({
+  capabilityKey: z.string().trim().min(1).optional(),
+});

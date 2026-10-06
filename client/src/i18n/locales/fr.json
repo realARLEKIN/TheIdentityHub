@@ -119,12 +119,13 @@
         "classification": "Classification",
         "tenant": "Tenant",
         "status": "Statut",
-        "health": "Santé"
+        "health": "Santé",
+        "actions": "Actions"
       },
       "suggestTitle": "Ajouter un premier environnement",
       "suggestDescription": "{{name}} n’a encore aucun environnement. Sans environnement, ni vérification de santé ni supervision ne sont possibles.",
       "suggestLater": "Plus tard",
-      "superviseOne": "Superviser cet environnement"
+      "runSupervision": "Lancer la supervision"
     },
     "deleteTitle": "Supprimer le client « {{name}} » ?",
     "deleteDescription": "Le client sera définitivement supprimé.",
@@ -1050,7 +1051,9 @@
       "dateValuePlaceholder": "today - 30d",
       "dateHint": "today, now ou une date, puis des décalages ± en min, h, d, w, mo, y — ex. today - 30d",
       "datePreview": "= {{date}}",
-      "dateInvalid": "Formule non comprise. Exemples : today - 30d, now - 12h, 2026-01-31. En format Auto, une date comme 03/04/2026 est ambiguë : choisissez son format."
+      "dateInvalid": "Formule non comprise. Exemples : today - 30d, now - 12h, 2026-01-31. En format Auto, une date comme 03/04/2026 est ambiguë : choisissez son format.",
+      "refresh": "Actualiser ce widget",
+      "refreshedAt": "Actualisé à {{time}}"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",
@@ -1175,7 +1178,9 @@
     "noDashboards": "Aucun tableau de bord défini pour la solution {{solution}}.",
     "noWidgets": "Les tableaux de bord de cette solution ne contiennent aucun widget.",
     "sourcesHint": "Sources appelées une seule fois pour l’ensemble des tableaux de bord.",
-    "runFailed": "Échec de l’exécution"
+    "runFailed": "Échec de l’exécution",
+    "ranAt": "Exécutée à {{time}}",
+    "refreshFailed": "Échec de l’actualisation"
   },
   "procedures": {
     "title": "Procédures",

@@ -546,7 +546,7 @@ export const runDashboard = (id: string, data: { environnementId: string; confir
  * Supervision : exécute TOUS les dashboards de la solution de l'environnement ciblé, en
  * mutualisant les appels à travers les dashboards (une capability partagée = un seul appel).
  */
-export const runSupervision = (data: { environnementId: string; confirmed?: boolean }) =>
+export const runSupervision = (data: { environnementId: string; confirmed?: boolean; capabilityKey?: string }) =>
   request<SupervisionResult>("/dashboards/run", { method: "POST", body: JSON.stringify(data) });
 
 // Catalogue d'appels API — Consommateurs de capabilities (Lot 5)

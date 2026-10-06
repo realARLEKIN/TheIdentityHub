@@ -28,10 +28,20 @@ const GROUPES: { cle: string; types: readonly WidgetType[] }[] = [
 export function WidgetGroups({
   widgets,
   onOpenDetail,
+  onRefresh,
+  isRefreshing,
+  refreshedLabel,
 }: {
   widgets: DashboardWidgetResult[];
   /** Fournie : les cartes dont le détail est disponible deviennent cliquables. */
   onOpenDetail?: (widget: DashboardWidgetResult) => void;
+  /**
+   * Fournie : chaque carte porte un bouton d'actualisation. L'aperçu du configurateur ne la
+   * passe pas — on y relance déjà le dashboard entier, un bouton par tuile n'y apporterait rien.
+   */
+  onRefresh?: (widget: DashboardWidgetResult) => void;
+  isRefreshing?: (widget: DashboardWidgetResult) => boolean;
+  refreshedLabel?: (widget: DashboardWidgetResult) => string | undefined;
 }) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
@@ -75,6 +85,10 @@ export function WidgetGroups({
                   onOpenDetail={cliquable ? () => onOpenDetail!(widget) : undefined}
                   // Un tableau n'a pas de valeur unique : sa pastille se pose près du titre.
                   compliance={widget.type === "table" ? widget.compliance : undefined}
+                  // Une source que la solution n'implémente pas n'a rien à relancer.
+                  onRefresh={onRefresh && widget.covered ? () => onRefresh(widget) : undefined}
+                  refreshing={isRefreshing?.(widget) ?? false}
+                  refreshedLabel={refreshedLabel?.(widget)}
                 >
                   {!widget.covered ? (
                     <p className="text-xs text-muted-foreground">{t("dashboards.widget.uncovered")}</p>

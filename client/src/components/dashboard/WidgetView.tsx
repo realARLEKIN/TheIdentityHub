@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Table2, ChartPie, ArrowDown, ArrowUp, ChevronsUpDown, Maximize2 } from "lucide-react";
+import { Table2, ChartPie, ArrowDown, ArrowUp, ChevronsUpDown, Maximize2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTableSort } from "@/components/SortableTableHead";
 import { cn } from "@/lib/utils";
@@ -420,6 +420,9 @@ export function WidgetCard({
   children,
   onOpenDetail,
   compliance,
+  onRefresh,
+  refreshing = false,
+  refreshedLabel,
 }: {
   titre: string;
   className?: string;
@@ -432,6 +435,11 @@ export function WidgetCard({
    * portent près de leur valeur, là où se pose le regard.
    */
   compliance?: ComplianceVerdict;
+  /** Fournie : petit bouton qui relance la SOURCE de ce widget (et de ceux qui la partagent). */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  /** Heure d'actualisation déjà mise en forme, quand la tuile est plus récente que le reste. */
+  refreshedLabel?: string;
 }) {
   const { t } = useTranslation();
   return (
@@ -456,9 +464,33 @@ export function WidgetCard({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-medium">{titre}</h3>
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium">{titre}</h3>
+          {refreshedLabel && <p className="text-[11px] text-muted-foreground tabular-nums">{refreshedLabel}</p>}
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           {compliance && <ComplianceBadge verdict={compliance} />}
+          {onRefresh && (
+            /*
+             * La carte entière est elle-même cliquable (ouvrir le détail) : le clic ET la frappe
+             * Entrée/Espace sont arrêtés ici, sans quoi rafraîchir ouvrirait aussi la modale —
+             * le clic remonte au `onClick` de la carte, la touche à son `onKeyDown`.
+             */
+            <button
+              type="button"
+              title={t("dashboards.widget.refresh")}
+              aria-label={t("dashboards.widget.refresh")}
+              disabled={refreshing}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRefresh();
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+              className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
+            >
+              <RefreshCw aria-hidden className={cn("size-3.5", refreshing && "animate-spin motion-reduce:animate-none")} />
+            </button>
+          )}
           {onOpenDetail && (
             <span title={t("dashboards.widget.openDetail")} className="text-muted-foreground">
               <Maximize2 aria-hidden className="size-3.5" />

@@ -94,6 +94,19 @@ export function useRunSupervision() {
   return useMutation({ mutationFn: runSupervision });
 }
 
+/**
+ * Rafraîchissement d'UNE source de la supervision (le bouton d'un widget).
+ *
+ * Mutation distincte de `useRunSupervision`, et c'est nécessaire : partager la même ferait
+ * passer `isPending` à vrai pendant qu'une seule tuile se recharge — et la page entière
+ * basculerait sur son squelette d'attente, effaçant tout ce qu'on voulait justement garder.
+ */
+export function useRefreshSupervisionSource() {
+  return useMutation({
+    mutationFn: (data: { environnementId: string; capabilityKey: string; confirmed?: boolean }) => runSupervision(data),
+  });
+}
+
 export function useDuplicateDashboard(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({

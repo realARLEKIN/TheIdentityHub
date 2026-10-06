@@ -6,6 +6,7 @@ import {
   createDashboardSchema,
   reorderDashboardsSchema,
   runDashboardSchema,
+  runSupervisionSchema,
   updateDashboardSchema,
 } from "../schemas/dashboard.schema";
 import { resolveWidgetIds, runDashboards, type DashboardWidgetRow } from "../services/dashboard/dashboard.service";
@@ -207,11 +208,16 @@ dashboardRouter.post(
  * Supervision : exécute TOUS les dashboards de la solution de l'environnement ciblé, en
  * mutualisant les appels **à travers les dashboards** — c'est tout l'intérêt de lancer le
  * lot d'un coup plutôt qu'un dashboard après l'autre.
+ *
+ * Avec `capabilityKey`, l'exécution est RESTREINTE aux widgets de cette source (rafraîchir un
+ * widget) : la réponse garde exactement la même forme, dashboards compris, mais ne contient
+ * que les widgets concernés — l'écran les remplace un par un dans ce qu'il affiche déjà. Le
+ * portillon de confirmation s'applique tel quel : rafraîchir n'est pas une porte dérobée.
  */
 dashboardRouter.post(
   "/run",
   asyncHandler(async (req, res) => {
-    const data = runDashboardSchema.parse(req.body);
+    const data = runSupervisionSchema.parse(req.body);
     const context = await loadEnvironnementExecutionContext(data.environnementId);
 
     const rows = await prisma.dashboard.findMany({
@@ -222,8 +228,20 @@ dashboardRouter.post(
       return res.json({ sources: [], dashboards: [] });
     }
 
+    const tous = await loadWidgetsForDashboards(rows);
+    const cibles = data.capabilityKey
+      ? tous
+          .map((d) => ({ ...d, widgets: d.widgets.filter((w) => w.capabilityKey === data.capabilityKey) }))
+          .filter((d) => d.widgets.length > 0)
+      : tous;
+    // Une clé qui ne nourrit plus aucun widget (configuration modifiée entre-temps) : l'écran
+    // doit le savoir, plutôt que de recevoir un succès vide et d'afficher l'ancienne valeur.
+    if (data.capabilityKey && cibles.length === 0) {
+      throw notFound("Widget alimenté par cette source");
+    }
+
     const outcome = await runDashboards({
-      dashboards: await loadWidgetsForDashboards(rows),
+      dashboards: cibles,
       solutionId: context.solutionId,
       environnementId: data.environnementId,
       confirmed: data.confirmed,

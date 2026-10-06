@@ -2,11 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, Play } from "lucide-react";
+import { Clock, Loader2, Play } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClients } from "@/hooks/useClients";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
-import { useRunSupervision } from "@/hooks/useDashboards";
+import { useRefreshSupervisionSource, useRunSupervision } from "@/hooks/useDashboards";
+import {
+  fusionnerRafraichissement,
+  lireDerniereSupervision,
+  memoriserSupervision,
+  useDerniereSupervision,
+} from "@/lib/supervision/derniereSupervision";
 import { useConsole } from "@/contexts/console-context";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -18,7 +24,44 @@ import { WidgetGroups } from "@/components/dashboard/WidgetGroups";
 import { WidgetDetailDialog } from "@/components/dashboard/WidgetDetailDialog";
 import { RunConfirmDialog } from "@/pages/admin/api-catalog/RunConfirmDialog";
 import { ApiError } from "@/lib/api";
-import type { DashboardWidgetResult, RunConfirmation, SupervisionResult } from "@/lib/types";
+import type { DashboardWidgetResult, RunConfirmation } from "@/lib/types";
+
+/**
+ * Horloge qui avance par pas : la durée écoulée (« il y a 12 min ») doit progresser pendant
+ * qu'on regarde la page, sinon elle mentirait dès qu'on la laisse ouverte.
+ */
+function useMaintenant(pasMs: number): number {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setMaintenant(Date.now()), pasMs);
+    return () => window.clearInterval(id);
+  }, [pasMs]);
+  return maintenant;
+}
+
+/** Heure, et la date seulement si ce n'est plus aujourd'hui — l'application peut rester ouverte. */
+function formaterHeure(ms: number, maintenant: number, langue: string): string {
+  const d = new Date(ms);
+  const memeJour = d.toDateString() === new Date(maintenant).toDateString();
+  return new Intl.DateTimeFormat(langue, {
+    ...(memeJour ? {} : { day: "2-digit", month: "2-digit" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+/**
+ * Durée écoulée, formulée par `Intl.RelativeTimeFormat` : « à l'instant », « il y a 12 min »,
+ * « il y a 2 h » — et leurs équivalents anglais, pluriels compris, sans règle maison.
+ */
+function formaterIlYa(ms: number, maintenant: number, langue: string): string {
+  const rtf = new Intl.RelativeTimeFormat(langue, { numeric: "auto", style: "short" });
+  const minutes = Math.round((maintenant - ms) / 60_000);
+  if (minutes < 60) return rtf.format(-Math.max(0, minutes), "minute");
+  const heures = Math.round(minutes / 60);
+  if (heures < 24) return rtf.format(-heures, "hour");
+  return rtf.format(-Math.round(heures / 24), "day");
+}
 
 /**
  * Attente pendant l'exécution.
@@ -73,19 +116,30 @@ function RunningSkeleton() {
  * qui déduplique ; la liste des sources ci-dessous le rend visible).
  */
 export function SupervisionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   useSetBreadcrumb([{ label: t("nav.supervision") }]);
 
   const { data: clients } = useClients();
   const { data: environnements } = useEnvironnements();
   const runSupervision = useRunSupervision();
+  const refreshSource = useRefreshSupervisionSource();
   const { push, logSources } = useConsole();
 
-  const [clientId, setClientId] = useState("");
-  const [environnementId, setEnvironnementId] = useState("");
-  const [result, setResult] = useState<SupervisionResult | null>(null);
-  const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
+  /*
+   * Retour sur la page après un détour : la sélection repart de la DERNIÈRE SUPERVISION
+   * mémorisée, et le résultat réapparaît avec elle — sans relancer aucun appel.
+   */
+  const derniere = useDerniereSupervision();
+  const [clientId, setClientId] = useState(() => lireDerniereSupervision()?.clientId ?? "");
+  const [environnementId, setEnvironnementId] = useState(() => lireDerniereSupervision()?.environnementId ?? "");
+  /** Confirmation en attente, et ce qu'elle débloquera : `null` = l'exécution complète. */
+  const [attente, setAttente] = useState<{ confirmation: RunConfirmation; capabilityKey: string | null } | null>(
+    null
+  );
   const [detailWidget, setDetailWidget] = useState<DashboardWidgetResult | null>(null);
+  /** Sources en cours de rafraîchissement — plusieurs tuiles peuvent se recharger à la fois. */
+  const [enCours, setEnCours] = useState<ReadonlySet<string>>(() => new Set());
+  const maintenant = useMaintenant(30_000);
 
   const clientEnvironnements = useMemo(
     () => (environnements ?? []).filter((e) => e.clientId === clientId && e.actif),
@@ -137,6 +191,14 @@ export function SupervisionPage() {
 
   const selectedEnv = clientEnvironnements.find((e) => e.id === environnementId) ?? null;
 
+  /*
+   * Le résultat affiché DÉCOULE de la mémoire et de la sélection ; il n'est pas recopié dans un
+   * état local qu'il faudrait tenir à jour. Il s'affiche si la dernière supervision porte sur
+   * l'environnement sélectionné — et que celui-ci existe toujours : un environnement supprimé ou
+   * désactivé depuis ne doit pas laisser des chiffres orphelins sous un sélecteur vide.
+   */
+  const result = derniere && selectedEnv && derniere.environnementId === selectedEnv.id ? derniere.result : null;
+
   async function onRun(confirmed = false) {
     if (!environnementId) return;
     const envLabel = selectedEnv
@@ -149,20 +211,84 @@ export function SupervisionPage() {
     }
     try {
       const res = await runSupervision.mutateAsync({ environnementId, confirmed });
-      setConfirmation(null);
-      setResult(res);
+      setAttente(null);
+      memoriserSupervision({ clientId, environnementId, result: res, executeeLe: Date.now(), rafraichies: {} });
       logSources(res.sources, source);
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
-        setConfirmation(err.confirmation);
+        setAttente({ confirmation: err.confirmation, capabilityKey: null });
         return;
       }
-      setConfirmation(null);
+      setAttente(null);
       const message = err instanceof ApiError ? err.message : t("supervision.runFailed");
       push({ level: "error", source, message });
       toast.error(message);
     }
   }
+
+  /**
+   * Rafraîchit UNE source : la capability du widget, et avec elle tous les widgets qui la
+   * consomment. Le reste de l'écran ne bouge pas.
+   *
+   * Deux garde-fous contre l'écrasement de données plus récentes, parce que la réponse peut
+   * arriver après que l'écran a changé :
+   *  - l'environnement mémorisé a changé (une autre supervision a été lancée entre-temps) ;
+   *  - une exécution COMPLÈTE a eu lieu depuis le départ de la requête : ses chiffres sont plus
+   *    récents que ceux du rafraîchissement, qui a interrogé le tenant avant elle.
+   * Dans les deux cas le résultat est simplement abandonné.
+   */
+  async function onRefresh(capabilityKey: string, confirmed = false) {
+    const depart = lireDerniereSupervision();
+    if (!depart) return;
+    const source = t("nav.supervision");
+
+    setEnCours((s) => new Set(s).add(capabilityKey));
+    try {
+      const partiel = await refreshSource.mutateAsync({
+        environnementId: depart.environnementId,
+        capabilityKey,
+        confirmed,
+      });
+      setAttente(null);
+      const actuelle = lireDerniereSupervision();
+      if (
+        !actuelle ||
+        actuelle.environnementId !== depart.environnementId ||
+        actuelle.executeeLe !== depart.executeeLe
+      ) {
+        return;
+      }
+      memoriserSupervision({
+        ...actuelle,
+        result: fusionnerRafraichissement(actuelle.result, partiel, capabilityKey),
+        rafraichies: { ...actuelle.rafraichies, [capabilityKey]: Date.now() },
+      });
+      logSources(partiel.sources, source);
+    } catch (err) {
+      if (err instanceof ApiError && err.confirmation) {
+        setAttente({ confirmation: err.confirmation, capabilityKey });
+        return;
+      }
+      const message = err instanceof ApiError ? err.message : t("supervision.refreshFailed");
+      push({ level: "error", source, message });
+      toast.error(message);
+    } finally {
+      setEnCours((s) => {
+        const suivant = new Set(s);
+        suivant.delete(capabilityKey);
+        return suivant;
+      });
+    }
+  }
+
+  const langue = i18n.resolvedLanguage ?? i18n.language;
+  const heure = (ms: number) => formaterHeure(ms, maintenant, langue);
+  // Les tuiles actualisées APRÈS l'exécution complète portent leur propre heure : sans elle,
+  // l'heure globale ferait passer leurs chiffres pour plus anciens qu'ils ne le sont.
+  const etiquetteRafraichie = (widget: DashboardWidgetResult) => {
+    const le = derniere?.rafraichies[widget.capabilityKey];
+    return le ? t("dashboards.widget.refreshedAt", { time: heure(le) }) : undefined;
+  };
 
   const hasWidgets = (result?.dashboards ?? []).some((d) => d.widgets.length > 0);
 
@@ -190,7 +316,6 @@ export function SupervisionPage() {
             onValueChange={(id) => {
               setClientId(id);
               setEnvironnementId("");
-              setResult(null);
             }}
             placeholder={t("supervision.pickClient")}
             options={(clients ?? []).map((c) => ({ value: c.id, label: c.nom }))}
@@ -202,10 +327,7 @@ export function SupervisionPage() {
             className="w-full"
             value={environnementId}
             disabled={!clientId}
-            onValueChange={(id) => {
-              setEnvironnementId(id);
-              setResult(null);
-            }}
+            onValueChange={(id) => setEnvironnementId(id)}
             placeholder={t("apiCatalog.runner.pickEnvironment")}
             options={clientEnvironnements.map((e) => ({
               value: e.id,
@@ -236,6 +358,23 @@ export function SupervisionPage() {
           </div>
         ) : (
           <div className="space-y-6">
+            {/*
+             * Heure de l'exécution, toujours visible : c'est elle qui dit si les chiffres affichés
+             * viennent d'arriver ou datent d'avant un détour par un autre menu. L'heure absolue
+             * répond à « quand », la durée écoulée à « est-ce encore frais » — les deux servent.
+             */}
+            {derniere && (
+              <p
+                className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+                title={new Date(derniere.executeeLe).toLocaleString(langue)}
+              >
+                <Clock aria-hidden className="size-3.5" />
+                {t("supervision.ranAt", { time: heure(derniere.executeeLe) })}
+                <span aria-hidden>·</span>
+                {formaterIlYa(derniere.executeeLe, maintenant, langue)}
+              </p>
+            )}
+
             {/* Sources mutualisées : une pastille par capability RÉELLEMENT appelée. */}
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">{t("supervision.sourcesHint")}</p>
@@ -257,18 +396,30 @@ export function SupervisionPage() {
             {result.dashboards.map((dashboard) => (
               <section key={dashboard.id} className="space-y-3">
                 <h2 className="text-sm font-semibold">{dashboard.nom}</h2>
-                <WidgetGroups widgets={dashboard.widgets} onOpenDetail={setDetailWidget} />
+                <WidgetGroups
+                  widgets={dashboard.widgets}
+                  onOpenDetail={setDetailWidget}
+                  onRefresh={(widget) => void onRefresh(widget.capabilityKey)}
+                  isRefreshing={(widget) => enCours.has(widget.capabilityKey)}
+                  refreshedLabel={etiquetteRafraichie}
+                />
               </section>
             ))}
           </div>
         )}
       </div>
 
+      {/* Une seule boîte pour les deux chemins : `capabilityKey` dit ce que la confirmation
+          débloque — tout relancer, ou rafraîchir une seule source. */}
       <RunConfirmDialog
-        confirmation={confirmation}
-        isRunning={runSupervision.isPending}
-        onCancel={() => setConfirmation(null)}
-        onConfirm={() => onRun(true)}
+        confirmation={attente?.confirmation ?? null}
+        isRunning={runSupervision.isPending || refreshSource.isPending}
+        onCancel={() => setAttente(null)}
+        onConfirm={() => {
+          const cle = attente?.capabilityKey;
+          if (cle) void onRefresh(cle, true);
+          else void onRun(true);
+        }}
       />
 
       <WidgetDetailDialog
