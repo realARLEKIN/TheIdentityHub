@@ -900,13 +900,13 @@
         "dynamicVariable": "Postman-generated variable {{name}}: to be provided at run time"
       },
       "notes": {
-        "disabledQuery": "Disabled query parameter \"{{name}}\" not imported",
-        "disabledHeader": "Disabled header \"{{name}}\" not imported",
         "authHeader": "Authentication header \"{{name}}\" dropped: the Solution provides authentication",
         "contentType": "Content-Type header dropped: the engine sets it from the body type",
         "requestAuth": "Request authentication ({{type}}) not imported",
         "placeholder": "Collection placeholder {{token}} turned into a parameter to fill in",
-        "sensitiveValue": "Literal value of the sensitive field \"{{name}}\" replaced by a parameter"
+        "sensitiveValue": "Literal value of the sensitive field \"{{name}}\" replaced by a parameter",
+        "pagination": "Pagination prefilled: {{offset}} / {{limit}}, pages of {{size}} (the engine adds these parameters itself)",
+        "disabledRequired": "\"{{name}}\" is disabled in Postman but described as required: it becomes a required parameter"
       },
       "notices": {
         "auth": "The collection's authentication ({{types}}) is not imported: requests will use the Solution's authentication method.",
@@ -918,14 +918,17 @@
         "scripts_other": "{{count}} requests have Postman scripts (pre-request or test): they are not imported.",
         "responses_one": "{{count}} request has an example response: it is not imported, but is used to suggest a capability after the import.",
         "responses_other": "{{count}} requests have example responses: they are not imported, but are used to suggest capabilities after the import.",
-        "disabled_one": "{{count}} parameter or header disabled in Postman is not imported.",
-        "disabled_other": "{{count}} parameters or headers disabled in Postman are not imported.",
         "folderDescriptions_one": "The description of {{count}} folder is not imported.",
         "folderDescriptions_other": "The descriptions of {{count}} folders are not imported.",
         "settings_one": "The Postman settings of {{count}} request are not imported.",
         "settings_other": "The Postman settings of {{count}} requests are not imported.",
         "sensitiveValues_one": "{{count}} request contained a sensitive value in clear text (password, token, secret): it is replaced by a parameter, never imported.",
-        "sensitiveValues_other": "{{count}} requests contained sensitive values in clear text (password, token, secret): they are replaced by parameters, never imported."
+        "sensitiveValues_other": "{{count}} requests contained sensitive values in clear text (password, token, secret): they are replaced by parameters, never imported.",
+        "oauthScript": "A collection script obtains an OAuth token: set this authentication up in the Solution's authentication method; it is not imported.",
+        "pagination_one": "{{count}} request paginated by offset / limit: pagination prefilled.",
+        "pagination_other": "{{count}} requests paginated by offset / limit: pagination prefilled.",
+        "optionalInputs_one": "{{count}} parameter or header disabled in Postman becomes an optional filter: left empty, it is not sent.",
+        "optionalInputs_other": "{{count}} parameters or headers disabled in Postman become optional filters: left empty, they are not sent."
       }
     },
     "postmanImport": {

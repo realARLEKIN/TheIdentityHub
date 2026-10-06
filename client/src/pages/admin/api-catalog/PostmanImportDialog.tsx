@@ -176,12 +176,16 @@ export function PostmanImportDialog({
     return { reusedFolders, renamed };
   }, [plan, folders, requests, destinationId]);
 
+  // Préfixe comparé à l'URL API de la Solution : l'URL elle-même, ou la valeur de la variable
+  // de préfixe (`{{baseUrl}}` = `https://{tenant}.api…`) quand la collection la définit.
+  const prefixValue = result?.basePrefix === prefix ? result.basePrefixValue : null;
   const prefixWarning = useMemo(() => {
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(prefix)) return false;
+    const compared = prefixValue ?? prefix;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(compared)) return false;
     const pattern = originPattern(solutionApiUrl);
-    const origin = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+/i.exec(prefix)?.[0];
+    const origin = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+/i.exec(compared)?.[0];
     return !!pattern && !!origin && !pattern.test(origin);
-  }, [prefix, solutionApiUrl]);
+  }, [prefix, prefixValue, solutionApiUrl]);
 
   const toggleKeys = useCallback((keys: string[], on: boolean) => {
     setSelected((prev) => {
@@ -426,6 +430,11 @@ export function PostmanImportDialog({
                     <option key={p} value={p} />
                   ))}
                 </datalist>
+                {prefixValue && (
+                  <p className="truncate font-mono text-xs text-muted-foreground" title={prefixValue}>
+                    {prefix} = {prefixValue}
+                  </p>
+                )}
                 <p className={cn("text-xs", prefixWarning ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                   {prefixWarning
                     ? t("apiCatalog.postmanImport.prefixOtherDomain", { url: solutionApiUrl })

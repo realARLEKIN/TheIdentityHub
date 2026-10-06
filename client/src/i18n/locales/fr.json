@@ -900,13 +900,13 @@
         "dynamicVariable": "Variable générée par Postman {{name}} : à fournir à l'exécution"
       },
       "notes": {
-        "disabledQuery": "Paramètre de requête désactivé « {{name}} » non repris",
-        "disabledHeader": "En-tête désactivé « {{name}} » non repris",
         "authHeader": "En-tête d'authentification « {{name}} » écarté : la Solution fournit l'authentification",
         "contentType": "En-tête Content-Type écarté : le moteur le pose selon le type de corps",
         "requestAuth": "Authentification de la requête ({{type}}) non reprise",
         "placeholder": "Emplacement {{token}} de la collection devenu un paramètre à renseigner",
-        "sensitiveValue": "Valeur littérale du champ sensible « {{name}} » remplacée par un paramètre"
+        "sensitiveValue": "Valeur littérale du champ sensible « {{name}} » remplacée par un paramètre",
+        "pagination": "Pagination pré-remplie : {{offset}} / {{limit}}, pages de {{size}} (le moteur ajoute ces paramètres lui-même)",
+        "disabledRequired": "« {{name}} » est désactivé dans Postman mais décrit comme obligatoire : il devient un paramètre obligatoire"
       },
       "notices": {
         "auth": "L'authentification de la collection ({{types}}) n'est pas reprise : les requêtes utiliseront la méthode d'authentification de la Solution.",
@@ -918,14 +918,17 @@
         "scripts_other": "{{count}} requêtes ont des scripts Postman (pre-request ou test) : ils ne sont pas repris.",
         "responses_one": "{{count}} requête a un exemple de réponse : il n'est pas importé, mais sert à proposer une capability après l'import.",
         "responses_other": "{{count}} requêtes ont des exemples de réponse : ils ne sont pas importés, mais servent à proposer des capabilities après l'import.",
-        "disabled_one": "{{count}} paramètre ou en-tête désactivé dans Postman n'est pas repris.",
-        "disabled_other": "{{count}} paramètres ou en-têtes désactivés dans Postman ne sont pas repris.",
         "folderDescriptions_one": "La description d'{{count}} dossier n'est pas reprise.",
         "folderDescriptions_other": "Les descriptions de {{count}} dossiers ne sont pas reprises.",
         "settings_one": "Les réglages Postman d'{{count}} requête ne sont pas repris.",
         "settings_other": "Les réglages Postman de {{count}} requêtes ne sont pas repris.",
         "sensitiveValues_one": "{{count}} requête contenait une valeur sensible écrite en clair (mot de passe, jeton, secret) : elle est remplacée par un paramètre, jamais importée.",
-        "sensitiveValues_other": "{{count}} requêtes contenaient des valeurs sensibles écrites en clair (mot de passe, jeton, secret) : elles sont remplacées par des paramètres, jamais importées."
+        "sensitiveValues_other": "{{count}} requêtes contenaient des valeurs sensibles écrites en clair (mot de passe, jeton, secret) : elles sont remplacées par des paramètres, jamais importées.",
+        "oauthScript": "Un script de la collection obtient un jeton OAuth : configurez cette authentification dans la méthode d'authentification de la Solution, elle n'est pas reprise.",
+        "pagination_one": "{{count}} requête paginée par offset / limit : pagination pré-remplie.",
+        "pagination_other": "{{count}} requêtes paginées par offset / limit : pagination pré-remplie.",
+        "optionalInputs_one": "{{count}} paramètre ou en-tête désactivé dans Postman devient un filtre facultatif : laissé vide, il n'est pas envoyé.",
+        "optionalInputs_other": "{{count}} paramètres ou en-têtes désactivés dans Postman deviennent des filtres facultatifs : laissés vides, ils ne sont pas envoyés."
       }
     },
     "postmanImport": {

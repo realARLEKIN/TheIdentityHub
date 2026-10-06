@@ -1,5 +1,5 @@
 import { buildFormTemplate } from "../formUrlEncoded";
-import type { ApiBodyType, ApiMethod, ApiRequestHeader, ApiRequestParam, ApiRequestQueryParam, I18nMessage } from "../types";
+import type { ApiBodyType, ApiMethod, ApiPagination, ApiRequestHeader, ApiRequestParam, ApiRequestQueryParam, I18nMessage } from "../types";
 
 /**
  * Lecture d'une collection Postman (v2.0 / v2.1) et conversion en définitions du catalogue d'API.
@@ -32,6 +32,8 @@ export type ApiRequestDefinitionDraft = {
   bodyType: ApiBodyType;
   bodyTemplate: string | null;
   params: ApiRequestParam[];
+  /** Pagination pré-remplie quand la collection porte un couple offset / limit. */
+  pagination?: ApiPagination;
 };
 
 export type PostmanImportNode =
@@ -66,6 +68,11 @@ export type PostmanParseResult =
       detectedPrefixes: string[];
       /** Préfixe effectivement retiré des URL. */
       basePrefix: string;
+      /**
+       * Valeur de la variable de préfixe (`{{baseUrl}}` → `https://{tenant}.api.identitynow.com`),
+       * lue SEULEMENT pour la comparer à l'URL API de la Solution — jamais importée.
+       */
+      basePrefixValue: string | null;
       /** Ce qui n'est pas importé au niveau de la collection (authentification, scripts…). */
       notices: I18nMessage[];
     }
@@ -123,6 +130,35 @@ function hasScript(events: unknown): boolean {
   });
 }
 
+function isOauthScript(events: unknown): boolean {
+  return arr(events).some((e) => {
+    if (!isObject(e) || !isObject(e.script)) return false;
+    const exec = e.script.exec;
+    const code = Array.isArray(exec) ? exec.join("\n") : str(exec);
+    return /oauth\/token|client_credentials|grant_type/i.test(code);
+  });
+}
+
+/**
+ * Valeur d'une variable de préfixe (`{{baseUrl}}`), variables imbriquées résolues depuis la
+ * collection ; `{{tenant}}` devient le `{tenant}` d'Identity Hub. Lue pour comparaison avec
+ * l'URL API de la Solution, jamais importée (décision D4) — et seulement si elle a la forme
+ * d'une URL.
+ */
+function resolvePrefixValue(prefix: string, variables: unknown): string | null {
+  const name = /^\{\{\s*([^{}]+?)\s*\}\}$/.exec(prefix)?.[1];
+  if (!name) return null;
+  const values = new Map(arr(variables).filter(isObject).map((v) => [str(v.key), str(v.value)]));
+  let value = values.get(name);
+  if (!value) return null;
+  for (let pass = 0; pass < 5 && /\{\{/.test(value); pass++) {
+    value = value.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, inner: string) =>
+      /^tenant$/i.test(inner) ? "{tenant}" : (values.get(inner) ?? all)
+    );
+  }
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : null;
+}
+
 function authType(auth: unknown): string | null {
   if (!isObject(auth)) return null;
   const type = str(auth.type);
@@ -152,7 +188,7 @@ class ParamRegistry {
   readonly dynamicVars: string[] = [];
 
   /** `origin` distingue les variables `{{x}}` des variables de chemin `:x`. */
-  keyFor(origin: string, name: string, label: string): string {
+  keyFor(origin: string, name: string, label: string, required = true, defaut?: string): string {
     const known = this.byOrigin.get(origin);
     if (known) return known;
     const base = name.replace(/[^a-zA-Z0-9_]/g, "_") || "var";
@@ -160,7 +196,7 @@ class ParamRegistry {
     for (let n = 2; this.keys.has(key); n++) key = `${base}_${n}`;
     this.keys.add(key);
     this.byOrigin.set(origin, key);
-    this.params.push({ cle: key, label: label.trim() || name, type: "string", required: true });
+    this.params.push({ cle: key, label: label.trim() || name, type: "string", required, ...(defaut !== undefined ? { defaut } : {}) });
     return key;
   }
 
@@ -227,6 +263,69 @@ function isOnlyPlaceholder(value: string): boolean {
   return /^\s*(\{\{[^{}]+\}\}|\$?\{[^{}]+\})\s*$/.test(value);
 }
 
+/** `(Required)` / `(Optional)` en tête de description : convention des collections générées. */
+const REQUIRED_MARK = /^\s*\(required\)/i;
+
+/**
+ * Libellé lisible d'une entrée tirée d'une description Postman : première phrase, liens
+ * Markdown aplatis, sans la marque `(Required)`. L'exemple de valeur est ajouté pour guider la
+ * saisie — jamais pour un champ sensible, jamais une variable.
+ */
+function inputLabel(name: string, description: string | undefined, example?: string): string {
+  const text = (description ?? "")
+    .replace(/^\s*\((required|optional)\)\s*/i, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`]/g, "")
+    .split(/\n|(?<=\.)\s/)[0]
+    .trim();
+  const base = text ? (text.length > 100 ? `${text.slice(0, 99)}…` : text) : name;
+  const ex = (example ?? "").trim();
+  if (!ex || SENSITIVE_KEY.test(name) || /\{\{|\{/.test(ex)) return base;
+  return `${base} — ex. ${ex.length > 40 ? `${ex.slice(0, 39)}…` : ex}`;
+}
+
+/**
+ * Exemple qui a la forme d'une CONSTANTE (`true`, `250`, `csv`, `CCG`) : il peut servir de valeur
+ * par défaut à une entrée obligatoire (`X-SailPoint-Experimental: true`). Un identifiant
+ * d'exemple ou une expression de filtre n'en est pas une : l'utilisateur doit la saisir.
+ */
+const CONSTANT_EXAMPLE = /^(true|false|\d{1,6}|[A-Za-z][A-Za-z_]{0,15})$/;
+
+const OFFSET_KEYS = new Set(["offset"]);
+const LIMIT_KEYS = new Set(["limit", "max", "pagesize", "page_size", "size"]);
+
+/**
+ * Couple offset / limit parmi les paramètres de requête (actifs ou non) : c'est la pagination
+ * du moteur. Le moteur ajoute LUI-MÊME ces deux paramètres à chaque page ; ils sortent donc de
+ * la liste des paramètres. Taille de page = valeur d'exemple (plafonnée à 1000), sinon 250 ;
+ * départ à 0 sauf offset réellement envoyé.
+ */
+function detectPagination(query: { key: string; value: string; disabled: boolean }[]): { pagination: ApiPagination; keys: Set<string> } | null {
+  const offset = query.find((q) => OFFSET_KEYS.has(q.key.toLowerCase()));
+  const limit = query.find((q) => LIMIT_KEYS.has(q.key.toLowerCase()));
+  if (!offset || !limit) return null;
+  const size = Number.parseInt(limit.value, 10);
+  const start = Number.parseInt(offset.value, 10);
+  return {
+    pagination: {
+      mode: "offset_limit",
+      offsetParam: offset.key,
+      limitParam: limit.key,
+      pageSize: Number.isFinite(size) && size > 0 ? Math.min(size, 1000) : 250,
+      // Un offset DÉSACTIVÉ n'est qu'un exemple de documentation (`offset=10`) : en partir
+      // sauterait les premiers éléments. Seul un offset réellement envoyé fixe le départ.
+      startOffset: !offset.disabled && Number.isFinite(start) && start >= 0 ? start : 0,
+    },
+    keys: new Set([offset.key, limit.key]),
+  };
+}
+
+/** Type de contenu que le moteur pose lui-même pour un type de corps. */
+const ENGINE_CONTENT_TYPE: Partial<Record<ApiBodyType, string>> = {
+  json: "application/json",
+  form_urlencoded: "application/x-www-form-urlencoded",
+};
+
 function sensitiveVariable(key: string): string {
   return `{{${key}}}`;
 }
@@ -247,7 +346,7 @@ function maskSensitiveJson(raw: string, masked: string[]): string {
 type ParsedUrl = {
   /** Partie avant `?` (schéma + hôte + chemin), telle qu'écrite dans Postman. */
   base: string;
-  query: { key: string; value: string; disabled: boolean }[];
+  query: { key: string; value: string; disabled: boolean; description?: string }[];
   /** Description des variables de chemin `:x` (url.variable[]). */
   pathVarLabels: Map<string, string>;
 };
@@ -296,7 +395,7 @@ function parseUrl(url: unknown): ParsedUrl {
   const query = Array.isArray(url.query)
     ? url.query
         .filter(isObject)
-        .map((q) => ({ key: str(q.key), value: str(q.value), disabled: q.disabled === true }))
+        .map((q) => ({ key: str(q.key), value: str(q.value), disabled: q.disabled === true, description: readDescription(q.description) }))
     : splitQuery(rawQuery);
   return { base, query, pathVarLabels };
 }
@@ -317,10 +416,10 @@ type RequestNode = Extract<PostmanImportNode, { kind: "request" }>;
 
 type Counters = {
   sensitiveValues: number;
+  optionalInputs: number;
+  paginated: number;
   scripts: number;
   responses: number;
-  disabledQuery: number;
-  disabledHeaders: number;
   authHeaders: number;
   settings: number;
 };
@@ -384,19 +483,39 @@ function convertRequest(
   // `{{var}}` d'abord (le contrôle des accolades littérales porte sur le texte Postman), puis
   // variables de chemin `:userId` → `{userId}`, libellé = description de la variable.
   const pathTemplate = conv(rest).replace(/(^|\/):([A-Za-z_][A-Za-z0-9_.-]*)/g, (_all, sep: string, name: string) => {
-    const cle = registry.keyFor(`path:${name}`, name, url.pathVarLabels.get(name) ?? name);
+    const cle = registry.keyFor(`path:${name}`, name, inputLabel(name, url.pathVarLabels.get(name)));
     return `${sep}{${cle}}`;
   });
 
   // --- Paramètres de requête
+  const paging = detectPagination(url.query);
+  if (paging && paging.pagination.mode === "offset_limit") {
+    const p = paging.pagination;
+    notes.push(m("notes.pagination", { offset: p.offsetParam, limit: p.limitParam, size: p.pageSize }));
+    counters.paginated++;
+  }
+  /**
+   * Entrée FACULTATIVE tirée d'un élément désactivé : Postman ne l'envoie pas, mais elle
+   * documente un filtre possible (`filters`, `sorters`, `X-SailPoint-Experimental`…). Elle
+   * devient un paramètre facultatif ; laissée vide, le moteur n'envoie rien. Une description
+   * « (Required) » en fait un paramètre obligatoire (la requête d'origine était incomplète).
+   */
+  const optionalInput = (name: string, value: string, description: string | undefined) => {
+    const required = REQUIRED_MARK.test(description ?? "");
+    const defaut = required && !SENSITIVE_KEY.test(name) && CONSTANT_EXAMPLE.test(value.trim()) ? value.trim() : undefined;
+    if (required) notes.push(m("notes.disabledRequired", { name }));
+    else counters.optionalInputs++;
+    return `{${registry.keyFor(`opt:${name}`, name, inputLabel(name, description, value), required, defaut)}}`;
+  };
   const queryParams: ApiRequestQueryParam[] = [];
   for (const q of url.query) {
+    if (paging?.keys.has(q.key)) continue;
+    if (!q.key) continue;
     if (q.disabled) {
-      counters.disabledQuery++;
-      notes.push(m("notes.disabledQuery", { name: q.key }));
+      if (HAS_POSTMAN_VAR.test(q.key)) continue;
+      queryParams.push({ cle: q.key, valueTemplate: optionalInput(q.key, q.value, q.description) });
       continue;
     }
-    if (!q.key) continue;
     if (HAS_POSTMAN_VAR.test(q.key)) {
       reasons.push(m("reasons.variableInQueryKey", { name: q.key }));
       continue;
@@ -446,19 +565,25 @@ function convertRequest(
   for (const h of rawHeaders) {
     const name = str(h.key).trim();
     if (!name) continue;
-    if (h.disabled === true) {
-      counters.disabledHeaders++;
-      notes.push(m("notes.disabledHeader", { name }));
-      continue;
-    }
     if (AUTH_HEADER_EXACT.test(name) || AUTH_HEADER_PATTERN.test(name)) {
       counters.authHeaders++;
       notes.push(m("notes.authHeader", { name }));
       continue;
     }
-    if (name.toLowerCase() === "content-type" && (bodyType === "json" || bodyType === "form_urlencoded")) {
-      notes.push(m("notes.contentType"));
+    if (h.disabled === true) {
+      // Un Content-Type désactivé ne documente aucun filtre : il est simplement ignoré.
+      if (name.toLowerCase() === "content-type" || HAS_POSTMAN_VAR.test(name)) continue;
+      headers.push({ nom: name, valueTemplate: optionalInput(name, str(h.value), readDescription(h.description)) });
       continue;
+    }
+    if (name.toLowerCase() === "content-type" && ENGINE_CONTENT_TYPE[bodyType]) {
+      // Écarté seulement s'il redit ce que le moteur pose : `application/json-patch+json`
+      // (PATCH SailPoint) ou un jeu de caractères explicite sont conservés.
+      const media = str(h.value).split(";")[0].trim().toLowerCase();
+      if (media === ENGINE_CONTENT_TYPE[bodyType] && !str(h.value).includes(";")) {
+        notes.push(m("notes.contentType"));
+        continue;
+      }
     }
     if (HAS_POSTMAN_VAR.test(name)) {
       reasons.push(m("reasons.variableInHeaderName", { name }));
@@ -497,6 +622,7 @@ function convertRequest(
     bodyType,
     bodyTemplate,
     params: registry.params,
+    ...(paging ? { pagination: paging.pagination } : {}),
   };
   const example = readExample(item.response);
   return {
@@ -572,7 +698,10 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
   const detectedPrefixes = detectBasePrefixes(json.item);
   const basePrefix = options.basePrefix ?? detectedPrefixes[0] ?? "";
 
-  const counters: Counters = { sensitiveValues: 0, scripts: 0, responses: 0, disabledQuery: 0, disabledHeaders: 0, authHeaders: 0, settings: 0 };
+  const counters: Counters = { sensitiveValues: 0, optionalInputs: 0, paginated: 0, scripts: 0, responses: 0, authHeaders: 0, settings: 0 };
+  // Un script de collection ou de dossier qui obtient un jeton OAuth : à reproduire par la
+  // méthode d'authentification de la Solution, pas dans le catalogue.
+  let oauthScript = isOauthScript(json.event);
   const authTypes = new Set<string>();
   let folderDescriptions = 0;
   let requestCount = 0;
@@ -591,6 +720,7 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
         if (folderAuth) authTypes.add(folderAuth);
         const description = readDescription(raw.description);
         if (description) folderDescriptions++;
+        if (isOauthScript(raw.event)) oauthScript = true;
         nodes.push({
           kind: "folder",
           key,
@@ -618,13 +748,22 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
   if (counters.authHeaders > 0) notices.push(m("notices.authHeaders", { count: counters.authHeaders }));
   if (counters.sensitiveValues > 0) notices.push(m("notices.sensitiveValues", { count: counters.sensitiveValues }));
   if (counters.scripts > 0) notices.push(m("notices.scripts", { count: counters.scripts }));
+  if (oauthScript) notices.push(m("notices.oauthScript"));
+  if (counters.paginated > 0) notices.push(m("notices.pagination", { count: counters.paginated }));
+  if (counters.optionalInputs > 0) notices.push(m("notices.optionalInputs", { count: counters.optionalInputs }));
   if (counters.responses > 0) notices.push(m("notices.responses", { count: counters.responses }));
-  if (counters.disabledQuery + counters.disabledHeaders > 0)
-    notices.push(m("notices.disabled", { count: counters.disabledQuery + counters.disabledHeaders }));
   if (folderDescriptions > 0) notices.push(m("notices.folderDescriptions", { count: folderDescriptions }));
   if (counters.settings > 0) notices.push(m("notices.settings", { count: counters.settings }));
 
-  return { ok: true, collectionNom: str(info.name).trim() || "Postman", tree, detectedPrefixes, basePrefix, notices };
+  return {
+    ok: true,
+    collectionNom: str(info.name).trim() || "Postman",
+    tree,
+    detectedPrefixes,
+    basePrefix,
+    basePrefixValue: resolvePrefixValue(basePrefix, json.variable),
+    notices,
+  };
 }
 
 // ---------------------------------------------------------------------------

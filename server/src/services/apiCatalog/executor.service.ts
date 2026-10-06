@@ -187,6 +187,34 @@ function appendQuery(url: string, entries: [string, string][]): string {
 }
 
 /**
+ * En-tête par défaut (`Accept`, `Content-Type`) posé SEULEMENT si la requête n'en définit pas
+ * déjà un, quelle que soit la casse. Sans cela, `Content-Type` (requête) et `content-type`
+ * (défaut) partaient tous deux, et `fetch` les fusionnait en une valeur invalide — un PATCH
+ * `application/json-patch+json` ou un `Accept: text/csv` ne pouvait pas être exprimé.
+ */
+function setDefaultHeader(headers: Record<string, string>, name: string, value: string) {
+  if (Object.keys(headers).some((key) => key.toLowerCase() === name)) return;
+  headers[name] = value;
+}
+
+/** Paramètres déclarés facultatifs et sans valeur par défaut. */
+function optionalParamKeys(params: ApiRequestDefinition["params"]): Set<string> {
+  return new Set(params.filter((p) => !p.required && (p.defaut === undefined || p.defaut === "")).map((p) => p.cle));
+}
+
+/**
+ * Un paramètre de requête ou un en-tête dont la valeur est EXACTEMENT un paramètre facultatif
+ * (`{filters}`) n'est pas envoyé quand ce paramètre est laissé vide : c'est un filtre optionnel,
+ * pas une valeur vide à transmettre (`?filters=` serait refusé, ou lu comme un filtre vide).
+ */
+function omittedWhenEmpty(template: string, optional: Set<string>, resolution: ResolutionContext): boolean {
+  const only = /^\{(?:inputs\.)?([a-zA-Z0-9_]+)\}$/.exec(template.trim());
+  if (!only || !optional.has(only[1])) return false;
+  const value = resolution.inputs[only[1]];
+  return value === undefined || value === null || value === "";
+}
+
+/**
  * Résout les templates d'une requête pour un environnement donné, sans effectuer
  * le moindre appel réseau (l'authentification est volontairement différée à
  * l'exécution) : permet de renvoyer l'URL cible résolue dans une réponse 428.
@@ -209,22 +237,24 @@ export async function prepareApiRequest(input: {
     const path = resolveStrictTemplate(request.pathTemplate, resolution, "url");
     const baseUrl = joinUrl(context.resolvedApiUrl, path);
 
-    const query: [string, string][] = request.queryParams.map((param) => [
-      param.cle,
-      resolveStrictTemplate(param.valueTemplate, resolution, "raw"),
-    ]);
+    const optional = optionalParamKeys(request.params);
+    const query: [string, string][] = request.queryParams
+      .filter((param) => !omittedWhenEmpty(param.valueTemplate, optional, resolution))
+      .map((param) => [param.cle, resolveStrictTemplate(param.valueTemplate, resolution, "raw")]);
 
-    const headers: Record<string, string> = { accept: "application/json" };
+    const headers: Record<string, string> = {};
     for (const header of request.headers) {
+      if (omittedWhenEmpty(header.valueTemplate, optional, resolution)) continue;
       headers[header.nom] = resolveStrictTemplate(header.valueTemplate, resolution, "raw");
     }
+    setDefaultHeader(headers, "accept", "application/json");
 
     let body: string | undefined;
     if (request.bodyType === "json") {
-      headers["content-type"] = "application/json";
+      setDefaultHeader(headers, "content-type", "application/json");
       body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "json");
     } else if (request.bodyType === "form_urlencoded") {
-      headers["content-type"] = "application/x-www-form-urlencoded";
+      setDefaultHeader(headers, "content-type", "application/x-www-form-urlencoded");
       body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "form");
     }
 
