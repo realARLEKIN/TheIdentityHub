@@ -103,6 +103,7 @@ export function PostmanImportDialog({
     setDestination(ROOT);
     setWrap(true);
     setImported(null);
+    setOnlyIssues(false);
   }
 
   // Le préfixe modifié reconvertit l'arbre en direct : les clés de sélection sont stables.
@@ -136,6 +137,33 @@ export function PostmanImportDialog({
   }
 
   const summary = useMemo(() => (result ? summarizeTree(result.tree) : null), [result]);
+
+  // Avertissements : ce qui ne sera PAS repris à l'identique, regroupé par motif (avec des
+  // exemples de requêtes), pour que l'utilisateur le sache avant d'importer.
+  const warnings = useMemo(() => {
+    const groups = new Map<string, { status: "partial" | "unsupported"; names: string[] }>();
+    const issueKeys = new Set<string>();
+    const visit = (nodes: PostmanImportNode[]) =>
+      nodes.forEach((n) => {
+        if (n.kind === "folder") return visit(n.enfants);
+        if (n.status === "importable") return;
+        issueKeys.add(n.key);
+        for (const reason of n.reasons) {
+          const motif = reason.key.split(".").pop()!;
+          const group = groups.get(motif) ?? { status: n.status, names: [] };
+          if (n.status === "unsupported") group.status = "unsupported";
+          if (!group.names.includes(n.nom)) group.names.push(n.nom);
+          groups.set(motif, group);
+        }
+      });
+    if (result) visit(result.tree);
+    // Non importables d'abord, puis par nombre de requêtes touchées.
+    const list = [...groups.entries()].sort(
+      (a, b) => (a[1].status === b[1].status ? b[1].names.length - a[1].names.length : a[1].status === "unsupported" ? -1 : 1)
+    );
+    return { list, issueKeys };
+  }, [result]);
+  const [onlyIssues, setOnlyIssues] = useState(false);
 
   // Sélection effective : une requête devenue non importable (préfixe modifié) sort d'office.
   const effective = useMemo(() => {
@@ -241,6 +269,18 @@ export function PostmanImportDialog({
         }),
         detail: res.renamed.length > 0 ? res.renamed.map((r) => `${r.from} → ${r.to}`).join("\n") : undefined,
       });
+      // Ce qui est importé SANS être fidèle à l'original reste visible après coup, dans la console.
+      const partial = plan.requests
+        .map((r, i) => ({ node: findRequestNode(result!.tree, r.key), nom: res.requests[i]?.nom ?? r.definition.nom }))
+        .filter((x) => x.node?.status === "partial");
+      if (partial.length > 0) {
+        push({
+          level: "warn",
+          source: result?.collectionNom,
+          message: t("apiCatalog.postmanImport.consolePartial", { count: partial.length }),
+          detail: partial.map((x) => `${x.nom} : ${x.node!.reasons.map(tm).join(" ; ")}`).join("\n"),
+        });
+      }
       onImported(res.arrivalFolderId);
       // Les exemples de réponse ne servent qu'ici : proposer un contrat de capability.
       const examples = plan.requests.map((r) => findRequestNode(result!.tree, r.key)?.example);
@@ -259,8 +299,12 @@ export function PostmanImportDialog({
     }
   }
 
+  function hasIssue(node: PostmanImportNode): boolean {
+    return node.kind === "folder" ? node.enfants.some(hasIssue) : warnings.issueKeys.has(node.key);
+  }
+
   function renderNodes(nodes: PostmanImportNode[], depth: number): React.ReactNode {
-    return nodes.map((node) => {
+    return (onlyIssues ? nodes.filter(hasIssue) : nodes).map((node) => {
       if (node.kind === "folder") {
         const keys = folderKeys.get(node.key) ?? [];
         const count = keys.filter((k) => effective.has(k)).length;
@@ -396,7 +440,7 @@ export function PostmanImportDialog({
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <div className="space-y-1 rounded-md border bg-muted/30 p-2.5 text-sm">
+            <div className="max-h-36 shrink-0 space-y-1 overflow-y-auto rounded-md border bg-muted/30 p-2.5 text-sm">
               <p className="font-medium">
                 {fileName} —{" "}
                 {[
@@ -414,6 +458,38 @@ export function PostmanImportDialog({
                 </p>
               ))}
             </div>
+
+            {warnings.list.length > 0 && (
+              <div
+                role="status"
+                className="max-h-36 shrink-0 space-y-1 overflow-y-auto rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-sm text-amber-900 dark:text-amber-200"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-medium">
+                    <AlertTriangle className="size-4 shrink-0" />
+                    {t("apiCatalog.postmanImport.warningsTitle", { count: warnings.issueKeys.size })}
+                  </p>
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs underline-offset-2 hover:underline"
+                    onClick={() => setOnlyIssues((v) => !v)}
+                  >
+                    {onlyIssues ? t("apiCatalog.postmanImport.showAll") : t("apiCatalog.postmanImport.showIssues")}
+                  </button>
+                </div>
+                {warnings.list.map(([motif, group]) => (
+                  <p key={motif} className="text-xs">
+                    <span className={cn("font-medium", group.status === "unsupported" && "text-destructive")}>
+                      {t(`apiCatalog.postmanImport.warnings.${motif}`, { count: group.names.length })}
+                    </span>{" "}
+                    <span className="opacity-80">
+                      — {group.names.slice(0, 3).join(", ")}
+                      {group.names.length > 3 ? t("apiCatalog.postmanImport.andMore", { count: group.names.length - 3 }) : ""}
+                    </span>
+                  </p>
+                ))}
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
@@ -524,12 +600,21 @@ const RequestRow = memo(function RequestRow({
       ) : (
         <span className="rounded border px-1 font-mono text-[10px] text-muted-foreground">{node.method}</span>
       )}
-      <span className="min-w-0 truncate">{node.nom}</span>
-      {renamedTo && <span className="shrink-0 truncate text-xs text-muted-foreground">→ {renamedTo}</span>}
-      {node.status === "partial" && (
-        <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[11px] text-amber-700 dark:text-amber-400">
-          {t("apiCatalog.postmanImport.partial")}
+      <span className="min-w-24 truncate">{node.nom}</span>
+      {/* Le nouveau nom cède la place en premier : le nom d'origine reste lisible. */}
+      {renamedTo && (
+        <span className="min-w-0 shrink-[3] truncate text-xs text-muted-foreground" title={renamedTo}>
+          → {renamedTo}
         </span>
+      )}
+      {node.status === "partial" && (
+        <>
+          <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+            {t("apiCatalog.postmanImport.partial")}
+          </span>
+          {/* Le premier motif, lisible sans survol ; les autres restent dans l'info-bulle. */}
+          <span className="min-w-0 shrink truncate text-xs text-amber-700 dark:text-amber-400">{tooltip.split("\n")[0]}</span>
+        </>
       )}
       {unsupported && (
         <span className="min-w-0 shrink truncate text-xs text-destructive">{tooltip.split("\n")[0]}</span>

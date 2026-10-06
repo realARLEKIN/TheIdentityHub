@@ -324,6 +324,7 @@ function detectPagination(query: { key: string; value: string; disabled: boolean
 const ENGINE_CONTENT_TYPE: Partial<Record<ApiBodyType, string>> = {
   json: "application/json",
   form_urlencoded: "application/x-www-form-urlencoded",
+  multipart: "multipart/form-data",
 };
 
 function sensitiveVariable(key: string): string {
@@ -555,6 +556,18 @@ function convertRequest(
         bodyType = "form_urlencoded";
         bodyTemplate = buildFormTemplate(pairs);
       }
+    } else if (mode === "formdata") {
+      // Champs texte → corps `multipart` (même format de paires). Un champ FICHIER ne peut pas
+      // vivre dans le catalogue : il est écarté et la requête reste partielle, en le nommant.
+      const fields = arr(body.formdata).filter(isObject).filter((p) => p.disabled !== true && str(p.key) !== "");
+      for (const file of fields.filter((p) => str(p.type) === "file")) reasons.push(m("reasons.fileField", { name: str(file.key) }));
+      const pairs = fields
+        .filter((p) => str(p.type) !== "file")
+        .map((p) => ({ cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) }));
+      if (pairs.length > 0) {
+        bodyType = "multipart";
+        bodyTemplate = buildFormTemplate(pairs);
+      }
     } else {
       reasons.push(m("reasons.bodyMode", { mode }));
     }
@@ -580,7 +593,8 @@ function convertRequest(
       // Écarté seulement s'il redit ce que le moteur pose : `application/json-patch+json`
       // (PATCH SailPoint) ou un jeu de caractères explicite sont conservés.
       const media = str(h.value).split(";")[0].trim().toLowerCase();
-      if (media === ENGINE_CONTENT_TYPE[bodyType] && !str(h.value).includes(";")) {
+      // multipart : toujours écarté, la frontière du corps est propre à chaque envoi.
+      if (media === ENGINE_CONTENT_TYPE[bodyType] && (bodyType === "multipart" || !str(h.value).includes(";"))) {
         notes.push(m("notes.contentType"));
         continue;
       }

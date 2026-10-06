@@ -314,7 +314,8 @@ export const CONTENU_TEMPLATE_VIDE: TemplateContenu = { zones: [], systemes: [],
 export const API_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type ApiMethod = (typeof API_METHODS)[number];
 export type CapabilityKind = "collection" | "item" | "scalar";
-export type ApiBodyType = "none" | "json" | "form_urlencoded";
+/** `multipart` : form-data à champs texte, édité en paires comme `form_urlencoded`. */
+export type ApiBodyType = "none" | "json" | "form_urlencoded" | "multipart";
 export type ApiParamType = "string" | "number" | "boolean";
 
 export type CapabilityContractField = {

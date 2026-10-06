@@ -723,7 +723,8 @@
       "types": {
         "none": "Aucun",
         "json": "JSON",
-        "form_urlencoded": "Form URL-encoded"
+        "form_urlencoded": "Form URL-encoded",
+        "multipart": "Form-data (multipart)"
       },
       "templateLabel": "Corps de la requête",
       "templatePlaceholder": "{ \"name\": \"{nom}\" }",
@@ -736,7 +737,8 @@
       "formKeyPlaceholder": "grant_type",
       "formValueLabel": "Valeur",
       "formValuePlaceholder": "client_credentials ou {monParam}",
-      "formPreviewLabel": "Corps transmis"
+      "formPreviewLabel": "Corps transmis",
+      "multipartHint": "Champs texte envoyés en multipart/form-data (le moteur pose le Content-Type et sa frontière). Les {variables} sont substituées à l’exécution. Les champs fichier ne sont pas pris en charge."
     },
     "pagination": {
       "modeLabel": "Mode de pagination",
@@ -897,7 +899,8 @@
         "rawBody": "Corps {{language}} non pris en charge : requête importée sans corps",
         "bodyMode": "Corps de type « {{mode}} » non pris en charge : requête importée sans corps",
         "literalPlaceholder": "Le texte {{token}} serait interprété comme un paramètre par Identity Hub : aucune conversion fidèle possible",
-        "dynamicVariable": "Variable générée par Postman {{name}} : à fournir à l'exécution"
+        "dynamicVariable": "Variable générée par Postman {{name}} : à fournir à l'exécution",
+        "fileField": "Champ fichier « {{name}} » non repris : le catalogue n'envoie pas de fichier"
       },
       "notes": {
         "authHeader": "En-tête d'authentification « {{name}} » écarté : la Solution fournit l'authentification",
@@ -969,7 +972,34 @@
       "success_other": "{{count}} requêtes importées",
       "consoleDone": "Collection Postman importée : {{requests}} requête(s), {{created}} dossier(s) créé(s), {{reused}} réutilisé(s), {{renamed}} renommage(s).",
       "failed": "Échec de l'import",
-      "rejected": "Requête « {{name}} » refusée : {{detail}}"
+      "rejected": "Requête « {{name}} » refusée : {{detail}}",
+      "warningsTitle_one": "{{count}} requête ne sera pas reprise à l'identique",
+      "warningsTitle_other": "{{count}} requêtes ne seront pas reprises à l'identique",
+      "showIssues": "Ne montrer qu'elles",
+      "showAll": "Tout montrer",
+      "andMore": " et {{count}} autre(s)",
+      "consolePartial_one": "{{count}} requête importée partiellement : à compléter (détail ci-dessous).",
+      "consolePartial_other": "{{count}} requêtes importées partiellement : à compléter (détail ci-dessous).",
+      "warnings": {
+        "method_one": "{{count}} non importable — méthode HTTP non prise en charge",
+        "method_other": "{{count}} non importables — méthode HTTP non prise en charge",
+        "literalPlaceholder_one": "{{count}} non importable — gabarit propre à la cible (${…}) que le moteur substituerait",
+        "literalPlaceholder_other": "{{count}} non importables — gabarit propre à la cible (${…}) que le moteur substituerait",
+        "fileField_one": "{{count}} partielle — champ fichier non repris (téléversement)",
+        "fileField_other": "{{count}} partielles — champ fichier non repris (téléversement)",
+        "rawBody_one": "{{count}} partielle — corps texte / XML non pris en charge, importée sans corps",
+        "rawBody_other": "{{count}} partielles — corps texte / XML non pris en charge, importées sans corps",
+        "bodyMode_one": "{{count}} partielle — type de corps non pris en charge (fichier, binaire, GraphQL), importée sans corps",
+        "bodyMode_other": "{{count}} partielles — type de corps non pris en charge (fichier, binaire, GraphQL), importées sans corps",
+        "outsideBase_one": "{{count}} partielle — URL hors de la base de la Solution (autre hôte)",
+        "outsideBase_other": "{{count}} partielles — URL hors de la base de la Solution (autre hôte)",
+        "dynamicVariable_one": "{{count}} partielle — variable générée par Postman ($guid, $timestamp…) à fournir à l'exécution",
+        "dynamicVariable_other": "{{count}} partielles — variables générées par Postman ($guid, $timestamp…) à fournir à l'exécution",
+        "variableInQueryKey_one": "{{count}} partielle — variable dans un nom de paramètre de requête",
+        "variableInQueryKey_other": "{{count}} partielles — variable dans un nom de paramètre de requête",
+        "variableInHeaderName_one": "{{count}} partielle — variable dans un nom d'en-tête",
+        "variableInHeaderName_other": "{{count}} partielles — variable dans un nom d'en-tête"
+      }
     },
     "capabilityAttach": {
       "title": "Rattacher aux capabilities (facultatif)",

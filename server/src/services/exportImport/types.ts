@@ -188,9 +188,12 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 // Version 14 : dossiers imbriqués dans le catalogue d'API (`parentRef`), appariés à l'import
 //   par CHEMIN complet. Montée obligatoire : un exe antérieur importerait le package en
 //   aplatissant l'arbre sans le dire. Les packages v1 à v13 restent lus, leurs dossiers à la racine.
-export const PACKAGE_FORMAT_VERSION = 14 as const;
+// Version 15 : type de corps `multipart` (form-data) dans le catalogue. Montée obligatoire : un
+//   exe antérieur refuserait la requête à la validation avec une erreur obscure ; la version
+//   donne un refus explicite (« version incompatible »).
+export const PACKAGE_FORMAT_VERSION = 15 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;

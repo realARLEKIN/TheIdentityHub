@@ -69,12 +69,31 @@ export function canonicalizeFormBody(template: string): string {
 
 /**
  * Corps à persister pour une définition de requête, quelle que soit sa provenance
- * (UI, import de package, appel API direct). Seul `form_urlencoded` est réécrit :
+ * (UI, import de package, appel API direct). Seuls les corps en paires (`form_urlencoded`,
+ * `multipart`) sont réécrits :
  * un corps JSON appartient à l'utilisateur, sa mise en forme est significative pour lui.
  */
 export function normalizeRequestBody(bodyType: string, bodyTemplate: string | null | undefined): string | null {
   if (bodyType === "none") return null;
   if (bodyTemplate == null) return null;
-  if (bodyType !== "form_urlencoded") return bodyTemplate;
+  if (bodyType !== "form_urlencoded" && bodyType !== "multipart") return bodyTemplate;
   return canonicalizeFormBody(bodyTemplate);
+}
+
+/**
+ * Paires (décodées) d'un corps canonique — lecture du format partagé par `multipart` : les
+ * jetons `{param}` traversent intacts, la substitution se fait ensuite champ par champ.
+ */
+export function parseFormBody(template: string): { cle: string; valeur: string }[] {
+  if (!template.trim()) return [];
+  return template
+    .split("&")
+    .map((chunk) => {
+      const idx = chunk.indexOf("=");
+      return {
+        cle: decodeSegment(idx === -1 ? chunk : chunk.slice(0, idx)),
+        valeur: decodeSegment(idx === -1 ? "" : chunk.slice(idx + 1)),
+      };
+    })
+    .filter((p) => p.cle !== "");
 }

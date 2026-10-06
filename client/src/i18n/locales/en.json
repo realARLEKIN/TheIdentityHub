@@ -723,7 +723,8 @@
       "types": {
         "none": "None",
         "json": "JSON",
-        "form_urlencoded": "Form URL-encoded"
+        "form_urlencoded": "Form URL-encoded",
+        "multipart": "Form-data (multipart)"
       },
       "templateLabel": "Request body",
       "templatePlaceholder": "{ \"name\": \"{nom}\" }",
@@ -736,7 +737,8 @@
       "formKeyPlaceholder": "grant_type",
       "formValueLabel": "Value",
       "formValuePlaceholder": "client_credentials or {myParam}",
-      "formPreviewLabel": "Body sent"
+      "formPreviewLabel": "Body sent",
+      "multipartHint": "Text fields sent as multipart/form-data (the engine sets the Content-Type and its boundary). {variables} are substituted at run time. File fields are not supported."
     },
     "pagination": {
       "modeLabel": "Pagination mode",
@@ -897,7 +899,8 @@
         "rawBody": "{{language}} body not supported: request imported without a body",
         "bodyMode": "\"{{mode}}\" body not supported: request imported without a body",
         "literalPlaceholder": "The text {{token}} would be read as a parameter by Identity Hub: no faithful conversion is possible",
-        "dynamicVariable": "Postman-generated variable {{name}}: to be provided at run time"
+        "dynamicVariable": "Postman-generated variable {{name}}: to be provided at run time",
+        "fileField": "File field \"{{name}}\" not imported: the catalog does not send files"
       },
       "notes": {
         "authHeader": "Authentication header \"{{name}}\" dropped: the Solution provides authentication",
@@ -969,7 +972,34 @@
       "success_other": "{{count}} requests imported",
       "consoleDone": "Postman collection imported: {{requests}} request(s), {{created}} folder(s) created, {{reused}} reused, {{renamed}} renamed.",
       "failed": "Import failed",
-      "rejected": "Request \"{{name}}\" rejected: {{detail}}"
+      "rejected": "Request \"{{name}}\" rejected: {{detail}}",
+      "warningsTitle_one": "{{count}} request will not be imported exactly as is",
+      "warningsTitle_other": "{{count}} requests will not be imported exactly as they are",
+      "showIssues": "Show only these",
+      "showAll": "Show all",
+      "andMore": " and {{count}} more",
+      "consolePartial_one": "{{count}} request imported partially: to be completed (details below).",
+      "consolePartial_other": "{{count}} requests imported partially: to be completed (details below).",
+      "warnings": {
+        "method_one": "{{count}} cannot be imported — unsupported HTTP method",
+        "method_other": "{{count}} cannot be imported — unsupported HTTP method",
+        "literalPlaceholder_one": "{{count}} cannot be imported — target's own template (${…}) that the engine would substitute",
+        "literalPlaceholder_other": "{{count}} cannot be imported — target's own template (${…}) that the engine would substitute",
+        "fileField_one": "{{count}} partial — file field not imported (upload)",
+        "fileField_other": "{{count}} partial — file field not imported (upload)",
+        "rawBody_one": "{{count}} partial — text / XML body not supported, imported without a body",
+        "rawBody_other": "{{count}} partial — text / XML body not supported, imported without a body",
+        "bodyMode_one": "{{count}} partial — unsupported body type (file, binary, GraphQL), imported without a body",
+        "bodyMode_other": "{{count}} partial — unsupported body type (file, binary, GraphQL), imported without a body",
+        "outsideBase_one": "{{count}} partial — URL outside the Solution's base (other host)",
+        "outsideBase_other": "{{count}} partial — URL outside the Solution's base (other host)",
+        "dynamicVariable_one": "{{count}} partial — Postman-generated variable ($guid, $timestamp…) to provide at run time",
+        "dynamicVariable_other": "{{count}} partial — Postman-generated variables ($guid, $timestamp…) to provide at run time",
+        "variableInQueryKey_one": "{{count}} partial — variable in a query parameter name",
+        "variableInQueryKey_other": "{{count}} partial — variable in a query parameter name",
+        "variableInHeaderName_one": "{{count}} partial — variable in a header name",
+        "variableInHeaderName_other": "{{count}} partial — variable in a header name"
+      }
     },
     "capabilityAttach": {
       "title": "Attach to capabilities (optional)",

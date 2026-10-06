@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { badRequest, notFound } from "../../lib/httpError";
 import { getAllByPath, getByPath, hasListMarker } from "../../lib/objectPath";
@@ -6,6 +7,7 @@ import { authDefinitionSchema, type AuthDefinition } from "../../schemas/authDef
 import { decryptCredentials } from "../credential.service";
 import { fetchWithTimeout, ProxyTimeoutError } from "../httpClient";
 import { buildAuthHeaders } from "../proxyAuth.service";
+import { parseFormBody } from "./formUrlEncoded";
 import {
   resolveStrictTemplate,
   envUrlContext,
@@ -197,6 +199,21 @@ function setDefaultHeader(headers: Record<string, string>, name: string, value: 
   headers[name] = value;
 }
 
+/**
+ * Corps `multipart/form-data` de champs texte. Une frontière aléatoire, absente des valeurs ;
+ * les noms de champ échappent les guillemets (RFC 7578). Le corps reste une chaîne : il est
+ * rejouable à l'identique pour chaque page d'une pagination.
+ */
+function buildMultipart(fields: [string, string][]): { body: string; contentType: string } {
+  let boundary = `----IdentityHub${crypto.randomUUID().replace(/-/g, "")}`;
+  while (fields.some(([k, v]) => k.includes(boundary) || v.includes(boundary))) boundary += "x";
+  const parts = fields.map(
+    ([name, value]) =>
+      `--${boundary}\r\nContent-Disposition: form-data; name="${name.replace(/"/g, "%22").replace(/\r|\n/g, " ")}"\r\n\r\n${value}\r\n`
+  );
+  return { body: `${parts.join("")}--${boundary}--\r\n`, contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
 /** Paramètres déclarés facultatifs et sans valeur par défaut. */
 function optionalParamKeys(params: ApiRequestDefinition["params"]): Set<string> {
   return new Set(params.filter((p) => !p.required && (p.defaut === undefined || p.defaut === "")).map((p) => p.cle));
@@ -256,6 +273,18 @@ export async function prepareApiRequest(input: {
     } else if (request.bodyType === "form_urlencoded") {
       setDefaultHeader(headers, "content-type", "application/x-www-form-urlencoded");
       body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "form");
+    } else if (request.bodyType === "multipart") {
+      const multipart = buildMultipart(
+        parseFormBody(request.bodyTemplate ?? "").map(({ cle, valeur }) => [
+          resolveStrictTemplate(cle, resolution, "raw"),
+          resolveStrictTemplate(valeur, resolution, "raw"),
+        ])
+      );
+      // Le Content-Type porte la frontière du corps : il est TOUJOURS celui du moteur, même si la
+      // requête en déclarait un (un `multipart/form-data` sans frontière serait illisible).
+      for (const key of Object.keys(headers)) if (key.toLowerCase() === "content-type") delete headers[key];
+      headers["content-type"] = multipart.contentType;
+      body = multipart.body;
     }
 
     return {

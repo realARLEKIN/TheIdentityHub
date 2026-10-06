@@ -44,7 +44,12 @@ import { MethodBadge } from "./MethodBadge";
 import { RequestRunner } from "./RequestRunner";
 
 const METHODS: ApiMethod[] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-const BODY_TYPES: ApiBodyType[] = ["none", "json", "form_urlencoded"];
+const BODY_TYPES: ApiBodyType[] = ["none", "json", "form_urlencoded", "multipart"];
+
+/** Corps édités en paires clé/valeur (même format stocké pour les deux). */
+function isPairBody(bodyType: ApiBodyType): boolean {
+  return bodyType === "form_urlencoded" || bodyType === "multipart";
+}
 const PARAM_TYPES: ApiParamType[] = ["string", "number", "boolean"];
 const PAGINATION_MODES: ApiPagination["mode"][] = ["none", "offset_limit", "next_link"];
 const NONE = "__none__";
@@ -87,10 +92,12 @@ function confirmModeToValue(mode: DraftState["confirmMode"]): boolean | null {
  */
 function switchBodyType(draft: DraftState, bodyType: ApiBodyType): Partial<DraftState> {
   if (bodyType === draft.bodyType) return { bodyType };
-  if (bodyType === "form_urlencoded") {
+  // D'un corps en paires à l'autre (urlencoded ↔ multipart), les paires restent telles quelles.
+  if (isPairBody(bodyType) && isPairBody(draft.bodyType)) return { bodyType };
+  if (isPairBody(bodyType)) {
     return { bodyType, formPairs: parseFormTemplate(draft.bodyTemplate), bodyTemplate: "" };
   }
-  if (draft.bodyType === "form_urlencoded") {
+  if (isPairBody(draft.bodyType)) {
     return { bodyType, bodyTemplate: buildFormTemplate(draft.formPairs), formPairs: [] };
   }
   return { bodyType };
@@ -136,8 +143,8 @@ function initialDraft(request: ApiRequest | null): DraftState {
     headers: request.headers.map((h) => ({ ...h })),
     queryParams: request.queryParams.map((q) => ({ ...q })),
     bodyType: request.bodyType,
-    bodyTemplate: request.bodyType === "form_urlencoded" ? "" : (request.bodyTemplate ?? ""),
-    formPairs: request.bodyType === "form_urlencoded" ? parseFormTemplate(request.bodyTemplate ?? "") : [],
+    bodyTemplate: isPairBody(request.bodyType) ? "" : (request.bodyTemplate ?? ""),
+    formPairs: isPairBody(request.bodyType) ? parseFormTemplate(request.bodyTemplate ?? "") : [],
     params: request.params.map((p) => ({ ...p })),
     pagination: request.pagination,
     rootPath: request.extraction.rootPath,
@@ -262,7 +269,7 @@ export function RequestEditor({
       bodyTemplate:
         draft.bodyType === "none"
           ? null
-          : draft.bodyType === "form_urlencoded"
+          : isPairBody(draft.bodyType)
             ? buildFormTemplate(draft.formPairs)
             : draft.bodyTemplate,
       params: draft.params
@@ -746,12 +753,14 @@ export function RequestEditor({
               {/* Saisie en paires, jamais en texte libre : en form-urlencoded un saut de
                   ligne ou un espace autour du `=` deviendrait une valeur de paramètre.
                   L'encodage des caractères spéciaux est fait à la sérialisation. */}
-              {draft.bodyType === "form_urlencoded" && (
+              {isPairBody(draft.bodyType) && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>{t("apiCatalog.body.formTitle")}</Label>
-                      <p className="text-xs text-muted-foreground">{t("apiCatalog.body.formHint")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t(draft.bodyType === "multipart" ? "apiCatalog.body.multipartHint" : "apiCatalog.body.formHint")}
+                      </p>
                     </div>
                     <Button
                       type="button"
@@ -809,9 +818,21 @@ export function RequestEditor({
                   ))}
                   <div className="space-y-1">
                     <Label className="text-xs">{t("apiCatalog.body.formPreviewLabel")}</Label>
-                    <p className="break-all rounded-md border bg-muted/30 px-3 py-2 font-mono text-xs">
-                      {buildFormTemplate(draft.formPairs) || "—"}
-                    </p>
+                    {draft.bodyType === "multipart" ? (
+                      // Aperçu des parties : le corps réel porte une frontière tirée à chaque envoi.
+                      <pre className="rounded-md border bg-muted/30 px-3 py-2 font-mono text-xs whitespace-pre-wrap break-all">
+                        {draft.formPairs.filter((p) => p.cle.trim()).length === 0
+                          ? "—"
+                          : draft.formPairs
+                              .filter((p) => p.cle.trim())
+                              .map((p) => `Content-Disposition: form-data; name="${p.cle.trim()}"\n${p.valeur}`)
+                              .join("\n--\n")}
+                      </pre>
+                    ) : (
+                      <p className="break-all rounded-md border bg-muted/30 px-3 py-2 font-mono text-xs">
+                        {buildFormTemplate(draft.formPairs) || "—"}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

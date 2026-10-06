@@ -10,7 +10,9 @@ import { z } from "zod";
 
 export const API_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 export const CAPABILITY_KINDS = ["collection", "item", "scalar"] as const;
-export const BODY_TYPES = ["none", "json", "form_urlencoded"] as const;
+// `multipart` (form-data, champs texte) partage le format de paires de `form_urlencoded` :
+// même canonisation, même garde-fou ; le moteur construit le corps multipart à l'envoi.
+export const BODY_TYPES = ["none", "json", "form_urlencoded", "multipart"] as const;
 export const PARAM_TYPES = ["string", "number", "boolean"] as const;
 
 // ---------------------------------------------------------------------------
