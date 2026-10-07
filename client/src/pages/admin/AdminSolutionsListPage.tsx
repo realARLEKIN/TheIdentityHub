@@ -6,6 +6,7 @@ import { useDeleteSolution, useSolutions } from "@/hooks/useSolutions";
 import { PageHeader } from "@/components/PageHeader";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { DeleteWithDependentsButton } from "@/components/DeleteWithDependentsButton";
+import { DuplicateSolutionDialog } from "./DuplicateSolutionDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +54,7 @@ export function AdminSolutionsListPage() {
               <SortableTableHead cle="apiUrl" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.apiUrl")}
               </SortableTableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -91,11 +92,14 @@ export function AdminSolutionsListPage() {
                 <TableCell className="text-muted-foreground">{solution.formatUrlTenant}</TableCell>
                 <TableCell className="text-muted-foreground">{solution.formatUrlApi}</TableCell>
                 <TableCell>
-                  <DeleteWithDependentsButton
-                    title={t("admin.solutions.deleteTitle", { name: solution.nom })}
-                    description={t("admin.solutions.deleteDescription")}
-                    onDelete={(cascade) => deleteSolution.mutateAsync({ id: solution.id, cascade })}
-                  />
+                  <div className="flex items-center justify-end gap-1">
+                    <DuplicateSolutionDialog solution={solution} />
+                    <DeleteWithDependentsButton
+                      title={t("admin.solutions.deleteTitle", { name: solution.nom })}
+                      description={t("admin.solutions.deleteDescription")}
+                      onDelete={(cascade) => deleteSolution.mutateAsync({ id: solution.id, cascade })}
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

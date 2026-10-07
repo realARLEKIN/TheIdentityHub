@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
-import { createSolutionSchema, updateSolutionSchema } from "../schemas/solution.schema";
+import { createSolutionSchema, duplicateSolutionSchema, updateSolutionSchema } from "../schemas/solution.schema";
 import { badRequest, notFound } from "../lib/httpError";
+import { dupliquerSolution } from "../services/solutionDuplicate.service";
 
 export const solutionsRouter = Router();
 
@@ -44,6 +45,17 @@ solutionsRouter.post(
 
     const solution = await prisma.solution.create({ data, include: { authMethod: true } });
     res.status(201).json(toApi(solution));
+  })
+);
+
+/** Copie d'une Solution et de tout ce qui la décrit — jamais ses environnements (voir le service). */
+solutionsRouter.post(
+  "/:id/duplicate",
+  asyncHandler(async (req, res) => {
+    const { suffixe, authMethod } = duplicateSolutionSchema.parse(req.body ?? {});
+    const issue = await dupliquerSolution({ sourceId: req.params.id, suffixe, methodeAuth: authMethod });
+    const solution = await prisma.solution.findUnique({ where: { id: issue.solutionId }, include: { authMethod: true } });
+    res.status(201).json({ solution: toApi(solution!), authMethodDupliquee: issue.authMethodDupliquee, copie: issue.copie });
   })
 );
 

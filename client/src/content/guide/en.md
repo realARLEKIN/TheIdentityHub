@@ -153,9 +153,15 @@ How the application looks and how it behaves when it runs, on a single screen.
 
 ## Duplicating an object
 <!-- guide: id=duplicate -->
-The “Duplicate” button creates a copy ready to edit: widget, dashboard, request, sequence, capability, procedure, matrix template.
+The “Duplicate” button creates a copy ready to edit: widget, dashboard, request, sequence, capability, procedure, matrix template, authentication method, Solution.
 
 The copy uses the **saved** version: save your changes first. A copied request or sequence implements no capability, and a copied widget is added to no dashboard.
+
+**Duplicating a Solution** copies everything that describes it: URLs, logo, API catalog (folders, requests, sequences), widgets, dashboards and procedures. Choose the copy's authentication method:
+- **use the same one**: both Solutions share it, so editing it affects both;
+- **duplicate it**: the copy gets its own method, editable without touching the original.
+
+Client environments, and their credentials, are never copied.
 
 ## Help guide
 <!-- guide: id=guide; route=/guide; tour=nav-guide -->

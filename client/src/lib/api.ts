@@ -132,6 +132,17 @@ export const updateSolution = (
     authMethodId: string;
   }>
 ) => request<Solution>(`/solutions/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+/**
+ * Copie d'une Solution et de tout ce qui la décrit (catalogue, séquences, tableaux de bord,
+ * widgets, procédures) — jamais ses environnements. `authMethod` : partager la méthode de
+ * l'original (`reuse`) ou en emporter une copie (`duplicate`).
+ */
+export const duplicateSolution = (id: string, data: { suffixe: string; authMethod: "reuse" | "duplicate" }) =>
+  request<{
+    solution: Solution;
+    authMethodDupliquee: boolean;
+    copie: { dossiers: number; requetes: number; sequences: number; widgets: number; dashboards: number; procedures: number };
+  }>(`/solutions/${id}/duplicate`, { method: "POST", body: JSON.stringify(data) });
 export const deleteSolution = (id: string, cascade = false) =>
   request<void>(`/solutions/${id}${cascade ? "?cascade=true" : ""}`, { method: "DELETE" });
 
@@ -142,6 +153,8 @@ export const createAuthMethod = (data: { nom: string; definition: AuthDefinition
   request<AuthMethod>("/auth-methods", { method: "POST", body: JSON.stringify(data) });
 export const updateAuthMethod = (id: string, data: Partial<{ nom: string; definition: AuthDefinition }>) =>
   request<AuthMethod>(`/auth-methods/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const duplicateAuthMethod = (id: string, suffixe: string) =>
+  request<AuthMethod>(`/auth-methods/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
 export const deleteAuthMethod = (id: string, cascade = false) =>
   request<void>(`/auth-methods/${id}${cascade ? "?cascade=true" : ""}`, { method: "DELETE" });
 

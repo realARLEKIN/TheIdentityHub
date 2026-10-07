@@ -3,6 +3,8 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { createAuthMethodSchema, updateAuthMethodSchema } from "../schemas/authMethod.schema";
 import { notFound } from "../lib/httpError";
+import { duplicateSchema } from "../schemas/duplicate.schema";
+import { dupliquerAuthMethod } from "../services/authMethodDuplicate.service";
 
 export const authMethodsRouter = Router();
 
@@ -38,6 +40,15 @@ authMethodsRouter.post(
       data: { nom: data.nom, definition: JSON.stringify(data.definition) },
     });
     res.status(201).json(toApi(authMethod));
+  })
+);
+
+authMethodsRouter.post(
+  "/:id/duplicate",
+  asyncHandler(async (req, res) => {
+    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const copie = await dupliquerAuthMethod(prisma, req.params.id, suffixe);
+    res.status(201).json(toApi(copie));
   })
 );
 

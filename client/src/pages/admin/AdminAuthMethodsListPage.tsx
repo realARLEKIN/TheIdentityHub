@@ -1,10 +1,13 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
-import { useAuthMethods, useDeleteAuthMethod } from "@/hooks/useAuthMethods";
+import { useAuthMethods, useDeleteAuthMethod, useDuplicateAuthMethod } from "@/hooks/useAuthMethods";
 import { PageHeader } from "@/components/PageHeader";
 import { DeleteWithDependentsButton } from "@/components/DeleteWithDependentsButton";
+import { DuplicateButton } from "@/components/DuplicateButton";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +25,20 @@ export function AdminAuthMethodsListPage() {
   useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.authMethods") }]);
   const { data: authMethods, isLoading } = useAuthMethods();
   const deleteAuthMethod = useDeleteAuthMethod();
+  const duplicateAuthMethod = useDuplicateAuthMethod();
+  const navigate = useNavigate();
+  const getErrorMessage = useApiErrorMessage();
+
+  // La copie s'ouvre aussitôt : on duplique une méthode presque toujours pour la modifier.
+  const dupliquer = async (id: string) => {
+    try {
+      const copie = await duplicateAuthMethod.mutateAsync({ id, suffixe: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.nom }));
+      navigate(`/admin/auth-methods/${copie.id}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "common.duplicateFailed"));
+    }
+  };
 
   const { lignes, sort, trier } = useTableSort(authMethods ?? [], {
     // Le mode se trie sur son libellé traduit, celui que l'utilisateur voit.
@@ -59,7 +76,7 @@ export function AdminAuthMethodsListPage() {
               <SortableTableHead cle="solutions" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.solutions")}
               </SortableTableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -95,11 +112,14 @@ export function AdminAuthMethodsListPage() {
                 </TableCell>
                 <TableCell>{am._count?.solutions ?? 0}</TableCell>
                 <TableCell>
-                  <DeleteWithDependentsButton
-                    title={t("admin.authMethods.deleteTitle", { name: am.nom })}
-                    description={t("admin.authMethods.deleteDescription")}
-                    onDelete={(cascade) => deleteAuthMethod.mutateAsync({ id: am.id, cascade })}
-                  />
+                  <div className="flex items-center justify-end gap-1">
+                    <DuplicateButton onDuplicate={() => dupliquer(am.id)} />
+                    <DeleteWithDependentsButton
+                      title={t("admin.authMethods.deleteTitle", { name: am.nom })}
+                      description={t("admin.authMethods.deleteDescription")}
+                      onDelete={(cascade) => deleteAuthMethod.mutateAsync({ id: am.id, cascade })}
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}

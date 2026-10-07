@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createSolution, deleteSolution, getSolution, listSolutions, updateSolution } from "@/lib/api";
+import { createSolution, deleteSolution, duplicateSolution, getSolution, listSolutions, updateSolution } from "@/lib/api";
 
 export function useSolutions() {
   return useQuery({ queryKey: ["solutions"], queryFn: listSolutions });
@@ -22,6 +22,18 @@ export function useUpdateSolution(id: string) {
   return useMutation({
     mutationFn: (data: Parameters<typeof updateSolution>[1]) => updateSolution(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["solutions"] }),
+  });
+}
+
+export function useDuplicateSolution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: string } & Parameters<typeof duplicateSolution>[1]) => duplicateSolution(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["solutions"] });
+      // La copie peut emporter une nouvelle méthode, et change le décompte d'usage de l'ancienne.
+      queryClient.invalidateQueries({ queryKey: ["auth-methods"] });
+    },
   });
 }
 

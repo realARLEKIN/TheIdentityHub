@@ -250,7 +250,20 @@
         "urlPlaceholdersHint": "Available placeholders: {tenant} (tenant name) and {demo}, replaced by \"-demo\" for environments flagged as demo tenants. Example: https://{tenant}.api.identitynow{demo}.com"
       },
       "deleteTitle": "Delete solution \"{{name}}\"?",
-      "deleteDescription": "The solution will be permanently deleted."
+      "deleteDescription": "The solution will be permanently deleted.",
+      "duplicate": {
+        "title": "Duplicate “{{name}}”",
+        "description": "The copy includes the URLs, logo, API catalog (folders, requests, sequences), dashboards, widgets and procedures.",
+        "authLegend": "Authentication method of the copy",
+        "reuse": "Use the same method ({{method}})",
+        "reuseHint": "Both solutions share the method: editing it affects both.",
+        "duplicateMethod": "Duplicate the method and use the copy",
+        "duplicateMethodHint": "The solution copy gets its own method, editable without touching the original.",
+        "notCopied": "Client environments (and their credentials) are never copied.",
+        "confirm": "Duplicate",
+        "success": "Copy created: {{name}}",
+        "successWithMethod": "Copy created: {{name}}, with method “{{method}}”"
+      }
     },
     "authMethods": {
       "list": {

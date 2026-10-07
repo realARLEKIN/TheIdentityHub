@@ -250,7 +250,20 @@
         "urlPlaceholdersHint": "Marqueurs disponibles : {tenant} (nom du tenant) et {demo}, remplacé par « -demo » pour les environnements cochés « tenant de démonstration ». Exemple : https://{tenant}.api.identitynow{demo}.com"
       },
       "deleteTitle": "Supprimer la solution « {{name}} » ?",
-      "deleteDescription": "La solution sera définitivement supprimée."
+      "deleteDescription": "La solution sera définitivement supprimée.",
+      "duplicate": {
+        "title": "Dupliquer « {{name}} »",
+        "description": "La copie reprend les URL, le logo, le catalogue d'API (dossiers, requêtes, séquences), les tableaux de bord, les widgets et les procédures.",
+        "authLegend": "Méthode d'authentification de la copie",
+        "reuse": "Utiliser la même méthode ({{method}})",
+        "reuseHint": "Les deux solutions partagent la méthode : la modifier les affecte toutes les deux.",
+        "duplicateMethod": "Dupliquer la méthode et utiliser la copie",
+        "duplicateMethodHint": "La copie de la solution reçoit sa propre méthode, modifiable sans toucher à l'original.",
+        "notCopied": "Les environnements des clients (et leurs credentials) ne sont jamais copiés.",
+        "confirm": "Dupliquer",
+        "success": "Copie créée : {{name}}",
+        "successWithMethod": "Copie créée : {{name}}, avec la méthode « {{method}} »"
+      }
     },
     "authMethods": {
       "list": {

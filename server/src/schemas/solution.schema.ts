@@ -8,6 +8,15 @@ export const createSolutionSchema = z.object({
   authMethodId: z.string().trim().min(1),
 });
 
+/**
+ * Duplication d'une Solution : le suffixe du nom (langue de l'écran), et ce que devient la
+ * méthode d'authentification — partagée avec l'original, ou copiée elle aussi.
+ */
+export const duplicateSolutionSchema = z.object({
+  suffixe: z.string().trim().min(1).max(30).default("copy"),
+  authMethod: z.enum(["reuse", "duplicate"]).default("reuse"),
+});
+
 export const updateSolutionSchema = z.object({
   nom: z.string().trim().min(1).optional(),
   logo: z.string().trim().nullable().optional(),

@@ -153,9 +153,15 @@ L'apparence de l'application et son comportement à l'exécution, sur un seul é
 
 ## Dupliquer un objet
 <!-- guide: id=duplicate -->
-Le bouton « Dupliquer » crée une copie prête à modifier : widget, tableau de bord, requête, séquence, capability, procédure, modèle de matrice.
+Le bouton « Dupliquer » crée une copie prête à modifier : widget, tableau de bord, requête, séquence, capability, procédure, modèle de matrice, méthode d'authentification, Solution.
 
 La copie reprend la version **enregistrée** : enregistrez d'abord vos modifications. Une requête ou une séquence copiée n'implémente aucune capability, et un widget copié n'est ajouté à aucun tableau de bord.
+
+**Dupliquer une Solution** copie tout ce qui la décrit : URL, logo, catalogue d'API (dossiers, requêtes, séquences), widgets, tableaux de bord et procédures. Choisissez la méthode d'authentification de la copie :
+- **utiliser la même** : les deux Solutions la partagent, la modifier les affecte toutes les deux ;
+- **la dupliquer** : la copie reçoit sa propre méthode, modifiable sans toucher à l'original.
+
+Les environnements des clients, et leurs credentials, ne sont jamais copiés.
 
 ## Guide d'aide
 <!-- guide: id=guide; route=/guide; tour=nav-guide -->
