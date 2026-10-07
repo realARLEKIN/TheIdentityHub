@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 
@@ -94,6 +95,42 @@ function attendreReponse(port, delaiMs) {
   });
 }
 
+/** Quelque chose écoute-t-il déjà sur ce port ? Une seule tentative, courte. */
+function portOccupe(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port });
+    socket.setTimeout(1000);
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("timeout", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(false));
+  });
+}
+
+/**
+ * Le contrôle de démarrage est IMPOSSIBLE si une instance d'Identity Hub tourne déjà.
+ *
+ * Elle tient le port fixe, et la version portable s'extrait dans un dossier temporaire commun à
+ * toutes ses copies : le nouvel exe ne peut alors pas démarrer, mais la page servie par
+ * l'instance déjà ouverte faisait conclure au succès. Le contrôle passait AU VERT sans avoir
+ * rien vérifié (constaté le 2026-10-07, une copie lancée depuis le Bureau tenait le port).
+ * Mieux vaut refuser clairement qu'affirmer un démarrage qui n'a pas eu lieu.
+ */
+async function refuserSiInstanceOuverte(port) {
+  if (!(await portOccupe(port))) return;
+  console.error(
+    `✗ Contrôle de démarrage impossible : une instance d'Identity Hub tourne déjà (port ${port}).\n` +
+      "  Fermez-la puis relancez — sinon le contrôle verrait CETTE instance, pas le nouvel exe.\n" +
+      "  Pour construire sans contrôle de démarrage, relancez sans --smoke."
+  );
+  process.exit(1);
+}
+
 /**
  * Contrôle de démarrage : lance l'exe produit, attend qu'il serve la page, puis le referme.
  *
@@ -103,6 +140,8 @@ function attendreReponse(port, delaiMs) {
  */
 async function controlerDemarrage(exe, port) {
   console.log(`\n→ Contrôle de démarrage (port ${port})…`);
+  // Revérifié ici : une instance a pu être ouverte pendant la minute de construction.
+  await refuserSiInstanceOuverte(port);
   const processus = spawn(exe, [], { detached: true, stdio: "ignore" });
   processus.unref();
 
@@ -126,8 +165,27 @@ async function main() {
   }
 
   refuserSiVerrouille(exe);
+  // Avant la construction : inutile de faire attendre une minute pour annoncer ensuite que le
+  // contrôle ne pouvait pas avoir lieu.
+  if (smoke) await refuserSiInstanceOuverte(portDeLApplication());
 
-  console.log("→ Construction (client, serveur, puis empaquetage)…\n");
+  /*
+   * Client Prisma régénéré à CHAQUE construction, depuis le schéma courant.
+   *
+   * Le client généré vit dans `server/node_modules/.prisma`, que git ne suit pas, et c'est LUI
+   * que l'exe embarque. Après un `git pull` qui modifie le schéma (une colonne ajoutée sur une
+   * autre machine), il est donc périmé : la compilation échoue sur des champs « inconnus » — et
+   * si elle passait, l'exe partirait avec un client qui ignore la nouvelle colonne et
+   * échouerait à l'exécution. Régénérer coûte quelques secondes ; l'oublier, un exe cassé.
+   */
+  console.log("→ Client Prisma régénéré depuis le schéma courant…\n");
+  const genere = spawnSync("npm run prisma:generate", { cwd: path.join(racine, "server"), stdio: "inherit", shell: true });
+  if (genere.status !== 0) {
+    console.error("\n✗ La génération du client Prisma a échoué (voir la sortie ci-dessus).");
+    process.exit(genere.status ?? 1);
+  }
+
+  console.log("\n→ Construction (client, serveur, puis empaquetage)…\n");
   const debut = Date.now();
   /*
    * Passé en UNE commande littérale, sans tableau d'arguments.

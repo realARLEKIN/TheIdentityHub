@@ -27,7 +27,22 @@ function resolveMigrationsDir(): string {
  * de `;` ou de `--`, ce découpage est donc sûr ici.
  */
 function splitSqlStatements(sql: string): string[] {
-  const withoutBlockComments = sql.replace(/\/\*[\s\S]*?\*\//g, "");
+  /*
+   * Fins de ligne ramenées à `\n` AVANT tout le reste.
+   *
+   * Sous Windows, git extrait les fichiers en CRLF (`core.autocrlf`). Découpé sur `\n`, chaque
+   * ligne gardait alors son `\r` final, que `/--.*$/` ne sait pas franchir (`.` ne consomme pas
+   * `\r`, et `$` sans drapeau `m` n'est que la fin de chaîne) : les commentaires n'étaient PAS
+   * retirés. Un `;` dans un commentaire découpait ensuite une instruction en deux — fragment de
+   * commentaire seul (SQLITE_MISUSE, « not an error »), puis texte libre (erreur de syntaxe).
+   *
+   * Constaté le 2026-10-07 : une migration écrite sous Linux (en LF) passait ses tests, puis
+   * bloquait au premier lancement de l'exe construit sous Windows, sur TOUTE base existante.
+   * Le contenu des migrations embarquées dépend des fins de ligne de l'arbre de travail du
+   * poste qui construit ; le découpage, lui, ne doit pas en dépendre.
+   */
+  const normalized = sql.replace(/\r\n?/g, "\n");
+  const withoutBlockComments = normalized.replace(/\/\*[\s\S]*?\*\//g, "");
   const withoutLineComments = withoutBlockComments
     .split("\n")
     .map((line) => line.replace(/--.*$/, ""))
