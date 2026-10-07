@@ -699,7 +699,8 @@
       "types": {
         "string": "Texte",
         "number": "Nombre",
-        "boolean": "Booléen"
+        "boolean": "Booléen",
+        "file": "Fichier"
       }
     },
     "headers": {
@@ -738,7 +739,7 @@
       "formValueLabel": "Valeur",
       "formValuePlaceholder": "client_credentials ou {monParam}",
       "formPreviewLabel": "Corps transmis",
-      "multipartHint": "Champs texte envoyés en multipart/form-data (le moteur pose le Content-Type et sa frontière). Les {variables} sont substituées à l’exécution. Les champs fichier ne sont pas pris en charge."
+      "multipartHint": "Champs envoyés en multipart/form-data (le moteur pose le Content-Type et sa frontière). Les {variables} sont substituées à l’exécution. Pour téléverser un fichier, déclarez un paramètre de type Fichier et mettez-le seul en valeur d’un champ ({document})."
     },
     "pagination": {
       "modeLabel": "Mode de pagination",
@@ -790,7 +791,11 @@
       "statusPrefix": "HTTP",
       "durationSuffix": "ms",
       "valueColumn": "Valeur",
-      "pickEnvironment": "Choisir un environnement"
+      "pickEnvironment": "Choisir un environnement",
+      "fileChoose": "Choisir un fichier",
+      "fileReplace": "Remplacer",
+      "fileClear": "Retirer le fichier",
+      "fileTooLarge": "Fichier trop volumineux (plus de {{max}} Mo)."
     },
     "confirm": {
       "title": "Confirmer l’exécution",
@@ -880,7 +885,11 @@
       "folderDeleteConflictRoot": "Impossible de supprimer « {{name}} » : son sous-dossier « {{child}} » remonterait à la racine, qui contient déjà un dossier de ce nom. Renommez l'un des deux.",
       "postmanRequestInvalid": "La requête « {{requestNom}} » a une définition invalide : rien n'a été importé.",
       "postmanInvalidTree": "Arborescence de dossiers invalide dans l'import : rien n'a été importé.",
-      "capabilityKeyTaken": "La clé de capability « {{key}} » est déjà prise : rien n'a été rattaché."
+      "capabilityKeyTaken": "La clé de capability « {{key}} » est déjà prise : rien n'a été rattaché.",
+      "fileInputInvalid": "Le paramètre « {{param}} » attend un fichier.",
+      "fileTooLarge": "Fichier trop volumineux : {{name}} (plus de {{max}} Mo).",
+      "filesTooLarge": "Les fichiers fournis dépassent {{max}} Mo au total.",
+      "fileParamMisplaced": "Le paramètre fichier « {{key}} » ne peut être que la valeur entière d’un champ de corps multipart, seul entre accolades."
     },
     "postman": {
       "errors": {
@@ -899,8 +908,7 @@
         "rawBody": "Corps {{language}} non pris en charge : requête importée sans corps",
         "bodyMode": "Corps de type « {{mode}} » non pris en charge : requête importée sans corps",
         "literalPlaceholder": "Le texte {{token}} serait interprété comme un paramètre par Identity Hub : aucune conversion fidèle possible",
-        "dynamicVariable": "Variable générée par Postman {{name}} : à fournir à l'exécution",
-        "fileField": "Champ fichier « {{name}} » non repris : le catalogue n'envoie pas de fichier"
+        "dynamicVariable": "Variable générée par Postman {{name}} : à fournir à l'exécution"
       },
       "notes": {
         "authHeader": "En-tête d'authentification « {{name}} » écarté : la Solution fournit l'authentification",
@@ -909,7 +917,8 @@
         "placeholder": "Emplacement {{token}} de la collection devenu un paramètre à renseigner",
         "sensitiveValue": "Valeur littérale du champ sensible « {{name}} » remplacée par un paramètre",
         "pagination": "Pagination pré-remplie : {{offset}} / {{limit}}, pages de {{size}} (le moteur ajoute ces paramètres lui-même)",
-        "disabledRequired": "« {{name}} » est désactivé dans Postman mais décrit comme obligatoire : il devient un paramètre obligatoire"
+        "disabledRequired": "« {{name}} » est désactivé dans Postman mais décrit comme obligatoire : il devient un paramètre obligatoire",
+        "fileParam": "Champ fichier « {{name}} » : un paramètre Fichier, à fournir à l'exécution (le fichier de l'auteur n'est pas repris)"
       },
       "notices": {
         "auth": "L'authentification de la collection ({{types}}) n'est pas reprise : les requêtes utiliseront la méthode d'authentification de la Solution.",
@@ -985,8 +994,6 @@
         "method_other": "{{count}} non importables — méthode HTTP non prise en charge",
         "literalPlaceholder_one": "{{count}} non importable — gabarit propre à la cible (${…}) que le moteur substituerait",
         "literalPlaceholder_other": "{{count}} non importables — gabarit propre à la cible (${…}) que le moteur substituerait",
-        "fileField_one": "{{count}} partielle — champ fichier non repris (téléversement)",
-        "fileField_other": "{{count}} partielles — champ fichier non repris (téléversement)",
         "rawBody_one": "{{count}} partielle — corps texte / XML non pris en charge, importée sans corps",
         "rawBody_other": "{{count}} partielles — corps texte / XML non pris en charge, importées sans corps",
         "bodyMode_one": "{{count}} partielle — type de corps non pris en charge (fichier, binaire, GraphQL), importée sans corps",
@@ -1761,7 +1768,8 @@
       "deleteTitle": "Supprimer ce scénario ?",
       "deleteConfirm": "Le scénario et ses étapes seront supprimés. Les requêtes et séquences qu'il enchaîne ne sont pas touchées.",
       "deleteSuccess": "Scénario supprimé.",
-      "deleteFailed": "Échec de la suppression du scénario."
+      "deleteFailed": "Échec de la suppression du scénario.",
+      "fileConstantPlaceholder": "Nom du fichier joint au lancement"
     },
     "run": {
       "description": "Rejoue un scénario pour chaque ligne d’un fichier CSV, ou une seule fois quand le scénario n’a besoin d’aucun fichier. Le fichier est lu dans votre navigateur : il n’est jamais déposé sur le serveur, et il est relâché à la fin du traitement.",
@@ -1831,7 +1839,18 @@
       "fileOptionalHint": "Ce scénario ne lit aucune colonne : il peut se lancer sans fichier, et s’exécute alors une seule fois. Un fichier reste possible pour l’exécuter ligne par ligne.",
       "planReady": "Prêt à lancer",
       "launchOnce": "Lancer le scénario",
-      "previewNeedsFile": "L’aperçu montre les appels ligne par ligne : il demande un fichier."
+      "previewNeedsFile": "L’aperçu montre les appels ligne par ligne : il demande un fichier.",
+      "attachTitle": "Fichiers à téléverser",
+      "attachHint": "Une étape attend un fichier : joignez-les ici. Une colonne du CSV ou une valeur fixe les désigne par leur nom. Lus dans votre navigateur, gardés en mémoire le temps du lot seulement.",
+      "attachPick": "Joindre des fichiers",
+      "attachUnused": "non cité",
+      "attachRemove": "Retirer",
+      "attachTotal_one": "{{count}} fichier · {{size}}",
+      "attachTotal_other": "{{count}} fichiers · {{size}}",
+      "attachMissing_one": "{{count}} fichier cité n'est pas joint : {{names}}. Le lot ne peut pas partir.",
+      "attachMissing_other": "{{count}} fichiers cités ne sont pas joints : {{names}}. Le lot ne peut pas partir.",
+      "attachTooLarge": "{{name}} dépasse {{max}} Mo : non joint.",
+      "attachTotalTooLarge": "Les fichiers joints dépasseraient {{max}} Mo au total."
     },
     "confirm": {
       "title": "Lancer une opération de masse ?",

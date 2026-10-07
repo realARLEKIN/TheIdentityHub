@@ -443,7 +443,7 @@ export function ScenarioEditor({
                                   <Input
                                     className="min-w-40 flex-1"
                                     value={mapping.source.value}
-                                    placeholder={t("bulk.designer.constantPlaceholder")}
+                                    placeholder={t(param.type === "file" ? "bulk.designer.fileConstantPlaceholder" : "bulk.designer.constantPlaceholder")}
                                     onChange={(e) =>
                                       setSource(index, param.cle, { kind: "constant", value: e.target.value })
                                     }

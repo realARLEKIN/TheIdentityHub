@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSchema } from "./apiCatalog.schema";
 
 /**
  * Schémas des scénarios d'opérations en masse : une chaîne d'appels du catalogue rejouée pour
@@ -137,6 +138,19 @@ export const runBulkScenarioSchema = z.object({
   pilotRows: z.number().int().positive().nullable().optional(),
   /** Arrêt après N échecs consécutifs (coupe-circuit) ; `null` = pas de coupe-circuit. */
   stopAfterConsecutiveErrors: z.number().int().positive().nullable().optional(),
+  /**
+   * Fichiers joints au lot, lus dans le navigateur. Un paramètre `file` alimenté par une
+   * colonne ou une valeur fixe y désigne un fichier PAR SON NOM : une colonne donne un fichier
+   * par ligne, une valeur fixe le même fichier pour toutes. Gardés en mémoire le temps du lot.
+   */
+  files: z
+    .array(fileInputSchema)
+    .max(1000)
+    .default([])
+    .refine((files) => files.reduce((n, f) => n + Math.floor((f.base64.length * 3) / 4), 0) <= FILE_INPUTS_MAX_TOTAL_BYTES, {
+      message: "Fichiers joints trop volumineux",
+    })
+    .refine((files) => new Set(files.map((f) => f.name)).size === files.length, { message: "Deux fichiers joints portent le même nom" }),
 });
 
 /**

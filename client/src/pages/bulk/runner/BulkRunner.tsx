@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, CircleAlert, Eye, FileUp, Play, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Eye, FileUp, Paperclip, Play, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,8 @@ import { calculerBesoins, selectionParDefaut } from "@/lib/bulk/besoins";
 import type { CatalogueBulk } from "@/lib/bulk/target";
 import { parseCsv } from "@/lib/toolbox/csv";
 import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
-import type { BulkPlan, BulkRowResult, BulkScenario, Environnement } from "@/lib/types";
+import type { BulkPlan, BulkRowResult, BulkScenario, Environnement, FileInput } from "@/lib/types";
+import { FILE_INPUT_MAX_BYTES, FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSize, formatBytes, readFileAsInput } from "@/lib/fileInput";
 import { BulkConfirmDialog, type BulkConfirmation } from "./BulkConfirmDialog";
 import { RunProgressPanel } from "./RunProgressPanel";
 
@@ -52,7 +53,7 @@ export function BulkRunner({
   clientId: string;
   onClientChange: (id: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const getErrorMessage = useApiErrorMessage();
   const tMessage = useI18nMessage();
 
@@ -63,6 +64,9 @@ export function BulkRunner({
   const [arbitrages, setArbitrages] = useState<Record<number, string>>({});
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [fichier, setFichier] = useState<Fichier | null>(null);
+  // Fichiers à téléverser (paramètres `file`), désignés par leur nom depuis le CSV ou une valeur fixe.
+  const [joints, setJoints] = useState<FileInput[]>([]);
+  const inputJoints = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<BulkPlan | null>(null);
   const [pilotRows, setPilotRows] = useState("");
   const [coupeCircuit, setCoupeCircuit] = useState("");
@@ -175,6 +179,7 @@ export function BulkRunner({
         environnementIds,
         // Aucune ligne = une seule exécution du scénario (le serveur l'accepte s'il ne lit aucune colonne).
         rows: fichier?.rows ?? [],
+        files: joints,
         simulate,
         confirmed,
         pilotRows: pilotRows.trim() ? Number(pilotRows) : null,
@@ -220,7 +225,52 @@ export function BulkRunner({
    * besoin : il se lance tel quel, et s'exécute une fois. C'est le plan du serveur qui le dit.
    */
   const besoinFichier = (plan?.requiredColumns.length ?? 0) > 0;
-  const peutLancer = pret && !!plan?.runnable && (!!fichier || !besoinFichier);
+
+  /*
+   * Paramètres `file` du scénario et noms de fichiers qu'ils réclament : les valeurs de la
+   * colonne qui les alimente (un fichier par ligne) ou la valeur fixe (le même pour toutes).
+   * Vérifié AVANT de lancer, comme les colonnes : un nom introuvable bloque le lot.
+   */
+  const fichiersRequis = useMemo(() => {
+    const noms = new Set<string>();
+    let parametres = 0;
+    for (const step of plan?.steps ?? []) {
+      for (const param of step.params) {
+        if (param.type !== "file" || !param.fedBy) continue;
+        parametres++;
+        if (param.fedBy.kind === "constant" && param.fedBy.value?.trim()) noms.add(param.fedBy.value.trim());
+        if (param.fedBy.kind === "column") {
+          const colonne = param.fedBy.name;
+          for (const row of fichier?.rows ?? []) if (row[colonne]?.trim()) noms.add(row[colonne].trim());
+        }
+      }
+    }
+    return { parametres, noms };
+  }, [plan, fichier]);
+  const nomsJoints = useMemo(() => new Set(joints.map((j) => j.name)), [joints]);
+  const fichiersManquants = [...fichiersRequis.noms].filter((n) => !nomsJoints.has(n));
+  const totalJoints = joints.reduce((n, j) => n + fileInputSize(j), 0);
+
+  async function onJoints(files: FileList | null) {
+    if (!files) return;
+    const ajout: FileInput[] = [];
+    for (const file of Array.from(files)) {
+      if (file.size > FILE_INPUT_MAX_BYTES) {
+        toast.error(t("bulk.run.attachTooLarge", { name: file.name, max: FILE_INPUT_MAX_BYTES / 1024 / 1024 }));
+        continue;
+      }
+      ajout.push(await readFileAsInput(file));
+    }
+    // Un nom désigne UN fichier : un second dépôt du même nom remplace le premier.
+    const suivants = [...joints.filter((j) => !ajout.some((a) => a.name === j.name)), ...ajout];
+    if (suivants.reduce((n, j) => n + fileInputSize(j), 0) > FILE_INPUTS_MAX_TOTAL_BYTES) {
+      toast.error(t("bulk.run.attachTotalTooLarge", { max: FILE_INPUTS_MAX_TOTAL_BYTES / 1024 / 1024 }));
+      return;
+    }
+    setJoints(suivants);
+  }
+
+  const peutLancer = pret && !!plan?.runnable && (!!fichier || !besoinFichier) && fichiersManquants.length === 0;
   // L'aperçu montre les appels LIGNE PAR LIGNE : il n'a de sens qu'avec un fichier.
   const peutApercu = peutLancer && !!fichier;
   // Plan à juger : avec un fichier, ou sans quand le scénario n'en demande pas.
@@ -459,6 +509,63 @@ export function BulkRunner({
               )}
             </div>
             {fichierRelache && <p className="text-xs text-muted-foreground">{t("bulk.run.fileReleased")}</p>}
+
+            {/* Fichiers à téléverser : seulement si une étape attend un paramètre `file`. */}
+            {fichiersRequis.parametres > 0 && (
+              <div className="space-y-2 rounded-md border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">{t("bulk.run.attachTitle")}</p>
+                    <p className="text-xs text-muted-foreground">{t("bulk.run.attachHint")}</p>
+                  </div>
+                  <input
+                    ref={inputJoints}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void onJoints(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={() => inputJoints.current?.click()}>
+                    <Paperclip /> {t("bulk.run.attachPick")}
+                  </Button>
+                </div>
+                {joints.length > 0 && (
+                  <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
+                    {joints.map((j) => (
+                      <li key={j.name} className="flex items-center gap-2">
+                        <span className="min-w-0 truncate font-mono">{j.name}</span>
+                        <span className="shrink-0 text-muted-foreground">{formatBytes(fileInputSize(j), i18n.language)}</span>
+                        {!fichiersRequis.noms.has(j.name) && (
+                          <span className="shrink-0 text-muted-foreground">{t("bulk.run.attachUnused")}</span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t("bulk.run.attachRemove")}
+                          onClick={() => setJoints(joints.filter((x) => x.name !== j.name))}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </li>
+                    ))}
+                    <li className="pt-1 text-muted-foreground">{t("bulk.run.attachTotal", { count: joints.length, size: formatBytes(totalJoints, i18n.language) })}</li>
+                  </ul>
+                )}
+                {fichiersManquants.length > 0 && (
+                  <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+                    <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
+                    {t("bulk.run.attachMissing", {
+                      count: fichiersManquants.length,
+                      names: fichiersManquants.slice(0, 5).join(", ") + (fichiersManquants.length > 5 ? "…" : ""),
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Garde-fous : repliés, parce qu'ils sont facultatifs — mais toujours à portée. Ils
                 portent sur les LIGNES (N premières, N échecs consécutifs) : sans fichier, le

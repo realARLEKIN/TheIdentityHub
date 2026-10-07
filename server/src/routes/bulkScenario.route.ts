@@ -259,6 +259,7 @@ bulkScenarioRouter.post(
       rows: lignes,
       simulate: data.simulate,
       stopAfterConsecutiveErrors: data.stopAfterConsecutiveErrors ?? null,
+      files: data.files,
     });
 
     res.status(202).json({ runId });

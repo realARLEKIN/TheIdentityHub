@@ -25,7 +25,7 @@ import { MethodBadge } from "@/pages/admin/api-catalog/MethodBadge";
 import { ApiRequestParamsForm } from "@/components/apiCatalog/ApiRequestParamsForm";
 import { RunConfirmDialog } from "@/pages/admin/api-catalog/RunConfirmDialog";
 import { buildApiCompareSide, type CompareSideMeta, type CompareSideState } from "@/lib/toolbox/compareSource";
-import type { ApiMethod, RunConfirmation } from "@/lib/types";
+import type { ApiMethod, RunConfirmation, ParamInputValue } from "@/lib/types";
 
 type CompareMode = "capability" | "direct";
 
@@ -136,7 +136,7 @@ export function ApiCompareSource({
     [environnements, resolved]
   );
 
-  const [inputs, setInputs] = useState<Record<string, string | boolean>>({});
+  const [inputs, setInputs] = useState<Record<string, ParamInputValue>>({});
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadedSide, setLoadedSide] = useState<CompareSideState | null>(null);
@@ -161,7 +161,7 @@ export function ApiCompareSource({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolved?.id, resolved?.type]);
 
-  function setInput(cle: string, value: string | boolean) {
+  function setInput(cle: string, value: ParamInputValue) {
     setInputs((prev) => ({ ...prev, [cle]: value }));
   }
 

@@ -97,7 +97,13 @@ export function createApp() {
   // Avant toute route, fichiers statiques compris : Host, origine et jeton d'accès.
   app.use(requestGuard);
   app.use(morgan("dev"));
-  app.use(express.json({ limit: "2mb" }));
+  // Les deux routes d'exécution transportent les fichiers fournis à l'appel (base64, plafonnés
+  // à 50 Mo au total côté schéma) : limite élargie pour elles seules.
+  const jsonLarge = express.json({ limit: "80mb" });
+  const jsonStandard = express.json({ limit: "2mb" });
+  app.use((req, res, next) =>
+    req.path === "/api/api-catalog/run" || req.path === "/api/bulk-operations/run" ? jsonLarge(req, res, next) : jsonStandard(req, res, next)
+  );
 
   app.use("/api/clients", clientsRouter);
   app.use("/api/solutions", solutionsRouter);

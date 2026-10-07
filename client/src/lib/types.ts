@@ -316,7 +316,14 @@ export type ApiMethod = (typeof API_METHODS)[number];
 export type CapabilityKind = "collection" | "item" | "scalar";
 /** `multipart` : form-data à champs texte, édité en paires comme `form_urlencoded`. */
 export type ApiBodyType = "none" | "json" | "form_urlencoded" | "multipart";
-export type ApiParamType = "string" | "number" | "boolean";
+/** `file` : fichier fourni à l'exécution, valeur entière d'un champ de corps multipart. */
+export type ApiParamType = "string" | "number" | "boolean" | "file";
+
+/** Fichier transmis avec une exécution (base64), jamais stocké. */
+export type FileInput = { name: string; type?: string; base64: string };
+
+/** Valeur saisie pour un paramètre au moment d'exécuter. */
+export type ParamInputValue = string | boolean | FileInput;
 
 export type CapabilityContractField = {
   cle: string;
@@ -860,7 +867,7 @@ export type BulkParamNeed = {
   fedBy:
     | { kind: "column"; name: string }
     | { kind: "output"; alias: string }
-    | { kind: "constant" }
+    | { kind: "constant"; value?: string }
     | { kind: "default" }
     | null;
 };

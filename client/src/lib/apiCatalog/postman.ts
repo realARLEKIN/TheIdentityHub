@@ -188,7 +188,7 @@ class ParamRegistry {
   readonly dynamicVars: string[] = [];
 
   /** `origin` distingue les variables `{{x}}` des variables de chemin `:x`. */
-  keyFor(origin: string, name: string, label: string, required = true, defaut?: string): string {
+  keyFor(origin: string, name: string, label: string, required = true, defaut?: string, type: ApiRequestParam["type"] = "string"): string {
     const known = this.byOrigin.get(origin);
     if (known) return known;
     const base = name.replace(/[^a-zA-Z0-9_]/g, "_") || "var";
@@ -196,7 +196,7 @@ class ParamRegistry {
     for (let n = 2; this.keys.has(key); n++) key = `${base}_${n}`;
     this.keys.add(key);
     this.byOrigin.set(origin, key);
-    this.params.push({ cle: key, label: label.trim() || name, type: "string", required, ...(defaut !== undefined ? { defaut } : {}) });
+    this.params.push({ cle: key, label: label.trim() || name, type, required, ...(defaut !== undefined ? { defaut } : {}) });
     return key;
   }
 
@@ -557,13 +557,17 @@ function convertRequest(
         bodyTemplate = buildFormTemplate(pairs);
       }
     } else if (mode === "formdata") {
-      // Champs texte → corps `multipart` (même format de paires). Un champ FICHIER ne peut pas
-      // vivre dans le catalogue : il est écarté et la requête reste partielle, en le nommant.
+      // Corps `multipart` (même format de paires). Un champ FICHIER devient un paramètre de type
+      // `file`, à fournir à l'exécution : le fichier de l'auteur (chemin local `src`) n'est pas
+      // repris — il n'existe que sur son poste.
       const fields = arr(body.formdata).filter(isObject).filter((p) => p.disabled !== true && str(p.key) !== "");
-      for (const file of fields.filter((p) => str(p.type) === "file")) reasons.push(m("reasons.fileField", { name: str(file.key) }));
-      const pairs = fields
-        .filter((p) => str(p.type) !== "file")
-        .map((p) => ({ cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) }));
+      const pairs = fields.map((p) => {
+        if (str(p.type) !== "file") return { cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) };
+        const name = str(p.key);
+        notes.push(m("notes.fileParam", { name }));
+        const cle = registry.keyFor(`file:${name}`, name, inputLabel(name, readDescription(p.description)), true, undefined, "file");
+        return { cle: conv(name), valeur: `{${cle}}` };
+      });
       if (pairs.length > 0) {
         bodyType = "multipart";
         bodyTemplate = buildFormTemplate(pairs);

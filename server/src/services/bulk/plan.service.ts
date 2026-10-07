@@ -37,7 +37,9 @@ export type ParamNeed = {
   fedBy:
     | { kind: "column"; name: string }
     | { kind: "output"; alias: string }
-    | { kind: "constant" }
+    // La valeur fixe est rendue pour un paramètre `file` : c'est un NOM de fichier que l'écran
+    // doit retrouver parmi les fichiers joints avant de lancer.
+    | { kind: "constant"; value?: string }
     | { kind: "default" }
     | null;
 };
@@ -268,7 +270,7 @@ export async function planScenario(
           // Une sortie ne compte que si une étape PRÉCÉDENTE la produit.
           if (aliasDisponibles.has(source.alias)) fedBy = { kind: "output", alias: source.alias };
         } else if (source?.kind === "constant") {
-          fedBy = { kind: "constant" };
+          fedBy = param.type === "file" ? { kind: "constant", value: source.value } : { kind: "constant" };
         } else if (param.defaut !== undefined && param.defaut !== null && param.defaut !== "") {
           fedBy = { kind: "default" };
         }

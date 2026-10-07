@@ -1,3 +1,4 @@
+import type { FileInput } from "../../schemas/apiCatalog.schema";
 import crypto from "node:crypto";
 
 import { mapBounded } from "../../lib/concurrency";
@@ -151,18 +152,30 @@ function valeurEntree(
   }
 }
 
-/** Entrées d'une étape pour une ligne donnée : colonnes, sorties précédentes et valeurs fixes. */
+/**
+ * Entrées d'une étape pour une ligne donnée : colonnes, sorties précédentes et valeurs fixes.
+ * Pour un paramètre `file`, la valeur est un NOM de fichier, cherché parmi les fichiers joints
+ * au lot ; un nom introuvable fait échouer la ligne en le nommant.
+ */
 function construireEntrees(
   step: BulkStep,
   plan: StepPlan,
   row: Record<string, string>,
-  alias: Record<string, string>
+  alias: Record<string, string>,
+  files: Map<string, FileInput>
 ): Record<string, unknown> {
   const parCle = new Map(step.mappings.map((m) => [m.param, m]));
   const entrees: Record<string, unknown> = {};
   for (const param of plan.params) {
     const valeur = valeurEntree(parCle.get(param.cle), row, alias);
-    if (valeur !== undefined && valeur !== "") entrees[param.cle] = valeur;
+    if (valeur === undefined || valeur === "") continue;
+    if (param.type === "file") {
+      const fichier = files.get(valeur.trim());
+      if (!fichier) throw new Error(`Fichier « ${valeur} » non joint au lot (paramètre ${param.cle})`);
+      entrees[param.cle] = fichier;
+    } else {
+      entrees[param.cle] = valeur;
+    }
   }
   return entrees;
 }
@@ -173,6 +186,8 @@ export type RunInput = {
   rows: Record<string, string>[];
   simulate: boolean;
   stopAfterConsecutiveErrors?: number | null;
+  /** Fichiers joints, en mémoire le temps du lot seulement (jamais dans l'état conservé). */
+  files?: FileInput[];
 };
 
 export async function startBulkRun(input: RunInput): Promise<string> {
@@ -245,6 +260,7 @@ async function executer(state: RunState, input: RunInput) {
    * lieu de 5 000. Jamais pour une méthode mutante : rejouer un POST créerait un doublon.
    */
   const memo = new Map<string, Promise<ExecutionResult>>();
+  const fichiers = new Map((input.files ?? []).map((f) => [f.name, f]));
   let echecsConsecutifs = 0;
 
   await mapBounded(input.rows, concurrence, async (row, index) => {
@@ -263,9 +279,8 @@ async function executer(state: RunState, input: RunInput) {
     for (const [i, step] of input.scenario.steps.entries()) {
       if (state.cancelled) return;
       const plan = input.plan.steps[i];
-      const entrees = construireEntrees(step, plan, row, alias);
-
       try {
+        const entrees = construireEntrees(step, plan, row, alias, fichiers);
         const issue = await jouerEtape({
           state,
           step,
@@ -371,13 +386,19 @@ async function jouerEtape(args: {
       url: prepared.url,
       // Les NOMS d'en-têtes suffisent à contrôler l'appel ; les valeurs peuvent porter un secret.
       headerNames: Object.keys(prepared.headers),
-      body: prepared.body,
+      // Avec un fichier, le corps est binaire : l'aperçu en donne la description, jamais le contenu.
+      body: typeof prepared.body === "string" ? prepared.body : prepared.bodySummary,
     });
     return { ok: true, extracted: null };
   }
 
   // La clé inclut l'environnement : deux tenants ne partagent jamais une réponse.
-  const cle = `${plan.environnementId}:${plan.index}:${JSON.stringify(entrees)}`;
+  // Un fichier entre dans la clé par son nom et sa taille, pas par son contenu (base64 volumineux).
+  const cle = `${plan.environnementId}:${plan.index}:${JSON.stringify(entrees, (_k, v) =>
+    v && typeof v === "object" && typeof (v as { base64?: unknown }).base64 === "string"
+      ? `file:${(v as { name?: string }).name}:${(v as { base64: string }).base64.length}`
+      : v
+  )}`;
   const memoisable = plan.method !== undefined && METHODES_SURES.has(plan.method) && !plan.sequence;
 
   /*

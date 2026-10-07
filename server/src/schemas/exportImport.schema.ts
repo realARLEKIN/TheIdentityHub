@@ -64,6 +64,7 @@ export const packageSchema = z.object({
     z.literal(SUPPORTED_PACKAGE_VERSIONS[11]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[12]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[13]),
+    z.literal(SUPPORTED_PACKAGE_VERSIONS[14]),
   ]),
   exportedAt: z.string(),
   authMethods: z.array(

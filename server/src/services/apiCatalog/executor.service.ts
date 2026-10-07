@@ -16,7 +16,14 @@ import {
   type EnvContext,
   type ResolutionContext,
 } from "../template";
-import type { ApiRequestDefinition, Extraction, Pagination } from "../../schemas/apiCatalog.schema";
+import {
+  FILE_INPUT_MAX_BYTES,
+  FILE_INPUTS_MAX_TOTAL_BYTES,
+  fileInputSchema,
+  type ApiRequestDefinition,
+  type Extraction,
+  type Pagination,
+} from "../../schemas/apiCatalog.schema";
 import { msg, type I18nMessage } from "../../lib/i18nMessage";
 import { getMaxIterationItems } from "../appSettings.service";
 
@@ -138,7 +145,9 @@ export type PreparedRequest = {
   /** URL cible résolue de la première page (sans en-tête d'authentification). */
   url: string;
   headers: Record<string, string>;
-  body?: string;
+  body?: string | Buffer;
+  /** Description du corps sans le contenu des fichiers (multipart avec fichiers). */
+  bodySummary?: string;
   requiresConfirmation: boolean;
   /** Statut HTTP attendu (optionnel) : si absent, tout 2xx vaut succès. */
   expectedStatus?: number | null;
@@ -152,18 +161,47 @@ export type PreparedRequest = {
  * dans le contexte de résolution. Applique les valeurs par défaut, contrôle les
  * paramètres obligatoires et convertit selon le type déclaré.
  */
+/** Fichier décodé, prêt à devenir une partie `multipart` (jamais substitué dans un texte). */
+export type FileValue = { kind: "file"; name: string; type: string; data: Buffer };
+
+export function isFileValue(value: unknown): value is FileValue {
+  return typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "file";
+}
+
+function decodeFileInput(cle: string, raw: unknown, budget: { total: number }): FileValue {
+  const parsed = fileInputSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw badRequest(`Le paramètre ${cle} attend un fichier`, msg("apiCatalog.errors.fileInputInvalid", { param: cle }));
+  }
+  const data = Buffer.from(parsed.data.base64, "base64");
+  if (data.length > FILE_INPUT_MAX_BYTES) {
+    throw badRequest(`Fichier trop volumineux : ${parsed.data.name}`, msg("apiCatalog.errors.fileTooLarge", { name: parsed.data.name, max: FILE_INPUT_MAX_BYTES / 1024 / 1024 }));
+  }
+  budget.total += data.length;
+  if (budget.total > FILE_INPUTS_MAX_TOTAL_BYTES) {
+    throw badRequest("Fichiers trop volumineux", msg("apiCatalog.errors.filesTooLarge", { max: FILE_INPUTS_MAX_TOTAL_BYTES / 1024 / 1024 }));
+  }
+  return { kind: "file", name: parsed.data.name, type: parsed.data.type || "application/octet-stream", data };
+}
+
 function prepareInputs(
   params: ApiRequestDefinition["params"],
   inputs: Record<string, unknown>
 ): Record<string, unknown> {
   const prepared: Record<string, unknown> = {};
+  const budget = { total: 0 };
 
   for (const param of params) {
-    const raw = inputs[param.cle] ?? (param.defaut !== undefined && param.defaut !== "" ? param.defaut : undefined);
+    const raw = inputs[param.cle] ?? (param.type !== "file" && param.defaut !== undefined && param.defaut !== "" ? param.defaut : undefined);
 
     if (raw === undefined || raw === null || raw === "") {
       if (param.required) throw badRequest(`Paramètre obligatoire manquant : ${param.cle}`);
       prepared[param.cle] = "";
+      continue;
+    }
+
+    if (param.type === "file") {
+      prepared[param.cle] = decodeFileInput(param.cle, raw, budget);
       continue;
     }
 
@@ -199,19 +237,41 @@ function setDefaultHeader(headers: Record<string, string>, name: string, value: 
   headers[name] = value;
 }
 
+type MultipartField = { name: string; value: string } | { name: string; file: FileValue };
+
 /**
- * Corps `multipart/form-data` de champs texte. Une frontière aléatoire, absente des valeurs ;
- * les noms de champ échappent les guillemets (RFC 7578). Le corps reste une chaîne : il est
- * rejouable à l'identique pour chaque page d'une pagination.
+ * Corps `multipart/form-data` : champs texte et fichiers (RFC 7578). Frontière aléatoire,
+ * absente des valeurs ; noms de champ et de fichier échappés. Le corps reste une chaîne tant
+ * qu'il n'y a que du texte, un Buffer dès qu'un fichier s'y trouve ; dans les deux cas il est
+ * rejouable à l'identique pour chaque page d'une pagination. `summary` décrit le corps SANS
+ * le contenu des fichiers (aperçu de simulation).
  */
-function buildMultipart(fields: [string, string][]): { body: string; contentType: string } {
+function buildMultipart(fields: MultipartField[]): { body: string | Buffer; contentType: string; summary?: string } {
+  const quote = (text: string) => text.replace(/"/g, "%22").replace(/\r|\n/g, " ");
   let boundary = `----IdentityHub${crypto.randomUUID().replace(/-/g, "")}`;
-  while (fields.some(([k, v]) => k.includes(boundary) || v.includes(boundary))) boundary += "x";
-  const parts = fields.map(
-    ([name, value]) =>
-      `--${boundary}\r\nContent-Disposition: form-data; name="${name.replace(/"/g, "%22").replace(/\r|\n/g, " ")}"\r\n\r\n${value}\r\n`
-  );
-  return { body: `${parts.join("")}--${boundary}--\r\n`, contentType: `multipart/form-data; boundary=${boundary}` };
+  const contains = (f: MultipartField) =>
+    f.name.includes(boundary) || ("value" in f ? f.value.includes(boundary) : f.file.data.includes(boundary));
+  while (fields.some(contains)) boundary += "x";
+
+  const contentType = `multipart/form-data; boundary=${boundary}`;
+  const head = (f: MultipartField) =>
+    "value" in f
+      ? `--${boundary}\r\nContent-Disposition: form-data; name="${quote(f.name)}"\r\n\r\n`
+      : `--${boundary}\r\nContent-Disposition: form-data; name="${quote(f.name)}"; filename="${quote(f.file.name)}"\r\nContent-Type: ${f.file.type}\r\n\r\n`;
+  const end = `--${boundary}--\r\n`;
+
+  if (!fields.some((f) => "file" in f)) {
+    return { body: fields.map((f) => `${head(f)}${(f as { value: string }).value}\r\n`).join("") + end, contentType };
+  }
+  const chunks: Buffer[] = [];
+  for (const f of fields) {
+    chunks.push(Buffer.from(head(f), "utf8"), "value" in f ? Buffer.from(f.value, "utf8") : f.file.data, Buffer.from("\r\n"));
+  }
+  chunks.push(Buffer.from(end));
+  const summary = fields
+    .map((f) => ("value" in f ? `${f.name}=${f.value}` : `${f.name}=<${f.file.name}, ${f.file.type}, ${f.file.data.length} o>`))
+    .join("\n");
+  return { body: Buffer.concat(chunks), contentType, summary };
 }
 
 /** Paramètres déclarés facultatifs et sans valeur par défaut. */
@@ -266,7 +326,8 @@ export async function prepareApiRequest(input: {
     }
     setDefaultHeader(headers, "accept", "application/json");
 
-    let body: string | undefined;
+    let body: string | Buffer | undefined;
+    let bodySummary: string | undefined;
     if (request.bodyType === "json") {
       setDefaultHeader(headers, "content-type", "application/json");
       body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "json");
@@ -274,17 +335,23 @@ export async function prepareApiRequest(input: {
       setDefaultHeader(headers, "content-type", "application/x-www-form-urlencoded");
       body = resolveStrictTemplate(request.bodyTemplate ?? "", resolution, "form");
     } else if (request.bodyType === "multipart") {
-      const multipart = buildMultipart(
-        parseFormBody(request.bodyTemplate ?? "").map(({ cle, valeur }) => [
-          resolveStrictTemplate(cle, resolution, "raw"),
-          resolveStrictTemplate(valeur, resolution, "raw"),
-        ])
-      );
+      // Un champ dont la valeur est exactement un paramètre `file` devient une partie fichier ;
+      // un champ dont la valeur est un paramètre facultatif laissé vide n'est pas envoyé.
+      const fields: MultipartField[] = [];
+      for (const { cle, valeur } of parseFormBody(request.bodyTemplate ?? "")) {
+        if (omittedWhenEmpty(valeur, optional, resolution)) continue;
+        const name = resolveStrictTemplate(cle, resolution, "raw");
+        const only = /^\{(?:inputs\.)?([a-zA-Z0-9_]+)\}$/.exec(valeur.trim());
+        const file = only ? resolution.inputs[only[1]] : undefined;
+        fields.push(isFileValue(file) ? { name, file } : { name, value: resolveStrictTemplate(valeur, resolution, "raw") });
+      }
+      const multipart = buildMultipart(fields);
       // Le Content-Type porte la frontière du corps : il est TOUJOURS celui du moteur, même si la
       // requête en déclarait un (un `multipart/form-data` sans frontière serait illisible).
       for (const key of Object.keys(headers)) if (key.toLowerCase() === "content-type") delete headers[key];
       headers["content-type"] = multipart.contentType;
       body = multipart.body;
+      bodySummary = multipart.summary;
     }
 
     return {
@@ -292,6 +359,7 @@ export async function prepareApiRequest(input: {
       url: appendQuery(baseUrl, query),
       headers,
       body,
+      bodySummary,
       requiresConfirmation: request.requiresConfirmation,
       expectedStatus: request.expectedStatus ?? null,
       pagination: request.pagination,
@@ -313,7 +381,7 @@ async function fetchPage(
   url: string,
   method: string,
   headers: Record<string, string>,
-  body: string | undefined,
+  body: string | Buffer | undefined,
   timeoutMs: number,
   /** Si défini, seul ce statut vaut succès ; sinon tout 2xx. */
   expectedStatus?: number | null

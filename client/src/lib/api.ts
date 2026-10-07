@@ -1,5 +1,6 @@
 import type { ApiRequestDefinitionDraft } from "./apiCatalog/postman";
 import type {
+  FileInput,
   ApiCapability,
   ApiExecutionResult,
   ApiRequest,
@@ -637,6 +638,8 @@ export type RunBulkInput = {
   scenarioId: string;
   environnementIds: string[];
   rows: Record<string, string>[];
+  /** Fichiers joints, désignés par leur nom depuis une colonne ou une valeur fixe. */
+  files?: FileInput[];
   simulate?: boolean;
   confirmed?: boolean;
   pilotRows?: number | null;

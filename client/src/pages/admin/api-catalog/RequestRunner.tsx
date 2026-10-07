@@ -20,8 +20,7 @@ import type {
   ApiRequest,
   ApiRequestDraft,
   Environnement,
-  RunConfirmation,
-} from "@/lib/types";
+  RunConfirmation, ParamInputValue } from "@/lib/types";
 import { MethodBadge } from "./MethodBadge";
 import { RunConfirmDialog } from "./RunConfirmDialog";
 
@@ -120,7 +119,7 @@ export function RequestRunner({
   const { push } = useConsole();
 
   const [environnementId, setEnvironnementId] = useState("");
-  const [inputs, setInputs] = useState<Record<string, string | boolean>>({});
+  const [inputs, setInputs] = useState<Record<string, ParamInputValue>>({});
   const [result, setResult] = useState<ApiExecutionResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
@@ -129,7 +128,7 @@ export function RequestRunner({
     [environnements]
   );
 
-  function setInput(cle: string, value: string | boolean) {
+  function setInput(cle: string, value: ParamInputValue) {
     setInputs((prev) => ({ ...prev, [cle]: value }));
   }
 

@@ -1,6 +1,7 @@
 import { badRequest, HttpError } from "../../lib/httpError";
 import { msg } from "../../lib/i18nMessage";
 import { allowedTemplateKeys, ENV_CONTEXT_KEYS, extractPlaceholders } from "../template";
+import { parseFormBody } from "./formUrlEncoded";
 import {
   capabilityContractSchema,
   type ApiRequestDefinition,
@@ -91,8 +92,43 @@ export function assertTemplatesAreSafe(definition: TemplateBearing): void {
     }
   }
 
+  assertFileParamsPlacement(definition);
+
   if (definition.bodyType !== "none" && !definition.bodyTemplate?.trim()) {
     throw badRequest("Le corps de la requête est requis pour ce type de body", msg("apiCatalog.errors.bodyRequired"));
+  }
+}
+
+/**
+ * Un paramètre `file` n'a de sens que comme VALEUR ENTIÈRE d'un champ de corps `multipart` : il
+ * devient alors une partie fichier. Partout ailleurs (chemin, en-tête, paramètre de requête,
+ * corps JSON ou form, nom de champ, valeur composée) il serait substitué comme du texte — refusé.
+ */
+function assertFileParamsPlacement(definition: TemplateBearing): void {
+  const fileKeys = new Set(definition.params.filter((p) => p.type === "file").map((p) => p.cle));
+  if (fileKeys.size === 0) return;
+  const fileRef = (template: string) =>
+    extractPlaceholders(template)
+      .map((key) => key.replace(/^inputs\./, ""))
+      .find((key) => fileKeys.has(key));
+  const misplaced = (key: string) =>
+    badRequest(
+      `Le paramètre fichier {${key}} ne peut être que la valeur entière d'un champ de corps multipart`,
+      msg("apiCatalog.errors.fileParamMisplaced", { key })
+    );
+
+  for (const { location, template } of collectTemplates(definition)) {
+    if (location.kind === "body" && definition.bodyType === "multipart") continue;
+    const key = fileRef(template);
+    if (key) throw misplaced(key);
+  }
+  if (definition.bodyType === "multipart") {
+    for (const { cle, valeur } of parseFormBody(definition.bodyTemplate ?? "")) {
+      const inName = fileRef(cle);
+      if (inName) throw misplaced(inName);
+      const inValue = fileRef(valeur);
+      if (inValue && !new RegExp(`^\\{(inputs\\.)?${inValue}\\}$`).test(valeur.trim())) throw misplaced(inValue);
+    }
   }
 }
 

@@ -699,7 +699,8 @@
       "types": {
         "string": "Text",
         "number": "Number",
-        "boolean": "Boolean"
+        "boolean": "Boolean",
+        "file": "File"
       }
     },
     "headers": {
@@ -738,7 +739,7 @@
       "formValueLabel": "Value",
       "formValuePlaceholder": "client_credentials or {myParam}",
       "formPreviewLabel": "Body sent",
-      "multipartHint": "Text fields sent as multipart/form-data (the engine sets the Content-Type and its boundary). {variables} are substituted at run time. File fields are not supported."
+      "multipartHint": "Fields sent as multipart/form-data (the engine sets the Content-Type and its boundary). {variables} are substituted at run time. To upload a file, declare a File parameter and use it alone as a field value ({document})."
     },
     "pagination": {
       "modeLabel": "Pagination mode",
@@ -790,7 +791,11 @@
       "statusPrefix": "HTTP",
       "durationSuffix": "ms",
       "valueColumn": "Value",
-      "pickEnvironment": "Choose an environment"
+      "pickEnvironment": "Choose an environment",
+      "fileChoose": "Choose a file",
+      "fileReplace": "Replace",
+      "fileClear": "Remove the file",
+      "fileTooLarge": "File too large (over {{max}} MB)."
     },
     "confirm": {
       "title": "Confirm execution",
@@ -880,7 +885,11 @@
       "folderDeleteConflictRoot": "Cannot delete \"{{name}}\": its subfolder \"{{child}}\" would move up to the root, which already has a folder with that name. Rename one of them.",
       "postmanRequestInvalid": "Request \"{{requestNom}}\" has an invalid definition: nothing was imported.",
       "postmanInvalidTree": "Invalid folder tree in the import: nothing was imported.",
-      "capabilityKeyTaken": "The capability key \"{{key}}\" is already taken: nothing was attached."
+      "capabilityKeyTaken": "The capability key \"{{key}}\" is already taken: nothing was attached.",
+      "fileInputInvalid": "Parameter \"{{param}}\" expects a file.",
+      "fileTooLarge": "File too large: {{name}} (over {{max}} MB).",
+      "filesTooLarge": "The files provided exceed {{max}} MB in total.",
+      "fileParamMisplaced": "File parameter \"{{key}}\" can only be the whole value of a multipart body field, alone between braces."
     },
     "postman": {
       "errors": {
@@ -899,8 +908,7 @@
         "rawBody": "{{language}} body not supported: request imported without a body",
         "bodyMode": "\"{{mode}}\" body not supported: request imported without a body",
         "literalPlaceholder": "The text {{token}} would be read as a parameter by Identity Hub: no faithful conversion is possible",
-        "dynamicVariable": "Postman-generated variable {{name}}: to be provided at run time",
-        "fileField": "File field \"{{name}}\" not imported: the catalog does not send files"
+        "dynamicVariable": "Postman-generated variable {{name}}: to be provided at run time"
       },
       "notes": {
         "authHeader": "Authentication header \"{{name}}\" dropped: the Solution provides authentication",
@@ -909,7 +917,8 @@
         "placeholder": "Collection placeholder {{token}} turned into a parameter to fill in",
         "sensitiveValue": "Literal value of the sensitive field \"{{name}}\" replaced by a parameter",
         "pagination": "Pagination prefilled: {{offset}} / {{limit}}, pages of {{size}} (the engine adds these parameters itself)",
-        "disabledRequired": "\"{{name}}\" is disabled in Postman but described as required: it becomes a required parameter"
+        "disabledRequired": "\"{{name}}\" is disabled in Postman but described as required: it becomes a required parameter",
+        "fileParam": "File field \"{{name}}\": a File parameter, provided at run time (the author's file is not imported)"
       },
       "notices": {
         "auth": "The collection's authentication ({{types}}) is not imported: requests will use the Solution's authentication method.",
@@ -985,8 +994,6 @@
         "method_other": "{{count}} cannot be imported — unsupported HTTP method",
         "literalPlaceholder_one": "{{count}} cannot be imported — target's own template (${…}) that the engine would substitute",
         "literalPlaceholder_other": "{{count}} cannot be imported — target's own template (${…}) that the engine would substitute",
-        "fileField_one": "{{count}} partial — file field not imported (upload)",
-        "fileField_other": "{{count}} partial — file field not imported (upload)",
         "rawBody_one": "{{count}} partial — text / XML body not supported, imported without a body",
         "rawBody_other": "{{count}} partial — text / XML body not supported, imported without a body",
         "bodyMode_one": "{{count}} partial — unsupported body type (file, binary, GraphQL), imported without a body",
@@ -1761,7 +1768,8 @@
       "deleteTitle": "Delete this scenario?",
       "deleteConfirm": "The scenario and its steps will be deleted. The requests and sequences it chains are untouched.",
       "deleteSuccess": "Scenario deleted.",
-      "deleteFailed": "Could not delete the scenario."
+      "deleteFailed": "Could not delete the scenario.",
+      "fileConstantPlaceholder": "Name of the file attached at launch"
     },
     "run": {
       "description": "Replays a scenario for every row of a CSV file, or once when the scenario needs no file. The file is read in your browser: it never reaches the server, and it is released once processing ends.",
@@ -1831,7 +1839,18 @@
       "fileOptionalHint": "This scenario reads no column: it can run without a file, and then runs once. A file is still possible to run it row by row.",
       "planReady": "Ready to run",
       "launchOnce": "Run the scenario",
-      "previewNeedsFile": "The preview shows the calls row by row: it needs a file."
+      "previewNeedsFile": "The preview shows the calls row by row: it needs a file.",
+      "attachTitle": "Files to upload",
+      "attachHint": "A step expects a file: attach them here. A CSV column or a fixed value names them. Read in your browser, kept in memory for the duration of the run only.",
+      "attachPick": "Attach files",
+      "attachUnused": "not referenced",
+      "attachRemove": "Remove",
+      "attachTotal_one": "{{count}} file · {{size}}",
+      "attachTotal_other": "{{count}} files · {{size}}",
+      "attachMissing_one": "{{count}} referenced file is not attached: {{names}}. The run cannot start.",
+      "attachMissing_other": "{{count}} referenced files are not attached: {{names}}. The run cannot start.",
+      "attachTooLarge": "{{name}} exceeds {{max}} MB: not attached.",
+      "attachTotalTooLarge": "The attached files would exceed {{max}} MB in total."
     },
     "confirm": {
       "title": "Launch a mass operation?",

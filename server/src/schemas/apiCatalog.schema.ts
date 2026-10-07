@@ -13,7 +13,24 @@ export const CAPABILITY_KINDS = ["collection", "item", "scalar"] as const;
 // `multipart` (form-data, champs texte) partage le format de paires de `form_urlencoded` :
 // même canonisation, même garde-fou ; le moteur construit le corps multipart à l'envoi.
 export const BODY_TYPES = ["none", "json", "form_urlencoded", "multipart"] as const;
-export const PARAM_TYPES = ["string", "number", "boolean"] as const;
+// `file` : un fichier fourni À L'EXÉCUTION (jamais stocké dans le catalogue), utilisable
+// seulement comme valeur entière d'un champ de corps `multipart` (cf. validation.ts).
+export const PARAM_TYPES = ["string", "number", "boolean", "file"] as const;
+
+/** Plafond d'un fichier fourni à une exécution, et du total des fichiers d'un même envoi. */
+export const FILE_INPUT_MAX_BYTES = 25 * 1024 * 1024;
+export const FILE_INPUTS_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Fichier transmis avec une exécution : lu dans le navigateur, encodé en base64, utilisé le
+ * temps de l'appel puis oublié — rien n'est écrit sur disque ni en base.
+ */
+export const fileInputSchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  type: z.string().trim().max(255).optional(),
+  base64: z.string(),
+});
+export type FileInput = z.infer<typeof fileInputSchema>;
 
 // ---------------------------------------------------------------------------
 // Capabilities

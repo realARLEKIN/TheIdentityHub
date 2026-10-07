@@ -2,7 +2,11 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type { ApiRequestParam } from "@/lib/types";
+import { useState } from "react";
+import { Paperclip, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FILE_INPUT_MAX_BYTES, fileInputSize, formatBytes, isFileInput, readFileAsInput } from "@/lib/fileInput";
+import type { ApiRequestParam, ParamInputValue } from "@/lib/types";
 
 /**
  * Formulaire de paramètres déclarés d'une requête (`ApiRequestParam[]`) — extrait de
@@ -16,8 +20,8 @@ export function ApiRequestParamsForm({
   onChange,
 }: {
   params: ApiRequestParam[];
-  inputs: Record<string, string | boolean>;
-  onChange: (cle: string, value: string | boolean) => void;
+  inputs: Record<string, ParamInputValue>;
+  onChange: (cle: string, value: ParamInputValue) => void;
 }) {
   const { t } = useTranslation();
 
@@ -34,7 +38,9 @@ export function ApiRequestParamsForm({
             {param.required && <span className="text-destructive"> *</span>}
             <span className="ml-1 font-mono text-xs text-muted-foreground">{param.cle}</span>
           </Label>
-          {param.type === "boolean" ? (
+          {param.type === "file" ? (
+            <FileParamInput id={`input-${param.cle}`} value={inputs[param.cle]} onChange={(v) => onChange(param.cle, v)} />
+          ) : param.type === "boolean" ? (
             <Switch
               id={`input-${param.cle}`}
               checked={inputs[param.cle] === true}
@@ -51,6 +57,66 @@ export function ApiRequestParamsForm({
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Choix d'un fichier pour un paramètre `file` : lu dans le navigateur au moment du choix,
+ * envoyé avec l'exécution, jamais enregistré.
+ */
+function FileParamInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: ParamInputValue | undefined;
+  onChange: (value: ParamInputValue) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const file = isFileInput(value) ? value : null;
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <label
+          htmlFor={id}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm hover:bg-muted/60 focus-within:ring-3 focus-within:ring-ring/50"
+        >
+          <Paperclip className="size-3.5" />
+          {file ? t("apiCatalog.runner.fileReplace") : t("apiCatalog.runner.fileChoose")}
+          <input
+            id={id}
+            type="file"
+            className="sr-only"
+            onChange={async (e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = "";
+              setError(null);
+              if (!picked) return;
+              if (picked.size > FILE_INPUT_MAX_BYTES) {
+                setError(t("apiCatalog.runner.fileTooLarge", { max: FILE_INPUT_MAX_BYTES / 1024 / 1024 }));
+                return;
+              }
+              onChange(await readFileAsInput(picked));
+            }}
+          />
+        </label>
+        {file && (
+          <>
+            <span className="min-w-0 truncate text-sm" title={file.name}>
+              {file.name}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(fileInputSize(file), i18n.language)}</span>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label={t("apiCatalog.runner.fileClear")} onClick={() => onChange("")}>
+              <X />
+            </Button>
+          </>
+        )}
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

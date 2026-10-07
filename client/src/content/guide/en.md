@@ -55,6 +55,7 @@ Replay a chain of calls for every row of a CSV file: create hundreds of accounts
 - **Preview**: every row resolved into the real call, without sending anything. Use it before any batch.
 - **Guard-rails** (collapsed): a pilot run on the first N rows, and a circuit breaker after X consecutive failures.
 - The **side panel** follows the batch live and lists every failed row with its reason; the failures CSV can be dropped back in once the cause is fixed.
+- **Files to upload**: when a step expects a file, attach them at launch. A CSV column names them (one file per row), or a fixed value (the same one for all). A referenced but missing file blocks the launch.
 - **Scenarios**: the chain of steps, drag and drop. A step targets a request, a sequence or a **capability**, from **any solution** — one scenario can read on one platform and write on another. Give a value from the response an alias (`teamId`) so a later step can reuse it.
 
 ## Toolbox
@@ -104,8 +105,9 @@ Your library of requests and sequences, runnable on any environment of the solut
 - **Sequences**: chain a list, then one request per item (list → detail).
 - **Capability**: bind a request to an output contract; “+” creates it without leaving the screen.
 - **Folders and subfolders**: arrange requests and folders by drag-and-drop, at any depth. Dropping on the middle of a folder puts the item inside it; a folder cannot go into one of its own subfolders. Deleting a folder deletes nothing else: its content moves up one level.
-- **Import a Postman collection** (v2.0 / v2.1): drop the `.json`, tick the folders and requests to bring over, and they arrive organised as in Postman. The file is not uploaded; no token, authentication header or variable value is imported (the solution provides authentication); each `{{variable}}` becomes a parameter filled in at run time. A parameter or header **disabled** in Postman becomes an **optional filter** (not sent when left empty); an `offset` / `limit` pair prefills **pagination**. A **form-data** body becomes a *Form-data (multipart)* body (text fields; file fields are not imported). Before importing, a **yellow panel** lists what will not be imported exactly as is and why; “Show only these” filters the tree to those requests.
+- **Import a Postman collection** (v2.0 / v2.1): drop the `.json`, tick the folders and requests to bring over, and they arrive organised as in Postman. The file is not uploaded; no token, authentication header or variable value is imported (the solution provides authentication); each `{{variable}}` becomes a parameter filled in at run time. A parameter or header **disabled** in Postman becomes an **optional filter** (not sent when left empty); an `offset` / `limit` pair prefills **pagination**. A **form-data** body becomes a *Form-data (multipart)* body; a file field becomes a **File** parameter, chosen at run time. Before importing, a **yellow panel** lists what will not be imported exactly as is and why; “Show only these” filters the tree to those requests.
 - **After the import**, attach the requests to capabilities: the collection's example responses suggest a contract (field names and types, detected in the browser). A sensitive value written in clear text (password, token) becomes a parameter, never imported.
+- **Upload a file**: declare a *File* parameter and use it alone as the value of a *Form-data* body field (`document` = `{doc}`). The file is chosen at run time; it is never saved.
 - Duplication, confirmation before sensitive calls.
 
 ## Capabilities

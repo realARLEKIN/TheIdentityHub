@@ -50,7 +50,7 @@ const BODY_TYPES: ApiBodyType[] = ["none", "json", "form_urlencoded", "multipart
 function isPairBody(bodyType: ApiBodyType): boolean {
   return bodyType === "form_urlencoded" || bodyType === "multipart";
 }
-const PARAM_TYPES: ApiParamType[] = ["string", "number", "boolean"];
+const PARAM_TYPES: ApiParamType[] = ["string", "number", "boolean", "file"];
 const PAGINATION_MODES: ApiPagination["mode"][] = ["none", "offset_limit", "next_link"];
 const NONE = "__none__";
 
