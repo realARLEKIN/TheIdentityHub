@@ -86,25 +86,26 @@ Supporting several customers on several identity platforms usually means jugglin
 Prerequisites: **Node.js 20+** and npm.
 
 ```bash
-# 1. Install dependencies
-npm install
-npm --prefix server install
-npm --prefix client install
-
-# 2. Configure the server: copy the example and fill MASTER_KEY
+# 1. Configure the server: copy the example and fill MASTER_KEY
 cp .env.example server/.env
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # → MASTER_KEY
 
-# 3. Create the database
-npm --prefix server run prisma:generate
-npm --prefix server run prisma:migrate:deploy
+# 2. Install every dependency and create / migrate the database (re-run after a pull)
+npm run setup
 
-# 4. Run the API (port 3000) and the web client (port 5173) in two terminals
-npm --prefix server run dev
-npm --prefix client run dev
+# 3. Run the API (port 3000) and the web client (port 5173) together — Ctrl+C stops both
+npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173 (hot reload on both sides).
+
+To run the app as it ships — the client built and served by the API, **one process on one port** — use:
+
+```bash
+npm start
+```
+
+It builds client and server, applies pending migrations and serves everything on http://localhost:3000.
 
 > Keep `MASTER_KEY` safe: it encrypts the stored credentials. If it is lost, those credentials can no longer be read.
 
