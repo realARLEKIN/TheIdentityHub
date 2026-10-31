@@ -2,6 +2,7 @@ import {
   Activity,
   Blocks,
   BookText,
+  Bot,
   Building2,
   House,
   KeyRound,
@@ -51,6 +52,7 @@ export const API_NAV: NavEntry[] = [
 
 export const ADMIN_NAV: NavEntry[] = [
   { href: "/admin/settings", labelKey: "nav.settings", icon: SlidersHorizontal },
+  { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot },
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },
   { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen, tour: "nav-import-export" },

@@ -24,8 +24,10 @@ import { bulkScenarioRouter } from "./routes/bulkScenario.route";
 import { homeRouter } from "./routes/home.route";
 import { healthCheckRouter } from "./routes/healthCheck.route";
 import { uploadsRouter } from "./routes/uploads.route";
+import { assistantRouter } from "./routes/assistant.route";
 import { errorHandler } from "./middleware/errorHandler";
 import { requestGuard } from "./middleware/requestGuard";
+import { activityLog } from "./middleware/activityLog";
 import { bootstrapApiCatalogSafe } from "./services/apiCatalog/bootstrap";
 
 /**
@@ -105,6 +107,9 @@ export function createApp() {
     req.path === "/api/api-catalog/run" || req.path === "/api/bulk-operations/run" ? jsonLarge(req, res, next) : jsonStandard(req, res, next)
   );
 
+  // Journal des activités de configuration (nourrit le contexte de l'assistant).
+  app.use(activityLog);
+
   app.use("/api/clients", clientsRouter);
   app.use("/api/solutions", solutionsRouter);
   app.use("/api/environnements", environnementsRouter);
@@ -124,6 +129,7 @@ export function createApp() {
   app.use("/api/home", homeRouter);
   app.use("/api", healthCheckRouter);
   app.use("/api/uploads", uploadsRouter);
+  app.use("/api/assistant", assistantRouter);
 
   /*
    * Fichiers déposés (logos). Un SVG est un document : ouvert directement, son `<script>`

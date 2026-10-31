@@ -1,0 +1,317 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { BookmarkPlus, Copy, History, MessageSquarePlus, SendHorizontal, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { MarkdownView } from "@/components/MarkdownView";
+import { useBreadcrumbItems } from "@/contexts/breadcrumb-context";
+import { useAssistantSettings, useConversation, useConversations, useDeleteConversation } from "@/hooks/useAssistant";
+import { sendAssistantMessage, type AssistantErrorCode, type AssistantMessage } from "@/lib/assistant";
+import { ApiError } from "@/lib/api";
+import { KnowledgeDialog } from "./KnowledgeDialog";
+
+type Affiche = Pick<AssistantMessage, "role" | "contenu"> & { id: string };
+
+/**
+ * Bouton d'en-tête + panneau latéral de chat. Disponible sur tous les écrans : l'écran ouvert
+ * est transmis avec chaque message pour que l'assistant sache de quoi on parle.
+ */
+export function AssistantButton() {
+  const { t } = useTranslation();
+  const { data: settings } = useAssistantSettings();
+  const [open, setOpen] = useState(false);
+
+  // Raccourci clavier : Ctrl/⌘ + J.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (settings && !settings.actif) return null;
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label={t("assistant.open")} />}>
+          <Sparkles />
+        </TooltipTrigger>
+        <TooltipContent>{t("assistant.openTooltip")}</TooltipContent>
+      </Tooltip>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl data-[side=right]:sm:max-w-xl">
+          <AssistantChat onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const breadcrumb = useBreadcrumbItems();
+  const qc = useQueryClient();
+
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [historique, setHistorique] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  const [enAttente, setEnAttente] = useState<Affiche[]>([]);
+  const [flux, setFlux] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<{ code: AssistantErrorCode; message: string } | null>(null);
+  const [retenir, setRetenir] = useState<{ titre: string; contenu: string } | null>(null);
+  const abandon = useRef<AbortController | null>(null);
+  const basRef = useRef<HTMLDivElement>(null);
+
+  const { data: conversations } = useConversations(historique);
+  const { data: conversation } = useConversation(conversationId);
+  const supprimer = useDeleteConversation();
+
+  const messages: Affiche[] = [...(conversation?.messages ?? []), ...enAttente];
+  const envoiEnCours = flux !== null;
+
+  useEffect(() => {
+    basRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, flux]);
+
+  useEffect(() => () => abandon.current?.abort(), []);
+
+  function nouvelle() {
+    abandon.current?.abort();
+    setConversationId(null);
+    setEnAttente([]);
+    setFlux(null);
+    setErreur(null);
+    setHistorique(false);
+  }
+
+  async function envoyer() {
+    const contenu = saisie.trim();
+    if (!contenu || envoiEnCours) return;
+    setSaisie("");
+    setErreur(null);
+    setEnAttente([{ id: "pending-user", role: "user", contenu }]);
+    setFlux("");
+    const ctrl = new AbortController();
+    abandon.current = ctrl;
+    let idCourant = conversationId;
+    try {
+      await sendAssistantMessage(
+        conversationId,
+        contenu,
+        { path: location.pathname, titre: breadcrumb.map((b) => b.label).join(" › ") || undefined },
+        (evt) => {
+          if (evt.type === "conversation") {
+            idCourant = evt.conversation.id;
+            setConversationId(evt.conversation.id);
+          } else if (evt.type === "delta") setFlux((f) => (f ?? "") + evt.text);
+          else if (evt.type === "error") setErreur({ code: evt.code, message: evt.error });
+        },
+        ctrl.signal
+      );
+    } catch (err) {
+      if (!ctrl.signal.aborted) setErreur({ code: "failed", message: err instanceof ApiError || err instanceof Error ? err.message : String(err) });
+    } finally {
+      abandon.current = null;
+      if (idCourant) await qc.invalidateQueries({ queryKey: ["assistant", "conversation", idCourant] });
+      qc.invalidateQueries({ queryKey: ["assistant", "conversations"] });
+      setEnAttente([]);
+      setFlux(null);
+    }
+  }
+
+  function arreter() {
+    abandon.current?.abort();
+  }
+
+  async function copier(texte: string) {
+    try {
+      await navigator.clipboard.writeText(texte);
+      toast.success(t("assistant.copied"));
+    } catch {
+      toast.error(t("assistant.copyFailed"));
+    }
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <SheetHeader className="border-b px-4 py-3 pr-12">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <SheetTitle className="flex items-center gap-2">
+              <Sparkles className="size-4" />
+              <span className="truncate">{historique ? t("assistant.history") : (conversation?.titre ?? t("assistant.title"))}</span>
+            </SheetTitle>
+            <SheetDescription className="sr-only">{t("assistant.description")}</SheetDescription>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="icon-sm" onClick={nouvelle} aria-label={t("assistant.newConversation")} title={t("assistant.newConversation")}>
+              <MessageSquarePlus />
+            </Button>
+            <Button
+              variant={historique ? "secondary" : "ghost"}
+              size="icon-sm"
+              onClick={() => setHistorique((h) => !h)}
+              aria-label={t("assistant.history")}
+              title={t("assistant.history")}
+            >
+              <History />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              render={<Link to="/admin/assistant" onClick={onNavigate} />}
+              aria-label={t("assistant.settingsLink")}
+              title={t("assistant.settingsLink")}
+            >
+              <Settings2 />
+            </Button>
+          </div>
+        </div>
+      </SheetHeader>
+
+      {historique ? (
+        <div className="min-h-0 flex-1 overflow-auto p-2">
+          {!conversations?.length && <p className="p-4 text-sm text-muted-foreground">{t("assistant.noHistory")}</p>}
+          {conversations?.map((c) => (
+            <div key={c.id} className="group flex items-center gap-1 rounded-md hover:bg-muted">
+              <button
+                type="button"
+                className="min-w-0 flex-1 px-3 py-2 text-left"
+                onClick={() => {
+                  setConversationId(c.id);
+                  setEnAttente([]);
+                  setErreur(null);
+                  setHistorique(false);
+                }}
+              >
+                <div className="truncate text-sm font-medium">{c.titre}</div>
+                <div className="text-xs text-muted-foreground">
+                  {new Date(c.updatedAt).toLocaleString()} · {t("assistant.messagesCount", { count: c.nbMessages ?? 0 })}
+                </div>
+              </button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                aria-label={t("common.delete")}
+                onClick={async () => {
+                  await supprimer.mutateAsync(c.id);
+                  if (c.id === conversationId) nouvelle();
+                }}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 space-y-4 overflow-auto px-4 py-4">
+          {messages.length === 0 && !envoiEnCours && (
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <p>{t("assistant.empty")}</p>
+              <div className="flex flex-col gap-2">
+                {(t("assistant.suggestions", { returnObjects: true }) as string[]).map((s) => (
+                  <button key={s} type="button" className="rounded-md border px-3 py-2 text-left hover:bg-muted" onClick={() => setSaisie(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((m) =>
+            m.role === "user" ? (
+              <div key={m.id} className="ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
+                {m.contenu}
+              </div>
+            ) : (
+              <div key={m.id} className="group space-y-1">
+                <MarkdownView contenu={m.contenu} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+                <div className="flex gap-1 opacity-60 group-hover:opacity-100">
+                  <Button variant="ghost" size="xs" onClick={() => copier(m.contenu)}>
+                    <Copy /> {t("assistant.copy")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setRetenir({ titre: conversation?.titre ?? "", contenu: m.contenu })}
+                    title={t("assistant.rememberHint")}
+                  >
+                    <BookmarkPlus /> {t("assistant.remember")}
+                  </Button>
+                </div>
+              </div>
+            )
+          )}
+          {envoiEnCours &&
+            (flux ? (
+              <MarkdownView contenu={flux} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+            ) : (
+              <p className="animate-pulse text-sm text-muted-foreground">{t("assistant.thinking")}</p>
+            ))}
+          {erreur && <AssistantErrorBox code={erreur.code} message={erreur.message} onNavigate={onNavigate} />}
+          <div ref={basRef} />
+        </div>
+      )}
+
+      <div className="border-t p-3">
+        <div className="flex items-end gap-2">
+          <Textarea
+            value={saisie}
+            onChange={(e) => setSaisie(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void envoyer();
+              }
+            }}
+            placeholder={t("assistant.placeholder")}
+            rows={3}
+            className="max-h-48 min-h-16 resize-y"
+          />
+          {envoiEnCours ? (
+            <Button variant="outline" size="icon" onClick={arreter} aria-label={t("assistant.stop")} title={t("assistant.stop")}>
+              <Square />
+            </Button>
+          ) : (
+            <Button size="icon" onClick={() => void envoyer()} disabled={!saisie.trim()} aria-label={t("assistant.send")} title={t("assistant.send")}>
+              <SendHorizontal />
+            </Button>
+          )}
+        </div>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{t("assistant.footer")}</p>
+      </div>
+
+      <KnowledgeDialog open={retenir !== null} onOpenChange={(o) => !o && setRetenir(null)} initial={retenir ?? undefined} />
+    </div>
+  );
+}
+
+export function AssistantErrorBox({ code, message, onNavigate }: { code: AssistantErrorCode; message: string; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  if (code === "aborted") return null;
+  return (
+    <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+      <p className="font-medium text-destructive">{t(`assistant.errors.${code}`, { defaultValue: t("assistant.errors.failed") })}</p>
+      {(code === "cli_not_found" || code === "not_logged_in") && (
+        <p className="text-muted-foreground">
+          {t(`assistant.errors.${code}Hint`)}{" "}
+          <Link to="/admin/assistant" className="text-primary underline-offset-4 hover:underline" onClick={onNavigate}>
+            {t("assistant.settingsLink")}
+          </Link>
+        </p>
+      )}
+      <pre className="max-h-32 overflow-auto text-xs whitespace-pre-wrap text-muted-foreground">{message}</pre>
+    </div>
+  );
+}

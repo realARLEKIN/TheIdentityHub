@@ -45,6 +45,7 @@ const ToolboxJsonPathPage = lazy(() => import("@/pages/toolbox/ToolboxJsonPathPa
 const ToolboxDataQualityPage = lazy(() => import("@/pages/toolbox/ToolboxDataQualityPage").then((m) => ({ default: m.ToolboxDataQualityPage })));
 const ToolboxComparePage = lazy(() => import("@/pages/toolbox/ToolboxComparePage").then((m) => ({ default: m.ToolboxComparePage })));
 const GuidePage = lazy(() => import("@/pages/GuidePage").then((m) => ({ default: m.GuidePage })));
+const AssistantPage = lazy(() => import("@/pages/admin/AssistantPage").then((m) => ({ default: m.AssistantPage })));
 const BulkOperationsPage = lazy(() => import("@/pages/bulk/BulkOperationsPage").then((m) => ({ default: m.BulkOperationsPage })));
 
 export default function App() {
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="/clients/:clientId/flow-matrices/:matrixId" element={<FlowMatrixPage />} />
 
         <Route path="/admin/settings" element={<AdminSettingsPage />} />
+        <Route path="/admin/assistant" element={<AssistantPage />} />
         <Route path="/admin/dashboards" element={<DashboardsPage />} />
         <Route path="/supervision" element={<SupervisionPage />} />
         <Route path="/procedures" element={<ProceduresPage />} />

@@ -61,6 +61,12 @@ Supporting several customers on several identity platforms usually means jugglin
 ### Toolbox (100 % local)
 - JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.
 
+### Assistant (Claude)
+- A **chat panel** available on every screen (header button or `Ctrl + J`) to speed up configuration: draft an authentication method, a catalog request with its pagination and extraction, a bulk scenario, a procedure; explain an API error; suggest the next step.
+- **No API key needed**: the assistant goes through the [Claude Code](https://code.claude.com/docs) CLI installed on the computer and uses the account it is signed in with (`claude auth login`, personal Claude Pro / Max subscription). An `ANTHROPIC_API_KEY` set later is picked up by the CLI with no change to the application. The CLI runs with **no tools** (it cannot read files, run commands or reach the web) and nothing is written to Claude Code's history.
+- It is fed, at every message, with what makes it *yours*: a summary of the **current configuration** (solutions, authentication-method templates, catalog, capabilities, dashboards, procedures, customers — never credentials), the **knowledge base** (notes you write, or answers you keep with **Remember**), your standing **instructions**, the **activity log** (what you recently created, changed or ran — route and object name only) and the **screen you are on**.
+- **Administration → Assistant**: CLI and sign-in status with setup steps, model choice, CLI path, the knowledge base and the activity log (viewable and clearable). Not available in the Docker image, which ships without the Claude CLI.
+
 ### Sharing & personalisation
 - **Import / Export** configurations as a JSON package (never credentials): a cart of objects with automatic dependencies, and conflict resolution on import (skip / overwrite / duplicate).
 - One **Settings** screen: appearance (primary colour, contrast, logo) and execution behaviour. Light / dark / system theme, **French and English** interface, and an application **zoom** (`Ctrl + wheel`, `Ctrl +/-`, `Ctrl 0`).

@@ -24,6 +24,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { ZoomControl } from "./ZoomControl";
 import { ConsoleFooter } from "./ConsoleFooter";
+import { AssistantButton } from "@/components/assistant/AssistantPanel";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { ConsoleProvider } from "@/contexts/console-context";
 import { AppLogo } from "@/components/AppLogo";
@@ -182,6 +183,7 @@ export function AppShell() {
             <div className="ml-auto flex shrink-0 items-center" data-tour="header-search">
               <GlobalSearch />
             </div>
+            <AssistantButton />
           </header>
           <main ref={mainRef} className="flex min-h-0 flex-1 flex-col overflow-auto p-6">
             {/*

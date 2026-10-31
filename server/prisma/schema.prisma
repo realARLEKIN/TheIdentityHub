@@ -445,3 +445,84 @@ model Connexion {
   @@map("connexions")
 }
 
+
+// ─── Assistant (chatbot) ──────────────────────────────────────────────────────────────────
+// L'assistant passe par le CLI Claude Code installé sur le poste : c'est LUI qui porte
+// l'authentification (abonnement Claude personnel via `claude auth login`, ou plus tard une clé
+// d'API). L'application ne stocke donc aucun secret Anthropic.
+
+// Réglages de l'assistant — ligne singleton (id fixe "default"), comme AppSettings.
+model AssistantSettings {
+  id                   String   @id @default("default")
+  // Coupe tout : bouton masqué, routes de conversation refusées, journal non alimenté.
+  actif                Boolean  @default(true)
+  // Modèle transmis au CLI (`--model`) : alias ("sonnet", "opus", "haiku") ou nom complet.
+  // Vide = modèle par défaut du CLI.
+  modele               String   @default("")
+  // Chemin de l'exécutable `claude`. Vide = résolu par le PATH.
+  cheminCli            String   @default("") @map("chemin_cli")
+  // Injecte un instantané de la configuration (solutions, catalogue, capabilities…) dans le contexte.
+  inclureConfiguration Boolean  @default(true) @map("inclure_configuration")
+  // Alimente le journal d'activité ET l'injecte dans le contexte.
+  journalActif         Boolean  @default(true) @map("journal_actif")
+  // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
+  consignes            String   @default("")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("assistant_settings")
+}
+
+model AssistantConversation {
+  id        String             @id @default(cuid())
+  titre     String
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+  messages  AssistantMessage[]
+
+  @@map("assistant_conversations")
+}
+
+model AssistantMessage {
+  id             String                @id @default(cuid())
+  conversationId String                @map("conversation_id")
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // "user" | "assistant"
+  role           String
+  contenu        String
+  createdAt      DateTime              @default(now()) @map("created_at")
+
+  @@index([conversationId])
+  @@map("assistant_messages")
+}
+
+// Base de connaissances du configurateur : fiches rédigées à la main ou retenues depuis une
+// réponse de l'assistant. Les fiches actives sont injectées dans chaque conversation — c'est
+// ainsi que l'assistant « apprend » les pratiques maison, sans entraînement de modèle.
+model AssistantKnowledge {
+  id        String   @id @default(cuid())
+  titre     String
+  contenu   String
+  // JSON : string[]
+  tags      String   @default("[]")
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("assistant_knowledge")
+}
+
+// Journal des activités de configuration : une ligne par écriture réussie sur l'API (création,
+// modification, suppression, exécution). Ne retient que la route et le NOM de l'objet touché —
+// jamais le corps de la requête, qui peut porter des credentials.
+model ActivityLog {
+  id        String   @id @default(cuid())
+  methode   String
+  // Route normalisée, identifiants remplacés par `:id` (ex. "api-catalog/requests/:id").
+  route     String
+  libelle   String?
+  statut    Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("activity_logs")
+}

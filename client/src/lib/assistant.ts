@@ -1,0 +1,119 @@
+import { ApiError } from "./api";
+
+/** Assistant (chatbot) — types et appels d'API. Le modèle tourne via le CLI Claude du poste. */
+
+export type AssistantSettings = {
+  id: string;
+  actif: boolean;
+  modele: string;
+  cheminCli: string;
+  inclureConfiguration: boolean;
+  journalActif: boolean;
+  consignes: string;
+  updatedAt: string;
+};
+
+export type AssistantStatus = {
+  installe: boolean;
+  version: string | null;
+  connecte: boolean;
+  methode: string | null;
+  erreur: string | null;
+};
+
+export type AssistantConversation = { id: string; titre: string; createdAt: string; updatedAt: string; nbMessages?: number };
+export type AssistantMessage = { id: string; conversationId: string; role: "user" | "assistant"; contenu: string; createdAt: string };
+export type AssistantConversationDetail = AssistantConversation & { messages: AssistantMessage[] };
+
+export type AssistantKnowledge = {
+  id: string;
+  titre: string;
+  contenu: string;
+  tags: string[];
+  actif: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+export type AssistantKnowledgePayload = { titre: string; contenu: string; tags: string[]; actif?: boolean };
+
+export type ActivityLogEntry = { id: string; methode: string; route: string; libelle: string | null; statut: number; createdAt: string };
+
+export type AssistantErrorCode = "cli_not_found" | "not_logged_in" | "rate_limited" | "timeout" | "aborted" | "failed";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/assistant${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? "Erreur inattendue", { i18n: body.i18n });
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+export const getAssistantSettings = () => request<AssistantSettings>("/settings");
+export const updateAssistantSettings = (data: Partial<Omit<AssistantSettings, "id" | "updatedAt">>) =>
+  request<AssistantSettings>("/settings", { method: "PUT", body: JSON.stringify(data) });
+export const getAssistantStatus = () => request<AssistantStatus>("/status");
+
+export const listConversations = () => request<AssistantConversation[]>("/conversations");
+export const getConversation = (id: string) => request<AssistantConversationDetail>(`/conversations/${id}`);
+export const renameConversation = (id: string, titre: string) =>
+  request<AssistantConversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ titre }) });
+export const deleteConversation = (id: string) => request<void>(`/conversations/${id}`, { method: "DELETE" });
+
+export const listKnowledge = () => request<AssistantKnowledge[]>("/knowledge");
+export const createKnowledge = (data: AssistantKnowledgePayload) =>
+  request<AssistantKnowledge>("/knowledge", { method: "POST", body: JSON.stringify(data) });
+export const updateKnowledge = (id: string, data: Partial<AssistantKnowledgePayload>) =>
+  request<AssistantKnowledge>(`/knowledge/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteKnowledge = (id: string) => request<void>(`/knowledge/${id}`, { method: "DELETE" });
+
+export const listActivity = (limit = 200) => request<ActivityLogEntry[]>(`/activity?limit=${limit}`);
+export const clearActivity = () => request<void>("/activity", { method: "DELETE" });
+
+export type StreamEvent =
+  | { type: "conversation"; conversation: AssistantConversation }
+  | { type: "delta"; text: string }
+  | { type: "done"; message: AssistantMessage }
+  | { type: "error"; code: AssistantErrorCode; error: string };
+
+/**
+ * Envoie un message et lit la réponse au fil de l'eau (NDJSON). `conversationId` null démarre
+ * une nouvelle conversation. Interrompre via `signal` arrête aussi le CLI côté serveur.
+ */
+export async function sendAssistantMessage(
+  conversationId: string | null,
+  contenu: string,
+  page: { path: string; titre?: string },
+  onEvent: (evt: StreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const res = await fetch(`/api/assistant/conversations/${conversationId ?? "new"}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contenu, page }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? "Erreur inattendue");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let tampon = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    tampon += decoder.decode(value, { stream: true });
+    let i: number;
+    while ((i = tampon.indexOf("\n")) >= 0) {
+      const ligne = tampon.slice(0, i).trim();
+      tampon = tampon.slice(i + 1);
+      if (ligne) onEvent(JSON.parse(ligne) as StreamEvent);
+    }
+  }
+  if (tampon.trim()) onEvent(JSON.parse(tampon) as StreamEvent);
+}
