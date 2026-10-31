@@ -1909,7 +1909,7 @@
     "copyFailed": "Could not copy",
     "remember": "Remember",
     "rememberHint": "Add this answer to the knowledge base",
-    "footer": "The assistant suggests, you enter: it changes nothing in the application. No credential is ever sent to it.",
+    "footer": "Nothing changes until you click “Apply”. No credential is ever sent to the assistant.",
     "errors": {
       "cli_not_found": "The Claude CLI cannot be found on this computer.",
       "cli_not_foundHint": "Install Claude Code, or set the path to the executable.",
@@ -1953,7 +1953,9 @@
       "instructions": "Standing instructions",
       "instructionsPlaceholder": "E.g. always answer with SailPoint ISC v3 examples; name requests “Verb + object”…",
       "instructionsHint": "Added to every conversation.",
-      "saveFailed": "Save failed"
+      "saveFailed": "Save failed",
+      "actions": "Assistant actions",
+      "actionsHint": "The assistant can propose to create or update objects (solutions, authentication methods, catalog, dashboards, procedures, matrices…). Nothing is written until you click “Apply”; no deletion, no execution."
     },
     "knowledge": {
       "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, customer specifics, proven methods). Add them here or from an answer with “Remember”.",
@@ -1976,6 +1978,27 @@
       "refresh": "Refresh",
       "clear": "Clear the log",
       "empty": "No activity recorded."
+    },
+    "actions": {
+      "loading": "Checking the actions…",
+      "preparing": "Preparing actions…",
+      "invalidBlock": "Unreadable action block",
+      "defaultTitle": "Proposed actions",
+      "count_one": "{{count}} action",
+      "count_other": "{{count}} actions",
+      "done": "Applied",
+      "apply": "Apply",
+      "retry": "Resume",
+      "askFix": "Ask for a fix",
+      "fixPrompt": "The action block cannot be applied:\n{{errors}}\nPlease fix it (without re-creating what was already applied).",
+      "applied_one": "{{count}} action applied",
+      "applied_other": "{{count}} actions applied",
+      "partial": "Stopped: {{ok}} / {{total}} actions applied",
+      "changes_one": "{{count}} field changed",
+      "changes_other": "{{count}} fields changed",
+      "open": "Open",
+      "credentialsHint": "Environment credentials — entered here, never sent to the assistant:",
+      "credentialsNeeded": "Fill in the environment credentials to apply."
     }
   }
 }

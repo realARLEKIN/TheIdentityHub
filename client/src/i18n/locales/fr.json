@@ -1909,7 +1909,7 @@
     "copyFailed": "Copie impossible",
     "remember": "Retenir",
     "rememberHint": "Ajouter cette réponse à la base de connaissances",
-    "footer": "L’assistant propose, vous saisissez : il ne modifie rien dans l’application. Aucun credential ne lui est transmis.",
+    "footer": "Rien n’est modifié sans votre clic sur « Appliquer ». Aucun credential n’est transmis à l’assistant.",
     "errors": {
       "cli_not_found": "Le CLI Claude est introuvable sur ce poste.",
       "cli_not_foundHint": "Installez Claude Code, ou indiquez le chemin de l’exécutable.",
@@ -1953,7 +1953,9 @@
       "instructions": "Consignes permanentes",
       "instructionsPlaceholder": "Ex. : réponds toujours avec des exemples SailPoint ISC v3 ; nomme les requêtes « Verbe + objet » en français…",
       "instructionsHint": "Ajoutées à chaque conversation.",
-      "saveFailed": "Échec de l’enregistrement"
+      "saveFailed": "Échec de l’enregistrement",
+      "actions": "Actions de l’assistant",
+      "actionsHint": "L’assistant peut proposer de créer ou modifier des objets (solutions, méthodes d’authentification, catalogue, dashboards, procédures, matrices…). Rien n’est écrit sans votre clic sur « Appliquer » ; aucune suppression ni exécution."
     },
     "knowledge": {
       "intro": "Les fiches actives sont transmises à l’assistant à chaque message : c’est ainsi qu’il apprend vos pratiques (conventions de nommage, particularités d’un client, méthodes éprouvées). Ajoutez-en ici ou depuis une réponse avec « Retenir ».",
@@ -1976,6 +1978,27 @@
       "refresh": "Actualiser",
       "clear": "Vider le journal",
       "empty": "Aucune activité enregistrée."
+    },
+    "actions": {
+      "loading": "Vérification des actions…",
+      "preparing": "Préparation des actions…",
+      "invalidBlock": "Bloc d’actions illisible",
+      "defaultTitle": "Actions proposées",
+      "count_one": "{{count}} action",
+      "count_other": "{{count}} actions",
+      "done": "Appliqué",
+      "apply": "Appliquer",
+      "retry": "Reprendre",
+      "askFix": "Demander une correction",
+      "fixPrompt": "Le bloc d’actions ne peut pas être appliqué :\n{{errors}}\nCorrige-le (sans recréer ce qui a déjà été appliqué).",
+      "applied_one": "{{count}} action appliquée",
+      "applied_other": "{{count}} actions appliquées",
+      "partial": "Application interrompue : {{ok}} / {{total}} actions appliquées",
+      "changes_one": "{{count}} champ modifié",
+      "changes_other": "{{count}} champs modifiés",
+      "open": "Ouvrir",
+      "credentialsHint": "Credentials de l’environnement — saisis ici, jamais transmis à l’assistant :",
+      "credentialsNeeded": "Renseignez les credentials de l’environnement pour pouvoir appliquer."
     }
   }
 }

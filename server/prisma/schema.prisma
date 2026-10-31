@@ -465,6 +465,9 @@ model AssistantSettings {
   inclureConfiguration Boolean  @default(true) @map("inclure_configuration")
   // Alimente le journal d'activité ET l'injecte dans le contexte.
   journalActif         Boolean  @default(true) @map("journal_actif")
+  // Autorise l'assistant à PROPOSER des créations / modifications d'objets (blocs `ih-actions`),
+  // appliquées seulement sur clic de l'utilisateur.
+  actionsActives       Boolean  @default(true) @map("actions_actives")
   // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
   consignes            String   @default("")
   updatedAt            DateTime @updatedAt @map("updated_at")
@@ -489,6 +492,9 @@ model AssistantMessage {
   // "user" | "assistant"
   role           String
   contenu        String
+  // JSON : { [indexDuBloc]: { appliqueLe, resultats } } — état d'application des blocs
+  // d'actions de ce message (empêche une double application, rapporté à l'assistant).
+  actionsEtat    String?               @map("actions_etat")
   createdAt      DateTime              @default(now()) @map("created_at")
 
   @@index([conversationId])

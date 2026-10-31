@@ -13,6 +13,7 @@ export const updateAssistantSettingsSchema = z.object({
   cheminCli: z.string().trim().max(1000).optional(),
   inclureConfiguration: z.boolean().optional(),
   journalActif: z.boolean().optional(),
+  actionsActives: z.boolean().optional(),
   consignes: z.string().max(20_000).optional(),
 });
 

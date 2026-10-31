@@ -17,6 +17,15 @@ import {
 } from "../services/assistant/assistantSettings.service";
 import { ClaudeCliError, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
 import { construirePromptSysteme } from "../services/assistant/context.service";
+import {
+  adresseLocale,
+  apercuLot,
+  appliquerLot,
+  extraireLots,
+  lireEtat,
+  resumeApplication,
+} from "../services/assistant/actions.service";
+import { z } from "zod";
 
 export const assistantRouter = Router();
 
@@ -130,7 +139,7 @@ assistantRouter.post(
         orderBy: { createdAt: "desc" },
         take: TOURS_MAX,
       });
-      const tours = historique.reverse().map((m) => ({ role: m.role as "user" | "assistant", contenu: m.contenu }));
+      const tours = historique.reverse().map((m) => ({ role: m.role as "user" | "assistant", contenu: avecResultats(m) }));
       const systemPrompt = await construirePromptSysteme(reglages, page);
 
       res.status(200);
@@ -168,6 +177,94 @@ assistantRouter.post(
       res.end();
     } finally {
       enCours.delete(conversation.id);
+    }
+  })
+);
+
+// ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────
+
+/**
+ * Réponse de l'assistant telle qu'il la relira : on y ajoute ce qu'il est advenu de ses blocs
+ * d'actions, pour qu'il sache ce qui existe désormais (et ne le recrée pas).
+ */
+function avecResultats(m: { role: string; contenu: string; actionsEtat: string | null }): string {
+  const etat = lireEtat(m.actionsEtat);
+  if (m.role !== "assistant" || !Object.keys(etat).length) return m.contenu;
+  const lots = extraireLots(m.contenu);
+  const resumes = Object.entries(etat)
+    .map(([i, e]) => {
+      const lot = lots[Number(i)]?.lot;
+      return lot ? `Bloc d'actions n°${Number(i) + 1} — résultat de l'application par l'utilisateur :\n${resumeApplication(lot, e.resultats)}` : null;
+    })
+    .filter(Boolean);
+  return resumes.length ? `${m.contenu}\n\n${resumes.join("\n\n")}` : m.contenu;
+}
+
+async function messageAssistant(id: string) {
+  const m = await prisma.assistantMessage.findUnique({ where: { id } });
+  if (!m || m.role !== "assistant") throw notFound("Message");
+  return m;
+}
+
+/** Blocs d'actions d'un message : lot, aperçu (validation, champs modifiés) et état d'application. */
+assistantRouter.get(
+  "/messages/:id/actions",
+  asyncHandler(async (req, res) => {
+    const m = await messageAssistant(req.params.id);
+    const etat = lireEtat(m.actionsEtat);
+    const blocs = await Promise.all(
+      extraireLots(m.contenu).map(async (b, index) =>
+        b.lot
+          ? { index, lot: b.lot, apercu: await apercuLot(b.lot), etat: etat[String(index)] ?? null }
+          : { index, erreur: b.erreur, etat: null }
+      )
+    );
+    res.json({ blocs });
+  })
+);
+
+const applySchema = z.object({
+  // Credentials saisis par l'utilisateur dans la carte, par index d'action (création d'environnement).
+  credentials: z.record(z.string(), z.record(z.string(), z.string())).default({}),
+});
+
+/** En cours d'application, par bloc : un double clic ne doit pas créer deux fois les objets. */
+const applicationsEnCours = new Set<string>();
+
+assistantRouter.post(
+  "/messages/:id/actions/:bloc/apply",
+  asyncHandler(async (req, res) => {
+    const reglages = await exigerActif();
+    if (!reglages.actionsActives) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    const { credentials } = applySchema.parse(req.body ?? {});
+    const m = await messageAssistant(req.params.id);
+    const index = Number(req.params.bloc);
+    const bloc = extraireLots(m.contenu)[index];
+    if (!bloc) throw notFound("Bloc d'actions");
+    if (!bloc.lot) throw new HttpError(400, `Bloc d'actions invalide : ${bloc.erreur}`);
+
+    const cle = `${m.id}:${index}`;
+    if (applicationsEnCours.has(cle)) throw new HttpError(409, "Application déjà en cours");
+    const etat = lireEtat(m.actionsEtat);
+    const precedent = etat[String(index)]?.resultats ?? [];
+    if (precedent.length && precedent.every((r) => r.statut === "ok")) throw new HttpError(409, "Ce bloc a déjà été appliqué");
+
+    applicationsEnCours.add(cle);
+    try {
+      const apercu = await apercuLot(bloc.lot);
+      // Les actions déjà appliquées ne comptent pas : leur aperçu peut avoir changé (objet créé).
+      const bloquantes = apercu.filter((a) => a.erreurs.length && !precedent.some((r) => r.index === a.index && r.statut === "ok"));
+      if (bloquantes.length) throw new HttpError(400, "Le bloc contient des erreurs : corrigez-le avant de l'appliquer");
+
+      const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
+      const resultats = await appliquerLot(bloc.lot, base, credentials, precedent);
+      // Relu juste avant l'écriture : un autre bloc du même message a pu être appliqué entre-temps.
+      const frais = lireEtat((await messageAssistant(m.id)).actionsEtat);
+      frais[String(index)] = { appliqueLe: new Date().toISOString(), resultats };
+      await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsEtat: JSON.stringify(frais) } });
+      res.json({ resultats });
+    } finally {
+      applicationsEnCours.delete(cle);
     }
   })
 );

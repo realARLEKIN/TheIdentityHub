@@ -11,9 +11,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MarkdownView } from "@/components/MarkdownView";
 import { useBreadcrumbItems } from "@/contexts/breadcrumb-context";
 import { useAssistantSettings, useConversation, useConversations, useDeleteConversation } from "@/hooks/useAssistant";
-import { sendAssistantMessage, type AssistantErrorCode, type AssistantMessage } from "@/lib/assistant";
+import { sendAssistantMessage, splitActions, type AssistantErrorCode, type AssistantMessage } from "@/lib/assistant";
 import { ApiError } from "@/lib/api";
 import { KnowledgeDialog } from "./KnowledgeDialog";
+import { ActionCard } from "./ActionCard";
 
 type Affiche = Pick<AssistantMessage, "role" | "contenu"> & { id: string };
 
@@ -236,7 +237,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
               </div>
             ) : (
               <div key={m.id} className="group space-y-1">
-                <MarkdownView contenu={m.contenu} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+                <AssistantReply contenu={m.contenu} messageId={m.id} onNavigate={onNavigate} onAskFix={setSaisie} />
                 <div className="flex gap-1 opacity-60 group-hover:opacity-100">
                   <Button variant="ghost" size="xs" onClick={() => copier(m.contenu)}>
                     <Copy /> {t("assistant.copy")}
@@ -255,7 +256,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
           )}
           {envoiEnCours &&
             (flux ? (
-              <MarkdownView contenu={flux} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+              <AssistantReply contenu={flux} />
             ) : (
               <p className="animate-pulse text-sm text-muted-foreground">{t("assistant.thinking")}</p>
             ))}
@@ -293,6 +294,39 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
       </div>
 
       <KnowledgeDialog open={retenir !== null} onOpenChange={(o) => !o && setRetenir(null)} initial={retenir ?? undefined} />
+    </div>
+  );
+}
+
+/**
+ * Réponse de l'assistant : Markdown, et cartes d'actions à la place des blocs `ih-actions`.
+ * Sans `messageId` (réponse encore en flux, pas enregistrée), un bloc reste un espace réservé.
+ */
+function AssistantReply({
+  contenu,
+  messageId,
+  onNavigate,
+  onAskFix,
+}: {
+  contenu: string;
+  messageId?: string;
+  onNavigate?: () => void;
+  onAskFix?: (texte: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-3">
+      {splitActions(contenu).map((seg, i) =>
+        seg.kind === "text" ? (
+          <MarkdownView key={i} contenu={seg.text} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+        ) : seg.kind === "actions" && messageId && !messageId.startsWith("pending") ? (
+          <ActionCard key={i} messageId={messageId} bloc={seg.index} onNavigate={onNavigate} onAskFix={onAskFix} />
+        ) : (
+          <p key={i} className="animate-pulse rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            {t("assistant.actions.preparing")}
+          </p>
+        )
+      )}
     </div>
   );
 }

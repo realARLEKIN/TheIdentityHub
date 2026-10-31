@@ -160,6 +160,12 @@ function SettingsCard() {
           checked={settings.inclureConfiguration}
           onChange={(v) => save({ inclureConfiguration: v })}
         />
+        <ToggleRow
+          label={t("assistant.admin.actions")}
+          hint={t("assistant.admin.actionsHint")}
+          checked={settings.actionsActives}
+          onChange={(v) => save({ actionsActives: v })}
+        />
         <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.journalActif} onChange={(v) => save({ journalActif: v })} />
 
         <div className="space-y-1.5">

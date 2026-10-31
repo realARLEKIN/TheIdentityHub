@@ -36,7 +36,7 @@ export function normaliserRoute(chemin: string): string {
 export function libelleDe(corps: unknown): string | null {
   if (!corps || typeof corps !== "object" || Array.isArray(corps)) return null;
   const o = corps as Record<string, unknown>;
-  for (const cle of ["nom", "titre", "label", "cle"]) {
+  for (const cle of ["nom", "titre", "label", "cle", "nomTenant"]) {
     const v = o[cle];
     if (typeof v === "string" && v.trim()) return v.trim().slice(0, 160);
   }

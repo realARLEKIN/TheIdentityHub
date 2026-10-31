@@ -9,6 +9,7 @@ export type AssistantSettings = {
   cheminCli: string;
   inclureConfiguration: boolean;
   journalActif: boolean;
+  actionsActives: boolean;
   consignes: string;
   updatedAt: string;
 };
@@ -22,7 +23,7 @@ export type AssistantStatus = {
 };
 
 export type AssistantConversation = { id: string; titre: string; createdAt: string; updatedAt: string; nbMessages?: number };
-export type AssistantMessage = { id: string; conversationId: string; role: "user" | "assistant"; contenu: string; createdAt: string };
+export type AssistantMessage = { id: string; conversationId: string; role: "user" | "assistant"; contenu: string; actionsEtat?: string | null; createdAt: string };
 export type AssistantConversationDetail = AssistantConversation & { messages: AssistantMessage[] };
 
 export type AssistantKnowledge = {
@@ -116,4 +117,75 @@ export async function sendAssistantMessage(
     }
   }
   if (tampon.trim()) onEvent(JSON.parse(tampon) as StreamEvent);
+}
+
+// ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────
+
+export type ActionOp = "create" | "update";
+export type ProposedAction = { op: ActionOp; type: string; ref?: string; id?: string; data: Record<string, unknown> };
+export type ActionLot = { titre?: string; actions: ProposedAction[] };
+
+export type ActionPreview = {
+  index: number;
+  op: ActionOp;
+  type: string;
+  typeLabel: string;
+  nom: string | null;
+  erreurs: string[];
+  changements?: { champ: string; avant: unknown; apres: unknown }[];
+  credentials?: { cle: string; label: string; secret: boolean }[];
+};
+
+export type ActionResult = {
+  index: number;
+  statut: "ok" | "erreur" | "ignore";
+  id?: string;
+  nom?: string | null;
+  lien?: string | null;
+  erreur?: string;
+};
+
+export type ActionBloc = {
+  index: number;
+  lot?: ActionLot;
+  erreur?: string;
+  apercu?: ActionPreview[];
+  etat: { appliqueLe: string; resultats: ActionResult[] } | null;
+};
+
+export const getMessageActions = (messageId: string) => request<{ blocs: ActionBloc[] }>(`/messages/${messageId}/actions`);
+export const applyMessageActions = (messageId: string, bloc: number, credentials: Record<string, Record<string, string>>) =>
+  request<{ resultats: ActionResult[] }>(`/messages/${messageId}/actions/${bloc}/apply`, {
+    method: "POST",
+    body: JSON.stringify({ credentials }),
+  });
+
+export const BLOC_ACTIONS = "ih-actions";
+
+export type Segment = { kind: "text"; text: string } | { kind: "actions"; index: number } | { kind: "pending" };
+
+/**
+ * Découpe une réponse en texte et blocs d'actions. Pendant le flux, un bloc ouvert mais pas
+ * encore refermé devient `pending` : on n'affiche pas un JSON à moitié écrit.
+ */
+export function splitActions(contenu: string): Segment[] {
+  const segments: Segment[] = [];
+  const ouverture = "```" + BLOC_ACTIONS;
+  let reste = contenu;
+  let index = 0;
+  for (;;) {
+    const debut = reste.indexOf(ouverture);
+    if (debut < 0) break;
+    if (debut > 0) segments.push({ kind: "text", text: reste.slice(0, debut) });
+    const finLigne = reste.indexOf("\n", debut);
+    const fin = finLigne < 0 ? -1 : reste.indexOf("```", finLigne);
+    if (fin < 0) {
+      segments.push({ kind: "pending" });
+      return segments;
+    }
+    segments.push({ kind: "actions", index: index++ });
+    reste = reste.slice(fin + 3);
+  }
+  if (reste.trim()) segments.push({ kind: "text", text: reste });
+  return segments;
 }
