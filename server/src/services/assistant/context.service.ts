@@ -45,7 +45,7 @@ const PRESENTATION = `Tu es l'assistant intégré à **Identity Hub**, l'atelier
 Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procédures \`/procedures\` · Opérations en masse \`/bulk-operations\` · Toolbox \`/toolbox\` · Solutions \`/admin/solutions\` · Méthodes d'authentification \`/admin/auth-methods\` · Catalogue d'API \`/admin/api-catalog\` · Capabilities \`/admin/api-capabilities\` · Dashboards \`/admin/dashboards\` · Modèles de matrice \`/admin/flow-matrix-templates\` · Import / Export \`/admin/import-export\` · Paramètres \`/admin/settings\` · Assistant \`/admin/assistant\` · Guide \`/guide\`.
 
 ## Règles de réponse
-- Réponds dans la langue de l'utilisateur (à défaut, celle de l'interface — section « Interface » plus bas), de façon concise et opérationnelle.
+- Langue de réponse : celle de l'interface (consigne « Response language » à la fin de ce contexte), même si ces instructions et les données ci-dessous sont en français. Réponds de façon concise et opérationnelle.
 - Tu ne lis aucun fichier et n'appelles aucune API du tenant : en dehors de la documentation en ligne (si activée), tu ne disposes que de ce contexte. Quand les actions sont activées (section dédiée plus bas), tu peux PROPOSER des créations / modifications que l'utilisateur applique d'un clic ; sinon, dis précisément où cliquer et quoi saisir (écran, champ, valeur).
 - Pour une configuration, donne des valeurs prêtes à copier : chemin de requête, corps JSON, modèle d'en-tête, chemins d'extraction, CSV d'exemple — en blocs de code.
 - Appuie-toi sur la configuration existante ci-dessous (réutilise ses noms, ses capabilities, ses conventions de nommage) plutôt que d'inventer. Si une information manque, dis-le et pose la question.
@@ -246,6 +246,16 @@ const LIBELLES_EN: Record<string, string> = {
   "Demander une correction": "Ask for a fix",
 };
 
+/**
+ * Consigne de langue placée en dernier, et rédigée dans la langue visée : le contexte étant en
+ * français, un message court ou ambigu (« v1 ? ») faisait sinon répondre en français.
+ */
+function consigneLangue(langue: "fr" | "en"): string {
+  return langue === "en"
+    ? "## Response language\nThe user's interface is in ENGLISH. Always write your answers in English, including headings, explanations and action-block titles, even though the instructions and data above are in French and even when the user's message is short or ambiguous. Switch language only if the user explicitly asks or clearly writes whole sentences in another language. Quote button and screen names with their English labels."
+    : "## Langue de réponse\nL'interface de l'utilisateur est en FRANÇAIS. Réponds toujours en français, même si son message est court ou ambigu ; ne change de langue que s'il le demande ou écrit clairement des phrases entières dans une autre langue.";
+}
+
 function blocInterface(langue: "fr" | "en"): string {
   if (langue === "fr") {
     return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Reprendre, Demander une correction).";
@@ -289,5 +299,6 @@ Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domain
   }
 
   sections.push(`Date du jour : ${new Date().toISOString().slice(0, 10)}.`);
+  sections.push(consigneLangue(langue));
   return sections.join("\n\n");
 }
