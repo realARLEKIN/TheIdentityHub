@@ -55,8 +55,22 @@ export function IscIdentityVisualizerPage() {
   const requiredMissing = env?.readiness ? env.readiness.requiredReady < env.readiness.required : false;
   const [tab, setTab] = useState<string>("calls");
   useEffect(() => {
-    if (env) setTab(requiredMissing ? "calls" : "flow");
+    if (env) setTab(requiredMissing || params.get("tab") === "calls" ? "calls" : "flow");
   }, [env?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /*
+   * Lien profond `?env=…&autoload=1` (raccourci d'un environnement, fiche ou carte client) :
+   * chargement immédiat, comme le `autorun=1` de la supervision. Consommé une fois — retiré de
+   * l'URL — pour qu'un rafraîchissement de page ne relance pas les appels au tenant.
+   */
+  const autoload = params.get("autoload") === "1";
+  useEffect(() => {
+    if (!autoload || !env || load.isPending) return;
+    setParams({ env: env.id }, { replace: true });
+    if (requiredMissing) return; // l'onglet des appels est déjà affiché
+    setTab("flow");
+    void onLoad();
+  }, [autoload, env?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function onLoad() {
     if (!environnementId) return;

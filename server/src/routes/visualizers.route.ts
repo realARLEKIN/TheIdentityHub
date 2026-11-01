@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
+import { visualizerAvailability } from "../services/visualizers/registry";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -16,12 +17,26 @@ export const visualizersRouter = Router();
 const solutionSchema = z.object({ solutionId: z.string().trim().min(1) });
 const envSchema = z.object({ environnementId: z.string().trim().min(1) });
 
-/** Environnements actifs, avec l'état de préparation de leur Solution (combien d'appels du pack). */
+/**
+ * Pour chaque Solution rattachée à un visualiseur : ses appels obligatoires sont-ils prêts ?
+ * Alimente les raccourcis des fiches et cartes clients.
+ */
+visualizersRouter.get(
+  "/availability",
+  asyncHandler(async (_req, res) => {
+    res.json(await visualizerAvailability());
+  })
+);
+
+/**
+ * Environnements actifs dont la Solution est rattachée au visualiseur ISC, avec l'état de
+ * préparation de leur Solution (combien d'appels du pack).
+ */
 visualizersRouter.get(
   "/isc/environments",
   asyncHandler(async (_req, res) => {
     const envs = await prisma.environnement.findMany({
-      where: { actif: true },
+      where: { actif: true, solution: { visualizer: "isc-identity" } },
       include: { client: { select: { nom: true } }, solution: { select: { id: true, nom: true } } },
       orderBy: [{ client: { nom: "asc" } }, { classification: "asc" }],
     });

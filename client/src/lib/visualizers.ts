@@ -113,6 +113,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type VisualizerAvailability = { solutionId: string; visualizer: string; ready: boolean; missing: number };
+export const getVisualizerAvailability = () => request<VisualizerAvailability[]>("/availability");
+
 export const listIscEnvironments = () => request<IscEnvironment[]>("/isc/environments");
 export const getIscReadiness = (solutionId: string) => request<IscReadiness>(`/isc/readiness?solutionId=${encodeURIComponent(solutionId)}`);
 export const installIscPack = (solutionId: string) =>

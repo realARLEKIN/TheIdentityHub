@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { VISUALIZER_KEYS } from "../services/visualizers/keys";
+
+/** Visualiseur rattaché (ou null). */
+const visualizerSchema = z.enum(VISUALIZER_KEYS).nullable();
 
 export const createSolutionSchema = z.object({
   nom: z.string().trim().min(1, "Le nom est obligatoire"),
@@ -6,6 +10,7 @@ export const createSolutionSchema = z.object({
   formatUrlTenant: z.string().trim().min(1),
   formatUrlApi: z.string().trim().min(1),
   authMethodId: z.string().trim().min(1),
+  visualizer: visualizerSchema.optional(),
 });
 
 /**
@@ -23,4 +28,5 @@ export const updateSolutionSchema = z.object({
   formatUrlTenant: z.string().trim().min(1).optional(),
   formatUrlApi: z.string().trim().min(1).optional(),
   authMethodId: z.string().trim().min(1).optional(),
+  visualizer: visualizerSchema.optional(),
 });

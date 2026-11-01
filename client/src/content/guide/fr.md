@@ -16,6 +16,7 @@ Le point de départ : un résumé chiffré de vos objets, vos raccourcis et la v
 <!-- guide: id=clients; route=/clients; tour=nav-clients -->
 Vos clients, leurs environnements (un tenant par plateforme) et leurs identifiants, chiffrés sur le poste.
 
+- **Cartes clients** : chaque carte liste les environnements du client (santé de la dernière vérification) avec deux raccourcis au survol : **lancer la supervision** et, si la solution est rattachée à un visualiseur, **ouvrir le modèle d’identité** — chargé aussitôt (point orange : appels à ajouter au catalogue d’abord).
 - **Créer un client** ouvre directement sa fiche ; « Modifier » change son nom, son logo et sa description.
 - **Nouvel environnement** : choisissez la solution, la classification (production, recette…), le nom du tenant, puis saisissez les identifiants. Cochez **tenant de démonstration** si la solution le propose (URL en `-demo`).
 - **Créer et tester** vérifie l'authentification avant d'enregistrer : rien n'est créé en cas d'échec, et une réussite propose de lancer un contrôle de santé en Supervision.
@@ -121,6 +122,7 @@ Un contrat de sortie nommé (par exemple `sources.list`) que tableaux de bord et
 <!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
 Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné — lu directement sur un tenant SailPoint ISC.
 
+- **Rattacher** : dans Administration › Solutions, choisissez le visualiseur « Modèle d’identité ISC » pour votre solution SailPoint ISC. Ses environnements proposent alors le raccourci depuis les cartes et la fiche du client, et le visualiseur ne liste qu’eux.
 - **Préparer** : choisissez l’environnement, puis l’onglet **Appels API**. Le visualiseur lit le tenant uniquement par le catalogue d’API ; **Ajouter les appels manquants** les crée dans la solution (dossier « Identity model (visualizer) »), modifiables ensuite comme toute requête. Les appels que vous aviez déjà sont conservés.
 - **Charger le modèle** lit sources, schémas, profils d’identité, attributs d’identité, transforms, politiques de provisioning (tous les usages), synchronisation d’attributs et règles. Le code des règles cloud vient d’un export SP-Config (droit `sp:config:read`). Rien n’est écrit sur le tenant ni sur le poste : le modèle reste en mémoire jusqu’à la fermeture.
 - **Flux** : cinq couloirs, de l’attribut de compte source au compte cible. Cliquez un attribut, un transform ou une règle : son lignage reste éclairé, le panneau explique en clair comment il est calculé (par profil d’identité) et où il est provisionné. Filtres : profil d’identité, et une couche par usage (création, mise à jour, activation, désactivation…, synchronisation).

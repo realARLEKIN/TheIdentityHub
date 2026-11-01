@@ -90,6 +90,8 @@ export type Solution = {
   formatUrlApi: string;
   authMethodId: string;
   authMethod?: AuthMethod;
+  /** Visualiseur rattaché (ex. "isc-identity"), ou null. */
+  visualizer?: string | null;
   createdAt: string;
   updatedAt: string;
 };

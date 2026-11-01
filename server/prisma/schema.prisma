@@ -40,6 +40,9 @@ model Solution {
   formatUrlApi      String             @map("format_url_api")
   authMethodId      String             @map("auth_method_id")
   authMethod        AuthMethod         @relation(fields: [authMethodId], references: [id], onDelete: Restrict)
+  // Visualiseur rattaché à cette Solution (ex. "isc-identity") : décide où proposer le raccourci
+  // vers le visualiseur depuis les environnements. Null = aucun.
+  visualizer        String?            @map("visualizer")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
   environnements    Environnement[]

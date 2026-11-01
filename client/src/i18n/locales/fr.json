@@ -99,6 +99,16 @@
       "createSuccess": "Client créé",
       "createFailed": "Échec de la création",
       "uploadFailed": "Échec de l'upload"
+    },
+    "card": {
+      "noEnvironment": "Aucun environnement",
+      "addEnvironment": "Ajouter",
+      "inactive": "inactif",
+      "inactiveCount_one": "{{count}} inactif",
+      "inactiveCount_other": "{{count}} inactifs",
+      "more_one": "+ {{count}} autre environnement",
+      "more_other": "+ {{count}} autres environnements",
+      "open": "Ouvrir le client"
     }
   },
   "clientDetail": {
@@ -250,7 +260,10 @@
         "createSuccess": "Solution créée",
         "saveFailed": "Échec de l'enregistrement",
         "uploadFailed": "Échec de l'upload",
-        "urlPlaceholdersHint": "Marqueurs disponibles : {tenant} (nom du tenant) et {demo}, remplacé par « -demo » pour les environnements cochés « tenant de démonstration ». Exemple : https://{tenant}.api.identitynow{demo}.com"
+        "urlPlaceholdersHint": "Marqueurs disponibles : {tenant} (nom du tenant) et {demo}, remplacé par « -demo » pour les environnements cochés « tenant de démonstration ». Exemple : https://{tenant}.api.identitynow{demo}.com",
+        "visualizerLabel": "Visualiseur",
+        "visualizerNone": "Aucun",
+        "visualizerHint": "Rattache cette solution à un visualiseur : ses environnements proposent alors le raccourci (fiche et cartes clients), et le visualiseur ne liste qu’eux."
       },
       "deleteTitle": "Supprimer la solution « {{name}} » ?",
       "deleteDescription": "La solution sera définitivement supprimée.",
@@ -2013,7 +2026,7 @@
       "description": "Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné.",
       "environment": "Environnement",
       "pickEnvironment": "Choisir un environnement",
-      "noEnvironment": "Aucun environnement actif. Créez un environnement SailPoint ISC depuis la fiche d’un client.",
+      "noEnvironment": "Aucun environnement actif sur une solution rattachée à ce visualiseur. Rattachez la solution SailPoint ISC dans Administration › Solutions (champ « Visualiseur »).",
       "tabs": {
         "flow": "Flux",
         "matrix": "Matrice",
@@ -2324,5 +2337,9 @@
         "clear": "Effacer le focus (Échap)"
       }
     }
+  },
+  "shortcuts": {
+    "openIscIdentity": "Ouvrir le modèle d’identité ISC",
+    "callsMissing": "{{name}} : appels à ajouter au catalogue d’abord"
   }
 }

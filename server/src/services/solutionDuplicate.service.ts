@@ -70,6 +70,7 @@ export async function dupliquerSolution(input: {
           logo: source.logo,
           formatUrlTenant: source.formatUrlTenant,
           formatUrlApi: source.formatUrlApi,
+          visualizer: source.visualizer,
           authMethodId,
         },
       });

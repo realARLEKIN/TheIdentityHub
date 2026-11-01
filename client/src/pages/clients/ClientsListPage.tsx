@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -24,11 +24,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Activity, Loader2, Plus, Upload, Users } from "lucide-react";
+import { Activity, ArrowRight, Loader2, Plus, Upload, Users } from "lucide-react";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { useConsole } from "@/contexts/console-context";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
-import type { HealthReport } from "@/lib/types";
+import type { Environnement, HealthReport } from "@/lib/types";
+import { useEnvironnements } from "@/hooks/useEnvironnements";
+import { useVisualizerAvailability } from "@/hooks/useVisualizers";
+import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
+import { cn } from "@/lib/utils";
 
 function NewClientDialog() {
   const { t } = useTranslation();
@@ -127,24 +131,32 @@ function NewClientDialog() {
   );
 }
 
+/** Environnements montrés sur une carte avant « + N autres » : trois couvrent la plupart des clients. */
+const MAX_ENVS_ON_CARD = 3;
+
 export function ClientsListPage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("clients.title") }]);
   const { data: clients, isLoading } = useClients();
+  const { data: environnements } = useEnvironnements();
+  const { data: availability } = useVisualizerAvailability();
   const { runGlobalCheck, isGlobalRunning, results } = useConsole();
 
-  // Les rapports portent l'identité de l'environnement : on les regroupe par client
-  // pour rendre le résultat lisible dans la tuile, sans dépendre de la console.
-  const reportsByClient = useMemo(() => {
-    const grouped: Record<string, HealthReport[]> = {};
-    for (const report of Object.values(results)) {
-      if (!report.clientId) continue;
-      (grouped[report.clientId] ??= []).push(report);
-    }
-    for (const list of Object.values(grouped)) {
-      list.sort((a, b) => a.classification.localeCompare(b.classification));
+  // Environnements de chaque client (actifs d'abord, puis par solution et classification).
+  const envsByClient = useMemo(() => {
+    const grouped = new Map<string, Environnement[]>();
+    for (const env of environnements ?? []) (grouped.get(env.clientId) ?? grouped.set(env.clientId, []).get(env.clientId)!).push(env);
+    for (const list of grouped.values()) {
+      list.sort((a, b) => Number(b.actif) - Number(a.actif) || (a.solution?.nom ?? "").localeCompare(b.solution?.nom ?? "") || a.classification.localeCompare(b.classification));
     }
     return grouped;
+  }, [environnements]);
+  const availabilityBySolution = useMemo(() => new Map((availability ?? []).map((a) => [a.solutionId, a])), [availability]);
+  // Dernière vérification de santé de chaque environnement (console) : pastille sur sa ligne.
+  const healthByEnv = useMemo(() => {
+    const map = new Map<string, HealthReport>();
+    for (const report of Object.values(results)) if (report.environnementId) map.set(report.environnementId, report);
+    return map;
   }, [results]);
 
   return (
@@ -166,7 +178,7 @@ export function ClientsListPage() {
       {isLoading && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-36 w-full" />
+            <Skeleton key={i} className="h-48 w-full" />
           ))}
         </div>
       )}
@@ -176,44 +188,87 @@ export function ClientsListPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {clients?.map((client) => (
-          <Link key={client.id} to={`/clients/${client.id}`} className="block">
-            <Card className="h-full transition-shadow hover:shadow-md">
-              <CardHeader className="flex-row items-start justify-between space-y-0">
-                <div className="flex items-center gap-3">
-                  <EntityAvatar logo={client.logo} name={client.nom} size="lg" />
-                  <div>
-                    <p className="font-medium leading-tight">{client.nom}</p>
+        {clients?.map((client) => {
+          const envs = envsByClient.get(client.id) ?? [];
+          const shown = envs.slice(0, MAX_ENVS_ON_CARD);
+          const extra = envs.length - shown.length;
+          const inactive = envs.filter((e) => !e.actif).length;
+          const total = client._count?.environnements ?? envs.length;
+          return (
+            /*
+             * La carte n'est plus un lien d'un seul tenant : elle porte des raccourcis (supervision,
+             * visualiseur), et un lien ne peut pas en contenir d'autres. Le nom du client et
+             * « Ouvrir le client » mènent à sa fiche.
+             */
+            <Card key={client.id} className="flex h-full flex-col gap-0 py-0 transition-shadow hover:shadow-md">
+              <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+                <EntityAvatar logo={client.logo} name={client.nom} size="lg" />
+                <div className="min-w-0">
+                  <Link to={`/clients/${client.id}`} className="font-medium leading-tight underline-offset-4 hover:underline">
+                    {client.nom}
+                  </Link>
+                  <p className="line-clamp-1 text-sm text-muted-foreground">{client.description || t("clients.noDescription")}</p>
+                </div>
+              </div>
+              <CardContent className="flex-1 border-t px-2 py-1.5">
+                {envs.length === 0 ? (
+                  <div className="flex items-center justify-between gap-2 px-2 py-2 text-sm text-muted-foreground">
+                    {t("clients.card.noEnvironment")}
+                    <Button render={<Link to={`/clients/${client.id}`} />} variant="outline" size="sm">
+                      <Plus /> {t("clients.card.addEnvironment")}
+                    </Button>
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
-                  {client.description || t("clients.noDescription")}
-                </p>
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Users className="size-4" />
-                  {t("clients.environmentCount", { count: client._count?.environnements ?? 0 })}
-                </div>
-
-                {/* Résultats de la dernière vérification : visibles directement dans la tuile,
-                    sans obliger à dépouiller la console. */}
-                {(reportsByClient[client.id]?.length ?? 0) > 0 && (
-                  <ul className="space-y-1 border-t pt-2">
-                    {reportsByClient[client.id].map((report) => (
-                      <li key={report.environnementId} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="min-w-0 truncate text-muted-foreground">
-                          {[report.solutionNom, report.classification].filter(Boolean).join(" · ")}
-                        </span>
-                        <HealthStatusBadge status={report.result.status} />
+                ) : (
+                  <ul className="space-y-0.5">
+                    {shown.map((env) => {
+                      const health = healthByEnv.get(env.id)?.result.status;
+                      return (
+                        <li key={env.id} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60", !env.actif && "opacity-55")}>
+                          <EntityAvatar logo={env.solution?.logo} name={env.solution?.nom ?? "?"} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <Link
+                                to={`/clients/${client.id}/environnements/${env.id}`}
+                                className="truncate text-sm font-medium underline-offset-4 hover:underline"
+                              >
+                                {env.solution?.nom}
+                              </Link>
+                              <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{env.classification}</span>
+                              {env.actif ? (
+                                health && <HealthStatusBadge status={health} showLabel={false} />
+                              ) : (
+                                <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{t("clients.card.inactive")}</span>
+                              )}
+                            </div>
+                            <div className="truncate font-mono text-xs text-muted-foreground">{env.nomTenant}</div>
+                          </div>
+                          <EnvironmentShortcuts env={env} availability={availabilityBySolution.get(env.solutionId)} variant="icons" />
+                        </li>
+                      );
+                    })}
+                    {extra > 0 && (
+                      <li>
+                        <Link to={`/clients/${client.id}`} className="block px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
+                          {t("clients.card.more", { count: extra })}
+                        </Link>
                       </li>
-                    ))}
+                    )}
                   </ul>
                 )}
               </CardContent>
+              <div className="flex items-center justify-between gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="size-3.5" />
+                  {t("clients.environmentCount", { count: total })}
+                  {inactive > 0 && ` · ${t("clients.card.inactiveCount", { count: inactive })}`}
+                </span>
+                <Link to={`/clients/${client.id}`} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">
+                  {t("clients.card.open")} <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
             </Card>
-          </Link>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

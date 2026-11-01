@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Activity, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConsole } from "@/contexts/console-context";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClient, useDeleteClient } from "@/hooks/useClients";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
+import { useVisualizerAvailability } from "@/hooks/useVisualizers";
+import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EntityAvatar } from "@/components/EntityAvatar";
@@ -37,6 +39,9 @@ export function ClientDetailPage() {
   const navigate = useNavigate();
   const { data: client, isLoading } = useClient(clientId);
   const { data: environnements, isLoading: envLoading } = useEnvironnements({ clientId });
+  // Visualiseur rattaché à chaque Solution, et ses appels sont-ils prêts : décide du raccourci.
+  const { data: availability } = useVisualizerAvailability();
+  const availabilityBySolution = useMemo(() => new Map((availability ?? []).map((a) => [a.solutionId, a])), [availability]);
   const deleteClient = useDeleteClient();
   const { runEnvCheck, runGlobalCheck, results, runningEnvIds, isGlobalRunning } = useConsole();
   const [editOpen, setEditOpen] = useState(false);
@@ -216,20 +221,10 @@ export function ClientDetailPage() {
                      * inaperçue au bout de la ligne, et une action qu'on ne voit pas n'est pas
                      * utilisée. Absent sur un environnement inactif — la supervision ne propose
                      * que les actifs, le lien y arriverait sans rien exécuter ; la colonne
-                     * « Statut » dit déjà pourquoi.
+                     * « Statut » dit déjà pourquoi. À côté : le visualiseur rattaché à la
+                     * Solution, s'il y en a un.
                      */}
-                    {env.actif && (
-                      <Button
-                        render={
-                          <Link to={`/supervision?clientId=${clientId}&environnementId=${env.id}&autorun=1`} />
-                        }
-                        variant="outline"
-                        size="sm"
-                        className="whitespace-nowrap"
-                      >
-                        <Play /> {t("clientDetail.environments.runSupervision")}
-                      </Button>
-                    )}
+                    <EnvironmentShortcuts env={env} availability={availabilityBySolution.get(env.solutionId)} variant="buttons" />
                   </TableCell>
                 </TableRow>
               ))}

@@ -19,6 +19,8 @@ export type ExportedSolution = {
   formatUrlTenant: string;
   formatUrlApi: string;
   authMethodRef: string;
+  /** Visualiseur rattaché (absent des packages antérieurs). */
+  visualizer?: string | null;
 };
 
 export type ExportedClient = {

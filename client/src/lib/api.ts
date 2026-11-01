@@ -121,6 +121,7 @@ export const createSolution = (data: {
   formatUrlTenant: string;
   formatUrlApi: string;
   authMethodId: string;
+  visualizer?: string | null;
 }) => request<Solution>("/solutions", { method: "POST", body: JSON.stringify(data) });
 export const updateSolution = (
   id: string,
@@ -130,6 +131,7 @@ export const updateSolution = (
     formatUrlTenant: string;
     formatUrlApi: string;
     authMethodId: string;
+    visualizer: string | null;
   }>
 ) => request<Solution>(`/solutions/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 /**

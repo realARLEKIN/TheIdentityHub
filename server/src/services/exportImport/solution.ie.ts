@@ -1,3 +1,4 @@
+import { VISUALIZER_KEYS } from "../visualizers/keys";
 import { badRequest } from "../../lib/httpError";
 import { makeUniqueName } from "./uniqueName";
 import { Db, emptyApplyResult, ExportedSolution, ImportApplyResult, ImportDecisions, ImportPreviewItem } from "./types";
@@ -11,6 +12,7 @@ export async function exportSolutions(db: Db, ids: string[]): Promise<ExportedSo
     logo: r.logo,
     formatUrlTenant: r.formatUrlTenant,
     formatUrlApi: r.formatUrlApi,
+    visualizer: r.visualizer,
     authMethodRef: r.authMethodId,
   }));
 }
@@ -48,7 +50,9 @@ export async function applySolutions(
     }
 
     const existing = await db.solution.findFirst({ where: { nom: item.nom } });
-    const data = { formatUrlTenant: item.formatUrlTenant, formatUrlApi: item.formatUrlApi, authMethodId, logo: item.logo };
+    // Un visualiseur inconnu de cette version (package plus récent) est ignoré plutôt que refusé.
+    const visualizer = item.visualizer && (VISUALIZER_KEYS as readonly string[]).includes(item.visualizer) ? item.visualizer : null;
+    const data = { formatUrlTenant: item.formatUrlTenant, formatUrlApi: item.formatUrlApi, authMethodId, logo: item.logo, visualizer };
 
     if (!existing) {
       const created = await db.solution.create({ data: { nom: item.nom, ...data } });

@@ -16,6 +16,7 @@ The starting point: a count of your objects, your shortcuts and the guided tour.
 <!-- guide: id=clients; route=/clients; tour=nav-clients -->
 Your customers, their environments (one tenant per platform) and their credentials, encrypted on your computer.
 
+- **Customer cards**: each card lists the customer’s environments (health from the last check) with two shortcuts on hover: **run supervision** and, when the solution is tied to a visualizer, **open the identity model** — loaded straight away (orange dot: calls to add to the catalog first).
 - **Creating a customer** opens its page directly; “Edit” changes its name, logo and description.
 - **New environment**: pick the solution, the classification (production, test…), the tenant name, then enter the credentials. Tick **demo tenant** if the solution offers it (`-demo` URLs).
 - **Create and test** checks authentication before saving: nothing is created if it fails, and a success offers to run a health check in Supervision.
@@ -121,6 +122,7 @@ A named output contract (for example `sources.list`) that dashboards and tools c
 <!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
 How each identity attribute is computed, from which sources, and where it is provisioned — read straight from a SailPoint ISC tenant.
 
+- **Tie**: in Administration › Solutions, set the visualizer “ISC identity model” on your SailPoint ISC solution. Its environments then offer the shortcut from the client cards and page, and the visualizer lists only them.
 - **Prepare**: pick the environment, then the **API calls** tab. The visualizer reads the tenant only through the API catalog; **Add the missing calls** creates them in the solution (“Identity model (visualizer)” folder), editable afterwards like any request. Calls you already had are kept.
 - **Load the model** reads sources, schemas, identity profiles, identity attributes, transforms, provisioning policies (every usage type), attribute sync and rules. Cloud rule source comes from an SP-Config export (`sp:config:read` scope). Nothing is written to the tenant or to disk: the model stays in memory until you quit.
 - **Flow**: five lanes, from the source account attribute to the target account. Click an attribute, a transform or a rule: its lineage stays lit and the panel explains how it is computed (per identity profile) and where it is provisioned. Filters: identity profile, and one layer per usage type (create, update, enable, disable…, attribute sync).

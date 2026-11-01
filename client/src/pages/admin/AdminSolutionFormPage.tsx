@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { VISUALIZERS, VISUALIZER_KEYS } from "@/lib/visualizerRegistry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, uploadLogo } from "@/lib/api";
 
@@ -32,6 +33,7 @@ export function AdminSolutionFormPage() {
   const [formatUrlTenant, setFormatUrlTenant] = useState("");
   const [formatUrlApi, setFormatUrlApi] = useState("");
   const [authMethodId, setAuthMethodId] = useState("");
+  const [visualizer, setVisualizer] = useState<string>("none");
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function AdminSolutionFormPage() {
     setFormatUrlTenant(solution.formatUrlTenant);
     setFormatUrlApi(solution.formatUrlApi);
     setAuthMethodId(solution.authMethodId);
+    setVisualizer(solution.visualizer ?? "none");
   }, [solution]);
 
   useSetBreadcrumb([
@@ -66,7 +69,7 @@ export function AdminSolutionFormPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload = { nom, logo: logo ?? undefined, formatUrlTenant, formatUrlApi, authMethodId };
+    const payload = { nom, logo: logo ?? undefined, formatUrlTenant, formatUrlApi, authMethodId, visualizer: visualizer === "none" ? null : visualizer };
 
     try {
       if (isEdit) {
@@ -158,6 +161,21 @@ export function AdminSolutionFormPage() {
                 placeholder={t("admin.solutions.form.authMethodPlaceholder")}
                 options={(authMethods ?? []).map((am) => ({ value: am.id, label: am.nom }))}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="visualizer">{t("admin.solutions.form.visualizerLabel")}</Label>
+              <SearchableSelect
+                id="visualizer"
+                value={visualizer}
+                onValueChange={setVisualizer}
+                className="w-full"
+                options={[
+                  { value: "none", label: t("admin.solutions.form.visualizerNone") },
+                  ...VISUALIZER_KEYS.map((k) => ({ value: k, label: t(VISUALIZERS[k].labelKey) })),
+                ]}
+              />
+              <p className="text-xs text-muted-foreground">{t("admin.solutions.form.visualizerHint")}</p>
             </div>
 
             <div className="flex justify-end border-t pt-4">

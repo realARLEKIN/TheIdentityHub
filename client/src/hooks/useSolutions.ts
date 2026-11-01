@@ -13,7 +13,11 @@ export function useCreateSolution() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createSolution,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["solutions"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["solutions"] });
+      // Le visualiseur rattaché change où les raccourcis apparaissent.
+      queryClient.invalidateQueries({ queryKey: ["visualizers"] });
+    },
   });
 }
 
@@ -21,7 +25,11 @@ export function useUpdateSolution(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: Parameters<typeof updateSolution>[1]) => updateSolution(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["solutions"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["solutions"] });
+      // Le visualiseur rattaché change où les raccourcis apparaissent.
+      queryClient.invalidateQueries({ queryKey: ["visualizers"] });
+    },
   });
 }
 

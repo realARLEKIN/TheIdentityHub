@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getIscReadiness, getLastIscLoad, installIscPack, listIscEnvironments, loadIscModel } from "@/lib/visualizers";
+import { getIscReadiness, getLastIscLoad, getVisualizerAvailability, installIscPack, listIscEnvironments, loadIscModel } from "@/lib/visualizers";
+
+/** Par Solution rattachée à un visualiseur : ses appels obligatoires sont-ils prêts ? */
+export function useVisualizerAvailability() {
+  return useQuery({ queryKey: ["visualizers", "availability"], queryFn: getVisualizerAvailability, staleTime: 30_000 });
+}
 
 export function useIscEnvironments() {
   return useQuery({ queryKey: ["visualizers", "isc", "environments"], queryFn: listIscEnvironments });

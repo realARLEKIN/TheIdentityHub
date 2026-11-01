@@ -18,6 +18,7 @@ Supporting several customers on several identity platforms usually means jugglin
 ## Main features
 
 ### Customers & environments
+- Client cards list each client's environments with their last health check and shortcuts to **run supervision** or **open the identity visualizer** of their solution.
 - Customers with their environments (one tenant per platform), classification (production, test…) and encrypted credentials.
 - **Create and test**: authentication is checked before anything is saved; a successful test offers to run a health check straight away.
 - Health checks per environment, with results in a collapsible **activity console**.
@@ -49,6 +50,7 @@ Supporting several customers on several identity platforms usually means jugglin
 
 ### Visualizers — SailPoint ISC identity model
 - **How each identity attribute is computed, from which sources, and where it is provisioned**, read from a SailPoint ISC tenant and drawn as an n8n-like flow in five lanes: source account attributes → identity profile mappings (1:1, transforms, rules) → identity attributes → provisioning logic → target accounts.
+- **Tied to a solution**: a solution is explicitly tied to a visualizer (Administration › Solutions). Its environments get a shortcut on the client cards and page — opening the visualizer and loading the model at once, or its API calls tab when calls are missing — and the visualizer lists only them.
 - **Through the API catalog only**: an **API calls** tab lists the 11 calls the visualizer needs (sources and schemas, identity profiles, identity attributes, transforms, provisioning policies, attribute sync, connector rules, SP-Config export of cloud rules), shows which ones the solution implements, and adds the missing ones in one click — editable afterwards like any request. Per-source calls are replayed for every source, with per-source failures reported instead of failing the load.
 - **Lineage model** built server-side: transforms resolved recursively (nested references, one node per usage so a generic transform never mixes lineages), every provisioning usage type (Create, Update, Enable, Disable, Delete…) plus attribute sync, generator templates, and **rule source code** analysed to find what each rule reads (`link.getAttribute`, `identity.getAttribute`, `idn.getAccountAttribute`), drawn as dotted links.
 - **Focus**: while something is selected, other elements are dimmed, or hidden altogether so only the lineage remains, reframed at a readable zoom (`H` to switch, `Esc` to clear).

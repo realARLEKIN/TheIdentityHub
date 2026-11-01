@@ -99,6 +99,16 @@
       "createSuccess": "Client created",
       "createFailed": "Failed to create client",
       "uploadFailed": "Upload failed"
+    },
+    "card": {
+      "noEnvironment": "No environment yet",
+      "addEnvironment": "Add one",
+      "inactive": "inactive",
+      "inactiveCount_one": "{{count}} inactive",
+      "inactiveCount_other": "{{count}} inactive",
+      "more_one": "+ {{count}} more environment",
+      "more_other": "+ {{count}} more environments",
+      "open": "Open client"
     }
   },
   "clientDetail": {
@@ -250,7 +260,10 @@
         "createSuccess": "Solution created",
         "saveFailed": "Save failed",
         "uploadFailed": "Upload failed",
-        "urlPlaceholdersHint": "Available placeholders: {tenant} (tenant name) and {demo}, replaced by \"-demo\" for environments flagged as demo tenants. Example: https://{tenant}.api.identitynow{demo}.com"
+        "urlPlaceholdersHint": "Available placeholders: {tenant} (tenant name) and {demo}, replaced by \"-demo\" for environments flagged as demo tenants. Example: https://{tenant}.api.identitynow{demo}.com",
+        "visualizerLabel": "Visualizer",
+        "visualizerNone": "None",
+        "visualizerHint": "Ties this solution to a visualizer: its environments then offer the shortcut (client page and cards), and the visualizer lists only them."
       },
       "deleteTitle": "Delete solution \"{{name}}\"?",
       "deleteDescription": "The solution will be permanently deleted.",
@@ -2013,7 +2026,7 @@
       "description": "How each identity attribute is computed, from which sources, and where it is provisioned.",
       "environment": "Environment",
       "pickEnvironment": "Pick an environment",
-      "noEnvironment": "No active environment. Create a SailPoint ISC environment from a customer page.",
+      "noEnvironment": "No active environment on a solution tied to this visualizer. Tie the SailPoint ISC solution in Administration › Solutions (“Visualizer” field).",
       "tabs": {
         "flow": "Flow",
         "matrix": "Matrix",
@@ -2324,5 +2337,9 @@
         "clear": "Clear focus (Esc)"
       }
     }
+  },
+  "shortcuts": {
+    "openIscIdentity": "Open the ISC identity model",
+    "callsMissing": "{{name}}: calls to add to the catalog first"
   }
 }
