@@ -2165,6 +2165,85 @@
           "cloud": "",
           "connector": ""
         }
+      },
+      "lanes": {
+        "sources": "Sources · account attributes",
+        "identityLogic": "Identity profile mappings",
+        "identity": "Identity attributes",
+        "provisioningLogic": "Provisioning logic",
+        "targets": "Target accounts"
+      },
+      "mech": {
+        "C": "Create",
+        "U": "Update",
+        "E": "Enable",
+        "D": "Disable",
+        "X": "Delete",
+        "P": "Change password",
+        "K": "Unlock",
+        "O": "Other usage",
+        "S": "Attribute sync"
+      },
+      "kind": {
+        "source": "Source account attribute",
+        "identity": "Identity attribute",
+        "target": "Target account attribute",
+        "transform": "Transform",
+        "rule": "Rule"
+      },
+      "flow": {
+        "profile": "Identity profile",
+        "allProfiles": "All identity profiles",
+        "layers": "Provisioning layers",
+        "legendMapping": "mapping",
+        "legendInferred": "read from rule source",
+        "legendRoundTrip": "read back from target"
+      },
+      "panel": {
+        "clear": "Clear selection",
+        "intro": "Click an attribute, a transform or a rule: its lineage stays lit and the rest fades.",
+        "stat": {
+          "identityAttributes": "identity attributes",
+          "transforms": "transforms and rules",
+          "targets": "target sources"
+        },
+        "questions": "Common questions",
+        "q": {
+          "where": "Where is {{name}} provisioned?",
+          "how": "How is {{name}} computed?"
+        },
+        "checks": "Checks ({{count}})",
+        "howComputed": "How it is computed",
+        "whereProvisioned": "Where it is provisioned",
+        "profile": "{{name}} profile",
+        "notMapped": "Not computed by this profile.",
+        "notProvisioned": "Sent to no target account (in the visible layers).",
+        "colTarget": "Target attribute",
+        "colVia": "Via",
+        "colHow": "How",
+        "direct": "direct",
+        "oneToOne": "1:1 mapping",
+        "inferred": "read from code",
+        "mechanisms": "Written by",
+        "syncDisabled": "sync disabled",
+        "usageTypes": "Usage types: {{list}}",
+        "fedBy": "Fed by",
+        "nothingVisible": "Nothing in the visible layers.",
+        "static": "Static value: {{value}}",
+        "roundTripTarget": "Then read back as a source attribute:",
+        "roundTripSource": "This attribute is itself provisioned:",
+        "feedsIdentity": "Feeds identity attributes",
+        "reachesTargets": "Reaches target accounts",
+        "notInSchema": "Missing from the source's account schema: typo or changed schema.",
+        "what": "What it does",
+        "inline": "defined in the policy or profile",
+        "nested": "Also uses: {{list}}",
+        "inputs": "Inputs",
+        "outputs": "Outputs",
+        "noInputs": "No visible input.",
+        "ruleSource": "Rule source",
+        "returns": "Can return: {{list}}",
+        "definition": "Definition"
       }
     }
   }

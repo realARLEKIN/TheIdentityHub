@@ -2165,6 +2165,85 @@
           "cloud": "",
           "connector": ""
         }
+      },
+      "lanes": {
+        "sources": "Sources · attributs de compte",
+        "identityLogic": "Correspondances des profils",
+        "identity": "Attributs d’identité",
+        "provisioningLogic": "Logique de provisioning",
+        "targets": "Comptes cibles"
+      },
+      "mech": {
+        "C": "Création",
+        "U": "Mise à jour",
+        "E": "Activation",
+        "D": "Désactivation",
+        "X": "Suppression",
+        "P": "Mot de passe",
+        "K": "Déverrouillage",
+        "O": "Autre usage",
+        "S": "Synchronisation d’attributs"
+      },
+      "kind": {
+        "source": "Attribut de compte source",
+        "identity": "Attribut d’identité",
+        "target": "Attribut de compte cible",
+        "transform": "Transform",
+        "rule": "Règle"
+      },
+      "flow": {
+        "profile": "Profil d’identité",
+        "allProfiles": "Tous les profils d’identité",
+        "layers": "Couches de provisioning",
+        "legendMapping": "correspondance",
+        "legendInferred": "lu dans le code d’une règle",
+        "legendRoundTrip": "relu depuis la cible"
+      },
+      "panel": {
+        "clear": "Effacer la sélection",
+        "intro": "Cliquez sur un attribut, un transform ou une règle : son lignage reste éclairé, le reste s’estompe.",
+        "stat": {
+          "identityAttributes": "attributs d’identité",
+          "transforms": "transforms et règles",
+          "targets": "sources cibles"
+        },
+        "questions": "Questions fréquentes",
+        "q": {
+          "where": "Où est provisionné {{name}} ?",
+          "how": "Comment est calculé {{name}} ?"
+        },
+        "checks": "Contrôles ({{count}})",
+        "howComputed": "Comment il est calculé",
+        "whereProvisioned": "Où il est provisionné",
+        "profile": "Profil {{name}}",
+        "notMapped": "Non calculé par ce profil.",
+        "notProvisioned": "Envoyé à aucun compte cible (dans les couches affichées).",
+        "colTarget": "Attribut cible",
+        "colVia": "Via",
+        "colHow": "Comment",
+        "direct": "direct",
+        "oneToOne": "correspondance 1:1",
+        "inferred": "lu dans le code",
+        "mechanisms": "Écrit par",
+        "syncDisabled": "synchronisation désactivée",
+        "usageTypes": "Usages : {{list}}",
+        "fedBy": "Alimenté par",
+        "nothingVisible": "Rien dans les couches affichées.",
+        "static": "Valeur statique : {{value}}",
+        "roundTripTarget": "Relu ensuite comme attribut source :",
+        "roundTripSource": "Cet attribut est lui-même provisionné :",
+        "feedsIdentity": "Alimente les attributs d’identité",
+        "reachesTargets": "Atteint les comptes cibles",
+        "notInSchema": "Absent du schéma de compte de la source : faute de frappe ou schéma modifié.",
+        "what": "Ce qu’il fait",
+        "inline": "défini dans la politique ou le profil",
+        "nested": "Utilise aussi : {{list}}",
+        "inputs": "Entrées",
+        "outputs": "Sorties",
+        "noInputs": "Aucune entrée visible.",
+        "ruleSource": "Code de la règle",
+        "returns": "Peut renvoyer : {{list}}",
+        "definition": "Définition"
       }
     }
   }

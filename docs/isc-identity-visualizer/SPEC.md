@@ -67,8 +67,9 @@ It is read-only. It never writes to the tenant.
   platform visualizers). Breadcrumb *Visualizers › SailPoint ISC identity model*.
 - **Entry points**: the sidebar, plus a *Visualize identity model* action on an environment row of a client
   (only for environments whose solution implements the required capabilities).
-- **Rendering**: React Flow (`@xyflow/react`) and `elkjs` (both already used by flow matrices) for the canvas.
-  The five lanes become fixed ranks, and the elk layered layout handles ordering inside each lane.
+- **Rendering**: React Flow (`@xyflow/react`, already used by flow matrices) for the canvas. *Built in batch 4:* the
+  layout is computed directly (`pages/visualizers/isc/layout.ts`) instead of with `elkjs`: the five lanes are fixed and row heights
+  known, and logic nodes sit at the mean height of what they connect. This avoids loading the 1.4 MB layout engine.
 - **i18n**: every string in `fr.json` and `en.json`.
 - **Theme / zoom / branding**: inherits the app's tokens; colors per object kind come from semantic tokens,
   not hard-coded.
