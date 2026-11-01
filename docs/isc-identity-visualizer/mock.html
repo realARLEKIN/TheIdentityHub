@@ -23,6 +23,8 @@
   --k-target: oklch(0.55 0.13 150);
   --m-create: oklch(0.55 0.13 150);
   --m-update: oklch(0.62 0.14 65);
+  --m-enable: oklch(0.58 0.1 215);
+  --m-disable: oklch(0.58 0.17 20);
   --m-sync: #2563eb;
   --edge: oklch(0.72 0.01 250);
   --warn: oklch(0.62 0.15 55);
@@ -37,7 +39,7 @@
     --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
     --accent: #5b8dff; --k-identity: #5b8dff; --m-sync: #5b8dff;
     --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-rule: oklch(0.78 0.13 70); --k-target: oklch(0.74 0.13 150);
-    --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
+    --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --m-enable: oklch(0.76 0.1 215); --m-disable: oklch(0.74 0.15 20); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
     color-scheme: dark;
   }
 }
@@ -46,7 +48,7 @@
   --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
   --accent: #5b8dff; --k-identity: #5b8dff; --m-sync: #5b8dff;
   --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-rule: oklch(0.78 0.13 70); --k-target: oklch(0.74 0.13 150);
-  --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
+  --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --m-enable: oklch(0.76 0.1 215); --m-disable: oklch(0.74 0.15 20); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -98,6 +100,9 @@ svg.edges { position: absolute; inset: 0; overflow: visible; pointer-events: non
 svg.edges path { fill: none; stroke: var(--edge); stroke-width: 1.4; transition: opacity .15s; }
 svg.edges path.m-C { stroke: var(--m-create); }
 svg.edges path.m-U { stroke: var(--m-update); }
+svg.edges path.m-E { stroke: var(--m-enable); }
+svg.edges path.m-D { stroke: var(--m-disable); }
+svg.edges path.inf { stroke-dasharray: 2 4; }
 svg.edges path.m-S { stroke: var(--m-sync); stroke-dasharray: 5 4; }
 svg.edges path.on { stroke-width: 2.6; }
 svg.edges path.off { opacity: .08; }
@@ -126,7 +131,7 @@ svg.edges path.off { opacity: .08; }
 .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .tags { margin-left: auto; display: flex; gap: 3px; }
 .tag { font: 600 10px/1 var(--font); padding: 3px 4px; border-radius: 4px; color: white; }
-.tag.C { background: var(--m-create); } .tag.U { background: var(--m-update); } .tag.S { background: var(--m-sync); }
+.tag.C { background: var(--m-create); } .tag.U { background: var(--m-update); } .tag.S { background: var(--m-sync); } .tag.E { background: var(--m-enable); } .tag.D { background: var(--m-disable); }
 .tag.loop { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
 .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--edge); }
 .port.in { left: -9px; } .port.out { right: -9px; }
@@ -135,7 +140,7 @@ svg.edges path.off { opacity: .08; }
 .legend { position: sticky; left: 0; bottom: 0; display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 12px; color: var(--muted); background: color-mix(in oklch, var(--surface) 88%, transparent); border-top: 1px solid var(--border); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 18px; height: 0; border-top: 2px solid var(--edge); display: inline-block; }
-.legend i.C { border-color: var(--m-create); } .legend i.U { border-color: var(--m-update); } .legend i.S { border-color: var(--m-sync); border-top-style: dashed; }
+.legend i.C { border-color: var(--m-create); } .legend i.U { border-color: var(--m-update); } .legend i.S { border-color: var(--m-sync); border-top-style: dashed; } .legend i.E { border-color: var(--m-enable); } .legend i.D { border-color: var(--m-disable); } .legend i.inf { border-top-style: dotted; }
 
 /* Panel */
 .panel { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
@@ -154,6 +159,8 @@ table.dest { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.dest td, table.dest th { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
 table.dest th { font-weight: 600; color: var(--muted); font-size: 11px; }
 table.dest td:last-child { white-space: nowrap; }
+pre.code { margin: 0; font: 11.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; max-height: 300px; white-space: pre; }
+pre.code mark { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 2px; }
 pre.json { margin: 0; font: 11.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; max-height: 280px; }
 .callout { font-size: 12px; border: 1px solid color-mix(in oklch, var(--warn) 50%, var(--border)); background: color-mix(in oklch, var(--warn) 8%, transparent); border-radius: 8px; padding: 8px 10px; }
 .qs { display: flex; flex-direction: column; gap: 6px; }
@@ -206,14 +213,16 @@ code.ep { font: 12px var(--mono); }
       <div class="results" id="results" hidden></div>
     </div>
     <select class="ctl" id="profile" aria-label="Identity profile">
-      <option value="all">All identity profiles</option>
-      <option value="emp" selected>Employees (Workday)</option>
+      <option value="all" selected>All identity profiles</option>
+      <option value="emp">Employees (Workday)</option>
       <option value="ctr">Contractors (CSV)</option>
     </select>
     <span class="layers" aria-label="Provisioning layers">
       <label class="chk"><input type="checkbox" id="l-C" checked> Create</label>
       <label class="chk"><input type="checkbox" id="l-U" checked> Update</label>
       <label class="chk"><input type="checkbox" id="l-S" checked> Attribute sync</label>
+      <label class="chk"><input type="checkbox" id="l-E" checked> Enable</label>
+      <label class="chk"><input type="checkbox" id="l-D" checked> Disable</label>
     </span>
     <span class="seg" role="group" aria-label="View">
       <button type="button" data-view="flow" aria-pressed="true">Flow</button>
@@ -232,6 +241,9 @@ code.ep { font: 12px var(--mono); }
         <span><i class="C"></i> create profile</span>
         <span><i class="U"></i> update policy</span>
         <span><i class="S"></i> attribute sync</span>
+        <span><i class="E"></i> enable</span>
+        <span><i class="D"></i> disable</span>
+        <span><i class="inf"></i> read from rule source</span>
         <span><span class="tag loop">↻</span> read back from target</span>
       </div>
     </div>
@@ -252,7 +264,7 @@ const KIND = {
   target: { label: "Target source", ico: "A" },
 };
 const PROFILES = { emp: "Employees", ctr: "Contractors" };
-const MECH = { C: "Create profile", U: "Update policy", S: "Attribute sync" };
+const MECH = { C: "Create profile", U: "Update policy", S: "Attribute sync", E: "Enable policy", D: "Disable policy" };
 
 const NODES = [
   { id: "wd", col: 0, kind: "source", title: "Workday", sub: "Authoritative · Employees profile",
@@ -292,7 +304,18 @@ const NODES = [
     def: { name: "Start Date - ISO8601", type: "dateFormat", attributes: { inputFormat: "MM/dd/yyyy", outputFormat: "ISO8601",
       input: { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "HIRE_DATE" } } } } },
   { id: "r_lcs", col: 1, kind: "rule", title: "IdentityAttribute - LCS Calculation", type: "IdentityAttribute rule",
-    explain: "Cloud rule: prehire / active / inactive from HIRE_DATE and TERMINATION_DATE. Body not readable through the API (names only in v1).",
+    explain: "Cloud rule: prehire before HIRE_DATE, inactive after TERMINATION_DATE, active otherwise. Inputs read from the rule source.",
+    src: `import java.text.SimpleDateFormat;
+import java.util.Date;
+
+SimpleDateFormat fmt = new SimpleDateFormat("MM/dd/yyyy");
+String hire = «link.getAttribute("HIRE_DATE")»;
+String term = «link.getAttribute("TERMINATION_DATE")»;
+Date now = new Date();
+
+if (term != null && fmt.parse(term).before(now)) return "inactive";
+if (hire != null && fmt.parse(hire).after(now)) return "prehire";
+return "active";`,
     def: { type: "rule", attributes: { name: "IdentityAttribute - LCS Calculation" } } },
   { id: "t_lcs_c", col: 1, kind: "transform", title: "Contractor LCS", type: "dateCompare",
     explain: "active while endDate is in the future, otherwise inactive.",
@@ -304,7 +327,16 @@ const NODES = [
     rows: ["uid", "firstname", "lastname", "displayName", "email", "employeeNumber", "department", "title", "startDate", "location", "company", "cloudLifecycleState", "costCenter"] },
 
   { id: "r_sam", col: 3, kind: "rule", title: "AD - Username Generator", type: "AttributeGenerator rule",
-    explain: "Generates a unique sAMAccountName from firstname and lastname (first letter + lastname, numbered on collision).",
+    explain: "Generates a unique sAMAccountName from firstname and lastname (first letter + lastname, numbered on collision). Inputs read from the rule source.",
+    src: `String first = «identity.getAttribute("firstname")»;
+String last  = «identity.getAttribute("lastname")»;
+String base = (first.substring(0, 1) + last).toLowerCase().replaceAll("[^a-z]", "");
+String candidate = base;
+int i = 1;
+while (!idn.isUniqueLDAPValue(application.getId(), "sAMAccountName", candidate)) {
+  candidate = base + i++;
+}
+return candidate.length() > 20 ? candidate.substring(0, 20) : candidate;`,
     def: { name: "sAMAccountName", transform: { type: "rule", attributes: { name: "AD - Username Generator" } }, attributes: { cloudMaxUniqueChecks: "5", cloudMaxSize: "20", cloudRequired: "true" } } },
   { id: "t_mailb", col: 3, kind: "transform", title: "Email - Build", type: "concat",
     explain: "lower(firstname).lower(lastname)@acme.com, accents removed.",
@@ -314,13 +346,20 @@ const NODES = [
     explain: "Chooses the OU from the department, then builds CN=displayName,OU=…,DC=acme,DC=com.",
     def: { name: "AD - DN by Department", type: "concat", attributes: { values: [ "CN=", { type: "identityAttribute", attributes: { name: "displayName" } }, ",",
       { type: "lookup", attributes: { input: { type: "identityAttribute", attributes: { name: "department" } }, table: { Finance: "OU=Finance", "IT Operations": "OU=IT", default: "OU=Users" } } }, ",DC=acme,DC=com" ] } } },
+  { id: "t_dis", col: 3, kind: "transform", title: "AD - Disabled OU", type: "concat",
+    explain: "Moves disabled accounts: CN=displayName,OU=Disabled,DC=acme,DC=com.",
+    def: { name: "AD - Disabled OU", type: "concat", attributes: { values: [ "CN=", { type: "identityAttribute", attributes: { name: "displayName" } }, ",OU=Disabled,DC=acme,DC=com" ] } } },
+  { id: "t_stamp", col: 3, kind: "transform", title: "Disabled stamp", type: "concat",
+    explain: "“Disabled by ISC (inactive) on 2026-11-01” written to the account description.",
+    def: { name: "Disabled stamp", type: "concat", attributes: { values: [ "Disabled by ISC (", { type: "identityAttribute", attributes: { name: "cloudLifecycleState" } }, ") on ",
+      { type: "dateFormat", attributes: { input: { type: "dateMath", attributes: { expression: "now" } }, outputFormat: "yyyy-MM-dd" } } ] } } },
   { id: "t_upn", col: 3, kind: "transform", title: "UPN from email", type: "lower",
     explain: "Lower-cased identity email.",
     def: { name: "UPN from email", type: "lower", attributes: { input: { type: "identityAttribute", attributes: { name: "email" } } } } },
 
-  { id: "ad", col: 4, kind: "target", title: "Active Directory", sub: "Create profile · Update policy · Attribute sync",
-    rows: [{ k: "sAMAccountName", m: "C", loop: "adr.sAMAccountName" }, { k: "distinguishedName", m: "C" }, { k: "mail", m: "C", loop: "adr.mail" },
-      { k: "givenName", m: "CS" }, { k: "sn", m: "CS" }, { k: "displayName", m: "CS" }, { k: "department", m: "US" }, { k: "employeeID", m: "C" }, { k: "title", m: "S" }] },
+  { id: "ad", col: 4, kind: "target", title: "Active Directory", sub: "Create · Update · Enable · Disable · Attribute sync",
+    rows: [{ k: "sAMAccountName", m: "C", loop: "adr.sAMAccountName" }, { k: "distinguishedName", m: "CED" }, { k: "mail", m: "C", loop: "adr.mail" },
+      { k: "givenName", m: "CS" }, { k: "sn", m: "CS" }, { k: "displayName", m: "CS" }, { k: "department", m: "US" }, { k: "employeeID", m: "C" }, { k: "title", m: "S" }, { k: "description", m: "D" }] },
   { id: "entra", col: 4, kind: "target", title: "Microsoft Entra ID", sub: "Create profile · Attribute sync",
     rows: [{ k: "userPrincipalName", m: "C" }, { k: "mail", m: "C" }, { k: "displayName", m: "CS" }, { k: "department", m: "S" }, { k: "jobTitle", m: "S" }] },
   { id: "snow", col: 4, kind: "target", title: "ServiceNow", sub: "Create profile · Attribute sync",
@@ -339,7 +378,7 @@ e("wd.EMPLOYEE_ID", "ia.employeeNumber", { p: "emp" });
 e("wd.DEPARTMENT", "t_dept", { p: "emp" }); e("t_dept", "ia.department", { p: "emp" });
 e("wd.JOB_TITLE", "ia.title", { p: "emp" });
 e("wd.HIRE_DATE", "t_start", { p: "emp" }); e("t_start", "ia.startDate", { p: "emp" });
-e("wd.HIRE_DATE", "r_lcs", { p: "emp" }); e("wd.TERMINATION_DATE", "r_lcs", { p: "emp" }); e("r_lcs", "ia.cloudLifecycleState", { p: "emp" });
+e("wd.HIRE_DATE", "r_lcs", { p: "emp", inf: true }); e("wd.TERMINATION_DATE", "r_lcs", { p: "emp", inf: true }); e("r_lcs", "ia.cloudLifecycleState", { p: "emp" });
 e("wd.LOCATION", "ia.location", { p: "emp" });
 // Contractors profile
 e("ctr.givenName", "ia.firstname", { p: "ctr" }); e("ctr.surname", "ia.lastname", { p: "ctr" });
@@ -347,8 +386,10 @@ e("ctr.givenName", "t_disp_c", { p: "ctr" }); e("ctr.surname", "t_disp_c", { p: 
 e("ctr.email", "ia.email", { p: "ctr" }); e("ctr.company", "ia.company", { p: "ctr" });
 e("ctr.endDate", "t_lcs_c", { p: "ctr" }); e("t_lcs_c", "ia.cloudLifecycleState", { p: "ctr" });
 // Provisioning
-e("ia.firstname", "r_sam", { m: "C" }); e("ia.lastname", "r_sam", { m: "C" }); e("r_sam", "ad.sAMAccountName", { m: "C" });
-e("ia.displayName", "t_dn", { m: "C" }); e("ia.department", "t_dn", { m: "C" }); e("t_dn", "ad.distinguishedName", { m: "C" });
+e("ia.firstname", "r_sam", { m: "C", inf: true }); e("ia.lastname", "r_sam", { m: "C", inf: true }); e("r_sam", "ad.sAMAccountName", { m: "C" });
+e("ia.displayName", "t_dn", { m: "CE" }); e("ia.department", "t_dn", { m: "CE" }); e("t_dn", "ad.distinguishedName", { m: "CE" });
+e("ia.displayName", "t_dis", { m: "D" }); e("t_dis", "ad.distinguishedName", { m: "D" });
+e("ia.cloudLifecycleState", "t_stamp", { m: "D" }); e("t_stamp", "ad.description", { m: "D" });
 e("ia.firstname", "t_mailb", { m: "C" }); e("ia.lastname", "t_mailb", { m: "C" }); e("t_mailb", "ad.mail", { m: "C" });
 e("ia.firstname", "ad.givenName", { m: "CS" }); e("ia.lastname", "ad.sn", { m: "CS" }); e("ia.displayName", "ad.displayName", { m: "CS" });
 e("ia.department", "ad.department", { m: "US" }); e("ia.employeeNumber", "ad.employeeID", { m: "C" }); e("ia.title", "ad.title", { m: "S" });
@@ -365,7 +406,7 @@ const rowOf = (v) => { const [nid, k] = v.split("."); return NODE[nid].rows.find
 const label = (v) => { const n = nodeOf(v); return v.includes(".") ? `${n.title} · ${v.split(".")[1]}` : n.title; };
 
 /* ───────────────────────── State ───────────────────────── */
-const S = { profile: "emp", layers: { C: true, U: true, S: true }, sel: null, view: "flow", hits: new Set() };
+const S = { profile: "all", layers: { C: true, U: true, S: true, E: true, D: true }, sel: null, view: "flow", hits: new Set() };
 
 function edgeVisible(ed) {
   if (ed.p && S.profile !== "all" && ed.p !== S.profile) return false;
@@ -465,7 +506,8 @@ function renderFlow() {
     const dx = Math.max(40, (x2 - x1) / 2);
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
     p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
-    const mk = ed.m ? ([...ed.m].find((c) => c === "S" && S.layers.S) || [...ed.m].find((c) => S.layers[c])) : null;
+    const mk = ed.m ? ["S", "U", "E", "D", "C"].find((c) => ed.m.includes(c) && S.layers[c]) : null;
+    if (ed.inf) p.classList.add("inf");
     if (mk) p.classList.add("m-" + mk);
     if (lin) p.classList.add(lin.all.has(ed.from) && lin.all.has(ed.to) && (lin.up.has(ed.to) || lin.down.has(ed.from)) ? "on" : "off");
     svg.append(p);
@@ -508,7 +550,7 @@ function renderPanel() {
     panel.innerHTML = `
       <section><h2>Identity model of ACME production</h2>
       <p class="why" style="margin:0">Select any attribute, transform or rule on the canvas, or search above. The lineage stays lit and the rest fades.</p></section>
-      <div class="stats"><div class="stat"><b>${ia}</b><span>identity attributes</span></div><div class="stat"><b>12</b><span>transforms &amp; rules</span></div><div class="stat"><b>${prov}</b><span>provisioned account attributes</span></div></div>
+      <div class="stats"><div class="stat"><b>${ia}</b><span>identity attributes</span></div><div class="stat"><b>14</b><span>transforms &amp; rules</span></div><div class="stat"><b>${prov}</b><span>provisioned account attributes</span></div></div>
       <section><h4>Common questions</h4><div class="qs">
         <button type="button" data-ask="ia.email|down">Where is <b>email</b> provisioned?</button>
         <button type="button" data-ask="ia.cloudLifecycleState|up">How is <b>cloudLifecycleState</b> computed?</button>
@@ -551,8 +593,8 @@ function renderPanel() {
     html += `<section><div class="kind"><span class="tname" style="font-family:var(--mono)">${esc(n.type)}</span></div><p style="margin:0">${esc(n.explain)}</p></section>`;
     html += `<section><h4>Inputs</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${ves.filter((x) => x.to === v).map((x) => chip(x.from)).join("")}</div></section>`;
     html += `<section><h4>Outputs</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${ves.filter((x) => x.from === v).map((x) => chip(x.to)).join("")}</div></section>`;
-    html += `<section><h4>Definition (from ${n.kind === "rule" && n.col === 1 ? "identity profile" : n.col === 3 ? "provisioning policy / transform" : "GET /v3/transforms"})</h4><pre class="json">${esc(JSON.stringify(n.def, null, 2))}</pre></section>`;
-    if (n.kind === "rule") html += `<div class="callout">Rule source code is not part of v1: ISC only exposes cloud rules through an asynchronous SP-Config export. The name and where it is used are shown.</div>`;
+    html += `<section><h4>${n.kind === "rule" ? "Reference" : "Definition"} (from ${n.kind === "rule" && n.col === 1 ? "identity profile" : n.col === 3 ? "provisioning policy" : "GET /v3/transforms"})</h4><pre class="json">${esc(JSON.stringify(n.def, null, 2))}</pre></section>`;
+    if (n.src) html += `<section><h4>Rule source (SP-Config export)</h4><pre class="code">${esc(n.src).replace(/«(.*?)»/g, "<mark>$1</mark>")}</pre><div class="why">Highlighted calls are how the inputs were found. Links drawn from a rule source are dotted.</div></section>`;
   }
   panel.innerHTML = html;
   document.getElementById("clear").onclick = () => select(null);
@@ -638,7 +680,7 @@ function pick(v) { res.hidden = true; S.hits = new Set(); if (S.view !== "flow")
 
 /* ───────────────────────── Toolbar ───────────────────────── */
 document.getElementById("profile").onchange = (ev) => { S.profile = ev.target.value; renderAll(); };
-for (const c of ["C", "U", "S"]) document.getElementById("l-" + c).onchange = (ev) => { S.layers[c] = ev.target.checked; renderAll(); };
+for (const c of ["C", "U", "S", "E", "D"]) document.getElementById("l-" + c).onchange = (ev) => { S.layers[c] = ev.target.checked; renderAll(); };
 document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 document.getElementById("reload").onclick = () => { const b = document.getElementById("reload"); b.textContent = "Loading…"; setTimeout(() => (b.textContent = "Reload"), 900); };
 function setView(v) {
@@ -692,7 +734,10 @@ const CALLS = [
   ["isc.transforms.list", "GET", "/v3/transforms", "v3", "Every transform definition, resolved by name or id", "miss"],
   ["isc.provisioningPolicies.list", "GET", "/v3/sources/{sourceId}/provisioning-policies", "v3", "Create / Update / Enable… profiles of every source (sequence)", "miss"],
   ["isc.attributeSync.get", "GET", "/beta/sources/{sourceId}/attribute-sync-config", "beta", "Identity → account attribute sync, enabled flags (sequence)", "miss"],
-  ["isc.connectorRules.list", "GET", "/beta/connector-rules", "beta", "Connector rule names and types (optional)", "miss"],
+  ["isc.connectorRules.list", "GET", "/beta/connector-rules", "beta", "Connector rules with their source code", "miss"],
+  ["isc.spConfig.exportStart", "POST", "/beta/sp-config/export", "beta", "Starts the export of cloud rules (includeTypes RULE) — read-only, no confirmation", "miss"],
+  ["isc.spConfig.exportStatus", "GET", "/beta/sp-config/export/{id}", "beta", "Polled until the export job is COMPLETE", "miss"],
+  ["isc.spConfig.exportDownload", "GET", "/beta/sp-config/export/{id}/download", "beta", "Rule objects with their source code", "miss"],
 ];
 function renderReady() {
   const missing = CALLS.filter((c) => c[5] === "miss").length;
@@ -702,7 +747,7 @@ function renderReady() {
   for (const c of CALLS) {
     h += `<tr><th style="font-weight:500">${esc(c[0])}</th><td><code class="ep">${c[1]} ${esc(c[2])}</code> <span class="badge-v">${c[3]}</span></td><td>${esc(c[4])}</td><td>${c[5] === "ok" ? `<span class="st ok">● Ready</span> <span class="comp">“${esc(c[6])}”</span>` : '<span class="st miss">● Missing</span>'}</td></tr>`;
   }
-  h += `</tbody></table></div><div style="padding:14px" class="why">Rules referenced by name (identity profile, provisioning policies) are shown even when their source is not loaded. Cloud rule bodies need the asynchronous SP-Config export and are out of scope for v1.</div>`;
+  h += `</tbody></table></div><div style="padding:14px" class="why">Cloud rule sources come from an SP-Config export job: started, polled every 2 s, then downloaded. The token needs the sp:config:read scope; without it, rules still show by name and usage.</div>`;
   const r = document.getElementById("view-ready");
   r.innerHTML = h;
   document.getElementById("add-calls").onclick = (ev) => { ev.target.textContent = "In the real build: imports the ISC starter pack (requests, sequences, capabilities)"; ev.target.disabled = true; };

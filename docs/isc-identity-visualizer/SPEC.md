@@ -1,6 +1,6 @@
 # SailPoint ISC Identity Visualizer: specification (v1)
 
-> Status: **draft for review**, nothing implemented yet. The visual mock is
+> Status: **reviewed: decisions recorded in §11**, nothing implemented yet. The visual mock is
 > [`mock.html`](./mock.html) in this folder (open it in a browser), and it is also published as an artifact for review.
 > First iteration targets **SailPoint Identity Security Cloud (ISC)** only.
 
@@ -48,14 +48,14 @@ It is read-only. It never writes to the tenant.
 **In v1**
 - One environment (tenant) at a time, picked like in Supervision.
 - Objects: sources (+ account schema), identity profiles (attribute mappings), identity attribute catalog,
-  transforms (recursively resolved), provisioning policies of every source (all usage types; CREATE and
-  UPDATE shown by default), attribute sync configuration of every source, rule **references** (names and
-  types).
-- Views: Flow, Matrix, API calls (readiness). Search. Explanation panel. Filters: identity profile, layers
-  (Create / Update / Attribute sync), *show unused source attributes*.
+  transforms (recursively resolved), provisioning policies of every source (**all usage types**: Create,
+  Update, Enable, Disable, Delete, Change password, Unlock…), attribute sync configuration of every source,
+  **rules with their source code** (connector rules directly, cloud rules through the SP-Config export).
+- Views: Flow, Matrix, API calls (readiness). Search. Explanation panel. Filters: identity profile (default
+  **All**), one layer per usage type + Attribute sync.
+- Source account attributes are shown **only when something uses them**.
 
 **Out of v1**, as candidates for later iterations
-- Rule **bodies** (cloud rules are only exported through the asynchronous SP-Config job; see §5.4).
 - Lifecycle states (account actions per LCS), roles / access profiles / entitlements, correlation config,
   workflows, before-provisioning rules' effects.
 - Other platforms (Saviynt…): the graph model (§6) is platform-neutral, but parsers are ISC-specific.
@@ -63,7 +63,7 @@ It is read-only. It never writes to the tenant.
 
 ## 4. Where it lives in Identity Hub
 
-- **Route** `/visualizers/isc-identity`, under a new **Visualizers** sidebar section (room for later
+- **Route** `/visualizers/isc-identity`, under a new **Visualizers** sidebar section (decided; room for later
   platform visualizers). Breadcrumb *Visualizers › SailPoint ISC identity model*.
 - **Entry points**: the sidebar, plus a *Visualize identity model* action on an environment row of a client
   (only for environments whose solution implements the required capabilities).
@@ -90,7 +90,10 @@ are visible, editable and testable in the catalog, and they use the solution's a
 | `isc.transforms.list` | collection | request | `GET /v3/transforms` | paginated. Fields: `id, name, type, internal, attributes` (raw) |
 | `isc.provisioningPolicies.list` | collection | **sequence**: sources → per source | `GET /v3/sources/{sourceId}/provisioning-policies` | Fields: `sourceId, sourceName, usageType, name, fields[]` (raw) |
 | `isc.attributeSync.get` | collection | **sequence**: sources → per source | `GET /beta/sources/{sourceId}/attribute-sync-config` | Fields: `source.id/name, attributes[].name (identity attr), .target (account attr), .enabled` |
-| `isc.connectorRules.list` | collection | request (optional) | `GET /beta/connector-rules` | names and types only. Absence is not blocking |
+| `isc.connectorRules.list` | collection | request | `GET /beta/connector-rules` | Fields: `id, name, type, sourceCode.script` |
+| `isc.spConfig.exportStart` | item | request | `POST /beta/sp-config/export` | body `{ "includeTypes": ["RULE"], "description": "Identity Hub visualizer" }`. Returns the job `jobId`. **Read-only despite POST**: the catalog request sets *confirmation* to *never* (existing per-request override) |
+| `isc.spConfig.exportStatus` | item | request | `GET /beta/sp-config/export/{id}` | Fields: `jobId, status` (`NOT_STARTED`, `IN_PROGRESS`, `COMPLETE`, `FAILED`…) |
+| `isc.spConfig.exportDownload` | item | request | `GET /beta/sp-config/export/{id}/download` | `objects[]` raw: each `{ self: { name, type }, object: { name, type, sourceCode: { script } } }` |
 
 > Per-source calls use the existing **sequence** mechanism (a `source` step listing sources, then an
 > `iterate` step with `{item.id}`), so a single capability returns the data for all sources. A tenant with
@@ -104,7 +107,7 @@ server-side in the visualizer service, not in extraction mappings: the structure
 The calls must exist **before** the first use and be visible in the catalog:
 
 - Ship an **Import / Export package** `isc-identity-visualizer.pack.json` containing the folder
-  *Identity model* (requests and sequences above, named in the catalog's conventions) and the 8
+  *Identity model* (requests and sequences above, named in the catalog's conventions) and the 11
   capabilities. It is imported into the existing **SailPoint ISC** solution with the normal import flow
   (conflict resolution: skip / overwrite / duplicate). No credentials, as always.
 - The **API calls** tab of the visualizer (see mock) lists each capability, its call, and whether the selected
@@ -121,13 +124,39 @@ adjust a path, a version or a header without touching code. **To verify against
 developer.sailpoint.com during implementation**: the identity attributes path (beta vs v2024/v2025) and whether
 attribute sync has left beta.
 
-### 5.4 Rules
+### 5.4 Rules and their source code (in v1)
 
-- Identity profile mappings and provisioning fields reference rules **by name** (`{"type":"rule","attributes":{"name":"…"}}`).
-  v1 shows them as **rule nodes** with name, type (from `isc.connectorRules.list` when available) and usages.
-- Cloud rule bodies (IdentityAttribute, AttributeGenerator…) are only readable through the asynchronous
-  `POST /beta/sp-config/export` (includeTypes `RULE`), then polling, then a download. That needs a job-style executor the
-  catalog doesn't have yet, so it is **v2**.
+Identity profile mappings and provisioning fields reference rules **by name**
+(`{"type":"rule","attributes":{"name":"…"}}`). v1 loads their **source code**:
+
+- **Connector rules**: `isc.connectorRules.list` returns them with `sourceCode.script`.
+- **Cloud rules** (IdentityAttribute, AttributeGenerator, Correlation…): only exposed by the SP-Config export,
+  an **asynchronous job**. The visualizer service orchestrates three catalog capabilities, so the calls stay
+  visible and editable in the catalog:
+  1. `isc.spConfig.exportStart`, which returns a `jobId`;
+  2. `isc.spConfig.exportStatus` with `{id}`, polled every 2 s (timeout 120 s, adjustable) until `COMPLETE`;
+     `FAILED` or a timeout becomes a warning, not an error;
+  3. `isc.spConfig.exportDownload` with `{id}`, keeping the objects of type `RULE`.
+  The export only returns client-developed rules (not SailPoint built-in or templated ones). Those stay
+  name-only, marked *built-in*.
+- **Permissions**: the export needs the `sp:config:read` scope on the client credentials (or ORG_ADMIN). Without
+  it, the three capabilities show *Error* in the API calls view, and rules fall back to name + usages.
+- **Finding the inputs** of a rule from its BeanShell source (static analysis, best effort):
+
+  | Pattern in the source | Input found |
+  |---|---|
+  | `link.getAttribute("X")` (IdentityAttribute rule) | account attribute `X` of the source the profile mapping points to |
+  | `identity.getAttribute("X")`, `identity.getStringAttribute("X")` | identity attribute `X` |
+  | `idn.getAccountAttribute("Source", "X")`, `idn.getRawAccountAttribute(...)` | account attribute `X` of `Source` |
+  | `$X` in an `AttributeGenerator` field `template` | identity attribute `X` |
+  | constants like `"inactive"` returned | listed as possible output values in the panel |
+
+  Inputs found this way are drawn as **dotted** links ("read from rule source"). A call with a computed
+  attribute name (variable instead of a string literal) cannot be resolved, so the rule gets a
+  `RULE_DYNAMIC_INPUTS` check ("some inputs could not be read").
+- The panel shows the source with the matched calls highlighted (see mock).
+- Rule sources are configuration, held in memory like the rest of the model. They are never sent anywhere,
+  and never to the assistant unless the user asks for that rule.
 
 ## 6. Lineage model (server)
 
@@ -165,7 +194,7 @@ For each profile, `identityAttributeConfig.attributeTransforms[]` gives `{ ident
 |---|---|
 | `accountAttribute` | edge `source.attr → identity.attr` (1:1), tagged with the profile |
 | `reference` | logic node for the referenced transform (`attributes.id` = transform name/id). The implicit input is `attributes.sourceName/attributeName` → edge into the transform |
-| `rule` | rule node `attributes.name`. Inputs are unknown in v1 (rule body not read): the node is shown with **no input edge** and the note "inputs not visible" |
+| `rule` | rule node `attributes.name`. Inputs come from its source (§5.4) as dotted links. If the source is unavailable, the node has no input edge and shows "inputs not visible" |
 | any other inline type | treated as an anonymous inline transform node |
 
 ### 6.2 Transform resolution (recursive)
@@ -192,18 +221,22 @@ For each profile, `identityAttributeConfig.attributeTransforms[]` gives `{ ident
 
 For every source and every policy from `isc.provisioningPolicies.list`:
 
-- `usageType` CREATE → mechanism **C**, UPDATE → **U**. Other usage types (ENABLE, DISABLE, CHANGE_PASSWORD…) are
-  kept in the data and shown under a *More layers* filter. They are off by default.
+- Every `usageType` is a mechanism and a layer: CREATE **C**, UPDATE **U**, ENABLE **E**, DISABLE **D**, DELETE
+  **X**, CHANGE_PASSWORD **P**, UNLOCK **K**, and the less common ones grouped under **Other** with their raw name in the
+  panel. All layers are **on by default**. Attribute sync is the extra layer **S**.
 - Each `fields[]` entry is one **target row** `targetSource.fieldName`:
   - `transform.type = identityAttribute` → direct edge `identity.attr → target.field`;
   - `transform.type = rule` (generators such as *Create Unique LDAP Attribute*, custom AttributeGenerator) → rule node.
-    Inputs are unknown in v1, except the well-known generator attributes (`template` with `$firstname`…, which are parsed as identity inputs);
+    Inputs come from the rule source (§5.4) and from the generator's `template` (`$firstname`…);
   - `transform.type = reference` or an inline transform → transform node with inputs from §6.2;
   - `static` → row marked *static* (value shown, unless the field type is `secret` or the name looks like a
     password, which is **masked**);
   - `attributes.cloudRequired`, `isRequired`, `multi` are shown in the panel.
 - From `isc.attributeSync.get`, each **enabled** `{ name: identityAttr, target: accountAttr }` gives an edge with
   mechanism **S**. Disabled entries are kept as a muted row ("sync disabled").
+- One account attribute can be written by several policies with **different logic** (e.g. `distinguishedName`
+  built by department at Create and Enable, moved to a Disabled OU at Disable). Each policy gets its own link, and the
+  panel lists them by usage type.
 - Edges with the same `from`/`to` are merged, and their mechanisms are unioned (e.g. `CS`).
 
 ### 6.4 Round trips and checks
@@ -238,9 +271,10 @@ details"*.
   definition"). The question forms *where … provisioned / sent* and *how … computed / from / built* add an
   **Answer** line at the top that opens the lineage and scrolls the panel to the matching section. While the user is typing, matches are
   highlighted on the canvas. ↑/↓/Enter/Esc for keyboard use.
-- **Identity profile**: one profile (default: highest priority) or *All*. Mapping edges of other profiles are hidden,
+- **Identity profile**: **All** by default, or one profile. With one profile, mapping links of the others are hidden,
   and sources only used by them disappear.
-- **Layers**: Create / Update / Attribute sync (+ *More* for other usage types).
+- **Layers**: one toggle per usage type present on the tenant (Create, Update, Enable, Disable, …) plus Attribute
+  sync, all on by default.
 - **View**: Flow · Matrix · API calls.
 
 ### 7.3 Flow view
@@ -249,14 +283,15 @@ details"*.
 - Attribute-bearing nodes (sources, identity attributes, targets) list attributes as rows with ports. Logic
   nodes (transforms, rules) are compact, with a type label. Color by kind, plus a letter icon (S/T/R/I/A) so color is never
   the only cue.
-- Edge styles: mapping (neutral), Create (green), Update (amber), Sync (blue, dashed). A merged edge takes the
-  style of its most "live" mechanism (Sync > Update > Create).
+- Edge styles: mapping (neutral), Create (green), Update (amber), Enable (cyan), Disable (red), others (grey),
+  Sync (blue, dashed). Links read from a rule source are dotted. A merged edge takes the style of its most "live"
+  mechanism (Sync > Update > Enable > Disable > Create).
 - **Selection** (click / Enter): lineage up and down stays lit, everything else fades to about 10–30%.
   Clicking again or *Clear* resets it. Selecting from search or the matrix scrolls the canvas only as much as needed.
-- Only used source attributes are shown by default. The *Show unused source attributes* toggle reveals the whole account schema
-  (useful for Q4 and drift).
-- React Flow gives zoom, pan, a minimap and *fit view*. Large tenants start with the Employees-type profile and only mapped
-  rows, so the default canvas stays readable.
+- **Only source attributes that something uses are shown** (decided). The account schemas are still loaded: they
+  feed the `UNKNOWN_SOURCE_ATTRIBUTE` drift check.
+- React Flow gives zoom, pan, a minimap and *fit view*. On large tenants, the canvas starts with *fit view* and
+  collapsed logic chains, so it stays readable with all profiles and all layers on.
 
 ### 7.4 Explanation panel
 - Empty selection: tenant summary (counts), **common questions** shortcuts, and **Checks** (§6.4).
@@ -265,7 +300,7 @@ details"*.
 - Target attribute: *Fed by* tree, mechanisms, round-trip note.
 - Source attribute: identity attributes fed, target accounts reached (impact).
 - Transform / rule: type, explanation, inputs, outputs, nested references, **JSON definition** with copy
-  button. For rules: "body not loaded in v1".
+  button. For rules: the **source code**, with the calls that gave the inputs highlighted.
 - Every chip in the panel is clickable and moves the selection.
 - *Ask the assistant* button (v1.1): sends the selected lineage (not the whole tenant) to the assistant as
   context.
@@ -278,7 +313,7 @@ details"*.
   for design documents).
 
 ### 7.6 API calls view
-Readiness of the 8 capabilities for the environment's solution (Ready / Missing / Error with message), the call
+Readiness of the 11 capabilities for the environment's solution (Ready / Missing / Error with message), the call
 behind each, and **Add the missing calls** (imports the starter pack into that solution).
 
 ## 8. Security and privacy
@@ -291,6 +326,8 @@ behind each, and **Add the missing calls** (imports the starter pack into that s
 
 ## 9. Performance targets
 
+- The SP-Config export usually takes a few seconds. It runs **in parallel** with the other calls and never blocks the
+  first render: rules show by name first, then their inputs appear when the export lands.
 - Tenant of 80 sources / 400 transforms / 3 profiles: model built in under 30 s with concurrency 4, and the canvas stays
   interactive (React Flow virtualization; only nodes of visible layers are rendered).
 - `buildIdentityModel` handles 5,000 edges in under 200 ms (pure function, unit-tested with fixtures).
@@ -299,18 +336,28 @@ behind each, and **Add the missing calls** (imports the starter pack into that s
 
 1. **Starter pack + readiness**: package JSON (requests, sequences, capabilities). API calls view. Server
    runs the capabilities and returns raw outputs with per-capability status.
-2. **Model builder**: `buildIdentityModel` + transform walker + checks, with fixtures from a real anonymized
-   tenant and unit tests per transform type and per scenario Q1–Q7.
-3. **Flow view**: React Flow canvas, lanes, selection lineage, profile and layer filters, explanation panel.
-4. **Search + Matrix**: index, question intents, matrix and CSV export.
-5. **Polish**: checks panel, large-tenant defaults, i18n review, guide page section, README.
+2. **Model builder**: `buildIdentityModel` + transform walker + all usage types + checks, with fixtures from a real
+   anonymized tenant and unit tests per transform type and per scenario Q1–Q7.
+3. **Rules**: SP-Config export orchestration (start / poll / download), connector rules, BeanShell input
+   detection with unit tests on real rule samples, dotted links, source in the panel.
+4. **Flow view**: React Flow canvas, lanes, selection lineage, profile and layer filters, explanation panel.
+5. **Search + Matrix**: index, question intents, matrix and CSV export.
+6. **Polish**: checks panel, large-tenant defaults, i18n review, guide page section, README.
 
-## 11. Open questions for review
+## 11. Review decisions
 
-1. **Placement**: a new *Visualizers* section, or under *Supervision*? (The mock assumes Visualizers.)
-2. **Default profile**: highest priority, or *All*? With several profiles, *All* can be busy.
-3. **Other usage types** (ENABLE, DISABLE, CHANGE_PASSWORD…): useful in v1 behind *More*, or later?
-4. **Rule bodies**: is the SP-Config export (async job) worth bringing into v1.x, for the IdentityAttribute rules that
-   compute lifecycle states?
-5. **Identity attributes endpoint**: `beta` or `v2024/v2025`, to be decided against the tenant versions used by the team.
-6. **Account schema**: show unused attributes by default for the authoritative source only?
+| # | Question | Decision |
+|---|---|---|
+| 1 | Placement | New **Visualizers** sidebar section |
+| 2 | Default identity profile | **All** profiles |
+| 3 | Other provisioning usage types | **Included in v1**, one layer each, all on by default |
+| 4 | Rule bodies | **Loaded in v1** through the SP-Config export (+ connector rules) |
+| 5 | API version of the identity attributes list | No decision needed from you (see below) |
+| 6 | Unused source attributes | **Not shown** |
+
+**About question 5.** SailPoint publishes the same API in several versions: `beta`, `v3`, and dated
+versions (`v2024`, `v2025`). The list of identity attributes exists as `GET /beta/identity-attributes` and as
+`GET /v2024/identity-attributes` (dated versions sometimes require the `X-SailPoint-Experimental: true` header). They
+return the same data. The starter pack will use the **dated version** (SailPoint's current direction, `beta`
+being phased out over time) with the header when needed. Since it is a normal catalog request, switching to
+`beta` later is a one-field edit in the catalog, with no code change.
