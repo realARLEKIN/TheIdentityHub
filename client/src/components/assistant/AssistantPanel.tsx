@@ -122,7 +122,7 @@ export function AssistantLauncher() {
 }
 
 function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const breadcrumb = useBreadcrumbItems();
   const qc = useQueryClient();
@@ -195,7 +195,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
           else if (evt.type === "tool") setEtapes((e) => [...e, { name: evt.name, detail: evt.detail }]);
           else if (evt.type === "error") setErreur({ code: evt.code, message: evt.error });
         },
-        ctrl.signal
+        ctrl.signal,
+        i18n.language?.startsWith("en") ? "en" : "fr"
       );
     } catch (err) {
       if (!ctrl.signal.aborted) setErreur({ code: "failed", message: err instanceof ApiError || err instanceof Error ? err.message : String(err) });

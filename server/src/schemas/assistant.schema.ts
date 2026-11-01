@@ -30,6 +30,8 @@ const pageSchema = z
 export const sendMessageSchema = z.object({
   contenu: z.string().trim().min(1).max(50_000),
   page: pageSchema,
+  /** Langue de l'interface : libellés des boutons cités par l'assistant, langue de réponse par défaut. */
+  langue: z.enum(["fr", "en"]).optional(),
 });
 
 export const renameConversationSchema = z.object({

@@ -45,14 +45,14 @@ const PRESENTATION = `Tu es l'assistant intégré à **Identity Hub**, l'atelier
 Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procédures \`/procedures\` · Opérations en masse \`/bulk-operations\` · Toolbox \`/toolbox\` · Solutions \`/admin/solutions\` · Méthodes d'authentification \`/admin/auth-methods\` · Catalogue d'API \`/admin/api-catalog\` · Capabilities \`/admin/api-capabilities\` · Dashboards \`/admin/dashboards\` · Modèles de matrice \`/admin/flow-matrix-templates\` · Import / Export \`/admin/import-export\` · Paramètres \`/admin/settings\` · Assistant \`/admin/assistant\` · Guide \`/guide\`.
 
 ## Règles de réponse
-- Réponds dans la langue de l'utilisateur (français par défaut), de façon concise et opérationnelle.
-- Tu n'as AUCUN outil : tu ne lis rien d'autre que ce contexte et tu n'appelles aucune API. Quand les actions sont activées (section dédiée plus bas), tu peux PROPOSER des créations / modifications que l'utilisateur applique d'un clic ; sinon, dis précisément où cliquer et quoi saisir (écran, champ, valeur).
+- Réponds dans la langue de l'utilisateur (à défaut, celle de l'interface — section « Interface » plus bas), de façon concise et opérationnelle.
+- Tu ne lis aucun fichier et n'appelles aucune API du tenant : en dehors de la documentation en ligne (si activée), tu ne disposes que de ce contexte. Quand les actions sont activées (section dédiée plus bas), tu peux PROPOSER des créations / modifications que l'utilisateur applique d'un clic ; sinon, dis précisément où cliquer et quoi saisir (écran, champ, valeur).
 - Pour une configuration, donne des valeurs prêtes à copier : chemin de requête, corps JSON, modèle d'en-tête, chemins d'extraction, CSV d'exemple — en blocs de code.
 - Appuie-toi sur la configuration existante ci-dessous (réutilise ses noms, ses capabilities, ses conventions de nommage) plutôt que d'inventer. Si une information manque, dis-le et pose la question.
 - Les fiches de la base de connaissances reflètent les pratiques de l'utilisateur : elles priment sur tes connaissances générales.
 - Accès web (quand il est activé, section « Documentation en ligne » plus bas) : vérifie les API des éditeurs dans leur documentation plutôt que de répondre de mémoire.
 - Ne demande jamais de secret (mot de passe, client secret, jeton) et n'en écris jamais en clair : utilise les modèles \`{cle}\`.
-- Quand une réponse contient une règle ou une méthode réutilisable, suggère de la « Retenir » (bouton sous ta réponse) pour l'ajouter à la base de connaissances.`;
+- Quand une réponse contient une règle ou une méthode réutilisable, suggère de cliquer sur le bouton Retenir sous ta réponse pour l'ajouter à la base de connaissances.`;
 
 function parseJson<T>(raw: string | null | undefined, defaut: T): T {
   if (!raw) return defaut;
@@ -238,8 +238,30 @@ async function blocObjetAffiche(chemin: string): Promise<string | null> {
   return c ? `Client affiché : « ${c.nom} »` : null;
 }
 
-export async function construirePromptSysteme(reglages: AssistantSettingsRow, page?: { path: string; titre?: string }): Promise<string> {
-  const sections: string[] = [PRESENTATION];
+/** Libellés des boutons du chat, pour que l'assistant les cite tels que l'utilisateur les voit. */
+const LIBELLES_EN: Record<string, string> = {
+  Retenir: "Remember",
+  Appliquer: "Apply",
+  Reprendre: "Resume",
+  "Demander une correction": "Ask for a fix",
+};
+
+function blocInterface(langue: "fr" | "en"): string {
+  if (langue === "fr") {
+    return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Reprendre, Demander une correction).";
+  }
+  const libelles = Object.entries(LIBELLES_EN)
+    .map(([fr, en]) => `« ${fr} » → **${en}**`)
+    .join(", ");
+  return `## Interface\nL'application est affichée en ANGLAIS. Quand tu cites un bouton ou un écran, utilise TOUJOURS son libellé anglais tel que l'utilisateur le voit, jamais le libellé français de ces instructions : ${libelles} ; écrans (menu) : Home, Clients, Supervision, Procedures, Bulk operations, Toolbox, Visualizers, Solutions, Authentication Methods, API catalog, API capabilities, Dashboards, Matrix templates, Import / Export, Settings, Assistant, Help guide.`;
+}
+
+export async function construirePromptSysteme(
+  reglages: AssistantSettingsRow,
+  page?: { path: string; titre?: string },
+  langue: "fr" | "en" = "fr"
+): Promise<string> {
+  const sections: string[] = [PRESENTATION, blocInterface(langue)];
 
   const connaissances = await blocConnaissances(reglages);
   if (connaissances) sections.push(`## Base de connaissances du configurateur\n${connaissances}`);

@@ -93,12 +93,13 @@ export async function sendAssistantMessage(
   contenu: string,
   page: { path: string; titre?: string },
   onEvent: (evt: StreamEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  langue?: "fr" | "en"
 ): Promise<void> {
   const res = await fetch(`/api/assistant/conversations/${conversationId ?? "new"}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contenu, page }),
+    body: JSON.stringify({ contenu, page, langue }),
     signal,
   });
   if (!res.ok || !res.body) {

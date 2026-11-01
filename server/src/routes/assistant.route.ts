@@ -120,7 +120,7 @@ assistantRouter.post(
   "/conversations/:id/messages",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    const { contenu, page } = sendMessageSchema.parse(req.body);
+    const { contenu, page, langue } = sendMessageSchema.parse(req.body);
 
     const conversation =
       req.params.id === "new"
@@ -140,7 +140,7 @@ assistantRouter.post(
         take: TOURS_MAX,
       });
       const tours = historique.reverse().map((m) => ({ role: m.role as "user" | "assistant", contenu: avecResultats(m) }));
-      const systemPrompt = await construirePromptSysteme(reglages, page);
+      const systemPrompt = await construirePromptSysteme(reglages, page, langue);
 
       res.status(200);
       res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
