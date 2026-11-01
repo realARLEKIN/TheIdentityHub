@@ -2026,7 +2026,9 @@
         "failed": "Échec du chargement",
         "stamp": "Chargé à {{time}} · {{calls}} appels · {{objects}} objets · {{seconds}} s",
         "noSources": "Non exécuté : la liste des sources n’a pas été lue.",
-        "rulesLater": "Utilisé pour lire le code des règles cloud (prochaine étape de construction)."
+        "exportTimeout": "L’export des règles n’a pas abouti en {{seconds}} s.",
+        "exportFailed": "L’export des règles a échoué (statut {{status}}).",
+        "exportNoJob": "L’export n’a pas renvoyé d’identifiant de job."
       },
       "upcoming": {
         "flowTitle": "Vue Flux : en cours de construction",
@@ -2127,7 +2129,41 @@
             "title_other": "{{count}} attributs d’identité jamais provisionnés",
             "hint": "calculé mais envoyé à aucune cible (souvent normal)",
             "item": "{{attribute}}"
+          },
+          "RULE_DYNAMIC_INPUTS": {
+            "title_one": "{{count}} règle aux entrées en partie illisibles",
+            "title_other": "{{count}} règles aux entrées en partie illisibles",
+            "hint": "nom d’attribut calculé dans le code",
+            "item": "{{rule}} ({{count}} appel(s))"
+          },
+          "RULE_SOURCE_UNAVAILABLE": {
+            "title_one": "{{count}} règle sans code",
+            "title_other": "{{count}} règles sans code",
+            "hint": "règle fournie par SailPoint, absente de l’export",
+            "item": "{{rule}}"
           }
+        }
+      },
+      "rules": {
+        "title_one": "Règle ({{count}})",
+        "title_other": "Règles ({{count}})",
+        "summary": "{{inputs}} lecture(s) reconnue(s) · produit {{outputs}} valeur(s)",
+        "origin": {
+          "cloud": "règle cloud",
+          "connector": "règle de connecteur",
+          "unavailable": "code indisponible",
+          "notLoaded": "code non chargé"
+        },
+        "produces": "Produit",
+        "reads": "Lit",
+        "returns": "Peut renvoyer",
+        "dynamic_one": "{{count}} appel lit un attribut dont le nom est calculé : cette entrée n’est pas tracée.",
+        "dynamic_other": "{{count}} appels lisent un attribut dont le nom est calculé : ces entrées ne sont pas tracées.",
+        "noSource": {
+          "unavailable": "Absente de l’export SP-Config : règle fournie par SailPoint ou modèle non exportable. Seuls son nom et son usage sont connus.",
+          "notLoaded": "Le code des règles n’a pas été chargé (voir l’onglet Appels API, export SP-Config).",
+          "cloud": "",
+          "connector": ""
         }
       }
     }

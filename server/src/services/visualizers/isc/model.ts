@@ -1,3 +1,5 @@
+import { analyzeRuleSource } from "./ruleSource";
+
 /**
  * Modèle de lignage d'identité — construit à partir des données brutes ISC (load.service).
  *
@@ -65,8 +67,16 @@ export type ModelNode = {
     nested: string[];
     /** Transform nommé du tenant (sinon défini en ligne dans un profil ou une politique). */
     named: boolean;
-    /** Règle : code source (lot 3). */
+    /** Règle : code source (null quand il n'a pas pu être lu). */
     ruleSource?: string | null;
+    /** Règle : type ISC (IdentityAttribute, AttributeGenerator, BeforeProvisioning…). */
+    ruleType?: string;
+    /** Règle : d'où vient le code — export SP-Config (cloud), API des règles de connecteur, ou indisponible. */
+    ruleOrigin?: "cloud" | "connector" | "unavailable" | "notLoaded";
+    /** Règle : lectures reconnues dans le code, avec le port relié et la position de l'appel. */
+    ruleInputs?: { call: string; port: Port | null; span: [number, number] }[];
+    ruleDynamicCalls?: { call: string; span: [number, number] }[];
+    ruleReturnedValues?: string[];
   };
 };
 
@@ -89,7 +99,9 @@ export type CheckCode =
   | "UNRESOLVED_TRANSFORM"
   | "UNKNOWN_SOURCE"
   | "UNKNOWN_SOURCE_ATTRIBUTE"
-  | "UNKNOWN_IDENTITY_ATTRIBUTE";
+  | "UNKNOWN_IDENTITY_ATTRIBUTE"
+  | "RULE_DYNAMIC_INPUTS"
+  | "RULE_SOURCE_UNAVAILABLE";
 
 export type ModelCheck = { code: CheckCode; ports: Port[]; detail: Record<string, string> };
 
@@ -111,6 +123,10 @@ export type ModelInput = {
   schemasBySource: Record<string, Row[]>;
   provisioningPoliciesBySource: Record<string, Row[]>;
   attributeSyncBySource: Record<string, Row | null>;
+  /** Règles avec leur code : cloud (export SP-Config) et de connecteur. */
+  rules?: { name: string; type?: string; script?: string | null; origin: "cloud" | "connector" }[];
+  /** L'export SP-Config des règles cloud a abouti (une règle absente est alors « indisponible »). */
+  cloudRulesExported?: boolean;
 };
 
 export const IDENTITY_NODE = "identity";
@@ -590,6 +606,57 @@ export function buildIdentityModel(input: ModelInput): IdentityModel {
       row.mechanisms = MECHANISM_ORDER.filter((m) => row.mechanisms?.includes(m) || m === "S");
       addEdge({ from: identityRow(ia), to: port(tn.id, target), mechanisms: ["S"] });
     }
+  }
+
+  /* 3b. Règles : code source et entrées lues dans le code */
+  const rulesByName = new Map((input.rules ?? []).map((r) => [r.name, r]));
+  const authoritativeOf = new Map(profiles.map((p) => [p.id, p.authoritativeSourceId]));
+  for (const n of [...nodes.values()]) {
+    if (n.kind !== "rule" || !n.logic) continue;
+    const rule = rulesByName.get(n.title);
+    const script = rule?.script ?? null;
+    n.logic.ruleSource = script;
+    n.logic.ruleType = rule?.type;
+    n.logic.ruleOrigin = rule && script ? rule.origin : input.cloudRulesExported ? "unavailable" : "notLoaded";
+    if (!script) {
+      if (input.cloudRulesExported) addCheck("RULE_SOURCE_UNAVAILABLE", [port(n.id)], { rule: n.title });
+      continue;
+    }
+    const analysis = analyzeRuleSource(script);
+    const out = [...edges.values()].filter((e) => e.from === n.id);
+    const profileIds = [...new Set(out.flatMap((e) => e.profileIds ?? []))];
+    const mechanisms = MECHANISM_ORDER.filter((m) => out.some((e) => e.mechanisms?.includes(m)));
+    const usageTypes = [...new Set(out.flatMap((e) => e.usageTypes ?? []))];
+    const tag = n.lane === "identityLogic" ? { profileIds } : { mechanisms, usageTypes };
+    const ruleInputs: { call: string; port: Port | null; span: [number, number] }[] = [];
+    for (const inp of analysis.inputs) {
+      if (inp.kind === "identity") {
+        const p = identityRow(inp.attribute);
+        addEdge({ from: p, to: n.id, ...tag, inferred: true });
+        ruleInputs.push({ call: inp.call, span: inp.span, port: p });
+      } else if (inp.source) {
+        const p = accountInput({ sourceName: inp.source, attributeName: inp.attribute });
+        if (p) addEdge({ from: p, to: n.id, ...tag, inferred: true });
+        ruleInputs.push({ call: inp.call, span: inp.span, port: p });
+      } else if (n.lane === "identityLogic") {
+        // `link` = le compte de la source autoritaire du profil qui appelle la règle.
+        let first: Port | null = null;
+        for (const pid of profileIds) {
+          const sid = authoritativeOf.get(pid);
+          if (!sid) continue;
+          const p = accountInput({ sourceId: sid, attributeName: inp.attribute });
+          if (p) addEdge({ from: p, to: n.id, profileIds: [pid], inferred: true });
+          first = first ?? p;
+        }
+        ruleInputs.push({ call: inp.call, span: inp.span, port: first });
+      } else {
+        ruleInputs.push({ call: inp.call, span: inp.span, port: null });
+      }
+    }
+    n.logic.ruleInputs = ruleInputs;
+    n.logic.ruleDynamicCalls = analysis.dynamicCalls;
+    n.logic.ruleReturnedValues = analysis.returnedValues;
+    if (analysis.dynamicCalls.length) addCheck("RULE_DYNAMIC_INPUTS", [port(n.id)], { rule: n.title, count: String(analysis.dynamicCalls.length) });
   }
 
   /* 4. Nœud des attributs d'identité : catalogue non système + tout ce qui est utilisé */

@@ -60,7 +60,19 @@ export type IscModelNode = {
   subtitle?: string;
   sourceId?: string;
   rows?: IscModelRow[];
-  logic?: { type: string; explain: string; definition: unknown; nested: string[]; named: boolean; ruleSource?: string | null };
+  logic?: {
+    type: string;
+    explain: string;
+    definition: unknown;
+    nested: string[];
+    named: boolean;
+    ruleSource?: string | null;
+    ruleType?: string;
+    ruleOrigin?: "cloud" | "connector" | "unavailable" | "notLoaded";
+    ruleInputs?: { call: string; port: string | null; span: [number, number] }[];
+    ruleDynamicCalls?: { call: string; span: [number, number] }[];
+    ruleReturnedValues?: string[];
+  };
 };
 export type IscModelEdge = { from: string; to: string; profileIds?: string[]; mechanisms?: IscMechanism[]; usageTypes?: string[]; inferred?: boolean };
 export type IscCheckCode =
@@ -70,7 +82,9 @@ export type IscCheckCode =
   | "UNRESOLVED_TRANSFORM"
   | "UNKNOWN_SOURCE"
   | "UNKNOWN_SOURCE_ATTRIBUTE"
-  | "UNKNOWN_IDENTITY_ATTRIBUTE";
+  | "UNKNOWN_IDENTITY_ATTRIBUTE"
+  | "RULE_DYNAMIC_INPUTS"
+  | "RULE_SOURCE_UNAVAILABLE";
 export type IscIdentityModel = {
   nodes: IscModelNode[];
   edges: IscModelEdge[];

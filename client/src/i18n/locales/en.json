@@ -2026,7 +2026,9 @@
         "failed": "Loading failed",
         "stamp": "Loaded at {{time}} · {{calls}} calls · {{objects}} objects · {{seconds}} s",
         "noSources": "Not run: the list of sources could not be read.",
-        "rulesLater": "Used to read cloud rule source code (next build step)."
+        "exportTimeout": "The rules export did not finish within {{seconds}} s.",
+        "exportFailed": "The rules export failed (status {{status}}).",
+        "exportNoJob": "The export did not return a job id."
       },
       "upcoming": {
         "flowTitle": "Flow view: in progress",
@@ -2127,7 +2129,41 @@
             "title_other": "{{count}} identity attributes never provisioned",
             "hint": "computed but sent to no target (often expected)",
             "item": "{{attribute}}"
+          },
+          "RULE_DYNAMIC_INPUTS": {
+            "title_one": "{{count}} rule with partly unreadable inputs",
+            "title_other": "{{count}} rules with partly unreadable inputs",
+            "hint": "attribute name computed in the code",
+            "item": "{{rule}} ({{count}} call(s))"
+          },
+          "RULE_SOURCE_UNAVAILABLE": {
+            "title_one": "{{count}} rule without source code",
+            "title_other": "{{count}} rules without source code",
+            "hint": "SailPoint-provided rule, not in the export",
+            "item": "{{rule}}"
           }
+        }
+      },
+      "rules": {
+        "title_one": "Rule ({{count}})",
+        "title_other": "Rules ({{count}})",
+        "summary": "{{inputs}} read(s) found · produces {{outputs}} value(s)",
+        "origin": {
+          "cloud": "cloud rule",
+          "connector": "connector rule",
+          "unavailable": "source unavailable",
+          "notLoaded": "source not loaded"
+        },
+        "produces": "Produces",
+        "reads": "Reads",
+        "returns": "Can return",
+        "dynamic_one": "{{count}} call reads an attribute whose name is computed: that input is not traced.",
+        "dynamic_other": "{{count}} calls read an attribute whose name is computed: those inputs are not traced.",
+        "noSource": {
+          "unavailable": "Not in the SP-Config export: a SailPoint-provided rule or a template that cannot be exported. Only its name and usage are known.",
+          "notLoaded": "Rule source code was not loaded (see the API calls tab, SP-Config export).",
+          "cloud": "",
+          "connector": ""
         }
       }
     }

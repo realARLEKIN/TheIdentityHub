@@ -26,7 +26,8 @@ describe("buildIdentityModel — structure", () => {
 
   it("shows only source attributes that something uses", () => {
     const wd = node("src:wd")!.rows!.map((r) => r.name);
-    assert.ok(!wd.includes("TERMINATION_DATE"), "TERMINATION_DATE is in the schema but unused");
+    assert.ok(!wd.includes("PREFERRED_NAME"), "PREFERRED_NAME is in the schema but unused");
+    assert.ok(wd.includes("TERMINATION_DATE"), "read only by a rule, still shown");
     assert.ok(wd.includes("JOB_TITLE"));
   });
 
@@ -146,6 +147,42 @@ describe("explainTransform", () => {
     [{ type: "somethingNew", attributes: {} }, /somethingNew transform/],
   ];
   for (const [def, re] of cases) it(String((def as { type: string }).type), () => assert.match(explainTransform(def, "its input"), re));
+});
+
+describe("rules (batch 3)", () => {
+  it("IdentityAttribute rule: link reads come from the authoritative source of the calling profile", () => {
+    const rule = node("rule:LCS Calculation")!;
+    assert.equal(rule.logic!.ruleOrigin, "cloud");
+    assert.equal(rule.logic!.ruleType, "IdentityAttribute");
+    assert.deepEqual(rule.logic!.ruleReturnedValues, ["inactive", "prehire", "active"]);
+    const up = rows(lineage(m, ID("cloudLifecycleState"), byProfile("ip-emp")).up);
+    assert.deepEqual(up, ["identity|cloudLifecycleState", "src:wd|HIRE_DATE", "src:wd|TERMINATION_DATE"]);
+    const e = m.edges.find((x) => x.from === "src:wd|HIRE_DATE" && x.to === "rule:LCS Calculation")!;
+    assert.equal(e.inferred, true);
+    assert.deepEqual(e.profileIds, ["ip-emp"]);
+  });
+
+  it("generator rule: identity and cross-source reads, dynamic call reported", () => {
+    const rule = node("rulep:AD - Office Code")!;
+    const up = rows(lineage(m, "tgt:ad|extensionAttribute1").up);
+    assert.ok(up.includes("identity|department"));
+    assert.ok(up.includes("src:wd|LOCATION"), "idn.getAccountAttribute(\"Workday\", …, \"LOCATION\")");
+    assert.equal(rule.logic!.ruleDynamicCalls!.length, 1);
+    assert.ok(checks("RULE_DYNAMIC_INPUTS").includes("rulep:AD - Office Code"));
+    const e = m.edges.find((x) => x.from === "identity|department" && x.to === "rulep:AD - Office Code")!;
+    assert.deepEqual(e.mechanisms, ["C"]);
+  });
+
+  it("a rule missing from a successful export is flagged as unavailable", () => {
+    assert.equal(node("rulep:Create Unique LDAP Attribute")!.logic!.ruleOrigin, "unavailable");
+    assert.ok(checks("RULE_SOURCE_UNAVAILABLE").includes("rulep:Create Unique LDAP Attribute"));
+  });
+
+  it("without an export, rules are simply not loaded (no check)", () => {
+    const noExport = buildIdentityModel({ ...ACME, rules: [], cloudRulesExported: false });
+    assert.equal(noExport.nodes.find((n) => n.id === "rule:LCS Calculation")!.logic!.ruleOrigin, "notLoaded");
+    assert.equal(noExport.checks.filter((c) => c.code === "RULE_SOURCE_UNAVAILABLE").length, 0);
+  });
 });
 
 describe("robustness", () => {

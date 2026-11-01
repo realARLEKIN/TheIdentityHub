@@ -159,6 +159,12 @@ Identity profile mappings and provisioning fields reference rules **by name**
   attribute name (variable instead of a string literal) cannot be resolved, so the rule gets a
   `RULE_DYNAMIC_INPUTS` check ("some inputs could not be read").
 - The panel shows the source with the matched calls highlighted (see mock).
+- *Built in batch 3:* `rulesExport.service.ts` (start / poll / download, run in parallel with the other calls,
+  never blocking), `ruleSource.ts` (comment- and string-aware analysis, constants resolved, the position of every recognized
+  call kept for highlighting) with its tests, and two more checks: `RULE_DYNAMIC_INPUTS` (an attribute name
+  computed in the code) and `RULE_SOURCE_UNAVAILABLE` (a rule missing from a successful export, typically one provided by SailPoint).
+  `link` reads in an IdentityAttribute rule are attributed to the **authoritative source of each identity profile** that
+  calls the rule.
 - Rule sources are configuration, held in memory like the rest of the model. They are never sent anywhere,
   and never to the assistant unless the user asks for that rule.
 

@@ -7,6 +7,7 @@ import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext }
 import { getSupervisionConcurrency } from "../../appSettings.service";
 import { ISC_STARTER_PACK } from "./starterPack";
 import { buildIdentityModel, type IdentityModel } from "./model";
+import { exportCloudRules } from "./rulesExport.service";
 
 /**
  * Chargement des données brutes du modèle d'identité d'un tenant ISC.
@@ -53,6 +54,8 @@ export type IscRawModel = {
     schemasBySource: Record<string, Row[]>;
     provisioningPoliciesBySource: Record<string, Row[]>;
     attributeSyncBySource: Record<string, Row | null>;
+    rules: { name: string; type?: string; script?: string | null; origin: "cloud" | "connector" }[];
+    cloudRulesExported: boolean;
   };
 };
 
@@ -98,7 +101,16 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
     schemasBySource: {},
     provisioningPoliciesBySource: {},
     attributeSyncBySource: {},
+    rules: [],
+    cloudRulesExported: false,
   };
+
+  // 0. Export des règles cloud : job asynchrone lancé tout de suite, en parallèle du reste.
+  const rulesExport = exportCloudRules(environnementId, ctx).catch((err) => ({
+    rules: [],
+    exported: false,
+    statuses: [{ cle: "isc.spConfig.exportStart", status: "error" as const, count: 0, calls: 0, durationMs: 0, message: err instanceof Error ? err.message : String(err) }],
+  }));
 
   // 1. Appels du tenant, en parallèle borné.
   await mapBounded(Object.entries(TENANT_KEYS), concurrency, async ([champ, cle]) => {
@@ -180,10 +192,20 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
     else if (status.failures!.length) status.status = "partial";
   }
 
-  // 3. Export des règles cloud : lot suivant.
+  // 3. Règles : cloud (export) et de connecteur (déjà lues, code dans sourceCode.script).
+  const exported = await rulesExport;
+  for (const st of exported.statuses) statuses.set(st.cle, st);
   for (const entry of ISC_STARTER_PACK.filter((e) => e.scope === "job")) {
-    statuses.set(entry.capability.cle, { cle: entry.capability.cle, status: "notRun", count: 0, calls: 0, durationMs: 0, message: { key: "visualizer.isc.load.rulesLater" } });
+    if (!statuses.has(entry.capability.cle)) statuses.set(entry.capability.cle, { cle: entry.capability.cle, status: "notRun", count: 0, calls: 0, durationMs: 0 });
   }
+  const connectorRules = data.connectorRules.map((r) => {
+    const raw = (r.raw && typeof r.raw === "object" ? r.raw : r) as Row;
+    const code = raw.sourceCode && typeof raw.sourceCode === "object" ? (raw.sourceCode as Row).script : undefined;
+    return { name: String(r.name ?? raw.name ?? ""), type: typeof (r.type ?? raw.type) === "string" ? String(r.type ?? raw.type) : undefined, script: typeof code === "string" ? code : null, origin: "connector" as const };
+  });
+  const cloudNames = new Set(exported.rules.map((r) => r.name));
+  data.rules = [...exported.rules, ...connectorRules.filter((r) => r.name && !cloudNames.has(r.name))];
+  data.cloudRulesExported = exported.exported;
 
   let graph: IdentityModel | null = null;
   let modelError: string | undefined;

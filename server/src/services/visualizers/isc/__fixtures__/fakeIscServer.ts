@@ -8,6 +8,7 @@ import { ACME } from "./acme";
  */
 const raw = (rows: Record<string, unknown>[]) => rows.map((r) => (r.raw as object) ?? r);
 const sources = raw(ACME.sources);
+let polls = 0;
 http.createServer((req, res) => {
   const u = new URL(req.url!, "http://x");
   const send = (code: number, obj: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
@@ -18,6 +19,18 @@ http.createServer((req, res) => {
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));
   if (u.pathname === "/v3/transforms") return page(raw(ACME.transforms));
   if (u.pathname === "/beta/connector-rules") return send(200, []);
+  // Export SP-Config : « en cours » au premier suivi, « terminé » ensuite.
+  if (u.pathname === "/beta/sp-config/export" && req.method === "POST") {
+    polls = 0;
+    return send(202, { jobId: "job-1", status: "NOT_STARTED", type: "EXPORT" });
+  }
+  if (u.pathname === "/beta/sp-config/export/job-1") return send(200, { jobId: "job-1", status: polls++ === 0 ? "IN_PROGRESS" : "COMPLETE" });
+  if (u.pathname === "/beta/sp-config/export/job-1/download") {
+    return send(200, {
+      version: 1,
+      objects: (ACME.rules ?? []).map((r) => ({ version: 1, self: { type: "RULE", name: r.name }, object: { name: r.name, type: r.type, sourceCode: { version: "1.0", script: r.script } } })),
+    });
+  }
   let m;
   if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/schemas$/))) return send(200, raw(ACME.schemasBySource[m[1]] ?? []));
   if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/provisioning-policies$/))) return send(200, raw(ACME.provisioningPoliciesBySource[m[1]] ?? []));

@@ -152,6 +152,8 @@ const CHECK_ORDER: IscCheckCode[] = [
   "UNRESOLVED_TRANSFORM",
   "UNKNOWN_SOURCE",
   "UNKNOWN_IDENTITY_ATTRIBUTE",
+  "RULE_DYNAMIC_INPUTS",
+  "RULE_SOURCE_UNAVAILABLE",
   "ROUND_TRIP",
   "UNMAPPED_ATTRIBUTE",
   "NEVER_PROVISIONED",
@@ -199,8 +201,94 @@ function ModelSummary({ model }: { model: IscIdentityModel }) {
           </details>
         ))}
       </div>
+      <RulesSection model={model} />
     </div>
   );
+}
+
+/** Libellé lisible d'un port : « Workday · HIRE_DATE », « identity · email ». */
+function portLabel(model: IscIdentityModel, p: string): string {
+  const i = p.indexOf("|");
+  const nodeId = i < 0 ? p : p.slice(0, i);
+  const n = model.nodes.find((x) => x.id === nodeId);
+  return i < 0 ? (n?.title ?? p) : `${n?.kind === "identity" ? "identity" : (n?.title ?? nodeId)} · ${p.slice(i + 1)}`;
+}
+
+/** Règles du modèle : d'où vient leur code, ce qu'elles lisent, ce qu'elles produisent. */
+function RulesSection({ model }: { model: IscIdentityModel }) {
+  const { t } = useTranslation();
+  // Une règle peut avoir un nœud de chaque côté (identité et provisioning) : une carte par nom.
+  const rules = [...new Map(model.nodes.filter((n) => n.kind === "rule").map((n) => [n.title, n])).values()];
+  if (!rules.length) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t("visualizer.isc.rules.title", { count: rules.length })}</p>
+      {rules.map((n) => {
+        const l = n.logic!;
+        const outputs = model.edges.filter((e) => model.nodes.some((x) => x.kind === "rule" && x.title === n.title && x.id === e.from)).map((e) => e.to);
+        return (
+          <details key={n.title} className="rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer">
+              <span className="font-medium">{n.title}</span>
+              {l.ruleType && <Badge variant="secondary" className="ml-2 font-mono text-[10px]">{l.ruleType}</Badge>}
+              <Badge variant="outline" className="ml-1.5">{t(`visualizer.isc.rules.origin.${l.ruleOrigin ?? "notLoaded"}`)}</Badge>
+              <span className="ml-2 text-xs text-muted-foreground">
+                {t("visualizer.isc.rules.summary", { inputs: l.ruleInputs?.length ?? 0, outputs: outputs.length })}
+              </span>
+            </summary>
+            <div className="mt-3 space-y-3">
+              <RuleFacts label={t("visualizer.isc.rules.produces")} items={outputs.map((p) => portLabel(model, p))} />
+              {l.ruleInputs && <RuleFacts label={t("visualizer.isc.rules.reads")} items={l.ruleInputs.map((i) => (i.port ? portLabel(model, i.port) : i.call))} />}
+              {l.ruleReturnedValues && l.ruleReturnedValues.length > 0 && <RuleFacts label={t("visualizer.isc.rules.returns")} items={l.ruleReturnedValues.map((v) => JSON.stringify(v))} />}
+              {l.ruleDynamicCalls && l.ruleDynamicCalls.length > 0 && (
+                <p className="text-xs text-amber-600">{t("visualizer.isc.rules.dynamic", { count: l.ruleDynamicCalls.length })}</p>
+              )}
+              {l.ruleSource ? (
+                <RuleSourceView source={l.ruleSource} inputs={l.ruleInputs ?? []} dynamic={l.ruleDynamicCalls ?? []} />
+              ) : (
+                <p className="text-xs text-muted-foreground">{t(`visualizer.isc.rules.noSource.${l.ruleOrigin ?? "notLoaded"}`)}</p>
+              )}
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+function RuleFacts({ label, items }: { label: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <div className="flex flex-wrap items-baseline gap-1.5 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      {items.map((x) => (
+        <code key={x} className="rounded border bg-muted/40 px-1.5 py-0.5">
+          {x}
+        </code>
+      ))}
+    </div>
+  );
+}
+
+/** Code de la règle, les lectures reconnues surlignées (les appels non résolus en orange). */
+function RuleSourceView({ source, inputs, dynamic }: { source: string; inputs: { span: [number, number] }[]; dynamic: { span: [number, number] }[] }) {
+  const marks = [...inputs.map((i) => ({ span: i.span, dyn: false })), ...dynamic.map((d) => ({ span: d.span, dyn: true }))]
+    .filter((m) => Array.isArray(m.span))
+    .sort((a, b) => a.span[0] - b.span[0]);
+  const parts: React.ReactNode[] = [];
+  let pos = 0;
+  for (const [k, m] of marks.entries()) {
+    if (m.span[0] < pos) continue;
+    parts.push(source.slice(pos, m.span[0]));
+    parts.push(
+      <mark key={k} className={cn("rounded px-0.5", m.dyn ? "bg-amber-200/70 dark:bg-amber-500/30" : "bg-primary/15 text-foreground")}>
+        {source.slice(m.span[0], m.span[1])}
+      </mark>
+    );
+    pos = m.span[1];
+  }
+  parts.push(source.slice(pos));
+  return <pre className="max-h-80 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre">{parts}</pre>;
 }
 
 function CallsTab({ solutionId, last }: { solutionId: string; last: IscLoadSummary | null }) {

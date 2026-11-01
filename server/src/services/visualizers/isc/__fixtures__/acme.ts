@@ -49,7 +49,7 @@ const transforms = [
 export const ACME: ModelInput = {
   sources: sources.map((s) => row(s, { id: s.id, name: s.name, type: s.type, authoritative: s.authoritative })),
   schemasBySource: {
-    wd: schema("FIRST_NAME", "LAST_NAME", "EMAIL_ADDRESS_WORK", "EMPLOYEE_ID", "DEPARTMENT", "JOB_TITLE", "HIRE_DATE", "TERMINATION_DATE", "LOCATION"),
+    wd: schema("FIRST_NAME", "LAST_NAME", "EMAIL_ADDRESS_WORK", "EMPLOYEE_ID", "DEPARTMENT", "JOB_TITLE", "HIRE_DATE", "TERMINATION_DATE", "LOCATION", "PREFERRED_NAME"),
     ctr: schema("givenName", "surname", "email", "endDate"), // « company » manque : dérive de schéma
     ad: schema("sAMAccountName", "mail", "givenName", "sn", "displayName", "distinguishedName", "department", "title", "employeeID", "description", "password"),
     entra: schema("userPrincipalName", "mail", "department"),
@@ -126,6 +126,7 @@ export const ACME: ModelInput = {
             { name: "displayName", transform: ia("displayName") },
             { name: "employeeID", transform: ia("employeeNumber") },
             { name: "password", type: "secret", transform: { type: "static", attributes: { value: "Welcome1!" } } },
+            { name: "extensionAttribute1", transform: { type: "rule", attributes: { name: "AD - Office Code" } } },
           ],
         },
         { name: "Create Account", usageType: "CREATE" }
@@ -151,6 +152,34 @@ export const ACME: ModelInput = {
     wd: [],
     ctr: [],
   },
+  cloudRulesExported: true,
+  rules: [
+    {
+      name: "LCS Calculation",
+      type: "IdentityAttribute",
+      origin: "cloud",
+      script: [
+        "// Lifecycle state from the HR dates",
+        'String hire = link.getAttribute("HIRE_DATE");',
+        'String term = link.getAttribute("TERMINATION_DATE");',
+        'if (term != null) return "inactive";',
+        'if (hire != null) return "prehire";',
+        'return "active";',
+      ].join("\n"),
+    },
+    {
+      name: "AD - Office Code",
+      type: "AttributeGenerator",
+      origin: "cloud",
+      script: [
+        'String loc = idn.getAccountAttribute("Workday", identity.getName(), "LOCATION");',
+        'String dept = identity.getAttribute("department");',
+        "String extra = identity.getAttribute(application.getAttributeValue(\"extraAttr\"));",
+        'return loc + "-" + dept;',
+      ].join("\n"),
+    },
+    // « Create Unique LDAP Attribute » est une règle fournie par SailPoint : absente de l'export.
+  ],
   attributeSyncBySource: {
     ad: {
       sourceId: "ad",
