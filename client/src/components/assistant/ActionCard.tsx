@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Wand2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Wand2, X, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,11 +105,17 @@ export function ActionCard({
           <p className="text-xs text-muted-foreground">{t("assistant.actions.count", { count: lot.actions.length })}</p>
         </div>
         {toutApplique ? (
-          <Badge variant="secondary" className="shrink-0 gap-1">
-            <Check className="size-3" /> {t("assistant.actions.done")}
+          <Badge variant="secondary" className={cn("shrink-0 gap-1", b.etat?.auto && "bg-amber-500/15 text-amber-700 dark:text-amber-400")}>
+            {b.etat?.auto ? <Zap className="size-3" /> : <Check className="size-3" />} {t(b.etat?.auto ? "assistant.actions.autoDone" : "assistant.actions.done")}
           </Badge>
         ) : null}
       </div>
+      {b.etat?.autoIgnore && !resultats.length && (
+        <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          {t("assistant.actions.autoSkipped", { reason: t(`assistant.actions.autoSkip_${b.etat.autoIgnore}`) })}
+        </p>
+      )}
 
       <ul className="space-y-1.5">
         {(b.apercu ?? []).map((a) => (
@@ -184,7 +190,7 @@ function LigneAction({
     <li className={cn("rounded-md border px-2.5 py-1.5", a.erreurs.length && !fait && "border-destructive/50 bg-destructive/5")}>
       <div className="flex items-center gap-2">
         <Icone className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="shrink-0 text-xs text-muted-foreground">{a.typeLabel}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{t(`assistant.actions.types.${a.type}`, { defaultValue: a.typeLabel })}</span>
         <span className="min-w-0 flex-1 truncate font-medium">{a.nom ?? "—"}</span>
         {a.changements && (
           <button type="button" className="text-xs text-primary hover:underline" onClick={() => setDetails((d) => !d)}>
@@ -271,15 +277,16 @@ function LigneAction({
 function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; bloc: number; index: number; d: DiscoveryResult }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [selection, setSelection] = useState<Set<string>>(() => new Set(d.nouveaux.map((f) => f.cle)));
-  const [enCours, setEnCours] = useState(false);
   const ajoutes = new Set(d.ajoutes ?? []);
-  const fait = ajoutes.size > 0;
+  // Après un ajout partiel (mode automatique : premier niveau seulement), le reste reste à cocher.
+  const restants = d.nouveaux.filter((f) => !ajoutes.has(f.cle));
+  const [selection, setSelection] = useState<Set<string>>(() => new Set(ajoutes.size ? [] : restants.map((f) => f.cle)));
+  const [enCours, setEnCours] = useState(false);
 
   async function ajouter() {
     setEnCours(true);
     try {
-      const { ajoutes: r } = await addDiscoveredFields(messageId, bloc, index, [...selection]);
+      const { ajoutes: r } = await addDiscoveredFields(messageId, bloc, index, [...selection].filter((c) => !ajoutes.has(c)));
       toast.success(t("assistant.actions.discoverAdded", { count: r.length }));
       await qc.invalidateQueries();
     } catch (err) {
@@ -314,8 +321,8 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
             {d.nouveaux.map((f) => (
               <li key={f.cle}>
                 <label className="flex items-center gap-2">
-                  {fait ? (
-                    ajoutes.has(f.cle) ? <Check className="size-3.5 text-emerald-600" /> : <span className="size-3.5" />
+                  {ajoutes.has(f.cle) ? (
+                    <Check className="size-3.5 text-emerald-600" />
                   ) : (
                     <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.cle)} onChange={() => basculer(f.cle)} />
                   )}
@@ -333,22 +340,22 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
           {t("assistant.actions.discoverMissing")} <span className="font-mono">{d.absents.join(", ")}</span>
         </p>
       )}
-      {d.nouveaux.length > 0 &&
-        (fait ? (
-          <Badge variant="secondary" className="gap-1">
-            <Check className="size-3" /> {t("assistant.actions.discoverAdded", { count: ajoutes.size })}
-          </Badge>
-        ) : (
-          <div className="space-y-1">
-            <Button size="sm" variant="outline" onClick={ajouter} disabled={enCours || selection.size === 0}>
-              {enCours ? <Loader2 className="animate-spin" /> : <Plus />}
-              {t("assistant.actions.discoverAdd", { count: selection.size })}
-            </Button>
-            {d.implementeurType === "request" && (
-              <p className="text-muted-foreground">{t("assistant.actions.discoverAddHint", { name: d.implementeurNom })}</p>
-            )}
-          </div>
-        ))}
+      {ajoutes.size > 0 && (
+        <Badge variant="secondary" className="gap-1">
+          <Check className="size-3" /> {t("assistant.actions.discoverAdded", { count: ajoutes.size })}
+        </Badge>
+      )}
+      {restants.length > 0 && (
+        <div className="space-y-1">
+          <Button size="sm" variant="outline" onClick={ajouter} disabled={enCours || selection.size === 0}>
+            {enCours ? <Loader2 className="animate-spin" /> : <Plus />}
+            {t("assistant.actions.discoverAdd", { count: selection.size })}
+          </Button>
+          {d.implementeurType === "request" && (
+            <p className="text-muted-foreground">{t("assistant.actions.discoverAddHint", { name: d.implementeurNom })}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1925,6 +1925,7 @@
     "remember": "Retenir",
     "rememberHint": "Ajouter cette réponse à la base de connaissances",
     "footer": "Rien n’est modifié sans votre clic sur « Appliquer ». Aucun credential n’est transmis à l’assistant.",
+    "footerAuto": "Mode automatique : les actions sont appliquées dès la réponse de l'assistant. Aucun credential n'est jamais transmis à l'assistant.",
     "errors": {
       "cli_not_found": "Le CLI Claude est introuvable sur ce poste.",
       "cli_not_foundHint": "Installez Claude Code, ou indiquez le chemin de l’exécutable.",
@@ -1974,7 +1975,9 @@
       "web": "Accès web (documentation)",
       "webHint": "L’assistant peut rechercher sur le web et lire des pages de documentation pour vérifier une API avant de la proposer. Lecture seule ; aucune donnée du tenant n’est envoyée.",
       "webDomains": "Domaines lisibles",
-      "webDomainsHint": "Un domaine par ligne : seules leurs pages peuvent être lues (la recherche reste libre). Vide = tout domaine."
+      "webDomainsHint": "Un domaine par ligne : seules leurs pages peuvent être lues (la recherche reste libre). Vide = tout domaine.",
+      "actionsAuto": "Appliquer sans validation",
+      "actionsAutoHint": "Désactivé par défaut. Les actions de l'assistant sont appliquées dès sa réponse, sans clic de votre part — intégrations plus rapides, mais rien n'est relu avant écriture. Restent soumis à votre validation : les blocs invalides, les nouveaux environnements (credentials à saisir) et les appels qui exigent une confirmation. Une découverte ajoute aussi ses nouveaux champs de premier niveau au contrat."
     },
     "knowledge": {
       "intro": "Les fiches actives sont transmises à l’assistant à chaque message : c’est ainsi qu’il apprend vos pratiques (conventions de nommage, particularités d’un client, méthodes éprouvées). Ajoutez-en ici ou depuis une réponse avec « Retenir ».",
@@ -2033,7 +2036,33 @@
       "discoverAddHint": "Ajoutés en facultatif, avec le mapping d'extraction de « {{name}} ».",
       "discoverAdded_one": "{{count}} champ ajouté au contrat",
       "discoverAdded_other": "{{count}} champs ajoutés au contrat",
-      "discoverAddFailed": "Impossible d'ajouter les champs"
+      "discoverAddFailed": "Impossible d'ajouter les champs",
+      "autoApplying": "Application automatique des actions…",
+      "autoDone": "Appliqué automatiquement",
+      "autoSkipped": "Non appliqué automatiquement : {{reason}}. Vérifiez-le puis cliquez sur Appliquer.",
+      "autoSkip_errors": "le bloc contient des erreurs de validation",
+      "autoSkip_credentials": "les credentials de l'environnement doivent être saisis",
+      "autoSkip_confirmation": "l'appel exige une confirmation",
+      "types": {
+        "client": "Client",
+        "authMethod": "Méthode d'authentification",
+        "solution": "Solution",
+        "environnement": "Environnement",
+        "capability": "Capability",
+        "folder": "Dossier du catalogue",
+        "request": "Requête du catalogue",
+        "sequence": "Séquence",
+        "widget": "Widget",
+        "dashboard": "Dashboard",
+        "procedure": "Procédure",
+        "bulkScenario": "Scénario d'opération en masse",
+        "flowMatrix": "Matrice de flux",
+        "zone": "Zone (matrice de flux)",
+        "systeme": "Système (matrice de flux)",
+        "connexion": "Connexion (matrice de flux)",
+        "flowMatrixTemplate": "Modèle de matrice",
+        "knowledge": "Fiche de connaissance (assistant)"
+      }
     },
     "launcher": {
       "new": "Nouveau",

@@ -471,6 +471,9 @@ model AssistantSettings {
   // Autorise l'assistant à PROPOSER des créations / modifications d'objets (blocs `ih-actions`),
   // appliquées seulement sur clic de l'utilisateur.
   actionsActives       Boolean  @default(true) @map("actions_actives")
+  // Applique les actions proposées SANS validation (sauf credentials à saisir, appel soumis à
+  // confirmation, bloc invalide). Désactivé par défaut.
+  actionsAuto          Boolean  @default(false) @map("actions_auto")
   // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
   consignes            String   @default("")
   // Accès web en lecture (WebSearch, WebFetch) pour vérifier la documentation des éditeurs.

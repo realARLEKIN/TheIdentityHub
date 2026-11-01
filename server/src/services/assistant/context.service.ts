@@ -280,6 +280,15 @@ export async function construirePromptSysteme(
   if (reglages.inclureConfiguration) sections.push(`## Configuration actuelle d'Identity Hub\n${await blocConfiguration()}`);
 
   if (reglages.actionsActives) sections.push(documentationActions());
+  if (reglages.actionsActives && reglages.actionsAuto) {
+    sections.push(`## Mode automatique ACTIVÉ
+L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un bloc est exécuté dès la fin de ta réponse. En conséquence :
+- N'ajoute un bloc que si l'utilisateur t'a demandé d'agir (créer, modifier, découvrir…), jamais pour une simple question ou une suggestion qu'il n'a pas demandée : dans ce cas, décris la proposition et demande-lui s'il la veut.
+- Sois exact : vérifie les identifiants, les noms et les schémas, car rien ne sera relu avant écriture.
+- Formule ta réponse au passé proche (« je crée… », « j'ajoute… ») plutôt que de lui demander de cliquer ; le résultat de l'application t'est rapporté au tour suivant.
+- Restent soumis à sa validation (le bloc entier n'est pas appliqué) : un bloc invalide, une création d'environnement (credentials à saisir), une découverte dont l'appel exige une confirmation. Dis-le-lui dans ce cas.
+- Une découverte appliquée ajoute d'office au contrat les nouveaux champs de premier niveau ; les sous-champs (\`objet.cle\`) restent à cocher dans la carte.`);
+  }
 
   if (reglages.accesWeb) {
     const domaines = reglages.domainesWeb.split(/\s+/).filter(Boolean);

@@ -18,6 +18,7 @@ import {
 import { ClaudeCliError, parseDomains, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
 import { construirePromptSysteme } from "../services/assistant/context.service";
 import { ajouterChampsDecouverts } from "../services/assistant/discovery.service";
+import { appliquerAutomatiquement } from "../services/assistant/autoApply.service";
 import {
   adresseLocale,
   apercuLot,
@@ -167,9 +168,20 @@ assistantRouter.post(
           onTool: (tool) => ecrire({ type: "tool", ...tool }),
           onDelta: (t) => ecrire({ type: "delta", text: t }),
         });
-        const message = await prisma.assistantMessage.create({
+        let message = await prisma.assistantMessage.create({
           data: { conversationId: conversation.id, role: "assistant", contenu: texte || "(réponse vide)" },
         });
+        if (reglages.actionsActives && reglages.actionsAuto && !abandon.signal.aborted) {
+          ecrire({ type: "tool", name: "auto-apply", detail: "" });
+          try {
+            const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
+            await appliquerAutomatiquement(message.id, message.contenu, base);
+            message = (await prisma.assistantMessage.findUnique({ where: { id: message.id } })) ?? message;
+          } catch (err) {
+            // La réponse reste disponible : ses cartes se valident alors à la main.
+            console.error("Assistant (mode automatique) :", err);
+          }
+        }
         await prisma.assistantConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
         ecrire({ type: "done", message });
       } catch (err) {
@@ -197,7 +209,13 @@ function avecResultats(m: { role: string; contenu: string; actionsEtat: string |
   const resumes = Object.entries(etat)
     .map(([i, e]) => {
       const lot = lots[Number(i)]?.lot;
-      return lot ? `Bloc d'actions n°${Number(i) + 1} — résultat de l'application par l'utilisateur :\n${resumeApplication(lot, e.resultats)}` : null;
+      if (!lot) return null;
+      const titre = `Bloc d'actions n°${Number(i) + 1}`;
+      if (e.autoIgnore && !e.resultats.length) {
+        const pourquoi = { errors: "il contient des erreurs de validation", credentials: "des credentials doivent être saisis", confirmation: "un appel soumis à confirmation" }[e.autoIgnore];
+        return `${titre} — NON appliqué automatiquement (${pourquoi}) : en attente de validation par l'utilisateur.`;
+      }
+      return `${titre} — résultat de l'application ${e.auto ? "AUTOMATIQUE (sans validation)" : "par l'utilisateur"} :\n${resumeApplication(lot, e.resultats)}`;
     })
     .filter(Boolean);
   return resumes.length ? `${m.contenu}\n\n${resumes.join("\n\n")}` : m.contenu;
@@ -289,7 +307,6 @@ assistantRouter.post(
     const bloc = etat[req.params.bloc];
     const resultat = bloc?.resultats.find((r) => r.index === Number(req.params.action));
     if (!resultat?.decouverte || !resultat.id) throw notFound("Découverte");
-    if (resultat.decouverte.ajoutes?.length) throw new HttpError(409, "Ces champs ont déjà été ajoutés");
 
     const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
     const ajoutes = await ajouterChampsDecouverts(base, resultat.id, resultat.decouverte, champs).catch((err: unknown) => {
@@ -297,7 +314,8 @@ assistantRouter.post(
     });
     const frais = lireEtat((await messageAssistant(m.id)).actionsEtat);
     const cible = frais[req.params.bloc]?.resultats.find((r) => r.index === Number(req.params.action));
-    if (cible?.decouverte) cible.decouverte.ajoutes = ajoutes;
+    // Cumul : un premier ajout (mode automatique, ou un premier clic) n'efface pas le suivant.
+    if (cible?.decouverte) cible.decouverte.ajoutes = [...new Set([...(cible.decouverte.ajoutes ?? []), ...ajoutes])];
     await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsEtat: JSON.stringify(frais) } });
     res.json({ ajoutes });
   })

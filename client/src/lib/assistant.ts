@@ -10,6 +10,7 @@ export type AssistantSettings = {
   inclureConfiguration: boolean;
   journalActif: boolean;
   actionsActives: boolean;
+  actionsAuto: boolean;
   consignes: string;
   accesWeb: boolean;
   domainesWeb: string;
@@ -171,7 +172,14 @@ export type ActionBloc = {
   lot?: ActionLot;
   erreur?: string;
   apercu?: ActionPreview[];
-  etat: { appliqueLe: string; resultats: ActionResult[] } | null;
+  etat: {
+    appliqueLe: string;
+    resultats: ActionResult[];
+    /** Appliqué par le mode automatique. */
+    auto?: boolean;
+    /** Mode automatique : bloc laissé à la validation de l'utilisateur, et pourquoi. */
+    autoIgnore?: "errors" | "credentials" | "confirmation";
+  } | null;
 };
 
 export const getMessageActions = (messageId: string) => request<{ blocs: ActionBloc[] }>(`/messages/${messageId}/actions`);

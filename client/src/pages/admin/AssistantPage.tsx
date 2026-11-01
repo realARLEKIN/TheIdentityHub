@@ -168,6 +168,16 @@ function SettingsCard() {
           checked={settings.actionsActives}
           onChange={(v) => save({ actionsActives: v })}
         />
+        {settings.actionsActives && (
+          <div className="border-l-2 border-amber-500/60 pl-3">
+            <ToggleRow
+              label={t("assistant.admin.actionsAuto")}
+              hint={t("assistant.admin.actionsAutoHint")}
+              checked={settings.actionsAuto}
+              onChange={(v) => save({ actionsAuto: v })}
+            />
+          </div>
+        )}
         <ToggleRow label={t("assistant.admin.web")} hint={t("assistant.admin.webHint")} checked={settings.accesWeb} onChange={(v) => save({ accesWeb: v })} />
         {settings.accesWeb && (
           <div className="space-y-1.5 pl-1">

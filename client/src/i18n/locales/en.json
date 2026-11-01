@@ -1925,6 +1925,7 @@
     "remember": "Remember",
     "rememberHint": "Add this answer to the knowledge base",
     "footer": "Nothing changes until you click “Apply”. No credential is ever sent to the assistant.",
+    "footerAuto": "Automatic mode: actions are applied as soon as the assistant answers. No credential is ever sent to the assistant.",
     "errors": {
       "cli_not_found": "The Claude CLI cannot be found on this computer.",
       "cli_not_foundHint": "Install Claude Code, or set the path to the executable.",
@@ -1974,7 +1975,9 @@
       "web": "Web access (documentation)",
       "webHint": "The assistant can search the web and read documentation pages to check an API before proposing it. Read-only; no tenant data is sent.",
       "webDomains": "Readable domains",
-      "webDomainsHint": "One domain per line: only their pages can be read (search stays open). Empty = any domain."
+      "webDomainsHint": "One domain per line: only their pages can be read (search stays open). Empty = any domain.",
+      "actionsAuto": "Apply without validation",
+      "actionsAutoHint": "Off by default. The assistant's actions are applied as soon as it answers, with no click from you — faster integrations, but nothing is reviewed before it is written. Still left for you to validate: invalid blocks, new environments (credentials to enter) and calls that require confirmation. A discovery also adds its new top-level fields to the contract."
     },
     "knowledge": {
       "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, customer specifics, proven methods). Add them here or from an answer with “Remember”.",
@@ -2033,7 +2036,33 @@
       "discoverAddHint": "Added as optional, with the extraction mapping of “{{name}}”.",
       "discoverAdded_one": "{{count}} field added to the contract",
       "discoverAdded_other": "{{count}} fields added to the contract",
-      "discoverAddFailed": "Could not add the fields"
+      "discoverAddFailed": "Could not add the fields",
+      "autoApplying": "Applying the actions automatically…",
+      "autoDone": "Applied automatically",
+      "autoSkipped": "Not applied automatically: {{reason}}. Review it and click Apply.",
+      "autoSkip_errors": "the block has validation errors",
+      "autoSkip_credentials": "environment credentials must be entered",
+      "autoSkip_confirmation": "the call requires confirmation",
+      "types": {
+        "client": "Client",
+        "authMethod": "Authentication method",
+        "solution": "Solution",
+        "environnement": "Environment",
+        "capability": "Capability",
+        "folder": "Catalog folder",
+        "request": "Catalog request",
+        "sequence": "Sequence",
+        "widget": "Widget",
+        "dashboard": "Dashboard",
+        "procedure": "Procedure",
+        "bulkScenario": "Bulk operation scenario",
+        "flowMatrix": "Flow matrix",
+        "zone": "Zone (flow matrix)",
+        "systeme": "System (flow matrix)",
+        "connexion": "Connection (flow matrix)",
+        "flowMatrixTemplate": "Matrix template",
+        "knowledge": "Knowledge note (assistant)"
+      }
     },
     "launcher": {
       "new": "New",

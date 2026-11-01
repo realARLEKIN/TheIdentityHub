@@ -418,7 +418,14 @@ export function extraireLots(contenu: string): BlocExtrait[] {
   return blocs;
 }
 
-export type EtatBloc = { appliqueLe: string; resultats: ResultatAction[] };
+export type EtatBloc = {
+  appliqueLe: string;
+  resultats: ResultatAction[];
+  /** Appliqué par le mode automatique, sans clic de l'utilisateur. */
+  auto?: boolean;
+  /** Mode automatique : raison pour laquelle ce bloc a été laissé à la validation de l'utilisateur. */
+  autoIgnore?: "errors" | "credentials" | "confirmation";
+};
 export type EtatActions = Record<string, EtatBloc>;
 
 export function lireEtat(raw: string | null | undefined): EtatActions {

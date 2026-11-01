@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { BookmarkPlus, Copy, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
+import { BookmarkPlus, Copy, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2, Zap } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -126,6 +126,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const location = useLocation();
   const breadcrumb = useBreadcrumbItems();
   const qc = useQueryClient();
+  const { data: settings } = useAssistantSettings();
+  const autoActif = Boolean(settings?.actionsActives && settings.actionsAuto);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [historique, setHistorique] = useState(false);
@@ -204,6 +206,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
       abandon.current = null;
       if (idCourant) await qc.invalidateQueries({ queryKey: ["assistant", "conversation", idCourant] });
       qc.invalidateQueries({ queryKey: ["assistant", "conversations"] });
+      // Mode automatique : des objets ont pu être créés ou modifiés, les écrans doivent les refléter.
+      if (autoActif) qc.invalidateQueries();
       setEnAttente([]);
       setFlux(null);
     }
@@ -336,8 +340,16 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
             <ul className="space-y-1 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
               {etapes.map((e, i) => (
                 <li key={i} className="flex min-w-0 items-center gap-1.5">
-                  {e.name === "WebSearch" ? <Search className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
-                  <span className="shrink-0">{t(e.name === "WebSearch" ? "assistant.web.searching" : "assistant.web.reading")}</span>
+                  {e.name === "WebSearch" ? (
+                    <Search className="size-3.5 shrink-0" />
+                  ) : e.name === "auto-apply" ? (
+                    <Zap className="size-3.5 shrink-0 text-amber-600" />
+                  ) : (
+                    <Globe className="size-3.5 shrink-0" />
+                  )}
+                  <span className="shrink-0">
+                    {t(e.name === "WebSearch" ? "assistant.web.searching" : e.name === "auto-apply" ? "assistant.actions.autoApplying" : "assistant.web.reading")}
+                  </span>
                   <span className="truncate font-mono">{e.detail}</span>
                 </li>
               ))}
@@ -379,7 +391,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
             </Button>
           )}
         </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground">{t("assistant.footer")}</p>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{t(autoActif ? "assistant.footerAuto" : "assistant.footer")}</p>
       </div>
 
       <KnowledgeDialog open={retenir !== null} onOpenChange={(o) => !o && setRetenir(null)} initial={retenir ?? undefined} />
