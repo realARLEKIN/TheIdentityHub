@@ -137,6 +137,15 @@ svg.edges path.off { opacity: .08; }
 .port.in { left: -9px; } .port.out { right: -9px; }
 .logic > .port { top: 19px; }
 
+/* Barre de focus : bandeau collé en haut du canevas pendant une sélection. */
+.focusbar-wrap { position: sticky; top: 0; left: 0; z-index: 20; display: flex; justify-content: center; padding: 8px 12px; background: color-mix(in oklch, var(--surface-2) 92%, transparent); border-bottom: 1px solid var(--border); }
+.focusbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: calc(100% - 24px); padding: 6px 8px 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: 0 8px 24px -10px oklch(0 0 0 / .35); font-size: 13px; }
+.focusbar b { font-family: var(--mono); font-weight: 600; }
+.focusbar .seg button { height: 28px; padding: 0 10px; font-size: 12px; }
+.focusbar .count { color: var(--muted); font-size: 12px; }
+.focusbar .x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 999px; }
+.focusbar .x:hover { background: var(--surface-2); color: var(--fg); }
+kbd { font: 11px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); }
 .legend { position: sticky; left: 0; bottom: 0; display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 12px; color: var(--muted); background: color-mix(in oklch, var(--surface) 88%, transparent); border-top: 1px solid var(--border); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 18px; height: 0; border-top: 2px solid var(--edge); display: inline-block; }
@@ -233,6 +242,7 @@ code.ep { font: 12px var(--mono); }
 
   <div class="work" id="view-flow">
     <div class="canvas-wrap" id="wrap">
+      <div class="focusbar-wrap" id="focusbar-wrap" hidden><div class="focusbar" id="focusbar" role="toolbar" aria-label="Focus"></div></div>
       <div class="canvas" id="canvas">
         <svg class="edges" id="edges"></svg>
       </div>
@@ -406,7 +416,7 @@ const rowOf = (v) => { const [nid, k] = v.split("."); return NODE[nid].rows.find
 const label = (v) => { const n = nodeOf(v); return v.includes(".") ? `${n.title} · ${v.split(".")[1]}` : n.title; };
 
 /* ───────────────────────── State ───────────────────────── */
-const S = { profile: "all", layers: { C: true, U: true, S: true, E: true, D: true }, sel: null, view: "flow", hits: new Set() };
+const S = { focus: "dim", profile: "all", layers: { C: true, U: true, S: true, E: true, D: true }, sel: null, view: "flow", hits: new Set() };
 
 function edgeVisible(ed) {
   if (ed.p && S.profile !== "all" && ed.p !== S.profile) return false;
@@ -435,9 +445,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 function renderFlow() {
   canvas.querySelectorAll(".node, .lane").forEach((x) => x.remove());
-  const ves = visibleEdges(), vns = visibleNodes(ves);
+  const allEdges = visibleEdges(), allNodes = visibleNodes(allEdges);
+  const lin = S.sel ? lineage(S.sel, allEdges) : null;
+  // Mode « Masquer les autres » : on ne dessine QUE le lignage, puis on recalcule le placement.
+  const hide = Boolean(lin) && S.focus === "hide";
+  const onLin = (ed) => (lin.up.has(ed.to) && lin.up.has(ed.from)) || (lin.down.has(ed.from) && lin.down.has(ed.to));
+  const ves = hide ? allEdges.filter(onLin) : allEdges;
+  const rowsOf = (n) => (hide ? n.rows.filter((r) => lin.all.has(`${n.id}.${r.k}`)) : n.rows);
+  const vns = hide ? allNodes.filter((n) => (isLogic(n) ? lin.all.has(n.id) : rowsOf(n).length > 0)) : allNodes;
   const vset = new Set(ves.flatMap((x) => [x.from, x.to]));
-  const lin = S.sel ? lineage(S.sel, ves) : null;
+  renderFocusBar(lin, allNodes, vns);
   const lanes = ["Sources · account attributes", "Identity profile mappings", "Identity attributes", "Provisioning logic", "Target accounts"];
   lanes.forEach((t, i) => { const l = el("div", "lane", t); l.style.left = X0 + i * (W + GAP) + "px"; canvas.append(l); });
 
@@ -450,11 +467,11 @@ function renderFlow() {
     d.querySelector("header").tabIndex = 0;
     if (isLogic(n)) {
       d.append(el("span", "port in")); d.append(el("span", "port out"));
-      if (lin && !lin.all.has(n.id)) d.classList.add("off");
+      if (lin && !hide && !lin.all.has(n.id)) d.classList.add("off");
       if (S.sel === n.id) d.classList.add("sel");
     } else {
       const ul = el("ul", "rows");
-      for (const r of n.rows) {
+      for (const r of rowsOf(n)) {
         const v = `${n.id}.${r.k}`;
         const li = el("li", "row");
         li.dataset.v = v; li.tabIndex = 0;
@@ -464,13 +481,13 @@ function renderFlow() {
         if (ves.some((x) => x.to === v)) li.append(el("span", "port in"));
         if (ves.some((x) => x.from === v)) li.append(el("span", "port out"));
         if (!vset.has(v)) li.classList.add("muted");
-        if (lin) li.classList.add(lin.all.has(v) ? "on" : "off");
+        if (lin && !hide) li.classList.add(lin.all.has(v) ? "on" : "off");
         if (S.sel === v) li.classList.add("sel");
         if (S.hits.has(v)) li.classList.add("hit");
         ul.append(li);
       }
       d.append(ul);
-      if (lin && ![...n.rows].some((r) => lin.all.has(`${n.id}.${r.k}`))) d.classList.add("off");
+      if (lin && !hide && ![...n.rows].some((r) => lin.all.has(`${n.id}.${r.k}`))) d.classList.add("off");
     }
     d.style.left = X0 + n.col * (W + GAP) + (isLogic(n) ? (W - 214) / 2 : 0) + "px";
     canvas.append(d); els[n.id] = d;
@@ -489,7 +506,8 @@ function renderFlow() {
     let y = Y0;
     for (const it of items) { const top = Math.max(it.want, y); place(it.n, top); y = top + els[it.n.id].offsetHeight + 14; }
   }
-  const h = Math.max(...Object.values(colBottom)) + 60;
+  // Au moins la hauteur visible : la légende reste en bas du cadre, même quand peu d'éléments restent.
+  const h = Math.max(Math.max(...Object.values(colBottom)) + 60, wrap.clientHeight - 90);
   canvas.style.width = X0 * 2 + 5 * W + 4 * GAP + "px"; canvas.style.height = h + "px";
   svg.setAttribute("width", canvas.style.width); svg.setAttribute("height", h);
 
@@ -509,10 +527,44 @@ function renderFlow() {
     const mk = ed.m ? ["S", "U", "E", "D", "C"].find((c) => ed.m.includes(c) && S.layers[c]) : null;
     if (ed.inf) p.classList.add("inf");
     if (mk) p.classList.add("m-" + mk);
-    if (lin) p.classList.add(lin.all.has(ed.from) && lin.all.has(ed.to) && (lin.up.has(ed.to) || lin.down.has(ed.from)) ? "on" : "off");
+    if (lin) p.classList.add(onLin(ed) ? "on" : "off");
     svg.append(p);
   }
 }
+/* Barre de focus : ce qui est sélectionné, Estomper / Masquer les autres, combien d'éléments restent. */
+function renderFocusBar(lin, allNodes, shown) {
+  const wrapEl = document.getElementById("focusbar-wrap"), bar = document.getElementById("focusbar");
+  wrapEl.hidden = !lin;
+  if (!lin) return;
+  const count = (nodes, keep) => nodes.reduce((t, n) => t + (isLogic(n) ? (keep(n.id) ? 1 : 0) : n.rows.filter((r) => keep(`${n.id}.${r.k}`)).length), 0);
+  const total = count(allNodes, () => true);
+  const kept = count(allNodes, (v) => lin.all.has(v));
+  bar.innerHTML = `<span>Focus on <b>${esc(S.sel.includes(".") ? S.sel.split(".")[1] : nodeOf(S.sel).title)}</b></span>
+    <span class="seg" role="group" aria-label="Other elements">
+      <button type="button" data-focus="dim" aria-pressed="${S.focus === "dim"}">Dim others</button>
+      <button type="button" data-focus="hide" aria-pressed="${S.focus === "hide"}">Hide others</button>
+    </span>
+    <span class="count">${kept} of ${total} elements${S.focus === "hide" ? " shown" : " in the lineage"} · <kbd>H</kbd></span>
+    <button type="button" class="x" id="focus-clear" aria-label="Clear focus" title="Clear focus (Esc)">✕</button>`;
+  bar.querySelectorAll("[data-focus]").forEach((b) => (b.onclick = () => setFocusMode(b.dataset.focus)));
+  document.getElementById("focus-clear").onclick = () => select(null);
+}
+function setFocusMode(mode) {
+  if (S.focus === mode) return;
+  S.focus = mode;
+  renderFlow();
+  // Le placement change. Masqué : le lignage est compact, on repart du coin haut-gauche.
+  // Estompé : on ramène l'élément sélectionné dans la vue.
+  if (mode === "hide") return wrap.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+  const t = S.sel && canvas.querySelector(`[data-v="${CSS.escape(S.sel)}"]`);
+  if (t) t.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+}
+document.addEventListener("keydown", (ev) => {
+  if (ev.target.closest("input, textarea, select") || S.view !== "flow") return;
+  if (ev.key.toLowerCase() === "h" && S.sel) setFocusMode(S.focus === "hide" ? "dim" : "hide");
+  if (ev.key === "Escape" && S.sel) select(null);
+});
+
 function vEl(v, els) {
   const n = nodeOf(v); const d = els[n.id]; if (!d) return null;
   return v.includes(".") ? d.querySelector(`.row[data-v="${CSS.escape(v)}"]`) : d.querySelector("header");
