@@ -52,11 +52,12 @@ type AttrData = {
   layers: Set<IscMechanism>;
   inPorts: Set<string>;
   outPorts: Set<string>;
+  hits?: Set<string>;
   onSelect: (p: string) => void;
 };
 
 const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
-  const { node, rows, lit, selected, layers, inPorts, outPorts, onSelect } = data;
+  const { node, rows, lit, selected, layers, inPorts, outPorts, hits, onSelect } = data;
   const anyLit = !lit || rows.some((r) => lit.has(`${node.id}|${r.name}`));
   return (
     <div className={cn("rounded-lg border bg-card text-card-foreground shadow-xs transition-opacity", !anyLit && "opacity-30")} style={{ width: ATTR_W }}>
@@ -86,6 +87,7 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
                 lit && !on && "opacity-30",
                 on && "bg-primary/10",
                 selected === p && "ring-1 ring-primary",
+                hits?.has(p) && "bg-yellow-200/70 dark:bg-yellow-500/25",
                 (r.unknown || r.syncDisabled) && "text-muted-foreground"
               )}
               style={{ height: ROW_H }}
@@ -109,10 +111,10 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
   );
 });
 
-type LogicData = { node: IscModelNode; lit: Set<string> | null; selected: string | null; onSelect: (p: string) => void };
+type LogicData = { node: IscModelNode; lit: Set<string> | null; selected: string | null; hit?: boolean; onSelect: (p: string) => void };
 
 const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) {
-  const { node, lit, selected, onSelect } = data;
+  const { node, lit, selected, hit, onSelect } = data;
   const l = node.logic!;
   return (
     <div
@@ -122,7 +124,8 @@ const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) 
       className={cn(
         "flex cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 text-card-foreground shadow-xs transition-opacity",
         lit && !lit.has(node.id) && "opacity-25",
-        selected === node.id && "ring-2 ring-primary"
+        selected === node.id && "ring-2 ring-primary",
+        hit && "bg-yellow-100 dark:bg-yellow-500/20"
       )}
       style={{ width: LOGIC_W, height: LOGIC_H }}
       title={l.explain}
@@ -154,6 +157,8 @@ export type FlowCanvasProps = {
   filters: Filters;
   selected: string | null;
   focus: { port: string; at: number } | null;
+  /** Correspondances de la recherche, surlignées. */
+  hits?: Set<string>;
   onSelect: (p: string | null) => void;
 };
 
@@ -165,7 +170,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
   );
 }
 
-function Canvas({ visible, filters, selected, focus, onSelect }: FlowCanvasProps) {
+function Canvas({ visible, filters, selected, focus, hits, onSelect }: FlowCanvasProps) {
   const { t } = useTranslation();
   const rf = useReactFlow();
   const placed = useMemo(() => layout(visible), [visible]);
@@ -192,6 +197,16 @@ function Canvas({ visible, filters, selected, focus, onSelect }: FlowCanvasProps
     return { up, down, all: new Set([...up, ...down]) };
   }, [selected, visible.edges]);
 
+  // Un transform nommé a un nœud par usage : une correspondance éclaire toutes ses copies.
+  const hitTitles = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of hits ?? []) {
+      const n = placed.get(p);
+      if (n && !n.node.rows) s.add(n.node.title);
+    }
+    return s;
+  }, [hits, placed]);
+
   const inPorts = useMemo(() => new Set(visible.edges.map((e) => e.to)), [visible.edges]);
   const outPorts = useMemo(() => new Set(visible.edges.map((e) => e.from)), [visible.edges]);
 
@@ -212,20 +227,20 @@ function Canvas({ visible, filters, selected, focus, onSelect }: FlowCanvasProps
               id: n.id,
               type: "attr",
               position: { x: p.x, y: p.y },
-              data: { node: n, rows: n.rows, lit: lin?.all ?? null, selected, layers: filters.layers, inPorts, outPorts, onSelect } satisfies AttrData,
+              data: { node: n, rows: n.rows, lit: lin?.all ?? null, selected, layers: filters.layers, inPorts, outPorts, hits, onSelect } satisfies AttrData,
               draggable: false,
             }
           : {
               id: n.id,
               type: "logic",
               position: { x: p.x, y: p.y },
-              data: { node: n, lit: lin?.all ?? null, selected, onSelect } satisfies LogicData,
+              data: { node: n, lit: lin?.all ?? null, selected, hit: hitTitles.has(n.title), onSelect } satisfies LogicData,
               draggable: false,
             }
       );
     }
     return list;
-  }, [placed, lin, selected, filters.layers, inPorts, outPorts, onSelect, t]);
+  }, [placed, lin, selected, filters.layers, inPorts, outPorts, hits, hitTitles, onSelect, t]);
 
   const edges: Edge[] = useMemo(
     () =>

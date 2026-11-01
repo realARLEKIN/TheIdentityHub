@@ -2031,11 +2031,7 @@
         "exportNoJob": "The export did not return a job id."
       },
       "upcoming": {
-        "flowTitle": "Flow view: in progress",
-        "flowBody": "The canvas will show each attribute from the source account attribute to the target accounts, through identity profiles, transforms, rules and provisioning policies.",
-        "matrixTitle": "Matrix view: in progress",
-        "matrixBody": "One row per identity attribute: computed from (per identity profile) and provisioned to (per target source, with the mechanism).",
-        "notLoaded": "Nothing loaded yet for this environment."
+        "notLoaded": "Load this environment's model to see the flow and the matrix."
       },
       "calls": {
         "title": "Calls used by the visualizer",
@@ -2142,7 +2138,8 @@
             "hint": "SailPoint-provided rule, not in the export",
             "item": "{{rule}}"
           }
-        }
+        },
+        "summaryTitle": "Model summary (figures, checks, rules)"
       },
       "rules": {
         "title_one": "Rule ({{count}})",
@@ -2244,6 +2241,32 @@
         "ruleSource": "Rule source",
         "returns": "Can return: {{list}}",
         "definition": "Definition"
+      },
+      "search": {
+        "placeholder": "Search an attribute, transform, rule… or “where is email provisioned” (press /)",
+        "label": "Search the identity model",
+        "none": "No match",
+        "answer": "Answer",
+        "where": "Where is {{name}} provisioned?",
+        "how": "How is {{name}} computed?",
+        "inDefinition": "matched in definition",
+        "groups": {
+          "identity": "Identity attributes",
+          "source": "Source account attributes",
+          "target": "Target account attributes",
+          "transform": "Transforms",
+          "rule": "Rules"
+        }
+      },
+      "matrix": {
+        "count": "{{shown}} of {{total}} identity attribute(s)",
+        "export": "Export to CSV",
+        "computedFrom": "Computed from (identity profile)",
+        "provisionedTo": "Provisioned to (target accounts)",
+        "colAttribute": "Identity attribute",
+        "colComputed": "Computed from — {{profile}}",
+        "colTarget": "Provisioned to — {{target}}",
+        "via": "via {{name}}"
       }
     }
   }

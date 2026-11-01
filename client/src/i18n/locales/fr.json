@@ -2031,11 +2031,7 @@
         "exportNoJob": "L’export n’a pas renvoyé d’identifiant de job."
       },
       "upcoming": {
-        "flowTitle": "Vue Flux : en cours de construction",
-        "flowBody": "Le canevas montrera chaque attribut, de l’attribut de compte source jusqu’aux comptes cibles, en passant par les profils d’identité, les transforms, les règles et les politiques de provisioning.",
-        "matrixTitle": "Vue Matrice : en cours de construction",
-        "matrixBody": "Une ligne par attribut d’identité : calculé depuis (par profil d’identité) et provisionné vers (par source cible, avec le mécanisme).",
-        "notLoaded": "Rien n’est encore chargé pour cet environnement."
+        "notLoaded": "Chargez le modèle de cet environnement pour voir le flux et la matrice."
       },
       "calls": {
         "title": "Appels utilisés par le visualiseur",
@@ -2142,7 +2138,8 @@
             "hint": "règle fournie par SailPoint, absente de l’export",
             "item": "{{rule}}"
           }
-        }
+        },
+        "summaryTitle": "Résumé du modèle (chiffres, contrôles, règles)"
       },
       "rules": {
         "title_one": "Règle ({{count}})",
@@ -2244,6 +2241,32 @@
         "ruleSource": "Code de la règle",
         "returns": "Peut renvoyer : {{list}}",
         "definition": "Définition"
+      },
+      "search": {
+        "placeholder": "Rechercher un attribut, un transform, une règle… ou « où est provisionné email » (touche /)",
+        "label": "Rechercher dans le modèle d’identité",
+        "none": "Aucun résultat",
+        "answer": "Réponse",
+        "where": "Où est provisionné {{name}} ?",
+        "how": "Comment est calculé {{name}} ?",
+        "inDefinition": "trouvé dans la définition",
+        "groups": {
+          "identity": "Attributs d’identité",
+          "source": "Attributs de compte source",
+          "target": "Attributs de compte cible",
+          "transform": "Transforms",
+          "rule": "Règles"
+        }
+      },
+      "matrix": {
+        "count": "{{shown}} attribut(s) d’identité sur {{total}}",
+        "export": "Exporter en CSV",
+        "computedFrom": "Calculé depuis (profil d’identité)",
+        "provisionedTo": "Provisionné vers (comptes cibles)",
+        "colAttribute": "Attribut d’identité",
+        "colComputed": "Calculé depuis — {{profile}}",
+        "colTarget": "Provisionné vers — {{target}}",
+        "via": "via {{name}}"
       }
     }
   }

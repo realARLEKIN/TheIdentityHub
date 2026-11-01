@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,14 +18,23 @@ export function ExplainPanel({
   model,
   filters,
   selected,
+  intent,
   onSelect,
 }: {
   model: IscIdentityModel;
   filters: Filters;
   selected: string | null;
+  /** Question posée par la recherche : la section qui y répond est amenée en vue. */
+  intent?: { dir: "up" | "down"; at: number } | null;
   onSelect: (p: string | null, focus?: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!intent) return;
+    const el = rootRef.current?.querySelector(`[data-answer="${intent.dir}"]`);
+    el?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [intent, selected]);
   const nodes = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
   const edges = useMemo(() => model.edges.filter((e) => isVisible(e, filters)), [model, filters]);
   const go = (p: string) => onSelect(p, true);
@@ -38,7 +47,7 @@ export function ExplainPanel({
   const row = attr !== undefined ? node.rows?.find((r) => r.name === attr) : undefined;
 
   return (
-    <div className="space-y-4">
+    <div ref={rootRef} className="space-y-4">
       <div className="flex items-start gap-2">
         <KindIcon kind={node.kind} className="mt-0.5" />
         <div className="min-w-0 flex-1">
@@ -62,9 +71,9 @@ export function ExplainPanel({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, answer }: { title: string; children: React.ReactNode; answer?: "up" | "down" }) {
   return (
-    <section className="space-y-1.5">
+    <section className="scroll-mt-2 space-y-1.5" data-answer={answer}>
       <h3 className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{title}</h3>
       {children}
     </section>
@@ -160,7 +169,7 @@ function IdentityAnswer({
   const dests = destinations(edges, nodes, port);
   return (
     <>
-      <Section title={t("visualizer.isc.panel.howComputed")}>
+      <Section title={t("visualizer.isc.panel.howComputed")} answer="up">
         {profiles.map((p) => {
           // Liens de correspondance de CE profil, plus tout ce qui n'appartient à aucun profil.
           const pe = edges.filter((e) => !e.profileIds?.length || e.profileIds.includes(p.id));
@@ -173,7 +182,7 @@ function IdentityAnswer({
           );
         })}
       </Section>
-      <Section title={t("visualizer.isc.panel.whereProvisioned")}>
+      <Section title={t("visualizer.isc.panel.whereProvisioned")} answer="down">
         {dests.length ? <DestTable nodes={nodes} rows={dests} onPick={onPick} /> : <p className="text-xs text-muted-foreground">{t("visualizer.isc.panel.notProvisioned")}</p>}
       </Section>
     </>

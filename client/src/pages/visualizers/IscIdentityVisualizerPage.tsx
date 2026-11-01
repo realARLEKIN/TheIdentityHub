@@ -17,6 +17,8 @@ import type { IscCapabilityStatus, IscCheckCode, IscIdentityModel, IscLoadSummar
 import type { I18nMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FlowView } from "./isc/FlowView";
+import { MatrixView } from "./isc/MatrixView";
+import { useWorkspace } from "./isc/useWorkspace";
 import { RuleSourceView } from "./isc/RuleSourceView";
 
 /**
@@ -37,6 +39,13 @@ export function IscIdentityVisualizerPage() {
   const { data: last } = useIscLastLoad(environnementId || undefined);
   const load = useLoadIscModel();
   const apiError = useApiErrorMessage();
+  // Filtres, sélection et recherche partagés par le flux et la matrice ; remis à zéro au changement d'environnement.
+  const ws = useWorkspace();
+  const { select, setQuery } = ws;
+  useEffect(() => {
+    select(null);
+    setQuery("");
+  }, [environnementId, select, setQuery]);
 
   // Un seul environnement : choisi d'office.
   useEffect(() => {
@@ -103,10 +112,29 @@ export function IscIdentityVisualizerPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="flow" className="pt-3">
-            {last?.model ? <FlowView model={last.model} /> : <Upcoming last={last ?? null} what="flow" />}
+            {last?.model ? <FlowView model={last.model} ws={ws} /> : <Upcoming last={last ?? null} />}
           </TabsContent>
-          <TabsContent value="matrix" className="pt-3">
-            <Upcoming last={last ?? null} what="matrix" />
+          <TabsContent value="matrix" className="space-y-4 pt-3">
+            {last?.model ? (
+              <>
+                <MatrixView
+                  model={last.model}
+                  ws={ws}
+                  onOpen={(p, intent) => {
+                    setTab("flow");
+                    ws.ask(p, intent);
+                  }}
+                />
+                <details className="rounded-lg border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{t("visualizer.isc.model.summaryTitle")}</summary>
+                  <div className="mt-3">
+                    <ModelSummary model={last.model} />
+                  </div>
+                </details>
+              </>
+            ) : (
+              <Upcoming last={last ?? null} />
+            )}
           </TabsContent>
           <TabsContent value="calls" className="pt-3">
             <CallsTab solutionId={env.solutionId} last={last ?? null} />
@@ -133,18 +161,16 @@ function LoadStamp({ last }: { last: IscLoadSummary }) {
   );
 }
 
-/** Vues des lots suivants : ce qu'elles montreront, puis le modèle déjà construit (chiffres et contrôles). */
-function Upcoming({ last, what }: { last: IscLoadSummary | null; what: "flow" | "matrix" }) {
+/** Avant le premier chargement (ou si le modèle n'a pas pu être construit). */
+function Upcoming({ last }: { last: IscLoadSummary | null }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4">
-      <div className="space-y-1 rounded-lg border border-dashed p-4 text-sm">
-        <p className="font-medium">{t(`visualizer.isc.upcoming.${what}Title`)}</p>
-        <p className="max-w-prose text-muted-foreground">{t(`visualizer.isc.upcoming.${what}Body`)}</p>
-      </div>
-      {!last && <p className="text-sm text-muted-foreground">{t("visualizer.isc.upcoming.notLoaded")}</p>}
-      {last?.modelError && <p className="text-sm text-destructive">{t("visualizer.isc.model.error", { error: last.modelError })}</p>}
-      {last?.model && <ModelSummary model={last.model} />}
+    <div className="space-y-2 rounded-lg border border-dashed p-6 text-sm">
+      {last?.modelError ? (
+        <p className="text-destructive">{t("visualizer.isc.model.error", { error: last.modelError })}</p>
+      ) : (
+        <p className="text-muted-foreground">{t("visualizer.isc.upcoming.notLoaded")}</p>
+      )}
     </div>
   );
 }
