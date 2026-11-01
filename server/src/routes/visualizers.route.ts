@@ -1,0 +1,93 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma";
+import { asyncHandler } from "../middleware/asyncHandler";
+import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
+import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
+
+/**
+ * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
+ *
+ * Lecture seule vis-à-vis du tenant. Les seules écritures sont celles du catalogue de
+ * l'application, à la demande explicite de l'utilisateur (installation du starter pack).
+ */
+export const visualizersRouter = Router();
+
+const solutionSchema = z.object({ solutionId: z.string().trim().min(1) });
+const envSchema = z.object({ environnementId: z.string().trim().min(1) });
+
+/** Environnements actifs, avec l'état de préparation de leur Solution (combien d'appels du pack). */
+visualizersRouter.get(
+  "/isc/environments",
+  asyncHandler(async (_req, res) => {
+    const envs = await prisma.environnement.findMany({
+      where: { actif: true },
+      include: { client: { select: { nom: true } }, solution: { select: { id: true, nom: true } } },
+      orderBy: [{ client: { nom: "asc" } }, { classification: "asc" }],
+    });
+    const parSolution = new Map<string, { ready: number; required: number; requiredReady: number; total: number }>();
+    for (const solutionId of new Set(envs.map((e) => e.solutionId))) {
+      const r = await readiness(solutionId);
+      parSolution.set(solutionId, {
+        ready: r.items.filter((i) => i.status === "ready").length,
+        required: r.items.filter((i) => i.required).length,
+        requiredReady: r.items.filter((i) => i.required && i.status === "ready").length,
+        total: r.items.length,
+      });
+    }
+    res.json(
+      envs.map((e) => ({
+        id: e.id,
+        clientNom: e.client.nom,
+        classification: e.classification,
+        nomTenant: e.nomTenant,
+        solutionId: e.solution.id,
+        solutionNom: e.solution.nom,
+        readiness: parSolution.get(e.solutionId),
+      }))
+    );
+  })
+);
+
+visualizersRouter.get(
+  "/isc/readiness",
+  asyncHandler(async (req, res) => {
+    const { solutionId } = solutionSchema.parse(req.query);
+    res.json(await readiness(solutionId));
+  })
+);
+
+/** Ajoute au catalogue de la Solution les appels du pack qui lui manquent. */
+visualizersRouter.post(
+  "/isc/install",
+  asyncHandler(async (req, res) => {
+    const { solutionId } = solutionSchema.parse(req.body);
+    const result = await installStarterPack(solutionId);
+    res.json({ ...result, readiness: await readiness(solutionId) });
+  })
+);
+
+/** Résumé d'un chargement : les données brutes restent côté serveur (le modèle les consommera). */
+const resume = (m: IscRawModel) => ({
+  environnement: m.environnement,
+  fetchedAt: m.fetchedAt,
+  durationMs: m.durationMs,
+  statuses: m.statuses,
+});
+
+visualizersRouter.post(
+  "/isc/load",
+  asyncHandler(async (req, res) => {
+    const { environnementId } = envSchema.parse(req.body);
+    res.json(resume(await loadIscModel(environnementId)));
+  })
+);
+
+visualizersRouter.get(
+  "/isc/load",
+  asyncHandler(async (req, res) => {
+    const { environnementId } = envSchema.parse(req.query);
+    const m = lastLoad(environnementId);
+    res.json(m ? resume(m) : null);
+  })
+);

@@ -20,7 +20,9 @@
     "bulkOperations": "Opérations en masse",
     "settings": "Paramètres",
     "apis": "APIs",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "visualizers": "Visualiseurs",
+    "iscIdentity": "Modèle d’identité ISC"
   },
   "common": {
     "save": "Enregistrer",
@@ -1999,6 +2001,78 @@
       "open": "Ouvrir",
       "credentialsHint": "Credentials de l’environnement — saisis ici, jamais transmis à l’assistant :",
       "credentialsNeeded": "Renseignez les credentials de l’environnement pour pouvoir appliquer."
+    }
+  },
+  "visualizer": {
+    "isc": {
+      "title": "Modèle d’identité SailPoint ISC",
+      "description": "Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné.",
+      "environment": "Environnement",
+      "pickEnvironment": "Choisir un environnement",
+      "noEnvironment": "Aucun environnement actif. Créez un environnement SailPoint ISC depuis la fiche d’un client.",
+      "tabs": {
+        "flow": "Flux",
+        "matrix": "Matrice",
+        "calls": "Appels API"
+      },
+      "load": {
+        "run": "Charger le modèle",
+        "reload": "Recharger",
+        "running": "Chargement…",
+        "needCalls": "Ajoutez d’abord les appels manquants au catalogue (onglet Appels API).",
+        "done": "Modèle chargé",
+        "doneWithIssues_one": "Modèle chargé, {{count}} appel en anomalie (voir Appels API)",
+        "doneWithIssues_other": "Modèle chargé, {{count}} appels en anomalie (voir Appels API)",
+        "failed": "Échec du chargement",
+        "stamp": "Chargé à {{time}} · {{calls}} appels · {{objects}} objets · {{seconds}} s",
+        "noSources": "Non exécuté : la liste des sources n’a pas été lue.",
+        "rulesLater": "Utilisé pour lire le code des règles cloud (prochaine étape de construction)."
+      },
+      "upcoming": {
+        "flowTitle": "Vue Flux : en cours de construction",
+        "flowBody": "Le canevas montrera chaque attribut, de l’attribut de compte source jusqu’aux comptes cibles, en passant par les profils d’identité, les transforms, les règles et les politiques de provisioning.",
+        "matrixTitle": "Vue Matrice : en cours de construction",
+        "matrixBody": "Une ligne par attribut d’identité : calculé depuis (par profil d’identité) et provisionné vers (par source cible, avec le mécanisme).",
+        "loaded": "Déjà chargé : {{sources}} sources, {{profiles}} profils d’identité, {{attributes}} attributs d’identité, {{transforms}} transforms, {{policies}} politiques de provisioning.",
+        "notLoaded": "Rien n’est encore chargé pour cet environnement."
+      },
+      "calls": {
+        "title": "Appels utilisés par le visualiseur",
+        "summaryMissing": "Le visualiseur lit le tenant uniquement par le catalogue d’API. {{missing}} des {{total}} appels manquent dans la solution « {{solution}} ».",
+        "summaryReady": "Les {{total}} appels sont présents dans la solution « {{solution}} ». Vous pouvez les modifier dans le catalogue (version d’API, en-têtes) sans toucher au visualiseur.",
+        "install_one": "Ajouter l’appel manquant au catalogue",
+        "install_other": "Ajouter les {{count}} appels manquants au catalogue",
+        "installed_one": "{{count}} appel ajouté au catalogue",
+        "installed_other": "{{count}} appels ajoutés au catalogue",
+        "installed_zero": "Rien à ajouter",
+        "installErrors_one": "{{count}} appel n’a pas pu être ajouté : {{detail}}",
+        "installErrors_other": "{{count}} appels n’ont pas pu être ajoutés : {{detail}}",
+        "installFailed": "Échec de l’ajout au catalogue",
+        "colCapability": "Capability",
+        "colCall": "Appel",
+        "colUsage": "Sert à",
+        "colCatalog": "Dans le catalogue",
+        "colLastLoad": "Dernier chargement",
+        "perSource": "par source",
+        "optional": "facultatif",
+        "sequence": "Séquence",
+        "ready": "Présent",
+        "missing": "Manquant",
+        "footnote": "Les appels sont rangés dans le dossier « Identity model (visualizer) » du catalogue de la solution. Un appel déjà implémenté par une requête ou une séquence de votre catalogue est conservé tel quel. L’export SP-Config (règles cloud) est un POST en lecture seule : il ne demande jamais de confirmation."
+      },
+      "run": {
+        "ok_one": "{{count}} élément",
+        "ok_other": "{{count}} éléments",
+        "partial_one": "{{count}} élément, des sources en échec",
+        "partial_other": "{{count}} éléments, des sources en échec",
+        "missing": "Non implémenté dans la solution",
+        "error": "Échec",
+        "confirmation": "Demande une confirmation : réglez la requête sur « jamais » dans le catalogue",
+        "notRun": "Non exécuté",
+        "truncated": "Résultat tronqué par le plafond d’éléments (Paramètres › Exécution).",
+        "failures_one": "{{count}} source en échec",
+        "failures_other": "{{count}} sources en échec"
+      }
     }
   }
 }

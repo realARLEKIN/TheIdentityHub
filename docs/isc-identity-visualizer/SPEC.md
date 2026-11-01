@@ -84,35 +84,39 @@ are visible, editable and testable in the catalog, and they use the solution's a
 | Capability key | Kind | Implemented by | ISC endpoint | Notes |
 |---|---|---|---|---|
 | `isc.sources.list` | collection | request | `GET /v3/sources` | paginated `offset_limit` (limit 250). Fields: `id, name, type, connectorName, authoritative, owner.name` |
-| `isc.sources.schemas` | collection | **sequence**: sources → per source | `GET /v3/sources/{sourceId}/schemas` | keep the `account` schema only. Fields: `sourceId, sourceName, schemaName, attributes[].name, attributes[].type, attributes[].isMulti` |
+| `isc.sources.schemas` | collection | request, run per source (`sourceId`) | `GET /v3/sources/{sourceId}/schemas` | keep the `account` schema only. Fields: `sourceId, sourceName, schemaName, attributes[].name, attributes[].type, attributes[].isMulti` |
 | `isc.identityProfiles.list` | collection | request | `GET /v3/identity-profiles` | Fields: `id, name, priority, authoritativeSource.id/name, identityAttributeConfig.attributeTransforms[]` (raw, parsed server-side) |
 | `isc.identityAttributes.list` | collection | request | `GET /v2024/identity-attributes` (also `beta`) | Fields: `name, displayName, standard, type, multi, searchable, system`. Version header handling per the solution's catalog |
 | `isc.transforms.list` | collection | request | `GET /v3/transforms` | paginated. Fields: `id, name, type, internal, attributes` (raw) |
-| `isc.provisioningPolicies.list` | collection | **sequence**: sources → per source | `GET /v3/sources/{sourceId}/provisioning-policies` | Fields: `sourceId, sourceName, usageType, name, fields[]` (raw) |
-| `isc.attributeSync.get` | collection | **sequence**: sources → per source | `GET /beta/sources/{sourceId}/attribute-sync-config` | Fields: `source.id/name, attributes[].name (identity attr), .target (account attr), .enabled` |
+| `isc.provisioningPolicies.list` | collection | request, run per source (`sourceId`) | `GET /v3/sources/{sourceId}/provisioning-policies` | Fields: `sourceId, sourceName, usageType, name, fields[]` (raw) |
+| `isc.attributeSync.get` | item | request, run per source (`sourceId`) | `GET /beta/sources/{sourceId}/attribute-sync-config` | Fields: `source.id/name, attributes[].name (identity attr), .target (account attr), .enabled` |
 | `isc.connectorRules.list` | collection | request | `GET /beta/connector-rules` | Fields: `id, name, type, sourceCode.script` |
 | `isc.spConfig.exportStart` | item | request | `POST /beta/sp-config/export` | body `{ "includeTypes": ["RULE"], "description": "Identity Hub visualizer" }`. Returns the job `jobId`. **Read-only despite POST**: the catalog request sets *confirmation* to *never* (existing per-request override) |
 | `isc.spConfig.exportStatus` | item | request | `GET /beta/sp-config/export/{id}` | Fields: `jobId, status` (`NOT_STARTED`, `IN_PROGRESS`, `COMPLETE`, `FAILED`…) |
 | `isc.spConfig.exportDownload` | item | request | `GET /beta/sp-config/export/{id}/download` | `objects[]` raw: each `{ self: { name, type }, object: { name, type, sourceCode: { script } } }` |
 
-> Per-source calls use the existing **sequence** mechanism (a `source` step listing sources, then an
-> `iterate` step with `{item.id}`), so a single capability returns the data for all sources. A tenant with
-> 80 sources means about 3 × 80 calls. They obey the existing *supervision concurrency* setting and 429 back-off.
+> Per-source calls are **requests with a `sourceId` parameter** (built in batch 1, instead of the sequences
+> first planned): the visualizer replays them for every source, with the *supervision concurrency* setting, and
+> keeps per-source failures (source name + reason) instead of failing the whole capability. Each one can also be run
+> on its own in the catalog by entering a source id. A tenant with 80 sources means about 3 × 80 calls.
 
 Fields marked *raw* are declared as `object` in the contract (`raw` field, like `sources.get`). Parsing happens
 server-side in the visualizer service, not in extraction mappings: the structures are recursive.
 
-### 5.2 Seeding the calls ("ISC starter pack")
+### 5.2 Seeding the calls ("ISC starter pack", built in batch 1)
 
 The calls must exist **before** the first use and be visible in the catalog:
 
-- Ship an **Import / Export package** `isc-identity-visualizer.pack.json` containing the folder
-  *Identity model* (requests and sequences above, named in the catalog's conventions) and the 11
-  capabilities. It is imported into the existing **SailPoint ISC** solution with the normal import flow
-  (conflict resolution: skip / overwrite / duplicate). No credentials, as always.
-- The **API calls** tab of the visualizer (see mock) lists each capability, its call, and whether the selected
-  environment's solution implements it. A button opens the import pre-filled with the pack, targeting that
-  solution. The assistant can also create missing calls through its *propose → apply* actions.
+- The pack is defined in code (`server/src/services/visualizers/isc/starterPack.ts`): 11 capabilities and the
+  requests implementing them. `POST /api/visualizers/isc/install { solutionId }` adds to **any** solution, whatever its
+  name, what it lacks:
+  - a capability whose key already exists is reused, never modified;
+  - a capability the solution already implements (with a request or a sequence, even hand-made) is left as is;
+  - new requests go to the *Identity model (visualizer)* root folder of that solution's catalog, and a name already
+    taken gets a `(2)` suffix.
+- The **API calls** tab lists each capability, its call (with the API version), what it is used for, whether the
+  environment's solution implements it (with a link to the request in the catalog), and the result of the last load. The
+  **Add the N missing calls** button runs the installation. The assistant can also create calls through its *propose → apply* actions.
 - Capabilities are **not** auto-created at startup: the catalog belongs to the user (same rule as
   `capabilities.seed.ts`).
 

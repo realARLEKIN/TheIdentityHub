@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
+  Network,
   PackageOpen,
   Puzzle,
   Send,
@@ -56,6 +57,14 @@ export const ADMIN_NAV: NavEntry[] = [
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },
   { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen, tour: "nav-import-export" },
+];
+
+/**
+ * Section « Visualiseurs » : des lectures d'ensemble d'une plateforme (le modèle d'identité
+ * SailPoint ISC d'abord), construites à partir des capabilities du catalogue.
+ */
+export const VISUALIZERS_NAV: NavEntry[] = [
+  { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network },
 ];
 
 /** Guide d'aide : en bas de la barre latérale, au-dessus du thème. */

@@ -20,7 +20,9 @@
     "bulkOperations": "Bulk operations",
     "settings": "Settings",
     "apis": "APIs",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "visualizers": "Visualizers",
+    "iscIdentity": "ISC identity model"
   },
   "common": {
     "save": "Save",
@@ -1999,6 +2001,78 @@
       "open": "Open",
       "credentialsHint": "Environment credentials — entered here, never sent to the assistant:",
       "credentialsNeeded": "Fill in the environment credentials to apply."
+    }
+  },
+  "visualizer": {
+    "isc": {
+      "title": "SailPoint ISC identity model",
+      "description": "How each identity attribute is computed, from which sources, and where it is provisioned.",
+      "environment": "Environment",
+      "pickEnvironment": "Pick an environment",
+      "noEnvironment": "No active environment. Create a SailPoint ISC environment from a customer page.",
+      "tabs": {
+        "flow": "Flow",
+        "matrix": "Matrix",
+        "calls": "API calls"
+      },
+      "load": {
+        "run": "Load the model",
+        "reload": "Reload",
+        "running": "Loading…",
+        "needCalls": "Add the missing calls to the catalog first (API calls tab).",
+        "done": "Model loaded",
+        "doneWithIssues_one": "Model loaded, {{count}} call with issues (see API calls)",
+        "doneWithIssues_other": "Model loaded, {{count}} calls with issues (see API calls)",
+        "failed": "Loading failed",
+        "stamp": "Loaded at {{time}} · {{calls}} calls · {{objects}} objects · {{seconds}} s",
+        "noSources": "Not run: the list of sources could not be read.",
+        "rulesLater": "Used to read cloud rule source code (next build step)."
+      },
+      "upcoming": {
+        "flowTitle": "Flow view: in progress",
+        "flowBody": "The canvas will show each attribute from the source account attribute to the target accounts, through identity profiles, transforms, rules and provisioning policies.",
+        "matrixTitle": "Matrix view: in progress",
+        "matrixBody": "One row per identity attribute: computed from (per identity profile) and provisioned to (per target source, with the mechanism).",
+        "loaded": "Already loaded: {{sources}} sources, {{profiles}} identity profiles, {{attributes}} identity attributes, {{transforms}} transforms, {{policies}} provisioning policies.",
+        "notLoaded": "Nothing loaded yet for this environment."
+      },
+      "calls": {
+        "title": "Calls used by the visualizer",
+        "summaryMissing": "The visualizer reads the tenant only through the API catalog. {{missing}} of the {{total}} calls are missing in the “{{solution}}” solution.",
+        "summaryReady": "All {{total}} calls are in the “{{solution}}” solution. You can change them in the catalog (API version, headers) without touching the visualizer.",
+        "install_one": "Add the missing call to the catalog",
+        "install_other": "Add the {{count}} missing calls to the catalog",
+        "installed_one": "{{count}} call added to the catalog",
+        "installed_other": "{{count}} calls added to the catalog",
+        "installed_zero": "Nothing to add",
+        "installErrors_one": "{{count}} call could not be added: {{detail}}",
+        "installErrors_other": "{{count}} calls could not be added: {{detail}}",
+        "installFailed": "Could not add the calls to the catalog",
+        "colCapability": "Capability",
+        "colCall": "Call",
+        "colUsage": "Used for",
+        "colCatalog": "In the catalog",
+        "colLastLoad": "Last load",
+        "perSource": "per source",
+        "optional": "optional",
+        "sequence": "Sequence",
+        "ready": "Present",
+        "missing": "Missing",
+        "footnote": "The calls are filed in the “Identity model (visualizer)” folder of the solution’s catalog. A call already implemented by one of your requests or sequences is kept as is. The SP-Config export (cloud rules) is a read-only POST: it never asks for confirmation."
+      },
+      "run": {
+        "ok_one": "{{count}} item",
+        "ok_other": "{{count}} items",
+        "partial_one": "{{count}} item, some sources failed",
+        "partial_other": "{{count}} items, some sources failed",
+        "missing": "Not implemented in the solution",
+        "error": "Failed",
+        "confirmation": "Asks for confirmation: set the request to “never” in the catalog",
+        "notRun": "Not run",
+        "truncated": "Result cut by the item limit (Settings › Execution).",
+        "failures_one": "{{count}} source failed",
+        "failures_other": "{{count}} sources failed"
+      }
     }
   }
 }

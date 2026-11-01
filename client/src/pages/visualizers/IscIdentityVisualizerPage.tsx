@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
+import { PageHeader } from "@/components/PageHeader";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useInstallIscPack, useIscEnvironments, useIscLastLoad, useIscReadiness, useLoadIscModel } from "@/hooks/useVisualizers";
+import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
+import type { IscCapabilityStatus, IscLoadSummary, IscReadinessItem } from "@/lib/visualizers";
+import type { I18nMessage } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * Visualiseur du modèle d'identité SailPoint ISC.
+ *
+ * Lot 1 : choix de l'environnement, onglet « Appels API » (appels du catalogue nécessaires,
+ * installation des manquants, résultat du dernier chargement). Les vues Flux et Matrice
+ * arrivent avec les lots suivants.
+ */
+export function IscIdentityVisualizerPage() {
+  const { t } = useTranslation();
+  useSetBreadcrumb([{ label: t("nav.visualizers") }, { label: t("nav.iscIdentity") }]);
+
+  const [params, setParams] = useSearchParams();
+  const environnementId = params.get("env") ?? "";
+  const { data: envs, isLoading } = useIscEnvironments();
+  const env = envs?.find((e) => e.id === environnementId);
+  const { data: last } = useIscLastLoad(environnementId || undefined);
+  const load = useLoadIscModel();
+  const apiError = useApiErrorMessage();
+
+  // Un seul environnement : choisi d'office.
+  useEffect(() => {
+    if (!environnementId && envs?.length === 1) setParams({ env: envs[0].id }, { replace: true });
+  }, [envs, environnementId, setParams]);
+
+  const requiredMissing = env?.readiness ? env.readiness.requiredReady < env.readiness.required : false;
+  const [tab, setTab] = useState<string>("calls");
+  useEffect(() => {
+    if (env) setTab(requiredMissing ? "calls" : "flow");
+  }, [env?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function onLoad() {
+    if (!environnementId) return;
+    try {
+      const r = await load.mutateAsync(environnementId);
+      const ko = r.statuses.filter((s) => s.status === "error" || s.status === "partial" || s.status === "missing").length;
+      if (ko) toast.warning(t("visualizer.isc.load.doneWithIssues", { count: ko }));
+      else toast.success(t("visualizer.isc.load.done"));
+    } catch (err) {
+      toast.error(apiError(err, "visualizer.isc.load.failed"));
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader title={t("visualizer.isc.title")} description={t("visualizer.isc.description")} />
+
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border p-3">
+        <div className="flex min-w-64 flex-1 flex-col gap-1">
+          <Label className="text-xs">{t("visualizer.isc.environment")}</Label>
+          {isLoading ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <SearchableSelect
+              className="w-full"
+              value={environnementId}
+              onValueChange={(id) => setParams({ env: id })}
+              placeholder={t("visualizer.isc.pickEnvironment")}
+              options={(envs ?? []).map((e) => ({
+                value: e.id,
+                label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}`,
+              }))}
+            />
+          )}
+        </div>
+        <Button type="button" onClick={onLoad} disabled={!environnementId || load.isPending || requiredMissing} title={requiredMissing ? t("visualizer.isc.load.needCalls") : undefined}>
+          {load.isPending ? <Loader2 className="animate-spin" /> : last ? <RefreshCw /> : <Download />}
+          {load.isPending ? t("visualizer.isc.load.running") : last ? t("visualizer.isc.load.reload") : t("visualizer.isc.load.run")}
+        </Button>
+        {last && <LoadStamp last={last} />}
+      </div>
+
+      {envs && envs.length === 0 && <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t("visualizer.isc.noEnvironment")}</p>}
+
+      {env && (
+        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="min-h-0 flex-1">
+          <TabsList>
+            <TabsTrigger value="flow">{t("visualizer.isc.tabs.flow")}</TabsTrigger>
+            <TabsTrigger value="matrix">{t("visualizer.isc.tabs.matrix")}</TabsTrigger>
+            <TabsTrigger value="calls">
+              {t("visualizer.isc.tabs.calls")}
+              {requiredMissing && <AlertTriangle className="size-3.5 text-amber-600" />}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="flow" className="pt-3">
+            <Upcoming last={last ?? null} what="flow" />
+          </TabsContent>
+          <TabsContent value="matrix" className="pt-3">
+            <Upcoming last={last ?? null} what="matrix" />
+          </TabsContent>
+          <TabsContent value="calls" className="pt-3">
+            <CallsTab solutionId={env.solutionId} last={last ?? null} />
+          </TabsContent>
+        </Tabs>
+      )}
+    </div>
+  );
+}
+
+function LoadStamp({ last }: { last: IscLoadSummary }) {
+  const { t } = useTranslation();
+  const calls = last.statuses.reduce((n, s) => n + s.calls, 0);
+  const objects = last.statuses.reduce((n, s) => n + s.count, 0);
+  return (
+    <p className="pb-2 text-xs text-muted-foreground">
+      {t("visualizer.isc.load.stamp", {
+        time: new Date(last.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        calls,
+        objects,
+        seconds: (last.durationMs / 1000).toFixed(1),
+      })}
+    </p>
+  );
+}
+
+/** Vues des lots suivants : ce qu'elles montreront, et ce qui est déjà chargé. */
+function Upcoming({ last, what }: { last: IscLoadSummary | null; what: "flow" | "matrix" }) {
+  const { t } = useTranslation();
+  const count = (cle: string) => last?.statuses.find((s) => s.cle === cle)?.count ?? 0;
+  return (
+    <div className="space-y-3 rounded-lg border border-dashed p-6 text-sm">
+      <p className="font-medium">{t(`visualizer.isc.upcoming.${what}Title`)}</p>
+      <p className="max-w-prose text-muted-foreground">{t(`visualizer.isc.upcoming.${what}Body`)}</p>
+      {last ? (
+        <p className="text-muted-foreground">
+          {t("visualizer.isc.upcoming.loaded", {
+            sources: count("isc.sources.list"),
+            profiles: count("isc.identityProfiles.list"),
+            attributes: count("isc.identityAttributes.list"),
+            transforms: count("isc.transforms.list"),
+            policies: count("isc.provisioningPolicies.list"),
+          })}
+        </p>
+      ) : (
+        <p className="text-muted-foreground">{t("visualizer.isc.upcoming.notLoaded")}</p>
+      )}
+    </div>
+  );
+}
+
+function CallsTab({ solutionId, last }: { solutionId: string; last: IscLoadSummary | null }) {
+  const { t, i18n } = useTranslation();
+  const { data: readiness, isLoading } = useIscReadiness(solutionId);
+  const install = useInstallIscPack();
+  const apiError = useApiErrorMessage();
+  const lang = i18n.language?.startsWith("fr") ? "fr" : "en";
+
+  const missing = useMemo(() => readiness?.items.filter((i) => i.status === "missing") ?? [], [readiness]);
+  const status = (cle: string) => last?.statuses.find((s) => s.cle === cle);
+
+  async function onInstall() {
+    try {
+      const r = await install.mutateAsync(solutionId);
+      const created = r.items.filter((i) => i.outcome === "created").length;
+      const errors = r.items.filter((i) => i.outcome === "error");
+      if (errors.length) toast.error(t("visualizer.isc.calls.installErrors", { count: errors.length, detail: errors.map((e) => `${e.cle}: ${e.message}`).join(" · ") }));
+      else toast.success(t("visualizer.isc.calls.installed", { count: created }));
+    } catch (err) {
+      toast.error(apiError(err, "visualizer.isc.calls.installFailed"));
+    }
+  }
+
+  if (isLoading || !readiness) return <Skeleton className="h-64 w-full" />;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start gap-4 rounded-lg border p-4">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-medium">{t("visualizer.isc.calls.title")}</p>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {missing.length
+              ? t("visualizer.isc.calls.summaryMissing", { missing: missing.length, total: readiness.items.length, solution: readiness.solution.nom })
+              : t("visualizer.isc.calls.summaryReady", { total: readiness.items.length, solution: readiness.solution.nom })}
+          </p>
+        </div>
+        {missing.length > 0 && (
+          <Button onClick={onInstall} disabled={install.isPending}>
+            {install.isPending && <Loader2 className="animate-spin" />}
+            {t("visualizer.isc.calls.install", { count: missing.length })}
+          </Button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full min-w-[860px] text-sm">
+          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 font-medium">{t("visualizer.isc.calls.colCapability")}</th>
+              <th className="px-3 py-2 font-medium">{t("visualizer.isc.calls.colCall")}</th>
+              <th className="px-3 py-2 font-medium">{t("visualizer.isc.calls.colUsage")}</th>
+              <th className="px-3 py-2 font-medium">{t("visualizer.isc.calls.colCatalog")}</th>
+              <th className="px-3 py-2 font-medium">{t("visualizer.isc.calls.colLastLoad")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {readiness.items.map((item) => (
+              <CallRow key={item.cle} item={item} solutionId={solutionId} usage={item.usage[lang]} run={status(item.cle)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="max-w-prose text-xs text-muted-foreground">{t("visualizer.isc.calls.footnote")}</p>
+    </div>
+  );
+}
+
+function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; solutionId: string; usage: string; run?: IscCapabilityStatus }) {
+  const { t } = useTranslation();
+  const method = item.implementedBy?.method ?? item.expected.method;
+  const path = item.implementedBy?.path ?? item.expected.path;
+  const version = path.match(/^\/(v\d+|beta)\b/)?.[1];
+  return (
+    <tr className="align-top">
+      <td className="px-3 py-2">
+        <div className="font-medium">{item.label}</div>
+        <code className="text-xs text-muted-foreground">{item.cle}</code>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {item.scope === "perSource" && <Badge variant="outline">{t("visualizer.isc.calls.perSource")}</Badge>}
+          {!item.required && <Badge variant="outline">{t("visualizer.isc.calls.optional")}</Badge>}
+        </div>
+      </td>
+      <td className="px-3 py-2">
+        {item.implementedBy?.kind === "sequence" ? (
+          <span className="text-xs text-muted-foreground">{t("visualizer.isc.calls.sequence")}</span>
+        ) : (
+          <code className="text-xs break-all">
+            <span className="font-semibold">{method}</span> {path}
+          </code>
+        )}
+        {version && (
+          <Badge variant="secondary" className="ml-1.5 font-mono text-[10px]">
+            {version}
+          </Badge>
+        )}
+      </td>
+      <td className="px-3 py-2 text-muted-foreground">{usage}</td>
+      <td className="px-3 py-2">
+        {item.implementedBy ? (
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+              <CheckCircle2 className="size-3.5" /> {t("visualizer.isc.calls.ready")}
+            </span>
+            <Link
+              className="block text-xs text-primary underline-offset-4 hover:underline"
+              to={`/admin/api-catalog?solution=${solutionId}${item.implementedBy.kind === "request" ? `&request=${item.implementedBy.id}` : ""}`}
+            >
+              {item.implementedBy.nom}
+            </Link>
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+            <CircleDashed className="size-3.5" /> {t("visualizer.isc.calls.missing")}
+          </span>
+        )}
+      </td>
+      <td className="px-3 py-2">
+        <RunStatus run={run} />
+      </td>
+    </tr>
+  );
+}
+
+function RunStatus({ run }: { run?: IscCapabilityStatus }) {
+  const { t } = useTranslation();
+  const tr = useI18nMessage();
+  const text = (m?: I18nMessage | string) => (typeof m === "string" ? m : tr(m));
+  if (!run) return <span className="text-xs text-muted-foreground">—</span>;
+  const tone = {
+    ok: "text-emerald-600",
+    partial: "text-amber-600",
+    missing: "text-amber-600",
+    confirmation: "text-amber-600",
+    error: "text-destructive",
+    notRun: "text-muted-foreground",
+  }[run.status];
+  const Icon = run.status === "ok" ? CheckCircle2 : run.status === "error" ? XCircle : run.status === "notRun" ? CircleDashed : AlertTriangle;
+  return (
+    <div className="space-y-1 text-xs">
+      <span className={cn("inline-flex items-center gap-1 font-medium", tone)}>
+        <Icon className="size-3.5" />
+        {t(`visualizer.isc.run.${run.status}`, { count: run.count, calls: run.calls })}
+      </span>
+      {run.truncated && <p className="text-amber-600">{t("visualizer.isc.run.truncated")}</p>}
+      {run.message && <p className="text-muted-foreground">{text(run.message)}</p>}
+      {run.failures && run.failures.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-muted-foreground">{t("visualizer.isc.run.failures", { count: run.failures.length })}</summary>
+          <ul className="mt-1 space-y-0.5">
+            {run.failures.map((f) => (
+              <li key={f.sourceId}>
+                <span className="font-medium">{f.sourceName}</span> — {text(f.message)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
