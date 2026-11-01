@@ -28,11 +28,13 @@ function computeRows(model: IscIdentityModel, edges: IscModelEdge[], profileIds:
     const n = nodes.get(nodeId);
     return attr === undefined ? (n?.title ?? p) : n?.kind === "identity" ? attr : `${n?.title ?? nodeId}.${attr}`;
   };
+  // Liens de chaque profil, filtrés une fois (et non pour chaque ligne).
+  const byProfile = new Map(profileIds.map((pid) => [pid, edges.filter((e) => !e.profileIds?.length || e.profileIds.includes(pid))]));
   return (identity?.rows ?? []).map((r) => {
     const port = `identity|${r.name}`;
     const origins: Record<string, Origin[]> = {};
     for (const pid of profileIds) {
-      const pe = edges.filter((e) => !e.profileIds?.length || e.profileIds.includes(pid));
+      const pe = byProfile.get(pid)!;
       origins[pid] = pe
         .filter((e) => e.to === port)
         .map((e) => {

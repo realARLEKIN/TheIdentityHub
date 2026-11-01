@@ -1,6 +1,6 @@
 # SailPoint ISC Identity Visualizer: specification (v1)
 
-> Status: **reviewed: decisions recorded in §11**, nothing implemented yet. The visual mock is
+> Status: **v1 delivered** (batches 1–6, see §10); review decisions in §11. The visual mock is
 > [`mock.html`](./mock.html) in this folder (open it in a browser), and it is also published as an artifact for review.
 > First iteration targets **SailPoint Identity Security Cloud (ISC)** only.
 
@@ -345,7 +345,15 @@ behind each, and **Add the missing calls** (imports the starter pack into that s
   interactive (React Flow virtualization; only nodes of visible layers are rendered).
 - `buildIdentityModel` handles 5,000 edges in under 200 ms (pure function, unit-tested with fixtures).
 
-## 10. Delivery plan (batches)
+## 10. Delivery plan (batches) — all delivered
+
+Delivery notes:
+- Measured on a synthetic tenant (`__fixtures__/big.ts`: 80 sources, 400 transforms, 3 profiles, 150 identity
+  attributes, ~3,800 lineage links): model built in about 70 ms, which a test enforces (under 200 ms). Flow layout about 40 ms, matrix render about 0.4 s in the
+  browser. Lineage queries use a cached adjacency index.
+- Transform explanations are emitted by the server as i18n keys + parameters (`visualizer.isc.explain.*`), like every
+  other server message: shown in French or English.
+- Guide sections (FR/EN, guided-tour step on the menu entry) and README section added.
 
 1. **Starter pack + readiness**: package JSON (requests, sequences, capabilities). API calls view. Server
    runs the capabilities and returns raw outputs with per-capability status.

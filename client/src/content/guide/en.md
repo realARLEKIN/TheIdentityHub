@@ -117,6 +117,17 @@ A named output contract (for example `sources.list`) that dashboards and tools c
 - **Detect fields** runs a request and suggests the fields it finds: names and types only, never values.
 - A list of objects is described item by item: `conditions[].attribute`.
 
+## SailPoint ISC identity model
+<!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
+How each identity attribute is computed, from which sources, and where it is provisioned — read straight from a SailPoint ISC tenant.
+
+- **Prepare**: pick the environment, then the **API calls** tab. The visualizer reads the tenant only through the API catalog; **Add the missing calls** creates them in the solution (“Identity model (visualizer)” folder), editable afterwards like any request. Calls you already had are kept.
+- **Load the model** reads sources, schemas, identity profiles, identity attributes, transforms, provisioning policies (every usage type), attribute sync and rules. Cloud rule source comes from an SP-Config export (`sp:config:read` scope). Nothing is written to the tenant or to disk: the model stays in memory until you quit.
+- **Flow**: five lanes, from the source account attribute to the target account. Click an attribute, a transform or a rule: its lineage stays lit and the panel explains how it is computed (per identity profile) and where it is provisioned. Filters: identity profile, and one layer per usage type (create, update, enable, disable…, attribute sync).
+- **Search** (press `/`): attribute names, transforms, rules, and even inside definitions (“@acme.com”). Questions such as “where is email provisioned” or “how is department computed” jump straight to the answer.
+- **Matrix**: one row per identity attribute, where it comes from and where it goes; click to open it in the flow, **Export to CSV** for design documents.
+- **Checks**: attributes never populated, round trips (written to a target, then read back), attribute missing from its source schema, transform not found, rule whose inputs cannot all be read.
+
 ## Dashboards
 <!-- guide: id=dashboards; route=/admin/dashboards; tour=nav-dashboards -->
 Build widgets (tile, gauge, pie, bars, table), then assemble them into dashboards per solution.

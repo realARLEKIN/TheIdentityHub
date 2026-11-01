@@ -1,11 +1,14 @@
 import http from "node:http";
-import { ACME } from "./acme";
+import { ACME as ACME_FIXTURE } from "./acme";
+import { bigTenant } from "./big";
 
 /**
  * Faux tenant ISC pour le développement : sert la fixture ACME sur http://127.0.0.1:4010
  * (`npm run dev:fake-isc`). Créer une Solution dont l'URL d'API est cette adresse, avec une
  * méthode d'authentification token_request sur /oauth/token (n'importe quels identifiants).
+ * `FAKE_ISC_TENANT=big` sert un tenant synthétique de grande taille (80 sources, 400 transforms).
  */
+const ACME = process.env.FAKE_ISC_TENANT === "big" ? bigTenant() : ACME_FIXTURE;
 const raw = (rows: Record<string, unknown>[]) => rows.map((r) => (r.raw as object) ?? r);
 const sources = raw(ACME.sources);
 let polls = 0;

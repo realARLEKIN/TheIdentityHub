@@ -47,6 +47,15 @@ Supporting several customers on several identity platforms usually means jugglin
 - Steps can target a **capability**, so the same scenario runs on any platform that implements it; repeated **read-only** lookups are called **once per distinct value** (rows sharing a value join the call already in flight, per tenant), and a `429` slows the batch down instead of failing it.
 - One menu, two tabs: **Run** and **Scenarios**. Scenarios travel in export packages, pulling the solutions and catalog their steps need.
 
+### Visualizers — SailPoint ISC identity model
+- **How each identity attribute is computed, from which sources, and where it is provisioned**, read from a SailPoint ISC tenant and drawn as an n8n-like flow in five lanes: source account attributes → identity profile mappings (1:1, transforms, rules) → identity attributes → provisioning logic → target accounts.
+- **Through the API catalog only**: an **API calls** tab lists the 11 calls the visualizer needs (sources and schemas, identity profiles, identity attributes, transforms, provisioning policies, attribute sync, connector rules, SP-Config export of cloud rules), shows which ones the solution implements, and adds the missing ones in one click — editable afterwards like any request. Per-source calls are replayed for every source, with per-source failures reported instead of failing the load.
+- **Lineage model** built server-side: transforms resolved recursively (nested references, one node per usage so a generic transform never mixes lineages), every provisioning usage type (Create, Update, Enable, Disable, Delete…) plus attribute sync, generator templates, and **rule source code** analysed to find what each rule reads (`link.getAttribute`, `identity.getAttribute`, `idn.getAccountAttribute`), drawn as dotted links.
+- **Explanation panel**: “How it is computed” per identity profile, “Where it is provisioned”, what feeds a target attribute, what depends on a source attribute, transform JSON and highlighted rule source — every cited element clickable.
+- **Search** across names and definitions, with “where is X provisioned” / “how is X computed” answered directly (English and French). **Matrix** of origins and destinations, exportable to CSV.
+- **Checks**: never-populated or never-provisioned attributes, round trips, schema drift, unresolved transforms, rules with unreadable inputs or no exportable source.
+- Read-only towards the tenant; the model is kept in memory per environment while the app runs, nothing tenant-side is stored.
+
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
 - Dashboards per solution, previewed on a reference environment.
@@ -108,6 +117,15 @@ npm start
 It builds client and server, applies pending migrations and serves everything on http://localhost:3000.
 
 > Keep `MASTER_KEY` safe: it encrypts the stored credentials. If it is lost, those credentials can no longer be read.
+
+### Tests and a fake ISC tenant
+
+```bash
+npm --prefix server test                 # model builder, rule source analysis, performance
+npm --prefix server run dev:fake-isc     # fake SailPoint ISC tenant on http://127.0.0.1:4010
+```
+
+The fake tenant serves the test fixture (`FAKE_ISC_TENANT=big` for a synthetic 80-source tenant). Point a solution's API URL at it, with a token-request authentication method on `/oauth/token` (any credentials), to try the visualizer without a real tenant.
 
 ## Delivery
 

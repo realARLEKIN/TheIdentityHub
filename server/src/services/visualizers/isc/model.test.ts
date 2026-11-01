@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { buildIdentityModel, explainTransform, lineage, port, type IdentityModel, type ModelEdge } from "./model";
 import { ACME } from "./__fixtures__/acme";
+import { bigTenant } from "./__fixtures__/big";
 
 const m = buildIdentityModel(ACME);
 const ID = (a: string) => port("identity", a);
@@ -42,7 +43,7 @@ describe("Q2 — how is an identity attribute computed", () => {
     assert.deepEqual(rows(up), ["identity|email", "src:ad|mail", "src:wd|EMAIL_ADDRESS_WORK"]);
     const t = node("tr:t-mail@email")!;
     assert.equal(t.title, "Email - Primary");
-    assert.match(t.logic!.explain, /Lower case of firstValid/);
+    assert.deepEqual(t.logic!.explain, { key: "visualizer.isc.explain.lower", params: { input: "firstValid" } });
   });
 
   it("email (Contractors): 1:1 from the CSV", () => {
@@ -138,15 +139,17 @@ describe("Q6 / Q7 — checks", () => {
 });
 
 describe("explainTransform", () => {
-  const cases: [unknown, RegExp][] = [
-    [{ type: "firstValid", attributes: { values: [{ type: "accountAttribute", attributes: { sourceName: "AD", attributeName: "mail" } }, "x"] } }, /First non-empty value of: AD\.mail, "x"/],
-    [{ type: "lookup", attributes: { table: { a: "1", b: "2", default: "z" } } }, /table of 2 entries, default "z"/],
-    [{ type: "dateFormat", attributes: { inputFormat: "MM/dd/yyyy", outputFormat: "ISO8601" } }, /from MM\/dd\/yyyy to ISO8601/],
-    [{ type: "conditional", attributes: { expression: "$a eq x", positiveCondition: "yes", negativeCondition: "no" } }, /If \$a eq x then "yes" else "no"/],
-    [{ type: "replace", attributes: { regex: "[^a-z]", replacement: "" } }, /“\[\^a-z\]” replaced/],
-    [{ type: "somethingNew", attributes: {} }, /somethingNew transform/],
+  const cases: [unknown, string, Record<string, string | number>][] = [
+    [{ type: "firstValid", attributes: { values: [{ type: "accountAttribute", attributes: { sourceName: "AD", attributeName: "mail" } }, "x"] } }, "firstValid", { list: 'AD.mail, "x"' }],
+    [{ type: "lookup", attributes: { table: { a: "1", b: "2", default: "z" } } }, "lookupDefault", { input: "its input", count: 2, def: '"z"' }],
+    [{ type: "dateFormat", attributes: { inputFormat: "MM/dd/yyyy", outputFormat: "ISO8601" } }, "dateFormat", { input: "its input", from: "MM/dd/yyyy", to: "ISO8601" }],
+    [{ type: "conditional", attributes: { expression: "$a eq x", positiveCondition: "yes", negativeCondition: "no" } }, "conditional", { expr: "$a eq x", yes: '"yes"', no: '"no"' }],
+    [{ type: "replace", attributes: { regex: "[^a-z]", replacement: "" } }, "replace", { input: "its input", regex: "[^a-z]", replacement: "" }],
+    [{ type: "somethingNew", attributes: {} }, "unknown", { type: "somethingNew" }],
   ];
-  for (const [def, re] of cases) it(String((def as { type: string }).type), () => assert.match(explainTransform(def, "its input"), re));
+  for (const [def, key, params] of cases) {
+    it(String((def as { type: string }).type), () => assert.deepEqual(explainTransform(def, "its input"), { key: `visualizer.isc.explain.${key}`, params }));
+  }
 });
 
 describe("rules (batch 3)", () => {
@@ -207,5 +210,22 @@ describe("robustness", () => {
       identityProfiles: [{ raw: { id: "p", identityAttributeConfig: { attributeTransforms: [{ identityAttributeName: "x", transformDefinition: { type: "reference", attributes: { id: "A" } } }] } } }],
     });
     assert.ok(loop.nodes.some((n) => n.title === "A"));
+  });
+});
+
+describe("large tenant", () => {
+  it("80 sources, 400 transforms, 3 profiles, 150 attributes: built well under the 200 ms target", () => {
+    const input = bigTenant();
+    buildIdentityModel(input); // échauffement (JIT)
+    const t = performance.now();
+    const big = buildIdentityModel(input);
+    const ms = performance.now() - t;
+    assert.ok(ms < 200, `built in ${Math.round(ms)} ms`);
+    assert.equal(big.stats.profiles, 3);
+    assert.equal(big.stats.identityAttributes, 150);
+    assert.ok(big.stats.edges > 3000);
+    // Un transform référencé par un autre est bien résolu en profondeur.
+    const up = lineage(big, "identity|attr1").up;
+    assert.ok([...up].some((p) => p.startsWith("src:s")), "attr1 reaches an HR source attribute");
   });
 });

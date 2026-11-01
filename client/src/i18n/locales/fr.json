@@ -2194,7 +2194,9 @@
         "layers": "Couches de provisioning",
         "legendMapping": "correspondance",
         "legendInferred": "lu dans le code d’une règle",
-        "legendRoundTrip": "relu depuis la cible"
+        "legendRoundTrip": "relu depuis la cible",
+        "authoritative": "autoritaire",
+        "inline": "en ligne"
       },
       "panel": {
         "clear": "Effacer la sélection",
@@ -2267,6 +2269,45 @@
         "colComputed": "Calculé depuis — {{profile}}",
         "colTarget": "Provisionné vers — {{target}}",
         "via": "via {{name}}"
+      },
+      "identityNode": {
+        "title": "Attributs d’identité",
+        "subtitle_one": "{{count}} attribut",
+        "subtitle_other": "{{count}} attributs"
+      },
+      "explain": {
+        "accountAttribute": "Attribut de compte {{label}}.",
+        "identityAttribute": "Attribut d’identité {{name}}.",
+        "firstValid": "Première valeur non vide parmi : {{list}}.",
+        "concat": "Concaténation de : {{list}}.",
+        "conditional": "Si {{expr}} alors {{yes}}, sinon {{no}}.",
+        "lookup_one": "Recherche de {{input}} dans une table de {{count}} entrée.",
+        "lookup_other": "Recherche de {{input}} dans une table de {{count}} entrées.",
+        "lookupDefault_one": "Recherche de {{input}} dans une table de {{count}} entrée, valeur par défaut {{def}}.",
+        "lookupDefault_other": "Recherche de {{input}} dans une table de {{count}} entrées, valeur par défaut {{def}}.",
+        "dateFormat": "Date {{input}} convertie de {{from}} en {{to}}.",
+        "dateCompare": "Compare {{first}} {{op}} {{second}} : {{yes}} si vrai, {{no}} sinon.",
+        "dateMath": "Calcul de date « {{expr}} » sur {{input}}.",
+        "lower": "{{input}} en minuscules.",
+        "upper": "{{input}} en majuscules.",
+        "trim": "{{input}} sans espaces au début ni à la fin.",
+        "replace": "{{input}} où « {{regex}} » est remplacé par « {{replacement}} ».",
+        "replaceAll": "{{input}} avec {{count}} remplacements.",
+        "split": "Partie {{index}} de {{input}} découpé sur « {{delimiter}} ».",
+        "substring": "Caractères {{begin}} à {{end}} de {{input}}.",
+        "pad": "{{input}} complété à {{length}} caractères avec « {{padding}} ».",
+        "static": "Valeur statique {{value}}.",
+        "e164phone": "{{input}} au format téléphone E.164.",
+        "decomposeDiacriticalMarks": "{{input}} sans accents.",
+        "base64Encode": "{{input}} encodé en Base64.",
+        "base64Decode": "{{input}} décodé depuis Base64.",
+        "getReferenceIdentityAttribute": "Attribut {{attribute}} de l’identité désignée par {{uid}}.",
+        "uuid": "UUID aléatoire.",
+        "random": "Valeur aléatoire de {{length}} caractères.",
+        "usernameGenerator": "Identifiant unique selon les modèles {{list}}.",
+        "reference": "Utilise le transform « {{name}} ».",
+        "rule": "Calculé par la règle « {{name}} ».",
+        "unknown": "Transform {{type}}."
       }
     }
   }

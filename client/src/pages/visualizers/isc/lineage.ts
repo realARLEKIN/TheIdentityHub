@@ -37,15 +37,34 @@ export function mainMechanism(e: IscModelEdge, f: Filters): IscMechanism | null 
   return MECH_PRIORITY.find((m) => e.mechanisms!.includes(m) && f.layers.has(m)) ?? null;
 }
 
+/**
+ * Amont et aval d'un port, en O(éléments atteints) grâce à un index d'adjacence construit une
+ * seule fois par liste de liens — la matrice l'appelle pour chaque attribut et chaque profil.
+ */
+const adjacencyCache = new WeakMap<IscModelEdge[], { fwd: Map<string, string[]>; back: Map<string, string[]> }>();
+
+function adjacency(edges: IscModelEdge[]) {
+  let a = adjacencyCache.get(edges);
+  if (!a) {
+    a = { fwd: new Map(), back: new Map() };
+    for (const e of edges) {
+      (a.fwd.get(e.from) ?? a.fwd.set(e.from, []).get(e.from)!).push(e.to);
+      (a.back.get(e.to) ?? a.back.set(e.to, []).get(e.to)!).push(e.from);
+    }
+    adjacencyCache.set(edges, a);
+  }
+  return a;
+}
+
 export function lineage(edges: IscModelEdge[], from: string) {
-  const walk = (dir: "up" | "down") => {
+  // Index mis en cache par tableau de liens : réutilisé tant que les filtres ne changent pas.
+  const { fwd, back } = adjacency(edges);
+  const walk = (adj: Map<string, string[]>) => {
     const seen = new Set<string>([from]);
     const stack = [from];
     while (stack.length) {
-      const x = stack.pop()!;
-      for (const e of edges) {
-        const [a, b] = dir === "up" ? [e.to, e.from] : [e.from, e.to];
-        if (a === x && !seen.has(b)) {
+      for (const b of adj.get(stack.pop()!) ?? []) {
+        if (!seen.has(b)) {
           seen.add(b);
           stack.push(b);
         }
@@ -53,7 +72,7 @@ export function lineage(edges: IscModelEdge[], from: string) {
     }
     return seen;
   };
-  return { up: walk("up"), down: walk("down") };
+  return { up: walk(back), down: walk(fwd) };
 }
 
 export function nodeIndex(model: IscIdentityModel) {

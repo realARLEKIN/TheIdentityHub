@@ -13,7 +13,13 @@ export function useWorkspace() {
   const [focus, setFocus] = useState<{ port: string; at: number } | null>(null);
   /** Section du panneau à montrer après une question (« où » → aval, « comment » → amont). */
   const [intent, setIntent] = useState<{ dir: "up" | "down"; at: number } | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
+  /** Surlignage des correspondances : actif pendant la saisie, éteint dès qu'un résultat est choisi. */
+  const [highlight, setHighlight] = useState(false);
+  const setQuery = useCallback((q: string) => {
+    setQueryState(q);
+    setHighlight(Boolean(q.trim()));
+  }, []);
 
   const filters: Filters = useMemo(() => ({ profileId, layers }), [profileId, layers]);
 
@@ -22,6 +28,7 @@ export function useWorkspace() {
     if (p && withFocus) setFocus({ port: p, at: Date.now() });
   }, []);
   const ask = useCallback((p: string, dir: "up" | "down" | null) => {
+    setHighlight(false);
     setSelected(p);
     setFocus({ port: p, at: Date.now() });
     setIntent(dir ? { dir, at: Date.now() } : null);
@@ -37,7 +44,7 @@ export function useWorkspace() {
     []
   );
 
-  return { profileId, setProfileId, layers, toggleLayer, filters, selected, select, focus, intent, ask, query, setQuery };
+  return { profileId, setProfileId, layers, toggleLayer, filters, selected, select, focus, intent, ask, query, setQuery, highlight };
 }
 
 export type Workspace = ReturnType<typeof useWorkspace>;

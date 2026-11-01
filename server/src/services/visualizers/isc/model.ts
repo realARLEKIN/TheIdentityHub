@@ -58,10 +58,13 @@ export type ModelNode = {
   title: string;
   subtitle?: string;
   sourceId?: string;
+  /** Source autoritaire d'un profil d'identité. */
+  authoritative?: boolean;
   rows?: ModelRow[];
   logic?: {
     type: string;
-    explain: string;
+    /** Une phrase, en clé i18n + paramètres. */
+    explain: Explain;
     definition: unknown;
     /** Transforms référencés (chaîne `reference`), par nom. */
     nested: string[];
@@ -170,78 +173,79 @@ export function shortLabel(v: unknown): string {
 }
 
 const list = (v: unknown) => (Array.isArray(v) ? v.map(shortLabel).join(", ") : "");
-const inputOf = (a: Row, fallback?: string) => (a.input !== undefined ? shortLabel(a.input) : (fallback ?? "its input"));
+const inputOf = (a: Row, fallback?: string) => (a.input !== undefined ? shortLabel(a.input) : (fallback ?? "…"));
 
-/** Phrase d'explication d'un transform, à partir de son type de tête. */
-export function explainTransform(def: unknown, implicitInput?: string): string {
+/**
+ * Explication d'un transform en une phrase, sous forme de CLÉ i18n + paramètres : le serveur ne
+ * connaît pas la langue de l'utilisateur (convention du projet, cf. lib/i18nMessage.ts). Les
+ * paramètres sont des libellés techniques (noms d'attributs, valeurs), non traduits.
+ */
+export type Explain = { key: string; params: Record<string, string | number> };
+const ex = (type: string, params: Record<string, string | number> = {}): Explain => ({ key: `visualizer.isc.explain.${type}`, params });
+
+export function explainTransform(def: unknown, implicitInput?: string): Explain {
   const o = obj(def);
-  if (!o) return "";
+  if (!o) return ex("unknown", { type: "?" });
   const a = obj(o.attributes) ?? {};
-  const inp = inputOf(a, implicitInput);
+  const input = inputOf(a, implicitInput);
   switch (o.type) {
     case "accountAttribute":
-      return `Account attribute ${shortLabel(o)}.`;
+      return ex("accountAttribute", { label: shortLabel(o) });
     case "identityAttribute":
-      return `Identity attribute ${str(a.name) ?? "?"}.`;
+      return ex("identityAttribute", { name: str(a.name) ?? "?" });
     case "firstValid":
-      return `First non-empty value of: ${list(a.values)}.`;
+      return ex("firstValid", { list: list(a.values) });
     case "concat":
-      return `Concatenation of: ${list(a.values)}.`;
+      return ex("concat", { list: list(a.values) });
     case "conditional":
-      return `If ${str(a.expression) ?? "?"} then ${shortLabel(a.positiveCondition)} else ${shortLabel(a.negativeCondition)}.`;
+      return ex("conditional", { expr: str(a.expression) ?? "?", yes: shortLabel(a.positiveCondition), no: shortLabel(a.negativeCondition) });
     case "lookup": {
       const table = obj(a.table) ?? {};
-      const n = Object.keys(table).filter((k) => k !== "default").length;
-      return `Lookup of ${inp} in a table of ${n} entr${n === 1 ? "y" : "ies"}${table.default !== undefined ? `, default ${shortLabel(table.default)}` : ""}.`;
+      const count = Object.keys(table).filter((k) => k !== "default").length;
+      return table.default !== undefined ? ex("lookupDefault", { input, count, def: shortLabel(table.default) }) : ex("lookup", { input, count });
     }
     case "dateFormat":
-      return `Date ${inp} reformatted from ${str(a.inputFormat) ?? "ISO8601"} to ${str(a.outputFormat) ?? "ISO8601"}.`;
+      return ex("dateFormat", { input, from: str(a.inputFormat) ?? "ISO8601", to: str(a.outputFormat) ?? "ISO8601" });
     case "dateCompare":
-      return `Compares ${shortLabel(a.firstDate)} ${str(a.operator) ?? "?"} ${shortLabel(a.secondDate)}: ${shortLabel(a.positiveCondition)} if true, ${shortLabel(a.negativeCondition)} otherwise.`;
+      return ex("dateCompare", { first: shortLabel(a.firstDate), op: str(a.operator) ?? "?", second: shortLabel(a.secondDate), yes: shortLabel(a.positiveCondition), no: shortLabel(a.negativeCondition) });
     case "dateMath":
-      return `Date math “${str(a.expression) ?? "?"}” on ${inp}.`;
+      return ex("dateMath", { expr: str(a.expression) ?? "?", input });
     case "lower":
-      return `Lower case of ${inp}.`;
     case "upper":
-      return `Upper case of ${inp}.`;
     case "trim":
-      return `${inp} without leading or trailing spaces.`;
+    case "e164phone":
+    case "decomposeDiacriticalMarks":
+    case "base64Encode":
+    case "base64Decode":
+      return ex(String(o.type), { input });
     case "replace":
-      return `${inp} with “${str(a.regex) ?? "?"}” replaced by “${str(a.replacement) ?? ""}”.`;
+      return ex("replace", { input, regex: str(a.regex) ?? "?", replacement: str(a.replacement) ?? "" });
     case "replaceAll":
-      return `${inp} with ${Object.keys(obj(a.table) ?? {}).length} replacements.`;
+      return ex("replaceAll", { input, count: Object.keys(obj(a.table) ?? {}).length });
     case "split":
-      return `Part ${String(a.index ?? 0)} of ${inp} split on “${str(a.delimiter) ?? "?"}”.`;
+      return ex("split", { input, index: String(a.index ?? 0), delimiter: str(a.delimiter) ?? "?" });
     case "substring":
-      return `Characters ${String(a.begin ?? 0)} to ${String(a.end ?? "end")} of ${inp}.`;
+      return ex("substring", { input, begin: String(a.begin ?? 0), end: String(a.end ?? "∞") });
     case "leftPad":
     case "rightPad":
-      return `${inp} padded to ${String(a.length ?? "?")} characters with “${str(a.padding) ?? " "}”.`;
+      return ex("pad", { input, length: String(a.length ?? "?"), padding: str(a.padding) ?? " " });
     case "static":
-      return `Static value ${JSON.stringify(str(a.value) ?? "")}.`;
-    case "e164phone":
-      return `${inp} formatted as an E.164 phone number.`;
-    case "decomposeDiacriticalMarks":
-      return `${inp} without accents.`;
-    case "base64Encode":
-      return `${inp} encoded in Base64.`;
-    case "base64Decode":
-      return `${inp} decoded from Base64.`;
+      return ex("static", { value: JSON.stringify(str(a.value) ?? "") });
     case "getReferenceIdentityAttribute":
-      return `Attribute ${str(a.attributeName) ?? "?"} of the identity referenced by ${str(a.uid) ?? "?"}.`;
+      return ex("getReferenceIdentityAttribute", { attribute: str(a.attributeName) ?? "?", uid: str(a.uid) ?? "?" });
     case "uuid":
-      return "Random UUID.";
+      return ex("uuid");
     case "randomAlphaNumeric":
     case "randomNumeric":
-      return `Random value of ${String(a.length ?? "?")} characters.`;
+      return ex("random", { length: String(a.length ?? "?") });
     case "usernameGenerator":
-      return `Unique username from patterns ${list(a.patterns)}.`;
+      return ex("usernameGenerator", { list: list(a.patterns) });
     case "reference":
-      return `Uses transform “${str(a.id) ?? "?"}”.`;
+      return ex("reference", { name: str(a.id) ?? "?" });
     case "rule":
-      return `Computed by rule “${str(a.name) ?? "?"}”.`;
+      return ex("rule", { name: str(a.name) ?? "?" });
     default:
-      return `${String(o.type ?? "Unknown")} transform.`;
+      return ex("unknown", { type: String(o.type ?? "?") });
   }
 }
 
@@ -327,8 +331,9 @@ export function buildIdentityModel(input: ModelInput): IdentityModel {
         kind,
         lane,
         title: s.name,
-        subtitle: [s.type, kind === "source" && s.authoritative ? "authoritative" : undefined].filter(Boolean).join(" · ") || undefined,
+        subtitle: s.type,
         sourceId: s.id,
+        authoritative: kind === "source" && s.authoritative ? true : undefined,
         rows: [],
       });
     }
@@ -531,7 +536,7 @@ export function buildIdentityModel(input: ModelInput): IdentityModel {
         continue;
       }
       const implicit = str(a.attributeName) ? shortLabel({ type: "accountAttribute", attributes: a }) : undefined;
-      const lp = logicFor(td, "identityLogic", td.type === "reference" ? attr : `${pid}:${attr}`, `${attr} (inline)`, edge, implicit);
+      const lp = logicFor(td, "identityLogic", td.type === "reference" ? attr : `${pid}:${attr}`, attr, edge, implicit);
       if (lp) addEdge({ from: lp, to: target, ...edge });
     }
   }
@@ -571,7 +576,7 @@ export function buildIdentityModel(input: ModelInput): IdentityModel {
           row.staticValue = secret ? "••••••" : String(ta.value ?? "");
           continue;
         }
-        const lp = logicFor(tr, "provisioningLogic", tr.type === "reference" ? `${s.id}:${fname}` : `${s.id}:${usage}:${fname}`, `${fname} (${s.name}, ${usage.toLowerCase()})`, edge);
+        const lp = logicFor(tr, "provisioningLogic", tr.type === "reference" ? `${s.id}:${fname}` : `${s.id}:${usage}:${fname}`, fname, edge);
         if (!lp) continue;
         addEdge({ from: lp, to, ...edge });
         // Générateur (« Create Unique LDAP Attribute »…) : identités citées dans le modèle `$(x)` / `$x`.
@@ -668,8 +673,8 @@ export function buildIdentityModel(input: ModelInput): IdentityModel {
     id: IDENTITY_NODE,
     kind: "identity",
     lane: "identity",
-    title: "Identity attributes",
-    subtitle: `${idRows.length} attributes · ${profiles.length} identity profile${profiles.length === 1 ? "" : "s"}`,
+    // Titre et sous-titre rendus par le client (langue de l'utilisateur).
+    title: "identity",
     rows: idRows,
   });
 

@@ -2194,7 +2194,9 @@
         "layers": "Provisioning layers",
         "legendMapping": "mapping",
         "legendInferred": "read from rule source",
-        "legendRoundTrip": "read back from target"
+        "legendRoundTrip": "read back from target",
+        "authoritative": "authoritative",
+        "inline": "inline"
       },
       "panel": {
         "clear": "Clear selection",
@@ -2267,6 +2269,45 @@
         "colComputed": "Computed from — {{profile}}",
         "colTarget": "Provisioned to — {{target}}",
         "via": "via {{name}}"
+      },
+      "identityNode": {
+        "title": "Identity attributes",
+        "subtitle_one": "{{count}} attribute",
+        "subtitle_other": "{{count}} attributes"
+      },
+      "explain": {
+        "accountAttribute": "Account attribute {{label}}.",
+        "identityAttribute": "Identity attribute {{name}}.",
+        "firstValid": "First non-empty value of: {{list}}.",
+        "concat": "Concatenation of: {{list}}.",
+        "conditional": "If {{expr}} then {{yes}} else {{no}}.",
+        "lookup_one": "Lookup of {{input}} in a table of {{count}} entry.",
+        "lookup_other": "Lookup of {{input}} in a table of {{count}} entries.",
+        "lookupDefault_one": "Lookup of {{input}} in a table of {{count}} entry, default {{def}}.",
+        "lookupDefault_other": "Lookup of {{input}} in a table of {{count}} entries, default {{def}}.",
+        "dateFormat": "Date {{input}} reformatted from {{from}} to {{to}}.",
+        "dateCompare": "Compares {{first}} {{op}} {{second}}: {{yes}} if true, {{no}} otherwise.",
+        "dateMath": "Date math “{{expr}}” on {{input}}.",
+        "lower": "Lower case of {{input}}.",
+        "upper": "Upper case of {{input}}.",
+        "trim": "{{input}} without leading or trailing spaces.",
+        "replace": "{{input}} with “{{regex}}” replaced by “{{replacement}}”.",
+        "replaceAll": "{{input}} with {{count}} replacements.",
+        "split": "Part {{index}} of {{input}} split on “{{delimiter}}”.",
+        "substring": "Characters {{begin}} to {{end}} of {{input}}.",
+        "pad": "{{input}} padded to {{length}} characters with “{{padding}}”.",
+        "static": "Static value {{value}}.",
+        "e164phone": "{{input}} formatted as an E.164 phone number.",
+        "decomposeDiacriticalMarks": "{{input}} without accents.",
+        "base64Encode": "{{input}} encoded in Base64.",
+        "base64Decode": "{{input}} decoded from Base64.",
+        "getReferenceIdentityAttribute": "Attribute {{attribute}} of the identity referenced by {{uid}}.",
+        "uuid": "Random UUID.",
+        "random": "Random value of {{length}} characters.",
+        "usernameGenerator": "Unique username from patterns {{list}}.",
+        "reference": "Uses transform “{{name}}”.",
+        "rule": "Computed by rule “{{name}}”.",
+        "unknown": "{{type}} transform."
       }
     }
   }

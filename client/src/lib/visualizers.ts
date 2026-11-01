@@ -58,11 +58,13 @@ export type IscModelNode = {
   lane: "sources" | "identityLogic" | "identity" | "provisioningLogic" | "targets";
   title: string;
   subtitle?: string;
+  authoritative?: boolean;
   sourceId?: string;
   rows?: IscModelRow[];
   logic?: {
     type: string;
-    explain: string;
+    /** Une phrase, en clé i18n + paramètres (traduite côté client). */
+    explain: { key: string; params: Record<string, string | number> };
     definition: unknown;
     nested: string[];
     named: boolean;

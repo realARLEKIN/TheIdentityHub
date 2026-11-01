@@ -15,7 +15,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { cn } from "@/lib/utils";
 import type { IscMechanism, IscModelNode, IscModelRow } from "@/lib/visualizers";
-import { MECH_COLOR, mainMechanism, splitPort, type Filters } from "./lineage";
+import { MECH_COLOR, lineage, mainMechanism, splitPort, type Filters } from "./lineage";
 import { ATTR_W, HEADER_H, LANES, LOGIC_H, LOGIC_W, PAD, ROW_H, laneX, layout, type VisibleModel } from "./layout";
 
 /** Canevas du lignage : nœuds personnalisés (une poignée par attribut), surlignage du lignage sélectionné. */
@@ -57,6 +57,7 @@ type AttrData = {
 };
 
 const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
+  const { t } = useTranslation();
   const { node, rows, lit, selected, layers, inPorts, outPorts, hits, onSelect } = data;
   const anyLit = !lit || rows.some((r) => lit.has(`${node.id}|${r.name}`));
   return (
@@ -64,8 +65,12 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
       <div className="flex items-center gap-2 border-b px-2.5" style={{ height: HEADER_H }}>
         <KindIcon kind={node.kind} />
         <div className="min-w-0">
-          <div className="truncate text-[13px] leading-tight font-semibold">{node.title}</div>
-          {node.subtitle && <div className="truncate text-[11px] text-muted-foreground">{node.subtitle}</div>}
+          <div className="truncate text-[13px] leading-tight font-semibold">{node.kind === "identity" ? t("visualizer.isc.identityNode.title") : node.title}</div>
+          <div className="truncate text-[11px] text-muted-foreground">
+            {node.kind === "identity"
+              ? t("visualizer.isc.identityNode.subtitle", { count: rows.length })
+              : [node.subtitle, node.authoritative ? t("visualizer.isc.flow.authoritative") : null].filter(Boolean).join(" · ")}
+          </div>
         </div>
       </div>
       <ul style={{ padding: `${PAD}px 0` }}>
@@ -114,6 +119,7 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
 type LogicData = { node: IscModelNode; lit: Set<string> | null; selected: string | null; hit?: boolean; onSelect: (p: string) => void };
 
 const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) {
+  const { t } = useTranslation();
   const { node, lit, selected, hit, onSelect } = data;
   const l = node.logic!;
   return (
@@ -128,7 +134,7 @@ const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) 
         hit && "bg-yellow-100 dark:bg-yellow-500/20"
       )}
       style={{ width: LOGIC_W, height: LOGIC_H }}
-      title={l.explain}
+      title={t(l.explain.key, l.explain.params)}
     >
       <Handle type="target" position={Position.Left} id="in" className="!size-2 !border-muted-foreground !bg-card" />
       <KindIcon kind={node.kind} />
@@ -136,6 +142,7 @@ const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) 
         <div className="truncate text-[12.5px] leading-tight font-semibold">{node.title}</div>
         <div className="truncate font-mono text-[10.5px] text-muted-foreground">
           {node.kind === "rule" ? (l.ruleType ?? "rule") : l.type}
+          {node.kind === "transform" && !l.named && ` · ${t("visualizer.isc.flow.inline")}`}
           {l.nested.length > 0 && ` · +${l.nested.length}`}
         </div>
       </div>
@@ -177,23 +184,7 @@ function Canvas({ visible, filters, selected, focus, hits, onSelect }: FlowCanva
 
   const lin = useMemo(() => {
     if (!selected) return null;
-    const walk = (dir: "up" | "down") => {
-      const seen = new Set([selected]);
-      const st = [selected];
-      while (st.length) {
-        const x = st.pop()!;
-        for (const e of visible.edges) {
-          const [a, b] = dir === "up" ? [e.to, e.from] : [e.from, e.to];
-          if (a === x && !seen.has(b)) {
-            seen.add(b);
-            st.push(b);
-          }
-        }
-      }
-      return seen;
-    };
-    const up = walk("up");
-    const down = walk("down");
+    const { up, down } = lineage(visible.edges, selected);
     return { up, down, all: new Set([...up, ...down]) };
   }, [selected, visible.edges]);
 

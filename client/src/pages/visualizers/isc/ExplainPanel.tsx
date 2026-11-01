@@ -112,7 +112,7 @@ function UpTree({ nodes, edges, port, onPick, depth = 0 }: { nodes: Map<string, 
               {direct && <span className="text-xs text-muted-foreground">{t("visualizer.isc.panel.oneToOne")}</span>}
               {e.inferred && <span className="text-xs text-muted-foreground">{t("visualizer.isc.panel.inferred")}</span>}
             </div>
-            {logic && n.logic?.explain && <p className="text-xs text-muted-foreground">{n.logic.explain}</p>}
+            {logic && n.logic?.explain && <p className="text-xs text-muted-foreground">{t(n.logic.explain.key, n.logic.explain.params)}</p>}
             <UpTree nodes={nodes} edges={edges} port={e.from} onPick={onPick} depth={depth + 1} />
           </li>
         );
@@ -254,7 +254,7 @@ function LogicAnswer({ node, nodes, edges, onPick }: { node: IscModelNode; nodes
           {node.kind === "rule" ? (l.ruleType ?? "rule") : l.type}
           {node.kind === "transform" && !l.named && ` · ${t("visualizer.isc.panel.inline")}`}
         </p>
-        <p className="text-sm">{l.explain}</p>
+        <p className="text-sm">{t(l.explain.key, l.explain.params)}</p>
         {l.nested.length > 0 && <p className="text-xs text-muted-foreground">{t("visualizer.isc.panel.nested", { list: l.nested.join(", ") })}</p>}
       </Section>
       <Section title={t("visualizer.isc.panel.inputs")}>

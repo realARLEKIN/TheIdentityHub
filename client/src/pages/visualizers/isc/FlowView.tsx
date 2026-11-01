@@ -16,7 +16,7 @@ export function FlowView({ model, ws }: { model: IscIdentityModel; ws: Workspace
   const visible = useMemo(() => visibleModel(model, ws.filters, (e) => edgeVisible(e, ws.filters)), [model, ws.filters]);
   const index = useMemo(() => buildIndex(model), [model]);
   // Correspondances de la recherche en cours : surlignées sur le canevas pendant la saisie.
-  const hits = useMemo(() => new Set(search(index, ws.query).hits.map((h) => h.port)), [index, ws.query]);
+  const hits = useMemo(() => (ws.highlight ? new Set(search(index, ws.query).hits.map((h) => h.port)) : undefined), [index, ws.query, ws.highlight]);
 
   return (
     <div className="flex flex-col gap-2">

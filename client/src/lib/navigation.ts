@@ -64,7 +64,7 @@ export const ADMIN_NAV: NavEntry[] = [
  * SailPoint ISC d'abord), construites à partir des capabilities du catalogue.
  */
 export const VISUALIZERS_NAV: NavEntry[] = [
-  { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network },
+  { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network, tour: "nav-isc-identity" },
 ];
 
 /** Guide d'aide : en bas de la barre latérale, au-dessus du thème. */

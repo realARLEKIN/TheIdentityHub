@@ -117,6 +117,17 @@ Un contrat de sortie nommé (par exemple `sources.list`) que tableaux de bord et
 - **Détecter les champs** exécute une requête et propose les champs trouvés : noms et types seulement, jamais les valeurs.
 - Une liste d'objets est décrite élément par élément : `conditions[].attribute`.
 
+## Modèle d’identité SailPoint ISC
+<!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
+Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné — lu directement sur un tenant SailPoint ISC.
+
+- **Préparer** : choisissez l’environnement, puis l’onglet **Appels API**. Le visualiseur lit le tenant uniquement par le catalogue d’API ; **Ajouter les appels manquants** les crée dans la solution (dossier « Identity model (visualizer) »), modifiables ensuite comme toute requête. Les appels que vous aviez déjà sont conservés.
+- **Charger le modèle** lit sources, schémas, profils d’identité, attributs d’identité, transforms, politiques de provisioning (tous les usages), synchronisation d’attributs et règles. Le code des règles cloud vient d’un export SP-Config (droit `sp:config:read`). Rien n’est écrit sur le tenant ni sur le poste : le modèle reste en mémoire jusqu’à la fermeture.
+- **Flux** : cinq couloirs, de l’attribut de compte source au compte cible. Cliquez un attribut, un transform ou une règle : son lignage reste éclairé, le panneau explique en clair comment il est calculé (par profil d’identité) et où il est provisionné. Filtres : profil d’identité, et une couche par usage (création, mise à jour, activation, désactivation…, synchronisation).
+- **Rechercher** (touche `/`) : noms d’attributs, transforms, règles, et jusqu’au contenu des définitions (« @acme.com »). Les questions « où est provisionné email » ou « comment est calculé department » donnent directement la réponse.
+- **Matrice** : une ligne par attribut d’identité, d’où il vient et où il va ; un clic ouvre l’élément dans le flux, **Exporter en CSV** pour vos documents de conception.
+- **Contrôles** : attributs jamais alimentés, allers-retours (écrit sur une cible puis relu), attribut absent du schéma de sa source, transform introuvable, règle dont certaines entrées ne peuvent pas être lues.
+
 ## Tableaux de bord
 <!-- guide: id=dashboards; route=/admin/dashboards; tour=nav-dashboards -->
 Composez des widgets (tuile, jauge, camembert, barres, tableau), puis assemblez-les en tableaux de bord par solution.
