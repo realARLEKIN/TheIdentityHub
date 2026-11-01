@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { BookmarkPlus, Copy, History, MessageSquarePlus, SendHorizontal, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MarkdownView } from "@/components/MarkdownView";
@@ -18,21 +19,56 @@ import { ActionCard } from "./ActionCard";
 
 type Affiche = Pick<AssistantMessage, "role" | "contenu"> & { id: string };
 
+const SEEN_KEY = "identityhub.assistant.seen";
+const lireVu = () => {
+  try {
+    return localStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return true; // stockage indisponible : pas de halo insistant à chaque ouverture
+  }
+};
+
 /**
- * Bouton d'en-tête + panneau latéral de chat. Disponible sur tous les écrans : l'écran ouvert
- * est transmis avec chaque message pour que l'assistant sache de quoi on parle.
+ * Lanceur flottant en bas à droite (façon messagerie de site web) + panneau latéral de chat.
+ *
+ * Il brille (halo pulsé + bulle « Nouveau ») tant que l'assistant n'a jamais été ouvert sur ce
+ * poste, puis reste visible sans insister. Masqué pendant que le panneau est ouvert. Raccourci :
+ * Ctrl/⌘ + J. L'écran ouvert est transmis avec chaque message.
  */
-export function AssistantButton() {
+export function AssistantLauncher() {
   const { t } = useTranslation();
   const { data: settings } = useAssistantSettings();
   const [open, setOpen] = useState(false);
+  const [vu, setVu] = useState(lireVu);
+
+  const ouvrir = (o: boolean) => {
+    setOpen(o);
+    if (o && !vu) {
+      setVu(true);
+      try {
+        localStorage.setItem(SEEN_KEY, "1");
+      } catch {
+        /* sans importance */
+      }
+    }
+  };
 
   // Raccourci clavier : Ctrl/⌘ + J.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        setOpen((o) => !o);
+        setOpen((o) => {
+          if (!o) {
+            setVu(true);
+            try {
+              localStorage.setItem(SEEN_KEY, "1");
+            } catch {
+              /* sans importance */
+            }
+          }
+          return !o;
+        });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -43,13 +79,40 @@ export function AssistantButton() {
 
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label={t("assistant.open")} />}>
-          <Sparkles />
-        </TooltipTrigger>
-        <TooltipContent>{t("assistant.openTooltip")}</TooltipContent>
-      </Tooltip>
-      <Sheet open={open} onOpenChange={setOpen}>
+      {!open && (
+        <div className="pointer-events-none absolute right-5 bottom-5 z-40 flex items-center gap-3">
+          {!vu && (
+            <button
+              type="button"
+              onClick={() => ouvrir(true)}
+              className="pointer-events-auto rounded-full border bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-2"
+            >
+              <span className="mr-1.5 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary-foreground uppercase">{t("assistant.launcher.new")}</span>
+              {t("assistant.launcher.callout")}
+            </button>
+          )}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={() => ouvrir(true)}
+                  aria-label={t("assistant.open")}
+                  className={cn(
+                    "pointer-events-auto relative grid size-13 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/20 transition-transform hover:scale-105 focus-visible:ring-primary/50 focus-visible:outline-none",
+                    !vu && "shadow-[0_0_24px_4px] shadow-primary/50"
+                  )}
+                />
+              }
+            >
+              {!vu && <span aria-hidden="true" className="absolute inset-0 rounded-full bg-primary opacity-60 motion-safe:animate-ping" />}
+              <Sparkles className="relative size-6" />
+            </TooltipTrigger>
+            <TooltipContent side="left">{t("assistant.openTooltip")}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+      <Sheet open={open} onOpenChange={ouvrir}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl data-[side=right]:sm:max-w-xl">
           <AssistantChat onNavigate={() => setOpen(false)} />
         </SheetContent>

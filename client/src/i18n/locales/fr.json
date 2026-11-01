@@ -2001,6 +2001,10 @@
       "open": "Ouvrir",
       "credentialsHint": "Credentials de l’environnement — saisis ici, jamais transmis à l’assistant :",
       "credentialsNeeded": "Renseignez les credentials de l’environnement pour pouvoir appliquer."
+    },
+    "launcher": {
+      "new": "Nouveau",
+      "callout": "Une question sur votre configuration ?"
     }
   },
   "visualizer": {

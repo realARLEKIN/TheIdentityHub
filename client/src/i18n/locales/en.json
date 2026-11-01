@@ -2001,6 +2001,10 @@
       "open": "Open",
       "credentialsHint": "Environment credentials — entered here, never sent to the assistant:",
       "credentialsNeeded": "Fill in the environment credentials to apply."
+    },
+    "launcher": {
+      "new": "New",
+      "callout": "Questions about your configuration?"
     }
   },
   "visualizer": {

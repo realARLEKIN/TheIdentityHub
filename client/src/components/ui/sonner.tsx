@@ -9,6 +9,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Au-dessus du lanceur de l'assistant (bas-droite) et de la console.
+      offset={{ bottom: 120, right: 24 }}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

@@ -24,7 +24,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { ZoomControl } from "./ZoomControl";
 import { ConsoleFooter } from "./ConsoleFooter";
-import { AssistantButton } from "@/components/assistant/AssistantPanel";
+import { AssistantLauncher } from "@/components/assistant/AssistantPanel";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { ConsoleProvider } from "@/contexts/console-context";
 import { AppLogo } from "@/components/AppLogo";
@@ -205,8 +205,10 @@ export function AppShell() {
             <div className="ml-auto flex shrink-0 items-center" data-tour="header-search">
               <GlobalSearch />
             </div>
-            <AssistantButton />
           </header>
+          {/* Enveloppe positionnée : le lanceur de l'assistant s'ancre au coin bas-droit de la zone
+              de contenu, au-dessus de la console — jamais recouvert par elle, ouverte ou repliée. */}
+          <div className="relative flex min-h-0 flex-1 flex-col">
           <main ref={mainRef} className="flex min-h-0 flex-1 flex-col overflow-auto p-6">
             {/*
              * Transition d'entrée de page. Le `key` sur le chemin force le remontage à chaque
@@ -249,6 +251,8 @@ export function AppShell() {
               </div>
             </Suspense>
           </main>
+          <AssistantLauncher />
+          </div>
           {/* Enveloppe neutre (`shrink-0`) : seulement une cible pour la visite guidée. */}
           <div className="shrink-0" data-tour="console">
             <ConsoleFooter />
