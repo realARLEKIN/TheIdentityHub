@@ -38,11 +38,54 @@ export type IscCapabilityStatus = {
   failures?: { sourceId: string; sourceName: string; message: I18nMessage | string; httpStatus?: number }[];
   truncated?: boolean;
 };
+/* Modèle de lignage — miroir des types du serveur (server/src/services/visualizers/isc/model.ts). */
+export type IscMechanism = "C" | "U" | "E" | "D" | "X" | "P" | "K" | "O" | "S";
+export type IscModelRow = {
+  name: string;
+  type?: string;
+  displayName?: string;
+  mechanisms?: IscMechanism[];
+  usageTypes?: string[];
+  roundTrip?: string;
+  staticValue?: string;
+  syncDisabled?: boolean;
+  system?: boolean;
+  unknown?: boolean;
+};
+export type IscModelNode = {
+  id: string;
+  kind: "source" | "identity" | "target" | "transform" | "rule";
+  lane: "sources" | "identityLogic" | "identity" | "provisioningLogic" | "targets";
+  title: string;
+  subtitle?: string;
+  sourceId?: string;
+  rows?: IscModelRow[];
+  logic?: { type: string; explain: string; definition: unknown; nested: string[]; named: boolean; ruleSource?: string | null };
+};
+export type IscModelEdge = { from: string; to: string; profileIds?: string[]; mechanisms?: IscMechanism[]; usageTypes?: string[]; inferred?: boolean };
+export type IscCheckCode =
+  | "UNMAPPED_ATTRIBUTE"
+  | "NEVER_PROVISIONED"
+  | "ROUND_TRIP"
+  | "UNRESOLVED_TRANSFORM"
+  | "UNKNOWN_SOURCE"
+  | "UNKNOWN_SOURCE_ATTRIBUTE"
+  | "UNKNOWN_IDENTITY_ATTRIBUTE";
+export type IscIdentityModel = {
+  nodes: IscModelNode[];
+  edges: IscModelEdge[];
+  profiles: { id: string; name: string; priority: number | null; authoritativeSourceId: string | null; authoritativeSourceName: string | null }[];
+  checks: { code: IscCheckCode; ports: string[]; detail: Record<string, string> }[];
+  stats: { sources: number; targets: number; identityAttributes: number; profiles: number; transforms: number; rules: number; edges: number };
+};
+
 export type IscLoadSummary = {
   environnement: { id: string; clientNom: string; classification: string; nomTenant: string; solutionId: string; solutionNom: string };
   fetchedAt: string;
   durationMs: number;
   statuses: IscCapabilityStatus[];
+  model: IscIdentityModel | null;
+  modelError?: string;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

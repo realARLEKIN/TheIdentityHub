@@ -67,12 +67,14 @@ visualizersRouter.post(
   })
 );
 
-/** Résumé d'un chargement : les données brutes restent côté serveur (le modèle les consommera). */
+/** Un chargement : statuts par capability et graphe de lignage. Les données brutes restent côté serveur. */
 const resume = (m: IscRawModel) => ({
   environnement: m.environnement,
   fetchedAt: m.fetchedAt,
   durationMs: m.durationMs,
   statuses: m.statuses,
+  model: m.model,
+  modelError: m.modelError,
 });
 
 visualizersRouter.post(

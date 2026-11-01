@@ -6,6 +6,7 @@ import { runCapability } from "../../apiCatalog/capabilityResolver.service";
 import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../../apiCatalog/executor.service";
 import { getSupervisionConcurrency } from "../../appSettings.service";
 import { ISC_STARTER_PACK } from "./starterPack";
+import { buildIdentityModel, type IdentityModel } from "./model";
 
 /**
  * Chargement des données brutes du modèle d'identité d'un tenant ISC.
@@ -40,6 +41,9 @@ export type IscRawModel = {
   fetchedAt: string;
   durationMs: number;
   statuses: CapabilityStatus[];
+  /** Graphe de lignage construit à partir de `data` (null si la construction a échoué). */
+  model: IdentityModel | null;
+  modelError?: string;
   data: {
     sources: Row[];
     identityProfiles: Row[];
@@ -181,6 +185,16 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
     statuses.set(entry.capability.cle, { cle: entry.capability.cle, status: "notRun", count: 0, calls: 0, durationMs: 0, message: { key: "visualizer.isc.load.rulesLater" } });
   }
 
+  let graph: IdentityModel | null = null;
+  let modelError: string | undefined;
+  try {
+    graph = buildIdentityModel(data);
+  } catch (err) {
+    // Un tenant inattendu ne doit pas faire perdre le chargement : les statuts restent lisibles.
+    console.error("Modèle d'identité ISC :", err);
+    modelError = err instanceof Error ? err.message : String(err);
+  }
+
   const model: IscRawModel = {
     environnement: {
       id: env.id,
@@ -193,6 +207,8 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
     fetchedAt: new Date().toISOString(),
     durationMs: Date.now() - started,
     statuses: ISC_STARTER_PACK.map((e) => statuses.get(e.capability.cle)!).filter(Boolean),
+    model: graph,
+    modelError,
     data,
   };
   cache.set(environnementId, model);

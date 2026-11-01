@@ -165,7 +165,9 @@ Identity profile mappings and provisioning fields reference rules **by name**
 ## 6. Lineage model (server)
 
 A new service `server/src/services/visualizers/isc/` turns the capability outputs into a **platform-neutral
-graph**. It is a pure, unit-tested function `buildIdentityModel(raw) → IdentityModel`.
+graph**. *(Built in batch 2: `model.ts`, tests in `model.test.ts` with the `__fixtures__/acme.ts` tenant, run with `npm --prefix server test`; `npm --prefix server run dev:fake-isc` serves that tenant on port 4010 for manual testing.)*
+
+Implementation notes: ports are written `<nodeId>|<attribute>`; a named transform gets **one node per usage** (the identity attribute or target field it produces), so a generic transform reused with different implicit inputs never mixes lineages. It is a pure, unit-tested function `buildIdentityModel(raw) → IdentityModel`.
 
 ```ts
 type NodeKind = "source" | "identity" | "target" | "transform" | "rule";

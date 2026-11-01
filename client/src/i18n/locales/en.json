@@ -2033,7 +2033,6 @@
         "flowBody": "The canvas will show each attribute from the source account attribute to the target accounts, through identity profiles, transforms, rules and provisioning policies.",
         "matrixTitle": "Matrix view: in progress",
         "matrixBody": "One row per identity attribute: computed from (per identity profile) and provisioned to (per target source, with the mechanism).",
-        "loaded": "Already loaded: {{sources}} sources, {{profiles}} identity profiles, {{attributes}} identity attributes, {{transforms}} transforms, {{policies}} provisioning policies.",
         "notLoaded": "Nothing loaded yet for this environment."
       },
       "calls": {
@@ -2072,6 +2071,64 @@
         "truncated": "Result cut by the item limit (Settings › Execution).",
         "failures_one": "{{count}} source failed",
         "failures_other": "{{count}} sources failed"
+      },
+      "model": {
+        "error": "The model could not be built: {{error}}",
+        "checksTitle": "Checks",
+        "noChecks": "No issue found.",
+        "stats": {
+          "sources": "sources read",
+          "profiles": "identity profiles",
+          "identityAttributes": "identity attributes",
+          "transforms": "transforms",
+          "rules": "rules",
+          "targets": "target sources",
+          "edges": "lineage links"
+        },
+        "checks": {
+          "UNKNOWN_SOURCE_ATTRIBUTE": {
+            "title_one": "{{count}} attribute read but missing from its source schema",
+            "title_other": "{{count}} attributes read but missing from their source schema",
+            "hint": "typo or changed schema",
+            "item": "{{source}} · {{attribute}}"
+          },
+          "UNRESOLVED_TRANSFORM": {
+            "title_one": "{{count}} transform not found",
+            "title_other": "{{count}} transforms not found",
+            "hint": "referenced but missing from the tenant",
+            "item": "{{transform}}"
+          },
+          "UNKNOWN_SOURCE": {
+            "title_one": "{{count}} source not found",
+            "title_other": "{{count}} sources not found",
+            "hint": "named but missing from the tenant",
+            "item": "{{source}}"
+          },
+          "UNKNOWN_IDENTITY_ATTRIBUTE": {
+            "title_one": "{{count}} identity attribute outside the catalog",
+            "title_other": "{{count}} identity attributes outside the catalog",
+            "hint": "used but missing from the identity attribute list",
+            "item": "{{attribute}}"
+          },
+          "ROUND_TRIP": {
+            "title_one": "{{count}} round trip",
+            "title_other": "{{count}} round trips",
+            "hint": "written to a target, then read back as a source attribute",
+            "item": "{{source}} · {{attribute}}"
+          },
+          "UNMAPPED_ATTRIBUTE": {
+            "title_one": "{{count}} identity attribute never populated",
+            "title_other": "{{count}} identity attributes never populated",
+            "hint": "no identity profile computes it",
+            "item": "{{attribute}}"
+          },
+          "NEVER_PROVISIONED": {
+            "title_one": "{{count}} identity attribute never provisioned",
+            "title_other": "{{count}} identity attributes never provisioned",
+            "hint": "computed but sent to no target (often expected)",
+            "item": "{{attribute}}"
+          }
+        }
       }
     }
   }

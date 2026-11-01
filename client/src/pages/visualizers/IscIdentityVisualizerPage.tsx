@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInstallIscPack, useIscEnvironments, useIscLastLoad, useIscReadiness, useLoadIscModel } from "@/hooks/useVisualizers";
 import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
-import type { IscCapabilityStatus, IscLoadSummary, IscReadinessItem } from "@/lib/visualizers";
+import type { IscCapabilityStatus, IscCheckCode, IscIdentityModel, IscLoadSummary, IscReadinessItem } from "@/lib/visualizers";
 import type { I18nMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -131,27 +131,74 @@ function LoadStamp({ last }: { last: IscLoadSummary }) {
   );
 }
 
-/** Vues des lots suivants : ce qu'elles montreront, et ce qui est déjà chargé. */
+/** Vues des lots suivants : ce qu'elles montreront, puis le modèle déjà construit (chiffres et contrôles). */
 function Upcoming({ last, what }: { last: IscLoadSummary | null; what: "flow" | "matrix" }) {
   const { t } = useTranslation();
-  const count = (cle: string) => last?.statuses.find((s) => s.cle === cle)?.count ?? 0;
   return (
-    <div className="space-y-3 rounded-lg border border-dashed p-6 text-sm">
-      <p className="font-medium">{t(`visualizer.isc.upcoming.${what}Title`)}</p>
-      <p className="max-w-prose text-muted-foreground">{t(`visualizer.isc.upcoming.${what}Body`)}</p>
-      {last ? (
-        <p className="text-muted-foreground">
-          {t("visualizer.isc.upcoming.loaded", {
-            sources: count("isc.sources.list"),
-            profiles: count("isc.identityProfiles.list"),
-            attributes: count("isc.identityAttributes.list"),
-            transforms: count("isc.transforms.list"),
-            policies: count("isc.provisioningPolicies.list"),
-          })}
-        </p>
-      ) : (
-        <p className="text-muted-foreground">{t("visualizer.isc.upcoming.notLoaded")}</p>
-      )}
+    <div className="space-y-4">
+      <div className="space-y-1 rounded-lg border border-dashed p-4 text-sm">
+        <p className="font-medium">{t(`visualizer.isc.upcoming.${what}Title`)}</p>
+        <p className="max-w-prose text-muted-foreground">{t(`visualizer.isc.upcoming.${what}Body`)}</p>
+      </div>
+      {!last && <p className="text-sm text-muted-foreground">{t("visualizer.isc.upcoming.notLoaded")}</p>}
+      {last?.modelError && <p className="text-sm text-destructive">{t("visualizer.isc.model.error", { error: last.modelError })}</p>}
+      {last?.model && <ModelSummary model={last.model} />}
+    </div>
+  );
+}
+
+const CHECK_ORDER: IscCheckCode[] = [
+  "UNKNOWN_SOURCE_ATTRIBUTE",
+  "UNRESOLVED_TRANSFORM",
+  "UNKNOWN_SOURCE",
+  "UNKNOWN_IDENTITY_ATTRIBUTE",
+  "ROUND_TRIP",
+  "UNMAPPED_ATTRIBUTE",
+  "NEVER_PROVISIONED",
+];
+
+/** Chiffres du modèle et contrôles, groupés par nature. */
+function ModelSummary({ model }: { model: IscIdentityModel }) {
+  const { t } = useTranslation();
+  const stats = [
+    ["sources", model.stats.sources],
+    ["profiles", model.stats.profiles],
+    ["identityAttributes", model.stats.identityAttributes],
+    ["transforms", model.stats.transforms],
+    ["rules", model.stats.rules],
+    ["targets", model.stats.targets],
+    ["edges", model.stats.edges],
+  ] as const;
+  const groups = CHECK_ORDER.map((code) => ({ code, items: model.checks.filter((c) => c.code === code) })).filter((g) => g.items.length);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        {stats.map(([k, v]) => (
+          <div key={k} className="rounded-lg border p-3">
+            <div className="text-xl font-semibold tabular-nums">{v}</div>
+            <div className="text-xs text-muted-foreground">{t(`visualizer.isc.model.stats.${k}`)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">{t("visualizer.isc.model.checksTitle")}</p>
+        {groups.length === 0 && <p className="text-sm text-muted-foreground">{t("visualizer.isc.model.noChecks")}</p>}
+        {groups.map((g) => (
+          <details key={g.code} className="rounded-lg border p-3 text-sm" open={g.items.length <= 5}>
+            <summary className="cursor-pointer font-medium">
+              {t(`visualizer.isc.model.checks.${g.code}.title`, { count: g.items.length })}
+              <span className="ml-2 font-normal text-muted-foreground">{t(`visualizer.isc.model.checks.${g.code}.hint`)}</span>
+            </summary>
+            <ul className="mt-2 space-y-0.5 text-xs">
+              {g.items.map((c) => (
+                <li key={c.ports.join()} className="font-mono">
+                  {t(`visualizer.isc.model.checks.${g.code}.item`, c.detail)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }
