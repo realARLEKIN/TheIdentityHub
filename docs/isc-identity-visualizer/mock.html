@@ -1,0 +1,714 @@
+<title>ISC Identity Visualizer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app chrome (breadcrumb + toolbar) over a split work area — n8n-like canvas left, explanation panel right.
+   Palette follows Identity Hub: neutral greys, brand blue as accent, one semantic hue per object kind. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 250);
+  --fg: oklch(0.21 0.01 250);
+  --muted: oklch(0.52 0.012 250);
+  --border: oklch(0.91 0.006 250);
+  --grid: oklch(0.86 0.006 250);
+  --accent: #2563eb;
+  --accent-soft: color-mix(in oklch, var(--accent) 12%, transparent);
+  --k-source: oklch(0.55 0.11 185);
+  --k-transform: oklch(0.55 0.17 295);
+  --k-rule: oklch(0.62 0.14 65);
+  --k-identity: #2563eb;
+  --k-target: oklch(0.55 0.13 150);
+  --m-create: oklch(0.55 0.13 150);
+  --m-update: oklch(0.62 0.14 65);
+  --m-sync: #2563eb;
+  --edge: oklch(0.72 0.01 250);
+  --warn: oklch(0.62 0.15 55);
+  --hit: oklch(0.88 0.12 95);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+    --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
+    --accent: #5b8dff; --k-identity: #5b8dff; --m-sync: #5b8dff;
+    --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-rule: oklch(0.78 0.13 70); --k-target: oklch(0.74 0.13 150);
+    --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+  --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
+  --accent: #5b8dff; --k-identity: #5b8dff; --m-sync: #5b8dff;
+  --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-rule: oklch(0.78 0.13 70); --k-target: oklch(0.74 0.13 150);
+  --m-create: oklch(0.74 0.13 150); --m-update: oklch(0.78 0.13 70); --edge: oklch(0.5 0.01 250); --warn: oklch(0.78 0.14 60); --hit: oklch(0.5 0.1 95);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font); }
+button, input, select { font: inherit; color: inherit; }
+.app { display: flex; flex-direction: column; height: 100%; min-height: 560px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px; gap: 10px; }
+
+/* Top bar */
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.crumbs { color: var(--muted); font-size: 13px; }
+.crumbs b { color: var(--fg); font-weight: 600; }
+.env { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 10px 4px 8px; font-size: 13px; }
+.env .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m-create); }
+.env code { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.mockpill { margin-left: auto; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); border: 1px dashed var(--warn); border-radius: 999px; padding: 2px 8px; }
+.fresh { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+
+/* Toolbar */
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.search { position: relative; flex: 1 1 340px; min-width: 0; max-width: 560px; }
+.search input { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0 12px 0 34px; }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.search svg { position: absolute; left: 11px; top: 10px; width: 16px; height: 16px; color: var(--muted); }
+.results { position: absolute; z-index: 30; top: 40px; left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px -12px oklch(0 0 0 / .35); padding: 6px; max-height: 360px; overflow: auto; }
+.results .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 8px 2px; }
+.results button { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.results button[aria-selected="true"], .results button:hover { background: var(--accent-soft); }
+.results .ans { font-weight: 600; color: var(--accent); }
+.results small { color: var(--muted); font-size: 12px; margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 0 12px; height: 34px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); font-weight: 600; }
+select.ctl { height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0 8px; }
+.layers { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: var(--muted); }
+.chk { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; background: var(--surface); cursor: pointer; user-select: none; }
+.chk input { accent-color: var(--accent); margin: 0; }
+.btn { height: 32px; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 0 10px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+.btn:focus-visible, .seg button:focus-visible, .chk:focus-within, .row:focus-visible, .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Work area */
+.work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; }
+.canvas-wrap { position: relative; min-width: 0; min-height: 420px; border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; background-color: var(--surface-2); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 18px 18px; }
+.canvas { position: relative; }
+.lanes { position: absolute; inset: 0 auto auto 0; display: flex; pointer-events: none; }
+.lane { position: absolute; top: 10px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+svg.edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+svg.edges path { fill: none; stroke: var(--edge); stroke-width: 1.4; transition: opacity .15s; }
+svg.edges path.m-C { stroke: var(--m-create); }
+svg.edges path.m-U { stroke: var(--m-update); }
+svg.edges path.m-S { stroke: var(--m-sync); stroke-dasharray: 5 4; }
+svg.edges path.on { stroke-width: 2.6; }
+svg.edges path.off { opacity: .08; }
+
+.node { position: absolute; width: 236px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 2px oklch(0 0 0 / .06); transition: opacity .15s, box-shadow .15s; }
+.node.off { opacity: .28; }
+.node.sel { box-shadow: 0 0 0 2px var(--accent); }
+.node header { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.node.logic header { border-bottom: 0; }
+.ico { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: white; font: 600 11px/1 var(--mono); }
+.k-source .ico { background: var(--k-source); } .k-transform .ico { background: var(--k-transform); } .k-rule .ico { background: var(--k-rule); }
+.k-identity .ico { background: var(--k-identity); } .k-target .ico { background: var(--k-target); }
+.node h3 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.node .sub { font-size: 11px; color: var(--muted); }
+.node .tname { font: 11px var(--mono); color: var(--muted); }
+.node.logic { width: 214px; }
+.node.logic .uses { padding: 0 10px 8px 40px; font-size: 11px; color: var(--muted); }
+.rows { list-style: none; margin: 0; padding: 4px 0; }
+.row { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 12px; font: 12px/1.5 var(--mono); cursor: pointer; border-radius: 4px; margin: 0 4px; }
+.row:hover { background: var(--surface-2); }
+.row.off { opacity: .28; }
+.row.on { background: var(--accent-soft); }
+.row.sel { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.row.hit { background: var(--hit); }
+.row.muted { color: var(--muted); }
+.row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .tags { margin-left: auto; display: flex; gap: 3px; }
+.tag { font: 600 10px/1 var(--font); padding: 3px 4px; border-radius: 4px; color: white; }
+.tag.C { background: var(--m-create); } .tag.U { background: var(--m-update); } .tag.S { background: var(--m-sync); }
+.tag.loop { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+.port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--edge); }
+.port.in { left: -9px; } .port.out { right: -9px; }
+.logic > .port { top: 19px; }
+
+.legend { position: sticky; left: 0; bottom: 0; display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 12px; color: var(--muted); background: color-mix(in oklch, var(--surface) 88%, transparent); border-top: 1px solid var(--border); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 18px; height: 0; border-top: 2px solid var(--edge); display: inline-block; }
+.legend i.C { border-color: var(--m-create); } .legend i.U { border-color: var(--m-update); } .legend i.S { border-color: var(--m-sync); border-top-style: dashed; }
+
+/* Panel */
+.panel { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { margin: 0; font-size: 16px; text-wrap: balance; }
+.panel h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.kind { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.panel section { display: flex; flex-direction: column; gap: 6px; }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { padding-left: 16px; border-left: 1px dashed var(--border); margin-left: 6px; }
+.tree li { padding: 3px 0; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font: 12px var(--mono); padding: 1px 6px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
+.chip .ico { width: 16px; height: 16px; font-size: 9px; border-radius: 4px; }
+.prof { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.why { font-size: 12px; color: var(--muted); }
+table.dest { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.dest td, table.dest th { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.dest th { font-weight: 600; color: var(--muted); font-size: 11px; }
+table.dest td:last-child { white-space: nowrap; }
+pre.json { margin: 0; font: 11.5px/1.5 var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow: auto; max-height: 280px; }
+.callout { font-size: 12px; border: 1px solid color-mix(in oklch, var(--warn) 50%, var(--border)); background: color-mix(in oklch, var(--warn) 8%, transparent); border-radius: 8px; padding: 8px 10px; }
+.qs { display: flex; flex-direction: column; gap: 6px; }
+.qs button { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.qs button:hover { border-color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stat { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+
+/* Matrix + readiness */
+.full { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+table.mx { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 980px; width: 100%; }
+table.mx th, table.mx td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+table.mx thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+table.mx thead tr.grp th { font-size: 11px; color: var(--fg); border-bottom: 0; }
+table.mx tbody th { position: sticky; left: 0; background: var(--surface); font: 600 12px var(--mono); z-index: 1; }
+table.mx td .cell { display: flex; flex-direction: column; gap: 4px; }
+table.mx td .it { display: flex; gap: 4px; align-items: center; font-family: var(--mono); cursor: pointer; }
+table.mx td .it:hover { color: var(--accent); }
+table.mx .comp { color: var(--muted); }
+table.mx tr.hide { display: none; }
+.st { font-size: 12px; font-weight: 600; display: inline-flex; gap: 5px; align-items: center; }
+.st.ok { color: var(--m-create); } .st.miss { color: var(--warn); }
+.ready-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px; border-bottom: 1px solid var(--border); }
+.ready-head p { margin: 0; color: var(--muted); max-width: 70ch; }
+code.ep { font: 12px var(--mono); }
+.badge-v { font: 10px var(--mono); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .work { grid-template-columns: minmax(0, 1fr); }
+  .panel { max-height: none; }
+  .canvas-wrap { min-height: 460px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="crumbs">Visualizers › <b>SailPoint ISC identity model</b></div>
+    <span class="env" title="Environment the model was loaded from"><span class="dot"></span>ACME · production <code>acme.identitynow.com</code></span>
+    <span class="fresh">Loaded 10:42 · 11 API calls · 214 objects <button class="btn" id="reload" type="button">Reload</button></span>
+    <span class="mockpill">Mock · sample data</span>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="Search an attribute, transform, rule… or ask “where is email provisioned”" aria-label="Search the identity model">
+      <div class="results" id="results" hidden></div>
+    </div>
+    <select class="ctl" id="profile" aria-label="Identity profile">
+      <option value="all">All identity profiles</option>
+      <option value="emp" selected>Employees (Workday)</option>
+      <option value="ctr">Contractors (CSV)</option>
+    </select>
+    <span class="layers" aria-label="Provisioning layers">
+      <label class="chk"><input type="checkbox" id="l-C" checked> Create</label>
+      <label class="chk"><input type="checkbox" id="l-U" checked> Update</label>
+      <label class="chk"><input type="checkbox" id="l-S" checked> Attribute sync</label>
+    </span>
+    <span class="seg" role="group" aria-label="View">
+      <button type="button" data-view="flow" aria-pressed="true">Flow</button>
+      <button type="button" data-view="matrix" aria-pressed="false">Matrix</button>
+      <button type="button" data-view="ready" aria-pressed="false">API calls</button>
+    </span>
+  </div>
+
+  <div class="work" id="view-flow">
+    <div class="canvas-wrap" id="wrap">
+      <div class="canvas" id="canvas">
+        <svg class="edges" id="edges"></svg>
+      </div>
+      <div class="legend">
+        <span><i></i> identity mapping</span>
+        <span><i class="C"></i> create profile</span>
+        <span><i class="U"></i> update policy</span>
+        <span><i class="S"></i> attribute sync</span>
+        <span><span class="tag loop">↻</span> read back from target</span>
+      </div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <div class="full" id="view-matrix" hidden></div>
+  <div class="full" id="view-ready" hidden></div>
+</div>
+
+<script>
+/* ───────────────────────── Sample model (what the server would build from the ISC APIs) ───────────────────────── */
+const KIND = {
+  source: { label: "Source", ico: "S" },
+  transform: { label: "Transform", ico: "T" },
+  rule: { label: "Rule", ico: "R" },
+  identity: { label: "Identity attribute", ico: "I" },
+  target: { label: "Target source", ico: "A" },
+};
+const PROFILES = { emp: "Employees", ctr: "Contractors" };
+const MECH = { C: "Create profile", U: "Update policy", S: "Attribute sync" };
+
+const NODES = [
+  { id: "wd", col: 0, kind: "source", title: "Workday", sub: "Authoritative · Employees profile",
+    rows: ["FIRST_NAME", "LAST_NAME", "EMAIL_ADDRESS_WORK", "EMPLOYEE_ID", "DEPARTMENT", "JOB_TITLE", "HIRE_DATE", "TERMINATION_DATE", "LOCATION"] },
+  { id: "ctr", col: 0, kind: "source", title: "Contractors", sub: "Delimited file · Contractors profile",
+    rows: ["givenName", "surname", "email", "company", "endDate"] },
+  { id: "adr", col: 0, kind: "source", title: "Active Directory", sub: "Account attributes read back",
+    rows: [{ k: "sAMAccountName", loop: "ad.sAMAccountName" }, { k: "mail", loop: "ad.mail" }] },
+
+  { id: "t_uid", col: 1, kind: "transform", title: "UID - From AD", type: "firstValid",
+    explain: "First non-empty value of AD sAMAccountName, then Workday EMPLOYEE_ID.",
+    def: { name: "UID - From AD", type: "firstValid", attributes: { values: [
+      { type: "accountAttribute", attributes: { sourceName: "Active Directory", attributeName: "sAMAccountName" } },
+      { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "EMPLOYEE_ID" } } ] } } },
+  { id: "t_disp", col: 1, kind: "transform", title: "Display Name", type: "concat",
+    explain: "FIRST_NAME + space + LAST_NAME.",
+    def: { name: "Display Name", type: "concat", attributes: { values: [
+      { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "FIRST_NAME" } }, " ",
+      { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "LAST_NAME" } } ] } } },
+  { id: "t_disp_c", col: 1, kind: "transform", title: "Display Name - Contractors", type: "concat",
+    explain: "givenName + space + surname, suffixed with “(Ext)”.",
+    def: { name: "Display Name - Contractors", type: "concat", attributes: { values: [
+      { type: "accountAttribute", attributes: { sourceName: "Contractors", attributeName: "givenName" } }, " ",
+      { type: "accountAttribute", attributes: { sourceName: "Contractors", attributeName: "surname" } }, " (Ext)" ] } } },
+  { id: "t_mail", col: 1, kind: "transform", title: "Email - Primary", type: "firstValid",
+    explain: "AD mail when the account exists, otherwise Workday work email, lower-cased.",
+    def: { name: "Email - Primary", type: "lower", attributes: { input: { type: "firstValid", attributes: { values: [
+      { type: "accountAttribute", attributes: { sourceName: "Active Directory", attributeName: "mail" } },
+      { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "EMAIL_ADDRESS_WORK" } },
+      { type: "static", attributes: { value: "none" } } ] } } } } },
+  { id: "t_dept", col: 1, kind: "transform", title: "Department - Normalize", type: "lookup",
+    explain: "Maps Workday department codes to display names (table of 42 entries, default “Unassigned”).",
+    def: { name: "Department - Normalize", type: "lookup", attributes: { input: { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "DEPARTMENT" } },
+      table: { "FIN-01": "Finance", "HR-02": "Human Resources", "IT-07": "IT Operations", "…": "…", default: "Unassigned" } } } },
+  { id: "t_start", col: 1, kind: "transform", title: "Start Date - ISO8601", type: "dateFormat",
+    explain: "HIRE_DATE (MM/dd/yyyy) converted to ISO8601.",
+    def: { name: "Start Date - ISO8601", type: "dateFormat", attributes: { inputFormat: "MM/dd/yyyy", outputFormat: "ISO8601",
+      input: { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "HIRE_DATE" } } } } },
+  { id: "r_lcs", col: 1, kind: "rule", title: "IdentityAttribute - LCS Calculation", type: "IdentityAttribute rule",
+    explain: "Cloud rule: prehire / active / inactive from HIRE_DATE and TERMINATION_DATE. Body not readable through the API (names only in v1).",
+    def: { type: "rule", attributes: { name: "IdentityAttribute - LCS Calculation" } } },
+  { id: "t_lcs_c", col: 1, kind: "transform", title: "Contractor LCS", type: "dateCompare",
+    explain: "active while endDate is in the future, otherwise inactive.",
+    def: { name: "Contractor LCS", type: "dateCompare", attributes: { firstDate: "now",
+      secondDate: { type: "dateFormat", attributes: { input: { type: "accountAttribute", attributes: { sourceName: "Contractors", attributeName: "endDate" } }, inputFormat: "yyyy-MM-dd", outputFormat: "ISO8601" } },
+      operator: "LT", positiveCondition: "active", negativeCondition: "inactive" } } },
+
+  { id: "ia", col: 2, kind: "identity", title: "Identity attributes", sub: "13 attributes · 2 identity profiles",
+    rows: ["uid", "firstname", "lastname", "displayName", "email", "employeeNumber", "department", "title", "startDate", "location", "company", "cloudLifecycleState", "costCenter"] },
+
+  { id: "r_sam", col: 3, kind: "rule", title: "AD - Username Generator", type: "AttributeGenerator rule",
+    explain: "Generates a unique sAMAccountName from firstname and lastname (first letter + lastname, numbered on collision).",
+    def: { name: "sAMAccountName", transform: { type: "rule", attributes: { name: "AD - Username Generator" } }, attributes: { cloudMaxUniqueChecks: "5", cloudMaxSize: "20", cloudRequired: "true" } } },
+  { id: "t_mailb", col: 3, kind: "transform", title: "Email - Build", type: "concat",
+    explain: "lower(firstname).lower(lastname)@acme.com, accents removed.",
+    def: { name: "Email - Build", type: "lower", attributes: { input: { type: "decomposeDiacriticalMarks", attributes: { input: { type: "concat", attributes: { values: [
+      { type: "identityAttribute", attributes: { name: "firstname" } }, ".", { type: "identityAttribute", attributes: { name: "lastname" } }, "@acme.com" ] } } } } } } },
+  { id: "t_dn", col: 3, kind: "transform", title: "AD - DN by Department", type: "lookup",
+    explain: "Chooses the OU from the department, then builds CN=displayName,OU=…,DC=acme,DC=com.",
+    def: { name: "AD - DN by Department", type: "concat", attributes: { values: [ "CN=", { type: "identityAttribute", attributes: { name: "displayName" } }, ",",
+      { type: "lookup", attributes: { input: { type: "identityAttribute", attributes: { name: "department" } }, table: { Finance: "OU=Finance", "IT Operations": "OU=IT", default: "OU=Users" } } }, ",DC=acme,DC=com" ] } } },
+  { id: "t_upn", col: 3, kind: "transform", title: "UPN from email", type: "lower",
+    explain: "Lower-cased identity email.",
+    def: { name: "UPN from email", type: "lower", attributes: { input: { type: "identityAttribute", attributes: { name: "email" } } } } },
+
+  { id: "ad", col: 4, kind: "target", title: "Active Directory", sub: "Create profile · Update policy · Attribute sync",
+    rows: [{ k: "sAMAccountName", m: "C", loop: "adr.sAMAccountName" }, { k: "distinguishedName", m: "C" }, { k: "mail", m: "C", loop: "adr.mail" },
+      { k: "givenName", m: "CS" }, { k: "sn", m: "CS" }, { k: "displayName", m: "CS" }, { k: "department", m: "US" }, { k: "employeeID", m: "C" }, { k: "title", m: "S" }] },
+  { id: "entra", col: 4, kind: "target", title: "Microsoft Entra ID", sub: "Create profile · Attribute sync",
+    rows: [{ k: "userPrincipalName", m: "C" }, { k: "mail", m: "C" }, { k: "displayName", m: "CS" }, { k: "department", m: "S" }, { k: "jobTitle", m: "S" }] },
+  { id: "snow", col: 4, kind: "target", title: "ServiceNow", sub: "Create profile · Attribute sync",
+    rows: [{ k: "user_name", m: "C" }, { k: "email", m: "CS" }, { k: "first_name", m: "C" }, { k: "last_name", m: "C" }, { k: "department", m: "S" }] },
+];
+
+// Edges: identity mapping (p = profile) and provisioning (m = mechanisms).
+const E = [];
+const e = (from, to, o = {}) => E.push({ from, to, ...o });
+// Employees profile
+e("adr.sAMAccountName", "t_uid", { p: "emp" }); e("wd.EMPLOYEE_ID", "t_uid", { p: "emp" }); e("t_uid", "ia.uid", { p: "emp" });
+e("wd.FIRST_NAME", "ia.firstname", { p: "emp" }); e("wd.LAST_NAME", "ia.lastname", { p: "emp" });
+e("wd.FIRST_NAME", "t_disp", { p: "emp" }); e("wd.LAST_NAME", "t_disp", { p: "emp" }); e("t_disp", "ia.displayName", { p: "emp" });
+e("adr.mail", "t_mail", { p: "emp" }); e("wd.EMAIL_ADDRESS_WORK", "t_mail", { p: "emp" }); e("t_mail", "ia.email", { p: "emp" });
+e("wd.EMPLOYEE_ID", "ia.employeeNumber", { p: "emp" });
+e("wd.DEPARTMENT", "t_dept", { p: "emp" }); e("t_dept", "ia.department", { p: "emp" });
+e("wd.JOB_TITLE", "ia.title", { p: "emp" });
+e("wd.HIRE_DATE", "t_start", { p: "emp" }); e("t_start", "ia.startDate", { p: "emp" });
+e("wd.HIRE_DATE", "r_lcs", { p: "emp" }); e("wd.TERMINATION_DATE", "r_lcs", { p: "emp" }); e("r_lcs", "ia.cloudLifecycleState", { p: "emp" });
+e("wd.LOCATION", "ia.location", { p: "emp" });
+// Contractors profile
+e("ctr.givenName", "ia.firstname", { p: "ctr" }); e("ctr.surname", "ia.lastname", { p: "ctr" });
+e("ctr.givenName", "t_disp_c", { p: "ctr" }); e("ctr.surname", "t_disp_c", { p: "ctr" }); e("t_disp_c", "ia.displayName", { p: "ctr" });
+e("ctr.email", "ia.email", { p: "ctr" }); e("ctr.company", "ia.company", { p: "ctr" });
+e("ctr.endDate", "t_lcs_c", { p: "ctr" }); e("t_lcs_c", "ia.cloudLifecycleState", { p: "ctr" });
+// Provisioning
+e("ia.firstname", "r_sam", { m: "C" }); e("ia.lastname", "r_sam", { m: "C" }); e("r_sam", "ad.sAMAccountName", { m: "C" });
+e("ia.displayName", "t_dn", { m: "C" }); e("ia.department", "t_dn", { m: "C" }); e("t_dn", "ad.distinguishedName", { m: "C" });
+e("ia.firstname", "t_mailb", { m: "C" }); e("ia.lastname", "t_mailb", { m: "C" }); e("t_mailb", "ad.mail", { m: "C" });
+e("ia.firstname", "ad.givenName", { m: "CS" }); e("ia.lastname", "ad.sn", { m: "CS" }); e("ia.displayName", "ad.displayName", { m: "CS" });
+e("ia.department", "ad.department", { m: "US" }); e("ia.employeeNumber", "ad.employeeID", { m: "C" }); e("ia.title", "ad.title", { m: "S" });
+e("ia.email", "t_upn", { m: "C" }); e("t_upn", "entra.userPrincipalName", { m: "C" }); e("ia.email", "entra.mail", { m: "C" });
+e("ia.displayName", "entra.displayName", { m: "CS" }); e("ia.department", "entra.department", { m: "S" }); e("ia.title", "entra.jobTitle", { m: "S" });
+e("ia.uid", "snow.user_name", { m: "C" }); e("ia.email", "snow.email", { m: "CS" }); e("ia.firstname", "snow.first_name", { m: "C" });
+e("ia.lastname", "snow.last_name", { m: "C" }); e("ia.department", "snow.department", { m: "S" });
+
+const NODE = Object.fromEntries(NODES.map((n) => [n.id, n]));
+NODES.forEach((n) => { n.rows = (n.rows || []).map((r) => (typeof r === "string" ? { k: r } : r)); });
+const isLogic = (n) => n.kind === "transform" || n.kind === "rule";
+const nodeOf = (v) => NODE[v.split(".")[0]];
+const rowOf = (v) => { const [nid, k] = v.split("."); return NODE[nid].rows.find((r) => r.k === k); };
+const label = (v) => { const n = nodeOf(v); return v.includes(".") ? `${n.title} · ${v.split(".")[1]}` : n.title; };
+
+/* ───────────────────────── State ───────────────────────── */
+const S = { profile: "emp", layers: { C: true, U: true, S: true }, sel: null, view: "flow", hits: new Set() };
+
+function edgeVisible(ed) {
+  if (ed.p && S.profile !== "all" && ed.p !== S.profile) return false;
+  if (ed.m && ![...ed.m].some((c) => S.layers[c])) return false;
+  return true;
+}
+const visibleEdges = () => E.filter(edgeVisible);
+function visibleNodes(ves) {
+  const used = new Set(ves.flatMap((x) => [x.from.split(".")[0], x.to.split(".")[0]]));
+  return NODES.filter((n) => n.kind === "identity" || n.kind === "target" || used.has(n.id));
+}
+function lineage(v, ves) {
+  const up = new Set([v]), down = new Set([v]);
+  const walk = (set, dir) => { const st = [v]; while (st.length) { const x = st.pop(); for (const ed of ves) {
+    const [a, b] = dir === "up" ? [ed.to, ed.from] : [ed.from, ed.to];
+    if (a === x && !set.has(b)) { set.add(b); st.push(b); } } } };
+  walk(up, "up"); walk(down, "down");
+  return { up, down, all: new Set([...up, ...down]) };
+}
+
+/* ───────────────────────── Flow rendering ───────────────────────── */
+const W = 236, GAP = 120, X0 = 28, Y0 = 36;
+const canvas = document.getElementById("canvas"), svg = document.getElementById("edges"), wrap = document.getElementById("wrap");
+const el = (tag, cls, html) => { const x = document.createElement(tag); if (cls) x.className = cls; if (html != null) x.innerHTML = html; return x; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function renderFlow() {
+  canvas.querySelectorAll(".node, .lane").forEach((x) => x.remove());
+  const ves = visibleEdges(), vns = visibleNodes(ves);
+  const vset = new Set(ves.flatMap((x) => [x.from, x.to]));
+  const lin = S.sel ? lineage(S.sel, ves) : null;
+  const lanes = ["Sources · account attributes", "Identity profile mappings", "Identity attributes", "Provisioning logic", "Target accounts"];
+  lanes.forEach((t, i) => { const l = el("div", "lane", t); l.style.left = X0 + i * (W + GAP) + "px"; canvas.append(l); });
+
+  const els = {};
+  for (const n of vns) {
+    const d = el("div", `node k-${n.kind}${isLogic(n) ? " logic" : ""}`);
+    d.dataset.v = n.id;
+    const ico = `<span class="ico">${KIND[n.kind].ico}</span>`;
+    d.append(el("header", "", `${ico}<div style="min-width:0"><h3>${esc(n.title)}</h3><div class="${isLogic(n) ? "tname" : "sub"}">${esc(isLogic(n) ? n.type : n.sub)}</div></div>`));
+    d.querySelector("header").tabIndex = 0;
+    if (isLogic(n)) {
+      d.append(el("span", "port in")); d.append(el("span", "port out"));
+      if (lin && !lin.all.has(n.id)) d.classList.add("off");
+      if (S.sel === n.id) d.classList.add("sel");
+    } else {
+      const ul = el("ul", "rows");
+      for (const r of n.rows) {
+        const v = `${n.id}.${r.k}`;
+        const li = el("li", "row");
+        li.dataset.v = v; li.tabIndex = 0;
+        const tags = (r.m ? [...r.m].filter((c) => S.layers[c]).map((c) => `<span class="tag ${c}" title="${MECH[c]}">${c}</span>`).join("") : "") +
+          (r.loop ? `<span class="tag loop" title="Round trip with ${esc(label(r.loop))}">↻</span>` : "");
+        li.innerHTML = `<span class="name">${esc(r.k)}</span><span class="tags">${tags}</span>`;
+        if (ves.some((x) => x.to === v)) li.append(el("span", "port in"));
+        if (ves.some((x) => x.from === v)) li.append(el("span", "port out"));
+        if (!vset.has(v)) li.classList.add("muted");
+        if (lin) li.classList.add(lin.all.has(v) ? "on" : "off");
+        if (S.sel === v) li.classList.add("sel");
+        if (S.hits.has(v)) li.classList.add("hit");
+        ul.append(li);
+      }
+      d.append(ul);
+      if (lin && ![...n.rows].some((r) => lin.all.has(`${n.id}.${r.k}`))) d.classList.add("off");
+    }
+    d.style.left = X0 + n.col * (W + GAP) + (isLogic(n) ? (W - 214) / 2 : 0) + "px";
+    canvas.append(d); els[n.id] = d;
+  }
+
+  // Columns 0, 2, 4 stack; logic columns sit at the mean height of what they connect.
+  const colBottom = {};
+  const place = (n, y) => { els[n.id].style.top = y + "px"; colBottom[n.col] = y + els[n.id].offsetHeight; };
+  for (const c of [0, 2, 4]) { let y = Y0; for (const n of vns.filter((x) => x.col === c)) { place(n, y); y += els[n.id].offsetHeight + 18; } }
+  const centerOf = (v) => { const t = vEl(v, els); const cr = canvas.getBoundingClientRect(), r = t.getBoundingClientRect(); return r.top - cr.top + r.height / 2; };
+  for (const c of [1, 3]) {
+    const items = vns.filter((x) => x.col === c).map((n) => {
+      const ys = ves.filter((x) => x.from === n.id || x.to === n.id).map((x) => centerOf(x.from === n.id ? x.to : x.from));
+      return { n, want: ys.reduce((a, b) => a + b, 0) / ys.length - 20 };
+    }).sort((a, b) => a.want - b.want);
+    let y = Y0;
+    for (const it of items) { const top = Math.max(it.want, y); place(it.n, top); y = top + els[it.n.id].offsetHeight + 14; }
+  }
+  const h = Math.max(...Object.values(colBottom)) + 60;
+  canvas.style.width = X0 * 2 + 5 * W + 4 * GAP + "px"; canvas.style.height = h + "px";
+  svg.setAttribute("width", canvas.style.width); svg.setAttribute("height", h);
+
+  // Edges
+  const cr = canvas.getBoundingClientRect();
+  svg.innerHTML = "";
+  for (const ed of ves) {
+    const a = vEl(ed.from, els), b = vEl(ed.to, els);
+    if (!a || !b) continue;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const logicA = !ed.from.includes("."), logicB = !ed.to.includes(".");
+    const x1 = ra.right - cr.left + 5, y1 = logicA ? ra.top - cr.top + 19 : ra.top - cr.top + ra.height / 2;
+    const x2 = rb.left - cr.left - 5, y2 = logicB ? rb.top - cr.top + 19 : rb.top - cr.top + rb.height / 2;
+    const dx = Math.max(40, (x2 - x1) / 2);
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    const mk = ed.m ? ([...ed.m].find((c) => c === "S" && S.layers.S) || [...ed.m].find((c) => S.layers[c])) : null;
+    if (mk) p.classList.add("m-" + mk);
+    if (lin) p.classList.add(lin.all.has(ed.from) && lin.all.has(ed.to) && (lin.up.has(ed.to) || lin.down.has(ed.from)) ? "on" : "off");
+    svg.append(p);
+  }
+}
+function vEl(v, els) {
+  const n = nodeOf(v); const d = els[n.id]; if (!d) return null;
+  return v.includes(".") ? d.querySelector(`.row[data-v="${CSS.escape(v)}"]`) : d.querySelector("header");
+}
+
+/* ───────────────────────── Explanation panel ───────────────────────── */
+const panel = document.getElementById("panel");
+const chip = (v) => { const n = nodeOf(v); return `<span class="chip" data-go="${esc(v)}"><span class="ico" style="background:var(--k-${n.kind})">${KIND[n.kind].ico}</span>${esc(v.includes(".") ? (n.kind === "identity" ? v.split(".")[1] : label(v)) : n.title)}</span>`; };
+const tags = (m) => [...(m || "")].map((c) => `<span class="tag ${c}" title="${MECH[c]}">${c}</span>`).join(" ");
+
+function upTree(v, ves, depth = 0) {
+  const inc = ves.filter((x) => x.to === v);
+  if (!inc.length || depth > 6) return "";
+  return `<ul>${inc.map((x) => {
+    const n = nodeOf(x.from);
+    const what = isLogic(n) ? `${chip(x.from)} <span class="why">${esc(n.type)} — ${esc(n.explain)}</span>` : `${chip(x.from)}${n.kind === "source" && nodeOf(v).kind === "identity" ? ' <span class="why">1:1 mapping</span>' : ""}`;
+    return `<li>${what}${upTree(x.from, ves, depth + 1)}</li>`;
+  }).join("")}</ul>`;
+}
+function destinations(v, ves) {
+  const out = [];
+  for (const x of ves.filter((y) => y.from === v)) {
+    const n = nodeOf(x.to);
+    if (isLogic(n)) ves.filter((y) => y.from === x.to).forEach((y) => out.push({ to: y.to, via: x.to, m: y.m }));
+    else if (n.kind === "target") out.push({ to: x.to, via: null, m: x.m });
+  }
+  return out;
+}
+
+function renderPanel() {
+  const ves = visibleEdges();
+  const v = S.sel;
+  if (!v) {
+    const ia = NODE.ia.rows.length, prov = NODE.ad.rows.length + NODE.entra.rows.length + NODE.snow.rows.length;
+    panel.innerHTML = `
+      <section><h2>Identity model of ACME production</h2>
+      <p class="why" style="margin:0">Select any attribute, transform or rule on the canvas, or search above. The lineage stays lit and the rest fades.</p></section>
+      <div class="stats"><div class="stat"><b>${ia}</b><span>identity attributes</span></div><div class="stat"><b>12</b><span>transforms &amp; rules</span></div><div class="stat"><b>${prov}</b><span>provisioned account attributes</span></div></div>
+      <section><h4>Common questions</h4><div class="qs">
+        <button type="button" data-ask="ia.email|down">Where is <b>email</b> provisioned?</button>
+        <button type="button" data-ask="ia.cloudLifecycleState|up">How is <b>cloudLifecycleState</b> computed?</button>
+        <button type="button" data-ask="ad.distinguishedName|up">What builds the AD <b>distinguishedName</b>?</button>
+        <button type="button" data-ask="wd.FIRST_NAME|down">What depends on Workday <b>FIRST_NAME</b>?</button>
+      </div></section>
+      <section><h4>Checks</h4>
+        <div class="callout"><b>Round trip on email.</b> AD <code>mail</code> is generated at creation by “Email - Build”, then read back as the first choice of the identity attribute <code>email</code>.</div>
+        <div class="callout"><b>costCenter is never populated.</b> It exists as an identity attribute but no identity profile maps it.</div>
+      </section>`;
+    return;
+  }
+  const n = nodeOf(v);
+  const kindLine = `<div class="kind"><span class="chip" style="cursor:default"><span class="ico" style="background:var(--k-${n.kind})">${KIND[n.kind].ico}</span>${KIND[n.kind].label}</span>${n.kind !== "identity" && v.includes(".") ? esc(n.title) : ""}<button class="btn" type="button" id="clear" style="margin-left:auto;height:26px">Clear</button></div>`;
+  let html = `<section>${kindLine}<h2 style="font-family:var(--mono)">${esc(v.includes(".") ? v.split(".")[1] : n.title)}</h2></section>`;
+
+  if (n.kind === "identity") {
+    const profs = S.profile === "all" ? ["emp", "ctr"] : [S.profile];
+    html += `<section><h4>How it is computed</h4>${profs.map((p) => {
+      const pe = E.filter((x) => edgeVisible(x) && (!x.p || x.p === p));
+      const t = upTree(v, pe);
+      return `<div class="prof">${PROFILES[p]} profile</div>${t ? `<ul class="tree">${t.slice(4, -5)}</ul>` : '<div class="why">Not mapped in this identity profile.</div>'}`;
+    }).join("")}</section>`;
+    const dests = destinations(v, ves);
+    html += `<section><h4>Where it is provisioned</h4>${dests.length ? `<table class="dest"><thead><tr><th>Target account attribute</th><th>Via</th><th>How</th></tr></thead><tbody>${dests.map((d) =>
+      `<tr><td>${chip(d.to)}</td><td>${d.via ? chip(d.via) : '<span class="why">direct</span>'}</td><td>${tags(d.m)}</td></tr>`).join("")}</tbody></table>` : '<div class="why">Not sent to any target account.</div>'}</section>`;
+  } else if (n.kind === "target") {
+    const r = rowOf(v);
+    html += `<section><h4>Fed by</h4><ul class="tree">${upTree(v, ves).slice(4, -5) || '<li class="why">Nothing in the visible layers.</li>'}</ul></section>`;
+    html += `<section><h4>Mechanisms</h4><div>${tags(r.m)} <span class="why">${[...r.m].map((c) => MECH[c]).join(" · ")}</span></div></section>`;
+    if (r.loop) html += `<div class="callout">Read back: this value comes back into the model as ${chip(r.loop)}.</div>`;
+  } else if (n.kind === "source") {
+    const lin = lineage(v, ves);
+    const ias = [...lin.down].filter((x) => x.startsWith("ia."));
+    const tg = [...lin.down].filter((x) => nodeOf(x).kind === "target");
+    html += `<section><h4>Feeds identity attributes</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${ias.map(chip).join("") || '<span class="why">None in this profile.</span>'}</div></section>`;
+    html += `<section><h4>Reaches target accounts</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${tg.map(chip).join("") || '<span class="why">None.</span>'}</div></section>`;
+    const r = rowOf(v); if (r.loop) html += `<div class="callout">This account attribute is itself provisioned: ${chip(r.loop)}.</div>`;
+  } else {
+    html += `<section><div class="kind"><span class="tname" style="font-family:var(--mono)">${esc(n.type)}</span></div><p style="margin:0">${esc(n.explain)}</p></section>`;
+    html += `<section><h4>Inputs</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${ves.filter((x) => x.to === v).map((x) => chip(x.from)).join("")}</div></section>`;
+    html += `<section><h4>Outputs</h4><div style="display:flex;gap:6px;flex-wrap:wrap">${ves.filter((x) => x.from === v).map((x) => chip(x.to)).join("")}</div></section>`;
+    html += `<section><h4>Definition (from ${n.kind === "rule" && n.col === 1 ? "identity profile" : n.col === 3 ? "provisioning policy / transform" : "GET /v3/transforms"})</h4><pre class="json">${esc(JSON.stringify(n.def, null, 2))}</pre></section>`;
+    if (n.kind === "rule") html += `<div class="callout">Rule source code is not part of v1: ISC only exposes cloud rules through an asynchronous SP-Config export. The name and where it is used are shown.</div>`;
+  }
+  panel.innerHTML = html;
+  document.getElementById("clear").onclick = () => select(null);
+}
+
+/* ───────────────────────── Selection + search ───────────────────────── */
+function select(v, scroll = true) {
+  S.sel = v;
+  renderFlow(); renderPanel();
+  if (v && scroll) {
+    const t = canvas.querySelector(`[data-v="${CSS.escape(v)}"]`);
+    if (t) {
+      // Only scroll when the element is out of view, by the smallest amount that brings it in.
+      const wr = wrap.getBoundingClientRect(), r = t.getBoundingClientRect(), m = 40;
+      const dx = r.left < wr.left + m ? r.left - wr.left - m : r.right > wr.right - m ? r.right - wr.right + m : 0;
+      const dy = r.top < wr.top + m ? r.top - wr.top - m : r.bottom > wr.bottom - 80 ? r.bottom - wr.bottom + 80 : 0;
+      if (dx || dy) wrap.scrollBy({ left: dx, top: dy, behavior: "smooth" });
+    }
+  }
+}
+canvas.addEventListener("click", (ev) => { const t = ev.target.closest("[data-v]"); if (t) select(t.dataset.v === S.sel ? null : t.dataset.v, false); });
+canvas.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { const t = ev.target.closest("[data-v], .node"); if (t) select((t.dataset.v || t.closest(".node").dataset.v), false); } });
+panel.addEventListener("click", (ev) => {
+  const g = ev.target.closest("[data-go]"); if (g) return select(g.dataset.go);
+  const a = ev.target.closest("[data-ask]"); if (a) select(a.dataset.ask.split("|")[0]);
+});
+
+const INDEX = [];
+for (const n of NODES) {
+  if (isLogic(n)) INDEX.push({ v: n.id, text: n.title, kind: n.kind, extra: JSON.stringify(n.def) + " " + n.type });
+  else for (const r of n.rows) INDEX.push({ v: `${n.id}.${r.k}`, text: r.k, kind: n.kind, extra: n.title });
+}
+const q = document.getElementById("q"), res = document.getElementById("results");
+let cursor = 0, current = [];
+function search(raw) {
+  const s = raw.trim().toLowerCase();
+  S.hits = new Set();
+  if (!s) { res.hidden = true; renderFlow(); return; }
+  const intent = /\b(where|provision|sent|target)/.test(s) ? "down" : /\b(how|comput|from|built|calculat)/.test(s) ? "up" : null;
+  const words = s.replace(/\b(where|is|are|the|how|computed?|from|provisioned?|which|what|builds?|source|attribute|does|come|to|sent)\b/g, " ").split(/\s+/).filter(Boolean);
+  const term = words.join(" ") || s;
+  const scored = INDEX.map((x) => {
+    const t = x.text.toLowerCase();
+    const sc = t === term ? 100 : t.startsWith(term) ? 60 : t.includes(term) ? 40 : x.extra.toLowerCase().includes(term) ? 15 : 0;
+    return { ...x, sc: sc + (x.kind === "identity" ? 5 : 0) };
+  }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 14);
+  scored.forEach((x) => S.hits.add(x.v));
+  current = [];
+  let html = "";
+  const best = scored.find((x) => x.kind === "identity") || scored[0];
+  if (intent && best) {
+    current.push({ v: best.v });
+    html += `<div class="grp">Answer</div><button type="button" data-i="0"><span class="ans">${intent === "down" ? "Where is" : "How is"} ${esc(best.text)} ${intent === "down" ? "provisioned" : "computed"}?</span><small>open lineage</small></button>`;
+  }
+  const groups = { identity: "Identity attributes", source: "Source account attributes", target: "Target account attributes", transform: "Transforms", rule: "Rules" };
+  for (const [k, title] of Object.entries(groups)) {
+    const items = scored.filter((x) => x.kind === k);
+    if (!items.length) continue;
+    html += `<div class="grp">${title}</div>`;
+    for (const it of items) {
+      current.push(it);
+      const where = it.v.includes(".") ? nodeOf(it.v).title : (it.extra.toLowerCase().includes(term) && !it.text.toLowerCase().includes(term) ? "matched in definition" : nodeOf(it.v).type);
+      html += `<button type="button" data-i="${current.length - 1}"><span style="font-family:var(--mono)">${esc(it.text)}</span><small>${esc(where)}</small></button>`;
+    }
+  }
+  res.innerHTML = html || '<div class="grp">No match</div>';
+  res.hidden = false; cursor = 0; mark();
+  renderFlow();
+}
+function mark() { res.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-selected", String(i === cursor))); }
+q.addEventListener("input", () => search(q.value));
+q.addEventListener("focus", () => q.value && search(q.value));
+q.addEventListener("keydown", (ev) => {
+  if (res.hidden) return;
+  if (ev.key === "ArrowDown") { cursor = Math.min(cursor + 1, current.length - 1); mark(); ev.preventDefault(); }
+  else if (ev.key === "ArrowUp") { cursor = Math.max(cursor - 1, 0); mark(); ev.preventDefault(); }
+  else if (ev.key === "Enter" && current[cursor]) { pick(current[cursor].v); }
+  else if (ev.key === "Escape") { res.hidden = true; }
+});
+res.addEventListener("click", (ev) => { const b = ev.target.closest("button[data-i]"); if (b) pick(current[+b.dataset.i].v); });
+document.addEventListener("click", (ev) => { if (!ev.target.closest(".search")) res.hidden = true; });
+function pick(v) { res.hidden = true; S.hits = new Set(); if (S.view !== "flow") setView("flow"); select(v); }
+
+/* ───────────────────────── Toolbar ───────────────────────── */
+document.getElementById("profile").onchange = (ev) => { S.profile = ev.target.value; renderAll(); };
+for (const c of ["C", "U", "S"]) document.getElementById("l-" + c).onchange = (ev) => { S.layers[c] = ev.target.checked; renderAll(); };
+document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+document.getElementById("reload").onclick = () => { const b = document.getElementById("reload"); b.textContent = "Loading…"; setTimeout(() => (b.textContent = "Reload"), 900); };
+function setView(v) {
+  S.view = v;
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  document.getElementById("view-flow").hidden = v !== "flow";
+  document.getElementById("view-matrix").hidden = v !== "matrix";
+  document.getElementById("view-ready").hidden = v !== "ready";
+  if (v === "flow") renderFlow();
+}
+function renderAll() { if (S.sel && !visibleNodes(visibleEdges()).includes(nodeOf(S.sel))) S.sel = null; renderFlow(); renderPanel(); renderMatrix(); }
+
+/* ───────────────────────── Matrix ───────────────────────── */
+function compSummary(v, p) {
+  const inc = E.filter((x) => x.to === v && x.p === p);
+  if (!inc.length) return '<span class="comp">—</span>';
+  return inc.map((x) => {
+    const n = nodeOf(x.from);
+    if (!isLogic(n)) return `<span class="it" data-go="${esc(x.from)}">${esc(n.title)}.${esc(x.from.split(".")[1])} <span class="comp">1:1</span></span>`;
+    const ins = E.filter((y) => y.to === x.from).map((y) => label(y.from).replace(" · ", "."));
+    return `<span class="it" data-go="${esc(x.from)}"><span class="tag ${n.kind === "rule" ? "U" : "S"}" style="background:var(--k-${n.kind})">${KIND[n.kind].ico}</span>${esc(n.title)}</span><span class="comp" style="font-family:var(--mono);font-size:11px">${esc(ins.join(", "))}</span>`;
+  }).join("");
+}
+function renderMatrix() {
+  const ves = E.filter((x) => !x.m || [...x.m].some((c) => S.layers[c]));
+  const targets = NODES.filter((n) => n.kind === "target");
+  const profs = S.profile === "all" ? ["emp", "ctr"] : [S.profile];
+  let h = `<table class="mx"><thead><tr class="grp"><th></th><th colspan="${profs.length}">Computed from (identity profile)</th><th colspan="${targets.length}">Provisioned to (target accounts)</th></tr><tr><th>Identity attribute</th>${profs.map((p) => `<th>${PROFILES[p]}</th>`).join("")}${targets.map((t) => `<th>${esc(t.title)}</th>`).join("")}</tr></thead><tbody>`;
+  for (const r of NODE.ia.rows) {
+    const v = "ia." + r.k;
+    const dests = destinations(v, ves);
+    h += `<tr data-attr="${esc(r.k.toLowerCase())}"><th><span class="it" data-go="${v}">${esc(r.k)}</span></th>${profs.map((p) => `<td><div class="cell">${compSummary(v, p)}</div></td>`).join("")}`;
+    for (const t of targets) {
+      const ds = dests.filter((d) => d.to.startsWith(t.id + "."));
+      h += `<td><div class="cell">${ds.map((d) => `<span class="it" data-go="${esc(d.to)}">${esc(d.to.split(".")[1])} ${tags([...d.m].filter((c) => S.layers[c]).join(""))}${d.via ? ` <span class="comp">via ${esc(NODE[d.via].title)}</span>` : ""}</span>`).join("") || '<span class="comp">—</span>'}</div></td>`;
+    }
+    h += "</tr>";
+  }
+  h += "</tbody></table>";
+  const m = document.getElementById("view-matrix");
+  m.innerHTML = h;
+  m.onclick = (ev) => { const g = ev.target.closest("[data-go]"); if (g) { setView("flow"); select(g.dataset.go); } };
+}
+
+/* ───────────────────────── API readiness ───────────────────────── */
+const CALLS = [
+  ["isc.sources.list", "GET", "/v3/sources", "v3", "Sources and their type, authoritative flag", "ok", "Lister les sources"],
+  ["isc.sources.schemas", "GET", "/v3/sources/{sourceId}/schemas", "v3", "Account attributes of every source (sequence over sources)", "miss"],
+  ["isc.identityProfiles.list", "GET", "/v3/identity-profiles", "v3", "Profiles, authoritative source, attribute mappings", "miss"],
+  ["isc.identityAttributes.list", "GET", "/v2024/identity-attributes", "v2024", "Identity attribute catalog (name, type, searchable, system)", "miss"],
+  ["isc.transforms.list", "GET", "/v3/transforms", "v3", "Every transform definition, resolved by name or id", "miss"],
+  ["isc.provisioningPolicies.list", "GET", "/v3/sources/{sourceId}/provisioning-policies", "v3", "Create / Update / Enable… profiles of every source (sequence)", "miss"],
+  ["isc.attributeSync.get", "GET", "/beta/sources/{sourceId}/attribute-sync-config", "beta", "Identity → account attribute sync, enabled flags (sequence)", "miss"],
+  ["isc.connectorRules.list", "GET", "/beta/connector-rules", "beta", "Connector rule names and types (optional)", "miss"],
+];
+function renderReady() {
+  const missing = CALLS.filter((c) => c[5] === "miss").length;
+  let h = `<div class="ready-head"><div><h2 style="margin:0 0 4px;font-size:16px">API calls used by the visualizer</h2><p>The visualizer only reads through capabilities of the API catalog. Each one must be implemented by a request or a sequence of the <b>SailPoint ISC</b> solution. ${missing} of ${CALLS.length} are missing on this tenant’s solution.</p></div>
+    <button class="btn primary" type="button" id="add-calls">Add the ${missing} missing calls to the catalog</button></div>
+    <div style="overflow:auto"><table class="mx" style="min-width:860px"><thead><tr><th>Capability</th><th>Call</th><th>Used for</th><th>In the catalog</th></tr></thead><tbody>`;
+  for (const c of CALLS) {
+    h += `<tr><th style="font-weight:500">${esc(c[0])}</th><td><code class="ep">${c[1]} ${esc(c[2])}</code> <span class="badge-v">${c[3]}</span></td><td>${esc(c[4])}</td><td>${c[5] === "ok" ? `<span class="st ok">● Ready</span> <span class="comp">“${esc(c[6])}”</span>` : '<span class="st miss">● Missing</span>'}</td></tr>`;
+  }
+  h += `</tbody></table></div><div style="padding:14px" class="why">Rules referenced by name (identity profile, provisioning policies) are shown even when their source is not loaded. Cloud rule bodies need the asynchronous SP-Config export and are out of scope for v1.</div>`;
+  const r = document.getElementById("view-ready");
+  r.innerHTML = h;
+  document.getElementById("add-calls").onclick = (ev) => { ev.target.textContent = "In the real build: imports the ISC starter pack (requests, sequences, capabilities)"; ev.target.disabled = true; };
+}
+
+renderMatrix(); renderReady(); renderAll();
+window.addEventListener("resize", () => { if (S.view === "flow") renderFlow(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => renderFlow());
+</script>
