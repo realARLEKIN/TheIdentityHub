@@ -20,8 +20,8 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.5",
-    "electron": "^43.2.0",
-    "electron-builder": "^26.15.3"
+    "electron": "^43.8.6",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.identityhub.desktop",

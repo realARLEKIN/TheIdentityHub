@@ -171,7 +171,7 @@ export const extractionSchema = z.object({
   // Chemin pointillé localisant le tableau/objet utile dans la réponse ("" = racine)
   rootPath: z.string().trim().default(""),
   // <champ du contrat de capability> -> <chemin pointillé dans l'élément source>
-  mapping: z.record(z.string().trim().min(1)).default({}),
+  mapping: z.record(z.string(), z.string().trim().min(1)).default({}),
 });
 
 export type Pagination = z.infer<typeof paginationSchema>;
@@ -229,7 +229,7 @@ export const runRequestSchema = z
     requestId: z.string().trim().min(1).optional(),
     requestDraft: requestDraftSchema.optional(),
     environnementId: z.string().trim().min(1),
-    inputs: z.record(z.unknown()).default({}),
+    inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
   .superRefine((val, ctx) => {
@@ -251,7 +251,7 @@ export const detectFieldsSchema = z
     requestDraft: requestDraftSchema.optional(),
     sequenceId: z.string().trim().min(1).optional(),
     environnementId: z.string().trim().min(1),
-    inputs: z.record(z.unknown()).default({}),
+    inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
   .superRefine((val, ctx) => {
@@ -343,7 +343,7 @@ export const runSequenceSchema = z
     sequenceId: z.string().trim().min(1).optional(),
     sequenceDraft: sequenceDraftSchema.optional(),
     environnementId: z.string().trim().min(1),
-    inputs: z.record(z.unknown()).default({}),
+    inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
   .superRefine((val, ctx) => {

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { authDefinitionSchema } from "../../schemas/authDefinition.schema";
@@ -32,7 +31,7 @@ const actionSchema = z.object({
     .regex(/^[A-Za-z0-9_-]{1,40}$/)
     .optional(),
   id: z.string().min(1).optional(),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
 });
 
 export const lotSchema = z.object({
@@ -86,12 +85,18 @@ function nomAffiche(data: Record<string, unknown>): string | null {
  * moins d'erreurs — pour nommer le champ réellement fautif.
  */
 function messagesZod(err: z.ZodError): string[] {
-  return err.issues.flatMap((i) => {
-    if (i.code === "invalid_union" && i.unionErrors.length) {
-      const proche = [...i.unionErrors].sort((x, y) => x.issues.length - y.issues.length)[0];
-      return messagesZod(proche);
+  return formatIssues(err.issues, []);
+}
+
+function formatIssues(issues: z.core.$ZodIssue[], prefix: PropertyKey[]): string[] {
+  return issues.flatMap((i) => {
+    const path = [...prefix, ...i.path];
+    // zod 4 : une union donne une liste d'erreurs PAR VARIANTE, chemins relatifs à l'union.
+    if (i.code === "invalid_union" && i.errors.length) {
+      const proche = [...i.errors].sort((x, y) => x.length - y.length)[0];
+      return formatIssues(proche, path);
     }
-    return [`${i.path.join(".") || "(racine)"} : ${i.message}`];
+    return [`${path.map(String).join(".") || "(racine)"} : ${i.message}`];
   });
 }
 
@@ -314,7 +319,8 @@ export function documentationActions(): string {
   if (docCache) return docCache;
   const types = Object.entries(ACTION_TYPES as Record<string, TypeAction>)
     .map(([cle, def]) => {
-      const js = (s: z.ZodTypeAny) => JSON.stringify(zodToJsonSchema(s, { $refStrategy: "none", target: "openApi3" }));
+      // Schéma d'ENTRÉE (ce que le modèle doit écrire) ; une transformation n'y est pas représentable.
+      const js = (s: z.ZodType) => JSON.stringify(z.toJSONSchema(s, { io: "input", unrepresentable: "any", target: "openapi-3.0" }));
       return (
         `### \`${cle}\` — ${def.label}\n` +
         (def.note ? `${def.note}\n` : "") +
