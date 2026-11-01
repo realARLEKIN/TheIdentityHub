@@ -474,6 +474,9 @@ model AssistantSettings {
   // Applique les actions proposées SANS validation (sauf credentials à saisir, appel soumis à
   // confirmation, bloc invalide). Désactivé par défaut.
   actionsAuto          Boolean  @default(false) @map("actions_auto")
+  // Autorise l'assistant à proposer des SUPPRESSIONS (objet + dépendances), toujours validées
+  // d'un clic, même en mode automatique. Désactivé par défaut.
+  suppressionsActives  Boolean  @default(false) @map("suppressions_actives")
   // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
   consignes            String   @default("")
   // Accès web en lecture (WebSearch, WebFetch) pour vérifier la documentation des éditeurs.

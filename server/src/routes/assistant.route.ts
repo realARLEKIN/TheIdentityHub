@@ -212,7 +212,7 @@ function avecResultats(m: { role: string; contenu: string; actionsEtat: string |
       if (!lot) return null;
       const titre = `Bloc d'actions n°${Number(i) + 1}`;
       if (e.autoIgnore && !e.resultats.length) {
-        const pourquoi = { errors: "il contient des erreurs de validation", credentials: "des credentials doivent être saisis", confirmation: "un appel soumis à confirmation" }[e.autoIgnore];
+        const pourquoi = { errors: "il contient des erreurs de validation", credentials: "des credentials doivent être saisis", confirmation: "un appel soumis à confirmation", delete: "une suppression est toujours validée par l'utilisateur" }[e.autoIgnore];
         return `${titre} — NON appliqué automatiquement (${pourquoi}) : en attente de validation par l'utilisateur.`;
       }
       return `${titre} — résultat de l'application ${e.auto ? "AUTOMATIQUE (sans validation)" : "par l'utilisateur"} :\n${resumeApplication(lot, e.resultats)}`;

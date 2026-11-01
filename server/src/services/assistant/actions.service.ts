@@ -3,6 +3,8 @@ import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { authDefinitionSchema } from "../../schemas/authDefinition.schema";
 import { ACTION_TYPES, ACTION_TYPE_KEYS, typeAction, type TypeAction } from "./actions.registry";
+import { planSuppression, resumeDependances, type Dependance } from "./deletion.service";
+import { reglagesAssistant } from "./assistantSettings.service";
 import { lancerDecouverte, resoudreDecouverte, resumeDecouverte, discoverDataSchema, type ResultatDecouverte } from "./discovery.service";
 
 /**
@@ -26,14 +28,15 @@ const ID_FICTIF = "cassistantref000000000000";
 
 const actionSchema = z.object({
   // "discover" : échantillonne une capability sur un environnement (lecture seule, voir discovery.service).
-  op: z.enum(["create", "update", "discover"]),
+  // "delete" : suppression de l'objet ET de ses dépendances (réglage « Suppressions », voir deletion.service).
+  op: z.enum(["create", "update", "discover", "delete"]),
   type: z.enum(ACTION_TYPE_KEYS),
   ref: z
     .string()
     .regex(/^[A-Za-z0-9_-]{1,40}$/)
     .optional(),
   id: z.string().min(1).optional(),
-  data: z.record(z.string(), z.unknown()),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const lotSchema = z.object({
@@ -133,7 +136,7 @@ export type ChampCredential = { cle: string; label: string; secret: boolean };
 
 export type ApercuAction = {
   index: number;
-  op: "create" | "update" | "discover";
+  op: "create" | "update" | "discover" | "delete";
   type: string;
   typeLabel: string;
   nom: string | null;
@@ -143,6 +146,8 @@ export type ApercuAction = {
   credentials?: ChampCredential[];
   /** Découverte : ce qui sera exécuté, et où. */
   decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+  /** Suppression : dépendances supprimées, détachées ou laissées orphelines. */
+  dependances?: Dependance[];
 };
 
 /**
@@ -186,6 +191,16 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     const def = typeAction(action.type) as TypeAction;
     const data = sansSecrets(action);
     const erreurs: string[] = [];
+
+    if (action.op === "delete") {
+      const plan = await planSuppression(action.type, action.id);
+      erreurs.push(...plan.erreurs);
+      if (!(await reglagesAssistant()).suppressionsActives) {
+        erreurs.push("les suppressions sont désactivées : activez « Suppressions » dans Administration → Assistant");
+      }
+      apercus.push({ index, op: action.op, type: action.type, typeLabel: def.label, nom: plan.nom, erreurs, dependances: plan.dependances });
+      continue;
+    }
 
     if (action.op === "discover") {
       const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, nom: null, erreurs };
@@ -257,6 +272,7 @@ export type ResultatAction = {
   lien?: string | null;
   erreur?: string;
   decouverte?: ResultatDecouverte;
+  dependances?: Dependance[];
 };
 
 /** Adresse du serveur lui-même, pour rejouer les actions sur sa propre API. */
@@ -291,6 +307,34 @@ export async function appliquerLot(
     }
     const def = typeAction(action.type) as TypeAction;
     const data = substituer(sansSecrets(action), (nom) => ids.get(nom)) as Record<string, unknown>;
+
+    if (action.op === "delete") {
+      try {
+        if (!(await reglagesAssistant()).suppressionsActives) throw new Error("les suppressions sont désactivées");
+        // Plan recalculé au moment du clic : il reflète l'état réel, pas celui de l'aperçu.
+        const plan = await planSuppression(action.type, action.id);
+        if (plan.erreurs.length) throw new Error(plan.erreurs.join(" ; "));
+        for (const etape of plan.etapes) {
+          const res = await fetch(`${base}${etape.chemin}`, {
+            method: etape.methode,
+            headers: {
+              "Content-Type": "application/json",
+              ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
+            },
+            ...(etape.corps !== undefined ? { body: JSON.stringify(etape.corps) } : {}),
+          });
+          if (!res.ok) {
+            const corps = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+            throw new Error(`${etape.methode} ${etape.chemin} : ${String(corps.error ?? res.statusText)}`);
+          }
+        }
+        resultats.push({ index, statut: "ok", id: action.id, nom: plan.nom, lien: null, dependances: plan.dependances });
+      } catch (err) {
+        resultats.push({ index, statut: "erreur", erreur: err instanceof Error ? err.message : String(err) });
+        arret = true;
+      }
+      continue;
+    }
 
     if (action.op === "discover") {
       try {
@@ -343,6 +387,7 @@ export function resumeApplication(lot: Lot, resultats: ResultatAction[]): string
     .map((r) => {
       const a = lot.actions[r.index];
       const quoi = `${a.op} ${a.type}${r.nom ? ` « ${r.nom} »` : ""}`;
+      if (r.statut === "ok" && a.op === "delete") return `- ${quoi} : SUPPRIMÉ${r.dependances?.length ? ` — ${resumeDependances(r.dependances)}` : ""}`;
       if (r.statut === "ok" && r.decouverte) return `- ${quoi} : ${resumeDecouverte(r.decouverte)}`;
       if (r.statut === "ok") return `- ${quoi} : appliqué (id ${r.id})`;
       if (r.statut === "erreur") return `- ${quoi} : ÉCHEC — ${r.erreur}`;
@@ -351,11 +396,12 @@ export function resumeApplication(lot: Lot, resultats: ResultatAction[]): string
     .join("\n");
 }
 
-let docCache: string | null = null;
+const docCache = new Map<boolean, string>();
 
 /** Mode d'emploi des actions pour le prompt système, schémas JSON compris (générés des schémas Zod). */
-export function documentationActions(): string {
-  if (docCache) return docCache;
+export function documentationActions(suppressions = false): string {
+  const enCache = docCache.get(suppressions);
+  if (enCache) return enCache;
   const types = Object.entries(ACTION_TYPES as Record<string, TypeAction>)
     .map(([cle, def]) => {
       // Schéma d'ENTRÉE (ce que le modèle doit écrire) ; une transformation n'y est pas représentable.
@@ -369,7 +415,11 @@ export function documentationActions(): string {
     })
     .join("\n\n");
 
-  docCache = `## Créer et modifier des objets (actions)
+  const regleSuppression = suppressions
+    ? `- Suppression (option « Suppressions » ACTIVÉE) : \`{ "op": "delete", "type": "<type>", "id": "<id existant>" }\` supprime l'objet ET ses dépendances. Propose-la UNIQUEMENT si l'utilisateur demande explicitement de supprimer. Avant le bloc, liste clairement ce qui disparaîtra avec l'objet (une solution emporte ses environnements, requêtes, séquences, dossiers, dashboards, widgets et procédures ; un client ses environnements et matrices ; une méthode d'authentification ses solutions et tout ce qu'elles contiennent ; une requête les séquences qui l'utilisent), ce qui sera seulement détaché (implémentations d'une capability, contenu d'un dossier) et ce qui pointera vers un objet disparu (widgets, scénarios). La carte affiche ce plan, calculé par l'application ; l'utilisateur clique sur « Supprimer » — une suppression n'est JAMAIS appliquée automatiquement. Ne mélange pas suppressions et créations dans un même bloc.`
+    : `- Suppression IMPOSSIBLE : l'option « Suppressions » est désactivée dans les réglages de l'assistant. N'émets JAMAIS d'action "delete". Si l'utilisateur demande de supprimer quelque chose, dis-lui que cette option est désactivée et propose-lui de l'activer dans Administration → Assistant (\`/admin/assistant\`, interrupteur « Suppressions »), puis de reformuler sa demande ; à défaut, indique-lui l'écran où il peut supprimer l'objet lui-même.`;
+
+  const doc = `## Créer et modifier des objets (actions)
 Tu peux PROPOSER des créations et des modifications ; l'utilisateur les vérifie puis clique sur « Appliquer ». Quand l'utilisateur te demande de créer, configurer, ajouter, renommer ou modifier quelque chose, termine ta réponse par UN bloc de code de langage \`${BLOC_ACTIONS}\` contenant un objet JSON :
 
 \`\`\`${BLOC_ACTIONS}
@@ -384,17 +434,19 @@ Tu peux PROPOSER des créations et des modifications ; l'utilisateur les vérifi
 \`\`\`
 
 Règles :
-- \`op\` : "create", "update" ou "discover" (aucune suppression possible). \`type\` : l'un des types ci-dessous.
+- \`op\` : "create", "update", "discover"${suppressions ? ' ou "delete"' : ""}. \`type\` : l'un des types ci-dessous.
 - \`data\` respecte EXACTEMENT le schéma JSON du type (noms de champs, valeurs d'énumération, champs requis). Pour un update, ne mets QUE les champs qui changent, et \`id\` = l'identifiant de l'objet existant (donnés dans la configuration ci-dessus, \`id:…\`).
 - Pour référencer un objet créé plus haut dans le même lot, donne-lui un \`ref\` et utilise la chaîne \`"$ref:<ref>"\` à la place de son id. Ordonne les actions pour que chaque référence soit créée avant d'être utilisée.
 - Les champs JSON (définition d'authentification, params, extraction, étapes…) se donnent en objets/tableaux JSON, pas en chaînes.
 - Un seul bloc \`${BLOC_ACTIONS}\` par réponse, après tes explications. N'en mets pas si l'utilisateur pose seulement une question.
 - Jamais de credentials ni de secret dans \`data\`.
 - Découverte de champs : pour mettre une capability à jour avec les champs RÉELLEMENT renvoyés par l'API d'un environnement (nouveaux champs d'une version d'API, champs ajoutés par l'éditeur…), propose \`{ "op": "discover", "type": "capability", "id": "<id de la capability>", "data": { "environnementId": "<id d'environnement>", "implementerId": "<id de requête ou séquence, facultatif>", "inputs": { } } }\`. Le bouton de la carte est alors « Lancer » (et non « Appliquer ») quand le lot ne contient que des découvertes ; il lance l'échantillonnage (un vrai appel sur son tenant, en lecture) ; seuls les noms et types de champ reviennent, jamais les valeurs. La carte lui permet ensuite, d'un second clic, d'ajouter les nouveaux champs au contrat (en facultatif, avec le mapping d'extraction de la requête). Le résultat t'est rapporté dans l'historique : appuie-toi dessus pour proposer la suite (champ à rendre obligatoire, libellés, autres implémentations à mapper). Choisis un environnement de la solution de la requête ; sans \`implementerId\`, la première requête de cette solution qui implémente la capability est utilisée. Tu peux grouper plusieurs découvertes dans un même lot.
+${regleSuppression}
 - Si un lot précédent a échoué (résultat rapporté dans l'historique), propose un lot corrigé qui ne recrée pas ce qui a déjà été appliqué.
 
 ${types}`;
-  return docCache;
+  docCache.set(suppressions, doc);
+  return doc;
 }
 
 const BLOC_REGEX = new RegExp("```" + BLOC_ACTIONS + "[^\\n]*\\n([\\s\\S]*?)```", "g");
@@ -424,7 +476,7 @@ export type EtatBloc = {
   /** Appliqué par le mode automatique, sans clic de l'utilisateur. */
   auto?: boolean;
   /** Mode automatique : raison pour laquelle ce bloc a été laissé à la validation de l'utilisateur. */
-  autoIgnore?: "errors" | "credentials" | "confirmation";
+  autoIgnore?: "errors" | "credentials" | "confirmation" | "delete";
 };
 export type EtatActions = Record<string, EtatBloc>;
 

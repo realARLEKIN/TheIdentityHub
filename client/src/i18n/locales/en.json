@@ -1977,7 +1977,9 @@
       "webDomains": "Readable domains",
       "webDomainsHint": "One domain per line: only their pages can be read (search stays open). Empty = any domain.",
       "actionsAuto": "Apply without validation",
-      "actionsAutoHint": "Off by default. The assistant's actions are applied as soon as it answers, with no click from you — faster integrations, but nothing is reviewed before it is written. Still left for you to validate: invalid blocks, new environments (credentials to enter) and calls that require confirmation. A discovery also adds its new top-level fields to the contract."
+      "actionsAutoHint": "Off by default. The assistant's actions are applied as soon as it answers, with no click from you — faster integrations, but nothing is reviewed before it is written. Still left for you to validate: invalid blocks, new environments (credentials to enter) and calls that require confirmation. A discovery also adds its new top-level fields to the contract.",
+      "deletions": "Deletions",
+      "deletionsHint": "Off by default. The assistant can propose to delete objects together with their dependencies (a solution with its environments, requests, dashboards…). The card lists everything that will be deleted, unlinked or left pointing to a missing object, and a deletion always waits for your click — even in automatic mode."
     },
     "knowledge": {
       "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, customer specifics, proven methods). Add them here or from an answer with “Remember”.",
@@ -2039,7 +2041,7 @@
       "discoverAddFailed": "Could not add the fields",
       "autoApplying": "Applying the actions automatically…",
       "autoDone": "Applied automatically",
-      "autoSkipped": "Not applied automatically: {{reason}}. Review it and click Apply.",
+      "autoSkipped": "Not applied automatically: {{reason}}. Review it, then confirm on the card.",
       "autoSkip_errors": "the block has validation errors",
       "autoSkip_credentials": "environment credentials must be entered",
       "autoSkip_confirmation": "the call requires confirmation",
@@ -2061,8 +2063,18 @@
         "systeme": "System (flow matrix)",
         "connexion": "Connection (flow matrix)",
         "flowMatrixTemplate": "Matrix template",
-        "knowledge": "Knowledge note (assistant)"
-      }
+        "knowledge": "Knowledge note (assistant)",
+        "credential": "Credentials"
+      },
+      "delete": "Delete",
+      "depDeleted": "Also deleted",
+      "depUnlinked": "Unlinked (kept)",
+      "depBroken": "Will point to a missing object",
+      "depNone": "No dependency.",
+      "deletedDone": "Deleted",
+      "deletionsOff": "Deletions are turned off.",
+      "enableDeletions": "Enable them in the assistant settings",
+      "autoSkip_delete": "a deletion always needs your confirmation"
     },
     "launcher": {
       "new": "New",

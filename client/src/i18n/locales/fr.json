@@ -1977,7 +1977,9 @@
       "webDomains": "Domaines lisibles",
       "webDomainsHint": "Un domaine par ligne : seules leurs pages peuvent être lues (la recherche reste libre). Vide = tout domaine.",
       "actionsAuto": "Appliquer sans validation",
-      "actionsAutoHint": "Désactivé par défaut. Les actions de l'assistant sont appliquées dès sa réponse, sans clic de votre part — intégrations plus rapides, mais rien n'est relu avant écriture. Restent soumis à votre validation : les blocs invalides, les nouveaux environnements (credentials à saisir) et les appels qui exigent une confirmation. Une découverte ajoute aussi ses nouveaux champs de premier niveau au contrat."
+      "actionsAutoHint": "Désactivé par défaut. Les actions de l'assistant sont appliquées dès sa réponse, sans clic de votre part — intégrations plus rapides, mais rien n'est relu avant écriture. Restent soumis à votre validation : les blocs invalides, les nouveaux environnements (credentials à saisir) et les appels qui exigent une confirmation. Une découverte ajoute aussi ses nouveaux champs de premier niveau au contrat.",
+      "deletions": "Suppressions",
+      "deletionsHint": "Désactivé par défaut. L'assistant peut proposer de supprimer des objets avec leurs dépendances (une solution avec ses environnements, requêtes, dashboards…). La carte liste tout ce qui sera supprimé, détaché ou laissé orphelin, et une suppression attend toujours votre clic — même en mode automatique."
     },
     "knowledge": {
       "intro": "Les fiches actives sont transmises à l’assistant à chaque message : c’est ainsi qu’il apprend vos pratiques (conventions de nommage, particularités d’un client, méthodes éprouvées). Ajoutez-en ici ou depuis une réponse avec « Retenir ».",
@@ -2039,7 +2041,7 @@
       "discoverAddFailed": "Impossible d'ajouter les champs",
       "autoApplying": "Application automatique des actions…",
       "autoDone": "Appliqué automatiquement",
-      "autoSkipped": "Non appliqué automatiquement : {{reason}}. Vérifiez-le puis cliquez sur Appliquer.",
+      "autoSkipped": "Non appliqué automatiquement : {{reason}}. Vérifiez-le, puis confirmez sur la carte.",
       "autoSkip_errors": "le bloc contient des erreurs de validation",
       "autoSkip_credentials": "les credentials de l'environnement doivent être saisis",
       "autoSkip_confirmation": "l'appel exige une confirmation",
@@ -2061,8 +2063,18 @@
         "systeme": "Système (matrice de flux)",
         "connexion": "Connexion (matrice de flux)",
         "flowMatrixTemplate": "Modèle de matrice",
-        "knowledge": "Fiche de connaissance (assistant)"
-      }
+        "knowledge": "Fiche de connaissance (assistant)",
+        "credential": "Credentials"
+      },
+      "delete": "Supprimer",
+      "depDeleted": "Supprimés aussi",
+      "depUnlinked": "Détachés (conservés)",
+      "depBroken": "Pointeront vers un objet disparu",
+      "depNone": "Aucune dépendance.",
+      "deletedDone": "Supprimé",
+      "deletionsOff": "Les suppressions sont désactivées.",
+      "enableDeletions": "Les activer dans les réglages de l'assistant",
+      "autoSkip_delete": "une suppression demande toujours votre confirmation"
     },
     "launcher": {
       "new": "Nouveau",

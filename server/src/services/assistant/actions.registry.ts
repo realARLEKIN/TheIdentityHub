@@ -37,8 +37,8 @@ import { createKnowledgeSchema, updateKnowledgeSchema } from "../../schemas/assi
  * mêmes contrôles, mêmes règles d'unicité, même journal d'activité. Rien n'écrit en base par un
  * chemin de traverse.
  *
- * Pas de suppression : une proposition de l'assistant ne doit jamais pouvoir faire perdre de
- * données. Pas non plus d'exécution (requête jouée sur un tenant, opération en masse).
+ * Suppression : seulement si le réglage « Suppressions » est activé, avec le plan de dépendances
+ * calculé par deletion.service et toujours validée d'un clic. Pas d'exécution (opération en masse).
  */
 
 type Ecriture = { methode: "POST" | "PUT" | "PATCH"; chemin: (id?: string) => string; schema: ZodTypeAny };

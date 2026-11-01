@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Wand2, X, Zap } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Trash2, Wand2, X, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
-import { addDiscoveredFields, applyMessageActions, getMessageActions, type ActionPreview, type ActionResult, type DiscoveryResult } from "@/lib/assistant";
+import { useAssistantSettings } from "@/hooks/useAssistant";
+import { addDiscoveredFields, applyMessageActions, getMessageActions, type ActionPreview, type ActionResult, type Dependency, type DiscoveryResult } from "@/lib/assistant";
 import { cn } from "@/lib/utils";
 
 /**
@@ -68,6 +69,8 @@ export function ActionCard({
   const erreurs = (b.apercu ?? []).filter((a) => a.erreurs.length && resultat(a.index)?.statut !== "ok");
   // Un lot fait uniquement de découvertes n'écrit rien : « Lancer » plutôt qu'« Appliquer ».
   const queDecouvertes = lot.actions.every((a) => a.op === "discover");
+  // Un lot qui supprime : bouton rouge « Supprimer », jamais un simple « Appliquer ».
+  const supprime = lot.actions.some((a) => a.op === "delete");
   const credentialsManquants = (b.apercu ?? []).some(
     (a) => resultat(a.index)?.statut !== "ok" && a.credentials?.some((c) => !credentials[String(a.index)]?.[c.cle]?.trim())
   );
@@ -134,9 +137,20 @@ export function ActionCard({
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {!toutApplique && (
-          <Button size="sm" onClick={appliquer} disabled={enCours || erreurs.length > 0 || credentialsManquants}>
-            {enCours ? <Loader2 className="animate-spin" /> : queDecouvertes ? <Play /> : <Check />}
-            {echec ? t("assistant.actions.retry") : queDecouvertes ? t("assistant.actions.run") : t("assistant.actions.apply")}
+          <Button
+            size="sm"
+            variant={supprime ? "destructive" : "default"}
+            onClick={appliquer}
+            disabled={enCours || erreurs.length > 0 || credentialsManquants}
+          >
+            {enCours ? <Loader2 className="animate-spin" /> : supprime ? <Trash2 /> : queDecouvertes ? <Play /> : <Check />}
+            {echec
+              ? t("assistant.actions.retry")
+              : supprime
+                ? t("assistant.actions.delete")
+                : queDecouvertes
+                  ? t("assistant.actions.run")
+                  : t("assistant.actions.apply")}
           </Button>
         )}
         {(erreurs.length > 0 || echec) && onAskFix && (
@@ -183,21 +197,31 @@ function LigneAction({
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(false);
-  const Icone = a.op === "create" ? Plus : a.op === "discover" ? ScanSearch : Pencil;
+  const Icone = a.op === "create" ? Plus : a.op === "discover" ? ScanSearch : a.op === "delete" ? Trash2 : Pencil;
+  const { data: settings } = useAssistantSettings();
   const fait = resultat?.statut === "ok";
 
   return (
-    <li className={cn("rounded-md border px-2.5 py-1.5", a.erreurs.length && !fait && "border-destructive/50 bg-destructive/5")}>
+    <li
+      className={cn(
+        "rounded-md border px-2.5 py-1.5",
+        ((a.erreurs.length && !fait) || a.op === "delete") && "border-destructive/50 bg-destructive/5"
+      )}
+    >
       <div className="flex items-center gap-2">
         <Icone className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-xs text-muted-foreground">{t(`assistant.actions.types.${a.type}`, { defaultValue: a.typeLabel })}</span>
-        <span className="min-w-0 flex-1 truncate font-medium">{a.nom ?? "—"}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{a.nom ?? resultat?.nom ?? "—"}</span>
         {a.changements && (
           <button type="button" className="text-xs text-primary hover:underline" onClick={() => setDetails((d) => !d)}>
             {t("assistant.actions.changes", { count: a.changements.length })}
           </button>
         )}
-        {resultat?.statut === "ok" &&
+        {resultat?.statut === "ok" && a.op === "delete" ? (
+          <span className="flex shrink-0 items-center gap-1 text-xs text-destructive">
+            <Trash2 className="size-3.5" /> {t("assistant.actions.deletedDone")}
+          </span>
+        ) : resultat?.statut === "ok" &&
           (resultat.lien ? (
             <Link to={resultat.lien} onClick={onNavigate} className="flex shrink-0 items-center gap-1 text-xs text-emerald-600 hover:underline">
               <Check className="size-3.5" /> {t("assistant.actions.open")}
@@ -217,6 +241,16 @@ function LigneAction({
         </ul>
       )}
       {resultat?.statut === "erreur" && <p className="mt-1 text-xs text-destructive">{resultat.erreur}</p>}
+
+      {a.op === "delete" && !fait && settings && !settings.suppressionsActives && (
+        <p className="mt-1 text-xs">
+          {t("assistant.actions.deletionsOff")}{" "}
+          <Link to="/admin/assistant" onClick={onNavigate} className="text-primary hover:underline">
+            {t("assistant.actions.enableDeletions")}
+          </Link>
+        </p>
+      )}
+      {a.op === "delete" && (fait || !a.erreurs.length) && <Dependances liste={resultat?.dependances ?? a.dependances ?? []} />}
 
       {a.decouverte && !resultat?.decouverte && (
         <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
@@ -356,6 +390,46 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Plan d'une suppression : ce qui part avec l'objet, ce qui reste détaché, ce qui pointera dans le vide. */
+function Dependances({ liste }: { liste: Dependency[] }) {
+  const { t } = useTranslation();
+  if (!liste.length) return <p className="mt-1 text-xs text-muted-foreground">{t("assistant.actions.depNone")}</p>;
+  const groupes = [
+    { effet: "supprime", titre: t("assistant.actions.depDeleted"), classe: "text-destructive" },
+    { effet: "detache", titre: t("assistant.actions.depUnlinked"), classe: "text-muted-foreground" },
+    { effet: "casse", titre: t("assistant.actions.depBroken"), classe: "text-amber-700 dark:text-amber-400" },
+  ] as const;
+  return (
+    <div className="mt-1.5 space-y-1 text-xs">
+      {groupes.map(({ effet, titre, classe }) => {
+        const deps = liste.filter((d) => d.effet === effet);
+        if (!deps.length) return null;
+        return (
+          <div key={effet}>
+            <p className={cn("font-medium", classe)}>{titre}</p>
+            <ul className="space-y-0.5 pl-3">
+              {deps.map((d) => (
+                <li key={d.type}>
+                  <span className="font-medium">
+                    {d.total} × {t(`assistant.actions.types.${d.type}`, { defaultValue: d.type })}
+                  </span>
+                  {d.noms.length > 0 && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      — {d.noms.join(", ")}
+                      {d.total > d.noms.length ? "…" : ""}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }

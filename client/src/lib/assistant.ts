@@ -11,6 +11,7 @@ export type AssistantSettings = {
   journalActif: boolean;
   actionsActives: boolean;
   actionsAuto: boolean;
+  suppressionsActives: boolean;
   consignes: string;
   accesWeb: boolean;
   domainesWeb: string;
@@ -126,7 +127,7 @@ export async function sendAssistantMessage(
 
 // ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────
 
-export type ActionOp = "create" | "update" | "discover";
+export type ActionOp = "create" | "update" | "discover" | "delete";
 export type ProposedAction = { op: ActionOp; type: string; ref?: string; id?: string; data: Record<string, unknown> };
 export type ActionLot = { titre?: string; actions: ProposedAction[] };
 
@@ -141,7 +142,11 @@ export type ActionPreview = {
   credentials?: { cle: string; label: string; secret: boolean }[];
   /** Découverte de champs : ce qui sera exécuté, et où. */
   decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+  /** Suppression : ce qui part avec l'objet, ce qui est détaché, ce qui pointera vers un objet disparu. */
+  dependances?: Dependency[];
 };
+
+export type Dependency = { type: string; effet: "supprime" | "detache" | "casse"; total: number; noms: string[] };
 
 export type DiscoveredField = { cle: string; type: "string" | "number" | "boolean" | "object" | "array"; presentInAll: boolean };
 
@@ -165,6 +170,7 @@ export type ActionResult = {
   lien?: string | null;
   erreur?: string;
   decouverte?: DiscoveryResult;
+  dependances?: Dependency[];
 };
 
 export type ActionBloc = {
@@ -178,7 +184,7 @@ export type ActionBloc = {
     /** Appliqué par le mode automatique. */
     auto?: boolean;
     /** Mode automatique : bloc laissé à la validation de l'utilisateur, et pourquoi. */
-    autoIgnore?: "errors" | "credentials" | "confirmation";
+    autoIgnore?: "errors" | "credentials" | "confirmation" | "delete";
   } | null;
 };
 
