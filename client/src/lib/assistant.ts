@@ -125,7 +125,7 @@ export async function sendAssistantMessage(
 
 // ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────
 
-export type ActionOp = "create" | "update";
+export type ActionOp = "create" | "update" | "discover";
 export type ProposedAction = { op: ActionOp; type: string; ref?: string; id?: string; data: Record<string, unknown> };
 export type ActionLot = { titre?: string; actions: ProposedAction[] };
 
@@ -138,6 +138,22 @@ export type ActionPreview = {
   erreurs: string[];
   changements?: { champ: string; avant: unknown; apres: unknown }[];
   credentials?: { cle: string; label: string; secret: boolean }[];
+  /** Découverte de champs : ce qui sera exécuté, et où. */
+  decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+};
+
+export type DiscoveredField = { cle: string; type: "string" | "number" | "boolean" | "object" | "array"; presentInAll: boolean };
+
+export type DiscoveryResult = {
+  implementeurId: string;
+  implementeurType: "request" | "sequence";
+  implementeurNom: string;
+  environnement: string;
+  rootPathUsed: string;
+  sampledItems: number;
+  nouveaux: DiscoveredField[];
+  absents: string[];
+  ajoutes?: string[];
 };
 
 export type ActionResult = {
@@ -147,6 +163,7 @@ export type ActionResult = {
   nom?: string | null;
   lien?: string | null;
   erreur?: string;
+  decouverte?: DiscoveryResult;
 };
 
 export type ActionBloc = {
@@ -162,6 +179,13 @@ export const applyMessageActions = (messageId: string, bloc: number, credentials
   request<{ resultats: ActionResult[] }>(`/messages/${messageId}/actions/${bloc}/apply`, {
     method: "POST",
     body: JSON.stringify({ credentials }),
+  });
+
+/** Ajoute au contrat les champs découverts cochés dans la carte (et au mapping de la requête). */
+export const addDiscoveredFields = (messageId: string, bloc: number, action: number, champs: string[]) =>
+  request<{ ajoutes: string[] }>(`/messages/${messageId}/actions/${bloc}/discoveries/${action}/add`, {
+    method: "POST",
+    body: JSON.stringify({ champs }),
   });
 
 export const BLOC_ACTIONS = "ih-actions";

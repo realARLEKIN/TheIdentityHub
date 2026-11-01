@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Plus, Wand2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Wand2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
-import { applyMessageActions, getMessageActions, type ActionPreview, type ActionResult } from "@/lib/assistant";
+import { addDiscoveredFields, applyMessageActions, getMessageActions, type ActionPreview, type ActionResult, type DiscoveryResult } from "@/lib/assistant";
 import { cn } from "@/lib/utils";
 
 /**
@@ -66,6 +66,8 @@ export function ActionCard({
   const echec = resultats.some((r) => r.statut === "erreur");
   // Une action déjà appliquée ne bloque plus, même si son aperçu a changé depuis.
   const erreurs = (b.apercu ?? []).filter((a) => a.erreurs.length && resultat(a.index)?.statut !== "ok");
+  // Un lot fait uniquement de découvertes n'écrit rien : « Lancer » plutôt qu'« Appliquer ».
+  const queDecouvertes = lot.actions.every((a) => a.op === "discover");
   const credentialsManquants = (b.apercu ?? []).some(
     (a) => resultat(a.index)?.statut !== "ok" && a.credentials?.some((c) => !credentials[String(a.index)]?.[c.cle]?.trim())
   );
@@ -113,6 +115,8 @@ export function ActionCard({
         {(b.apercu ?? []).map((a) => (
           <LigneAction
             key={a.index}
+            messageId={messageId}
+            bloc={bloc}
             apercu={a}
             resultat={resultat(a.index)}
             onNavigate={onNavigate}
@@ -125,8 +129,8 @@ export function ActionCard({
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {!toutApplique && (
           <Button size="sm" onClick={appliquer} disabled={enCours || erreurs.length > 0 || credentialsManquants}>
-            {enCours ? <Loader2 className="animate-spin" /> : <Check />}
-            {echec ? t("assistant.actions.retry") : t("assistant.actions.apply")}
+            {enCours ? <Loader2 className="animate-spin" /> : queDecouvertes ? <Play /> : <Check />}
+            {echec ? t("assistant.actions.retry") : queDecouvertes ? t("assistant.actions.run") : t("assistant.actions.apply")}
           </Button>
         )}
         {(erreurs.length > 0 || echec) && onAskFix && (
@@ -155,12 +159,16 @@ function court(v: unknown): string {
 }
 
 function LigneAction({
+  messageId,
+  bloc,
   apercu: a,
   resultat,
   onNavigate,
   credentials,
   onCredentials,
 }: {
+  messageId: string;
+  bloc: number;
   apercu: ActionPreview;
   resultat?: ActionResult;
   onNavigate?: () => void;
@@ -169,7 +177,7 @@ function LigneAction({
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(false);
-  const Icone = a.op === "create" ? Plus : Pencil;
+  const Icone = a.op === "create" ? Plus : a.op === "discover" ? ScanSearch : Pencil;
   const fait = resultat?.statut === "ok";
 
   return (
@@ -204,6 +212,23 @@ function LigneAction({
       )}
       {resultat?.statut === "erreur" && <p className="mt-1 text-xs text-destructive">{resultat.erreur}</p>}
 
+      {a.decouverte && !resultat?.decouverte && (
+        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+          <p>
+            {t("assistant.actions.discoverRuns", {
+              call: a.decouverte.appel ? `${a.decouverte.implementeur} (${a.decouverte.appel})` : a.decouverte.implementeur,
+              environment: a.decouverte.environnement,
+            })}
+          </p>
+          {a.decouverte.confirmation && (
+            <p className="flex items-center gap-1 text-amber-600">
+              <AlertTriangle className="size-3" /> {t("assistant.actions.discoverConfirm")}
+            </p>
+          )}
+        </div>
+      )}
+      {resultat?.decouverte && <ResultatDecouverte messageId={messageId} bloc={bloc} index={a.index} d={resultat.decouverte} />}
+
       {details && a.changements && (
         <table className="mt-1.5 w-full table-fixed text-xs">
           <tbody>
@@ -236,5 +261,94 @@ function LigneAction({
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Résultat d'une découverte : nouveaux champs à cocher, champs du contrat absents de
+ * l'échantillon, et l'ajout au contrat en un clic (rien n'est écrit avant ce clic).
+ */
+function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; bloc: number; index: number; d: DiscoveryResult }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [selection, setSelection] = useState<Set<string>>(() => new Set(d.nouveaux.map((f) => f.cle)));
+  const [enCours, setEnCours] = useState(false);
+  const ajoutes = new Set(d.ajoutes ?? []);
+  const fait = ajoutes.size > 0;
+
+  async function ajouter() {
+    setEnCours(true);
+    try {
+      const { ajoutes: r } = await addDiscoveredFields(messageId, bloc, index, [...selection]);
+      toast.success(t("assistant.actions.discoverAdded", { count: r.length }));
+      await qc.invalidateQueries();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("assistant.actions.discoverAddFailed"));
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  function basculer(cle: string) {
+    setSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(cle)) next.delete(cle);
+      else next.add(cle);
+      return next;
+    });
+  }
+
+  return (
+    <div className="mt-1.5 space-y-1.5 text-xs">
+      <p className="text-muted-foreground">
+        {d.implementeurNom} · {d.environnement} · {t("assistant.actions.discoverSampled", { count: d.sampledItems })}
+      </p>
+      {d.nouveaux.length === 0 ? (
+        <p className="flex items-center gap-1 text-emerald-600">
+          <Check className="size-3.5" /> {t("assistant.actions.discoverNone")}
+        </p>
+      ) : (
+        <>
+          <p className="font-medium">{t("assistant.actions.discoverNew", { count: d.nouveaux.length })}</p>
+          <ul className="space-y-0.5">
+            {d.nouveaux.map((f) => (
+              <li key={f.cle}>
+                <label className="flex items-center gap-2">
+                  {fait ? (
+                    ajoutes.has(f.cle) ? <Check className="size-3.5 text-emerald-600" /> : <span className="size-3.5" />
+                  ) : (
+                    <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.cle)} onChange={() => basculer(f.cle)} />
+                  )}
+                  <span className="font-mono">{f.cle}</span>
+                  <Badge variant="outline" className="h-4 px-1 text-[10px]">{f.type}</Badge>
+                  {f.presentInAll && <span className="text-muted-foreground">{t("assistant.actions.discoverAlways")}</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {d.absents.length > 0 && (
+        <p className="text-muted-foreground">
+          {t("assistant.actions.discoverMissing")} <span className="font-mono">{d.absents.join(", ")}</span>
+        </p>
+      )}
+      {d.nouveaux.length > 0 &&
+        (fait ? (
+          <Badge variant="secondary" className="gap-1">
+            <Check className="size-3" /> {t("assistant.actions.discoverAdded", { count: ajoutes.size })}
+          </Badge>
+        ) : (
+          <div className="space-y-1">
+            <Button size="sm" variant="outline" onClick={ajouter} disabled={enCours || selection.size === 0}>
+              {enCours ? <Loader2 className="animate-spin" /> : <Plus />}
+              {t("assistant.actions.discoverAdd", { count: selection.size })}
+            </Button>
+            {d.implementeurType === "request" && (
+              <p className="text-muted-foreground">{t("assistant.actions.discoverAddHint", { name: d.implementeurNom })}</p>
+            )}
+          </div>
+        ))}
+    </div>
   );
 }

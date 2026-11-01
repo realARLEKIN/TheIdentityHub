@@ -17,6 +17,7 @@ import {
 } from "../services/assistant/assistantSettings.service";
 import { ClaudeCliError, parseDomains, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
 import { construirePromptSysteme } from "../services/assistant/context.service";
+import { ajouterChampsDecouverts } from "../services/assistant/discovery.service";
 import {
   adresseLocale,
   apercuLot,
@@ -268,6 +269,37 @@ assistantRouter.post(
     } finally {
       applicationsEnCours.delete(cle);
     }
+  })
+);
+
+const ajoutChampsSchema = z.object({ champs: z.array(z.string().min(1)).min(1).max(500) });
+
+/**
+ * Après une découverte (`op: "discover"`) : ajoute au contrat de la capability les nouveaux
+ * champs cochés dans la carte, et complète le mapping de la requête échantillonnée.
+ */
+assistantRouter.post(
+  "/messages/:id/actions/:bloc/discoveries/:action/add",
+  asyncHandler(async (req, res) => {
+    const reglages = await exigerActif();
+    if (!reglages.actionsActives) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    const { champs } = ajoutChampsSchema.parse(req.body);
+    const m = await messageAssistant(req.params.id);
+    const etat = lireEtat(m.actionsEtat);
+    const bloc = etat[req.params.bloc];
+    const resultat = bloc?.resultats.find((r) => r.index === Number(req.params.action));
+    if (!resultat?.decouverte || !resultat.id) throw notFound("Découverte");
+    if (resultat.decouverte.ajoutes?.length) throw new HttpError(409, "Ces champs ont déjà été ajoutés");
+
+    const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
+    const ajoutes = await ajouterChampsDecouverts(base, resultat.id, resultat.decouverte, champs).catch((err: unknown) => {
+      throw new HttpError(400, err instanceof Error ? err.message : String(err));
+    });
+    const frais = lireEtat((await messageAssistant(m.id)).actionsEtat);
+    const cible = frais[req.params.bloc]?.resultats.find((r) => r.index === Number(req.params.action));
+    if (cible?.decouverte) cible.decouverte.ajoutes = ajoutes;
+    await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsEtat: JSON.stringify(frais) } });
+    res.json({ ajoutes });
   })
 );
 

@@ -3,6 +3,7 @@ import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { authDefinitionSchema } from "../../schemas/authDefinition.schema";
 import { ACTION_TYPES, ACTION_TYPE_KEYS, typeAction, type TypeAction } from "./actions.registry";
+import { lancerDecouverte, resoudreDecouverte, resumeDecouverte, discoverDataSchema, type ResultatDecouverte } from "./discovery.service";
 
 /**
  * Actions proposées par l'assistant : « proposer → appliquer ».
@@ -24,7 +25,8 @@ const REF = /^\$ref:([A-Za-z0-9_-]{1,40})$/;
 const ID_FICTIF = "cassistantref000000000000";
 
 const actionSchema = z.object({
-  op: z.enum(["create", "update"]),
+  // "discover" : échantillonne une capability sur un environnement (lecture seule, voir discovery.service).
+  op: z.enum(["create", "update", "discover"]),
   type: z.enum(ACTION_TYPE_KEYS),
   ref: z
     .string()
@@ -131,7 +133,7 @@ export type ChampCredential = { cle: string; label: string; secret: boolean };
 
 export type ApercuAction = {
   index: number;
-  op: "create" | "update";
+  op: "create" | "update" | "discover";
   type: string;
   typeLabel: string;
   nom: string | null;
@@ -139,6 +141,8 @@ export type ApercuAction = {
   changements?: { champ: string; avant: unknown; apres: unknown }[];
   /** Création d'environnement : champs que l'utilisateur doit saisir lui-même. */
   credentials?: ChampCredential[];
+  /** Découverte : ce qui sera exécuté, et où. */
+  decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
 };
 
 /**
@@ -182,6 +186,26 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     const def = typeAction(action.type) as TypeAction;
     const data = sansSecrets(action);
     const erreurs: string[] = [];
+
+    if (action.op === "discover") {
+      const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, nom: null, erreurs };
+      if (action.type !== "capability") erreurs.push("la découverte de champs ne s'applique qu'à une capability");
+      else {
+        const { erreurs: e, cible } = await resoudreDecouverte(action.id, data);
+        erreurs.push(...e);
+        if (cible) {
+          apercu.nom = cible.capability.label;
+          apercu.decouverte = {
+            implementeur: cible.implementeur.nom,
+            appel: cible.implementeur.appel,
+            environnement: cible.environnement.label,
+            confirmation: cible.implementeur.confirmation,
+          };
+        }
+      }
+      apercus.push(apercu);
+      continue;
+    }
 
     for (const ref of refsUtilisees(data)) {
       if (!refsDeclarees.has(ref)) erreurs.push(`$ref:${ref} ne désigne aucun objet créé plus haut dans le lot`);
@@ -232,6 +256,7 @@ export type ResultatAction = {
   nom?: string | null;
   lien?: string | null;
   erreur?: string;
+  decouverte?: ResultatDecouverte;
 };
 
 /** Adresse du serveur lui-même, pour rejouer les actions sur sa propre API. */
@@ -266,6 +291,19 @@ export async function appliquerLot(
     }
     const def = typeAction(action.type) as TypeAction;
     const data = substituer(sansSecrets(action), (nom) => ids.get(nom)) as Record<string, unknown>;
+
+    if (action.op === "discover") {
+      try {
+        const { erreurs, cible } = await resoudreDecouverte(action.id, data);
+        if (!cible || erreurs.length) throw new Error(erreurs.join(" ; ") || "découverte impossible");
+        const decouverte = await lancerDecouverte(base, cible, discoverDataSchema.parse(data).inputs);
+        resultats.push({ index, statut: "ok", id: cible.capability.id, nom: cible.capability.label, lien: def.lien?.(cible.capability.id, {}) ?? null, decouverte });
+      } catch (err) {
+        resultats.push({ index, statut: "erreur", erreur: err instanceof Error ? err.message : String(err) });
+        arret = true;
+      }
+      continue;
+    }
     // Saisis par l'utilisateur dans la carte, jamais par l'assistant — et seulement à la création.
     if (action.op === "create" && action.type === "environnement") data.credentials = credentials[String(index)] ?? {};
 
@@ -305,6 +343,7 @@ export function resumeApplication(lot: Lot, resultats: ResultatAction[]): string
     .map((r) => {
       const a = lot.actions[r.index];
       const quoi = `${a.op} ${a.type}${r.nom ? ` « ${r.nom} »` : ""}`;
+      if (r.statut === "ok" && r.decouverte) return `- ${quoi} : ${resumeDecouverte(r.decouverte)}`;
       if (r.statut === "ok") return `- ${quoi} : appliqué (id ${r.id})`;
       if (r.statut === "erreur") return `- ${quoi} : ÉCHEC — ${r.erreur}`;
       return `- ${quoi} : non appliqué (lot interrompu)`;
@@ -345,12 +384,13 @@ Tu peux PROPOSER des créations et des modifications ; l'utilisateur les vérifi
 \`\`\`
 
 Règles :
-- \`op\` : "create" ou "update" (aucune suppression possible). \`type\` : l'un des types ci-dessous.
+- \`op\` : "create", "update" ou "discover" (aucune suppression possible). \`type\` : l'un des types ci-dessous.
 - \`data\` respecte EXACTEMENT le schéma JSON du type (noms de champs, valeurs d'énumération, champs requis). Pour un update, ne mets QUE les champs qui changent, et \`id\` = l'identifiant de l'objet existant (donnés dans la configuration ci-dessus, \`id:…\`).
 - Pour référencer un objet créé plus haut dans le même lot, donne-lui un \`ref\` et utilise la chaîne \`"$ref:<ref>"\` à la place de son id. Ordonne les actions pour que chaque référence soit créée avant d'être utilisée.
 - Les champs JSON (définition d'authentification, params, extraction, étapes…) se donnent en objets/tableaux JSON, pas en chaînes.
 - Un seul bloc \`${BLOC_ACTIONS}\` par réponse, après tes explications. N'en mets pas si l'utilisateur pose seulement une question.
 - Jamais de credentials ni de secret dans \`data\`.
+- Découverte de champs : pour mettre une capability à jour avec les champs RÉELLEMENT renvoyés par l'API d'un environnement (nouveaux champs d'une version d'API, champs ajoutés par l'éditeur…), propose \`{ "op": "discover", "type": "capability", "id": "<id de la capability>", "data": { "environnementId": "<id d'environnement>", "implementerId": "<id de requête ou séquence, facultatif>", "inputs": { } } }\`. Le bouton de la carte est alors « Lancer » (et non « Appliquer ») quand le lot ne contient que des découvertes ; il lance l'échantillonnage (un vrai appel sur son tenant, en lecture) ; seuls les noms et types de champ reviennent, jamais les valeurs. La carte lui permet ensuite, d'un second clic, d'ajouter les nouveaux champs au contrat (en facultatif, avec le mapping d'extraction de la requête). Le résultat t'est rapporté dans l'historique : appuie-toi dessus pour proposer la suite (champ à rendre obligatoire, libellés, autres implémentations à mapper). Choisis un environnement de la solution de la requête ; sans \`implementerId\`, la première requête de cette solution qui implémente la capability est utilisée. Tu peux grouper plusieurs découvertes dans un même lot.
 - Si un lot précédent a échoué (résultat rapporté dans l'historique), propose un lot corrigé qui ne recrée pas ce qui a déjà été appliqué.
 
 ${types}`;

@@ -242,6 +242,7 @@ async function blocObjetAffiche(chemin: string): Promise<string | null> {
 const LIBELLES_EN: Record<string, string> = {
   Retenir: "Remember",
   Appliquer: "Apply",
+  Lancer: "Run",
   Reprendre: "Resume",
   "Demander une correction": "Ask for a fix",
 };
@@ -258,7 +259,7 @@ function consigneLangue(langue: "fr" | "en"): string {
 
 function blocInterface(langue: "fr" | "en"): string {
   if (langue === "fr") {
-    return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Reprendre, Demander une correction).";
+    return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Lancer, Reprendre, Demander une correction).";
   }
   const libelles = Object.entries(LIBELLES_EN)
     .map(([fr, en]) => `« ${fr} » → **${en}**`)
