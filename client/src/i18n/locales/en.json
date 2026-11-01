@@ -2312,6 +2312,16 @@
         "reference": "Uses transform “{{name}}”.",
         "rule": "Computed by rule “{{name}}”.",
         "unknown": "{{type}} transform."
+      },
+      "focus": {
+        "label": "Focus",
+        "on": "Focus on",
+        "others": "Other elements",
+        "dim": "Dim others",
+        "hide": "Hide others",
+        "countDim": "{{kept}} of {{total}} elements in the lineage",
+        "countHide": "{{kept}} of {{total}} elements shown",
+        "clear": "Clear focus (Esc)"
       }
     }
   }

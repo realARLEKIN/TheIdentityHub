@@ -1,0 +1,56 @@
+import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { FocusMode } from "./useWorkspace";
+
+/**
+ * Bandeau de focus, posé en haut du canevas pendant une sélection : ce qui est sélectionné,
+ * « Estomper / Masquer les autres », combien d'éléments forment le lignage, et effacer.
+ * Raccourcis : H bascule le mode, Échap efface.
+ */
+export function FocusBar({
+  name,
+  mode,
+  kept,
+  total,
+  onMode,
+  onClear,
+}: {
+  name: string;
+  mode: FocusMode;
+  kept: number;
+  total: number;
+  onMode: (m: FocusMode) => void;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-2">
+      <div role="toolbar" aria-label={t("visualizer.isc.focus.label")} className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-3 text-sm shadow-lg">
+        <span>
+          {t("visualizer.isc.focus.on")} <b className="font-mono">{name}</b>
+        </span>
+        <span className="inline-flex overflow-hidden rounded-full border" role="group" aria-label={t("visualizer.isc.focus.others")}>
+          {(["dim", "hide"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => onMode(m)}
+              className={cn("h-7 px-3 text-xs", mode === m ? "bg-muted font-semibold" : "text-muted-foreground hover:text-foreground")}
+            >
+              {t(`visualizer.isc.focus.${m}`)}
+            </button>
+          ))}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {t(mode === "hide" ? "visualizer.isc.focus.countHide" : "visualizer.isc.focus.countDim", { kept, total })}
+          <kbd className="ml-1.5 rounded border border-b-2 px-1 font-mono text-[10px]">H</kbd>
+        </span>
+        <button type="button" onClick={onClear} title={t("visualizer.isc.focus.clear")} aria-label={t("visualizer.isc.focus.clear")} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+          <X className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}

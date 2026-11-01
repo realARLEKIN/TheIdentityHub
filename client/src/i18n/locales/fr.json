@@ -2312,6 +2312,16 @@
         "reference": "Utilise le transform « {{name}} ».",
         "rule": "Calculé par la règle « {{name}} ».",
         "unknown": "Transform {{type}}."
+      },
+      "focus": {
+        "label": "Focus",
+        "on": "Focus sur",
+        "others": "Autres éléments",
+        "dim": "Estomper les autres",
+        "hide": "Masquer les autres",
+        "countDim": "{{kept}} sur {{total}} éléments dans le lignage",
+        "countHide": "{{kept}} sur {{total}} éléments affichés",
+        "clear": "Effacer le focus (Échap)"
       }
     }
   }

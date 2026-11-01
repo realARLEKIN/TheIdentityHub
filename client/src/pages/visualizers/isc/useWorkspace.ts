@@ -2,6 +2,16 @@ import { useCallback, useMemo, useState } from "react";
 import type { IscMechanism } from "@/lib/visualizers";
 import { ALL_MECHANISMS, type Filters } from "./lineage";
 
+export type FocusMode = "dim" | "hide";
+const FOCUS_KEY = "identityhub.visualizer.focusMode";
+const lireFocus = (): FocusMode => {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === "hide" ? "hide" : "dim";
+  } catch {
+    return "dim";
+  }
+};
+
 /**
  * État partagé par les vues Flux et Matrice : filtres, sélection, recherche. Tenu au niveau de la
  * page pour qu'un clic dans la matrice ouvre le même attribut dans le flux, filtres conservés.
@@ -13,6 +23,16 @@ export function useWorkspace() {
   const [focus, setFocus] = useState<{ port: string; at: number } | null>(null);
   /** Section du panneau à montrer après une question (« où » → aval, « comment » → amont). */
   const [intent, setIntent] = useState<{ dir: "up" | "down"; at: number } | null>(null);
+  /** Pendant une sélection : estomper le reste (défaut) ou le masquer. Mémorisé sur le poste. */
+  const [focusMode, setFocusModeState] = useState<FocusMode>(lireFocus);
+  const setFocusMode = useCallback((m: FocusMode) => {
+    setFocusModeState(m);
+    try {
+      localStorage.setItem(FOCUS_KEY, m);
+    } catch {
+      /* sans importance */
+    }
+  }, []);
   const [query, setQueryState] = useState("");
   /** Surlignage des correspondances : actif pendant la saisie, éteint dès qu'un résultat est choisi. */
   const [highlight, setHighlight] = useState(false);
@@ -44,7 +64,23 @@ export function useWorkspace() {
     []
   );
 
-  return { profileId, setProfileId, layers, toggleLayer, filters, selected, select, focus, intent, ask, query, setQuery, highlight };
+  return {
+    profileId,
+    setProfileId,
+    layers,
+    toggleLayer,
+    filters,
+    selected,
+    select,
+    focus,
+    intent,
+    ask,
+    query,
+    setQuery,
+    highlight,
+    focusMode,
+    setFocusMode,
+  };
 }
 
 export type Workspace = ReturnType<typeof useWorkspace>;

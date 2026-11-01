@@ -8,6 +8,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type Edge,
   type Node,
   type NodeProps,
@@ -159,6 +160,11 @@ const nodeTypes = { attr: AttrNode, logic: LogicNode, lane: LaneNode };
 
 /* ─────────────── Canevas ─────────────── */
 
+/** En dessous, le texte des nœuds devient illisible. */
+const READABLE_ZOOM = 0.8;
+/** Hauteur du bandeau de focus posé en haut du canevas. */
+const FOCUS_BAR_H = 48;
+
 export type FlowCanvasProps = {
   visible: VisibleModel;
   filters: Filters;
@@ -166,6 +172,8 @@ export type FlowCanvasProps = {
   focus: { port: string; at: number } | null;
   /** Correspondances de la recherche, surlignées. */
   hits?: Set<string>;
+  /** Change quand le contenu affiché change de nature (mode « masquer ») : la vue est recadrée. */
+  fitKey?: string | null;
   onSelect: (p: string | null) => void;
 };
 
@@ -177,9 +185,12 @@ export function FlowCanvas(props: FlowCanvasProps) {
   );
 }
 
-function Canvas({ visible, filters, selected, focus, hits, onSelect }: FlowCanvasProps) {
+function Canvas({ visible, filters, selected, focus, hits, fitKey, onSelect }: FlowCanvasProps) {
   const { t } = useTranslation();
   const rf = useReactFlow();
+  // Taille du canevas, pour décider entre « tout cadrer » et « zoom lisible ».
+  const paneWidth = useStore((st) => st.width);
+  const paneHeight = useStore((st) => st.height);
   const placed = useMemo(() => layout(visible), [visible]);
 
   const lin = useMemo(() => {
@@ -269,6 +280,46 @@ function Canvas({ visible, filters, selected, focus, hits, onSelect }: FlowCanva
     const y = i < 0 ? p.y + p.h / 2 : p.y + HEADER_H + PAD + i * ROW_H;
     rf.setCenter(p.x + (p.node.rows ? ATTR_W : LOGIC_W) / 2, y, { zoom: Math.max(rf.getZoom(), 0.9), duration: 400 });
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lignage seul (mode « masquer ») : tout tient à l'écran, on recadre après le nouveau placement.
+  // Cadrage sur les positions CALCULÉES par le placement, pas sur les tailles mesurées : avec le
+  // rendu limité au visible, React Flow ne mesure pas les nœuds hors écran et cadrerait trop serré.
+  useEffect(() => {
+    if (!fitKey || placed.size === 0) return;
+    let minX = Infinity;
+    let minY = -34; // libellés des couloirs
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of placed.values()) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x + (p.node.rows ? ATTR_W : LOGIC_W));
+      maxY = Math.max(maxY, p.y + p.h);
+    }
+    const bw = maxX - minX;
+    const bh = maxY - minY;
+    const id = window.setTimeout(() => {
+      // Tout cadrer seulement si le texte reste lisible ; sinon zoom lisible, et déplacement
+      // horizontal au besoin (le lignage s'étend sur cinq couloirs).
+      const fit = Math.min(paneWidth / (bw * 1.12), paneHeight / (bh * 1.12), 1.1);
+      if (fit >= READABLE_ZOOM) {
+        rf.fitBounds({ x: minX, y: minY, width: bw, height: bh }, { padding: 0.12, duration: 400 });
+        return;
+      }
+      const zoom = READABLE_ZOOM;
+      const top = FOCUS_BAR_H + 12;
+      const y = bh * zoom > paneHeight - top ? top - minY * zoom : top + (paneHeight - top) / 2 - ((minY + maxY) / 2) * zoom;
+      // Centré horizontalement sur l'élément sélectionné (ses entrées à gauche, ses sorties à
+      // droite), sans dépasser les bords du lignage.
+      const sel = selected ? placed.get(splitPort(selected).nodeId) : undefined;
+      const cx = sel ? sel.x + (sel.node.rows ? ATTR_W : LOGIC_W) / 2 : (minX + maxX) / 2;
+      const xMax = 24 - minX * zoom;
+      const xMin = paneWidth - 24 - maxX * zoom;
+      const x = Math.min(xMax, Math.max(xMin, paneWidth / 2 - cx * zoom));
+      rf.setViewport({ x, y, zoom }, { duration: 400 });
+    }, 30);
+    return () => window.clearTimeout(id);
+  }, [fitKey, placed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <ReactFlow
