@@ -15,6 +15,8 @@ export const updateAssistantSettingsSchema = z.object({
   journalActif: z.boolean().optional(),
   actionsActives: z.boolean().optional(),
   consignes: z.string().max(20_000).optional(),
+  accesWeb: z.boolean().optional(),
+  domainesWeb: z.string().max(5_000).optional(),
 });
 
 /** Contexte de l'écran ouvert, envoyé par le client avec chaque message. */

@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { BookmarkPlus, Copy, History, MessageSquarePlus, SendHorizontal, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
+import { BookmarkPlus, Copy, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -132,6 +132,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const [saisie, setSaisie] = useState("");
   const [enAttente, setEnAttente] = useState<Affiche[]>([]);
   const [flux, setFlux] = useState<string | null>(null);
+  /** Recherches et lectures web de la réponse en cours (progression). */
+  const [etapes, setEtapes] = useState<{ name: string; detail: string }[]>([]);
   const [erreur, setErreur] = useState<{ code: AssistantErrorCode; message: string } | null>(null);
   const [retenir, setRetenir] = useState<{ titre: string; contenu: string } | null>(null);
   const abandon = useRef<AbortController | null>(null);
@@ -141,7 +143,17 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const { data: conversation } = useConversation(conversationId);
   const supprimer = useDeleteConversation();
 
-  const messages: Affiche[] = [...(conversation?.messages ?? []), ...enAttente];
+  /*
+   * Le message envoyé est affiché tout de suite (« en attente »). Pour une NOUVELLE conversation,
+   * la conversation est chargée pendant la réponse — elle contient déjà ce message, enregistré
+   * avant l'appel à Claude : on ne garde alors pas la copie locale (sinon il s'affiche deux fois).
+   */
+  const enregistres = conversation?.messages ?? [];
+  const dernierUser = [...enregistres].reverse().find((m) => m.role === "user");
+  const messages: Affiche[] = [
+    ...enregistres,
+    ...enAttente.filter((m) => !(m.role === "user" && dernierUser?.contenu === m.contenu && enregistres.length > 0 && enregistres[enregistres.length - 1].role === "user")),
+  ];
   const envoiEnCours = flux !== null;
 
   useEffect(() => {
@@ -166,6 +178,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
     setErreur(null);
     setEnAttente([{ id: "pending-user", role: "user", contenu }]);
     setFlux("");
+    setEtapes([]);
     const ctrl = new AbortController();
     abandon.current = ctrl;
     let idCourant = conversationId;
@@ -179,6 +192,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
             idCourant = evt.conversation.id;
             setConversationId(evt.conversation.id);
           } else if (evt.type === "delta") setFlux((f) => (f ?? "") + evt.text);
+          else if (evt.type === "tool") setEtapes((e) => [...e, { name: evt.name, detail: evt.detail }]);
           else if (evt.type === "error") setErreur({ code: evt.code, message: evt.error });
         },
         ctrl.signal
@@ -316,6 +330,17 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
                 </div>
               </div>
             )
+          )}
+          {envoiEnCours && etapes.length > 0 && (
+            <ul className="space-y-1 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              {etapes.map((e, i) => (
+                <li key={i} className="flex min-w-0 items-center gap-1.5">
+                  {e.name === "WebSearch" ? <Search className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
+                  <span className="shrink-0">{t(e.name === "WebSearch" ? "assistant.web.searching" : "assistant.web.reading")}</span>
+                  <span className="truncate font-mono">{e.detail}</span>
+                </li>
+              ))}
+            </ul>
           )}
           {envoiEnCours &&
             (flux ? (

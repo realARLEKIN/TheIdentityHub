@@ -15,7 +15,7 @@ import {
   invaliderReglagesAssistant,
   lireReglagesAssistant,
 } from "../services/assistant/assistantSettings.service";
-import { ClaudeCliError, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
+import { ClaudeCliError, parseDomains, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
 import { construirePromptSysteme } from "../services/assistant/context.service";
 import {
   adresseLocale,
@@ -162,6 +162,8 @@ assistantRouter.post(
           systemPrompt,
           tours,
           signal: abandon.signal,
+          web: reglages.accesWeb ? { domains: parseDomains(reglages.domainesWeb) } : null,
+          onTool: (tool) => ecrire({ type: "tool", ...tool }),
           onDelta: (t) => ecrire({ type: "delta", text: t }),
         });
         const message = await prisma.assistantMessage.create({

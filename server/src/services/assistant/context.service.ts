@@ -50,6 +50,7 @@ Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procéd
 - Pour une configuration, donne des valeurs prêtes à copier : chemin de requête, corps JSON, modèle d'en-tête, chemins d'extraction, CSV d'exemple — en blocs de code.
 - Appuie-toi sur la configuration existante ci-dessous (réutilise ses noms, ses capabilities, ses conventions de nommage) plutôt que d'inventer. Si une information manque, dis-le et pose la question.
 - Les fiches de la base de connaissances reflètent les pratiques de l'utilisateur : elles priment sur tes connaissances générales.
+- Accès web (quand il est activé, section « Documentation en ligne » plus bas) : vérifie les API des éditeurs dans leur documentation plutôt que de répondre de mémoire.
 - Ne demande jamais de secret (mot de passe, client secret, jeton) et n'en écris jamais en clair : utilise les modèles \`{cle}\`.
 - Quand une réponse contient une règle ou une méthode réutilisable, suggère de la « Retenir » (bouton sous ta réponse) pour l'ajouter à la base de connaissances.`;
 
@@ -246,6 +247,12 @@ export async function construirePromptSysteme(reglages: AssistantSettingsRow, pa
   if (reglages.inclureConfiguration) sections.push(`## Configuration actuelle d'Identity Hub\n${await blocConfiguration()}`);
 
   if (reglages.actionsActives) sections.push(documentationActions());
+
+  if (reglages.accesWeb) {
+    const domaines = reglages.domainesWeb.split(/\s+/).filter(Boolean);
+    sections.push(`## Documentation en ligne
+Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}. Utilise-les pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) avant de proposer une configuration, en particulier quand l'utilisateur évoque un changement récent. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
+  }
 
   if (reglages.journalActif) {
     const activites = await blocActivites();

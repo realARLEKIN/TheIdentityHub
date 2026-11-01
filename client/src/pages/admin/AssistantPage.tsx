@@ -129,12 +129,14 @@ function SettingsCard() {
   const [modele, setModele] = useState("");
   const [cheminCli, setCheminCli] = useState("");
   const [consignes, setConsignes] = useState("");
+  const [domainesWeb, setDomainesWeb] = useState("");
 
   useEffect(() => {
     if (!settings) return;
     setModele(settings.modele);
     setCheminCli(settings.cheminCli);
     setConsignes(settings.consignes);
+    setDomainesWeb(settings.domainesWeb);
   }, [settings]);
 
   async function save(data: Partial<Omit<AssistantSettings, "id" | "updatedAt">>) {
@@ -166,6 +168,21 @@ function SettingsCard() {
           checked={settings.actionsActives}
           onChange={(v) => save({ actionsActives: v })}
         />
+        <ToggleRow label={t("assistant.admin.web")} hint={t("assistant.admin.webHint")} checked={settings.accesWeb} onChange={(v) => save({ accesWeb: v })} />
+        {settings.accesWeb && (
+          <div className="space-y-1.5 pl-1">
+            <Label htmlFor="as-domaines">{t("assistant.admin.webDomains")}</Label>
+            <Textarea
+              id="as-domaines"
+              rows={4}
+              value={domainesWeb}
+              className="font-mono text-xs"
+              onChange={(e) => setDomainesWeb(e.target.value)}
+              onBlur={() => domainesWeb !== settings.domainesWeb && save({ domainesWeb })}
+            />
+            <p className="text-xs text-muted-foreground">{t("assistant.admin.webDomainsHint")}</p>
+          </div>
+        )}
         <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.journalActif} onChange={(v) => save({ journalActif: v })} />
 
         <div className="space-y-1.5">

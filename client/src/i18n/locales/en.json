@@ -1970,7 +1970,11 @@
       "instructionsHint": "Added to every conversation.",
       "saveFailed": "Save failed",
       "actions": "Assistant actions",
-      "actionsHint": "The assistant can propose to create or update objects (solutions, authentication methods, catalog, dashboards, procedures, matrices…). Nothing is written until you click “Apply”; no deletion, no execution."
+      "actionsHint": "The assistant can propose to create or update objects (solutions, authentication methods, catalog, dashboards, procedures, matrices…). Nothing is written until you click “Apply”; no deletion, no execution.",
+      "web": "Web access (documentation)",
+      "webHint": "The assistant can search the web and read documentation pages to check an API before proposing it. Read-only; no tenant data is sent.",
+      "webDomains": "Readable domains",
+      "webDomainsHint": "One domain per line: only their pages can be read (search stays open). Empty = any domain."
     },
     "knowledge": {
       "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, customer specifics, proven methods). Add them here or from an answer with “Remember”.",
@@ -2018,6 +2022,10 @@
     "launcher": {
       "new": "New",
       "callout": "Questions about your configuration?"
+    },
+    "web": {
+      "searching": "Web search:",
+      "reading": "Reading:"
     }
   },
   "visualizer": {

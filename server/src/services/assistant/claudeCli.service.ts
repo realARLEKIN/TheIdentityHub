@@ -14,8 +14,10 @@ import { env } from "../../config/env";
  * à ce code.
  *
  * Le CLI est lancé en mode le plus fermé possible : il ne sert QUE de modèle de langage.
- *  - `--tools ""` : aucun outil — il ne peut ni lire de fichier, ni lancer de commande, ni
- *    joindre le web. Tout ce qu'il sait de l'application lui est donné dans le prompt système.
+ *  - `--tools` : aucun outil local — il ne peut ni lire de fichier, ni lancer de commande. Tout ce
+ *    qu'il sait de l'application lui est donné dans le prompt système. Seule exception, quand
+ *    l'accès web est activé (réglage) : WebSearch et WebFetch, ce dernier limité aux domaines
+ *    autorisés — pour vérifier la documentation d'un éditeur, en lecture seule.
  *  - `--strict-mcp-config`, `--setting-sources ""`, `--disable-slash-commands` : il ignore les
  *    serveurs MCP, réglages et commandes de l'utilisateur, pour un comportement identique d'un
  *    poste à l'autre.
@@ -177,8 +179,24 @@ export type StreamOptions = {
   systemPrompt: string;
   tours: ClaudeTurn[];
   onDelta: (texte: string) => void;
+  /** Accès web : domaines que WebFetch peut lire (vide = tous). Absent = aucun outil. */
+  web?: { domains: string[] } | null;
+  /** Une recherche ou une lecture de page commence (progression affichée pendant la réponse). */
+  onTool?: (tool: { name: string; detail: string }) => void;
   signal?: AbortSignal;
 };
+
+/** Domaines saisis (un par ligne, avec ou sans « https:// ») ramenés à des noms d'hôte. */
+export function parseDomains(raw: string): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(/[\s,;]+/)
+        .map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+        .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
+    ),
+  ];
+}
 
 /**
  * Envoie la conversation au CLI et relaie la réponse au fil de l'eau (`onDelta`).
@@ -200,7 +218,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
     "--system-prompt-file",
     fichierSysteme,
     "--tools",
-    "",
+    opts.web ? "WebFetch,WebSearch" : "",
     "--strict-mcp-config",
     "--setting-sources",
     "",
@@ -208,6 +226,12 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
     "--no-session-persistence",
   ];
   if (opts.modele.trim()) args.push("--model", opts.modele.trim());
+  if (opts.web) {
+    // Pré-autorisés : sans hôte pour répondre aux demandes de permission (mode -p), tout autre
+    // appel serait refusé — WebFetch hors des domaines listés compris.
+    const fetches = opts.web.domains.length ? opts.web.domains.map((d) => `WebFetch(domain:${d})`) : ["WebFetch"];
+    args.push("--allowedTools", "WebSearch", ...fetches);
+  }
 
   try {
     return await new Promise<string>((resolve, reject) => {
@@ -254,9 +278,22 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
         }
         if (evt.type === "stream_event" && evt.parent_tool_use_id == null) {
           const e = evt.event;
+          // Nouveau message après un appel d'outil : on sépare du texte déjà reçu.
+          if (e?.type === "message_start" && texteStream.trim() && !texteStream.endsWith("\n\n")) {
+            const sep = texteStream.endsWith("\n") ? "\n" : "\n\n";
+            texteStream += sep;
+            opts.onDelta(sep);
+          }
           if (e?.type === "content_block_delta" && e.delta?.type === "text_delta" && typeof e.delta.text === "string") {
             texteStream += e.delta.text;
             opts.onDelta(e.delta.text);
+          }
+        } else if (evt.type === "assistant" && evt.parent_tool_use_id == null && Array.isArray(evt.message?.content)) {
+          for (const c of evt.message.content) {
+            if (c?.type !== "tool_use") continue;
+            const input = c.input ?? {};
+            const detail = typeof input.url === "string" ? input.url : typeof input.query === "string" ? input.query : "";
+            opts.onTool?.({ name: String(c.name), detail });
           }
         } else if (evt.type === "result") {
           if (evt.is_error) erreurResultat = typeof evt.result === "string" && evt.result ? evt.result : String(evt.subtype ?? "erreur");
@@ -290,7 +327,9 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
         traiterLigne(tampon);
         finir(() => {
           if (erreurResultat) return reject(new ClaudeCliError(classerErreur(erreurResultat), erreurResultat));
-          const texte = texteFinal ?? texteStream;
+          // Le texte reçu en flux couvre tous les tours (avant et après une recherche) ; le
+          // résultat final n'en garde que le dernier.
+          const texte = texteStream.trim() ? texteStream : (texteFinal ?? "");
           if (code === 0 || texte) return resolve(texte);
           const message = stderr.trim() || `Le CLI Claude s'est arrêté (code ${code})`;
           // `cmd.exe` : « 'claude' n'est pas reconnu… » plutôt qu'un ENOENT.

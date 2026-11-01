@@ -61,19 +61,26 @@ export function KnowledgeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      {/* Hauteur bornée : une réponse longue fait défiler le champ, jamais sortir les boutons de l'écran. */}
+      <DialogContent className="flex max-h-[90svh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{fiche ? t("assistant.knowledge.editTitle") : t("assistant.knowledge.newTitle")}</DialogTitle>
           <DialogDescription>{t("assistant.knowledge.dialogHint")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto">
           <div className="space-y-1.5">
             <Label htmlFor="kn-titre">{t("assistant.knowledge.fieldTitle")}</Label>
             <Input id="kn-titre" value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="kn-contenu">{t("assistant.knowledge.fieldContent")}</Label>
-            <Textarea id="kn-contenu" value={contenu} onChange={(e) => setContenu(e.target.value)} rows={12} className="font-mono text-xs" />
+            <Textarea
+              id="kn-contenu"
+              value={contenu}
+              onChange={(e) => setContenu(e.target.value)}
+              rows={12}
+              className="max-h-[45svh] min-h-40 overflow-y-auto font-mono text-xs [field-sizing:fixed]"
+            />
           </div>
           <div className="space-y-1.5">
             <Label>{t("assistant.knowledge.fieldTags")}</Label>

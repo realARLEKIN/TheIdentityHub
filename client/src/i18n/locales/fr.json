@@ -1970,7 +1970,11 @@
       "instructionsHint": "Ajoutées à chaque conversation.",
       "saveFailed": "Échec de l’enregistrement",
       "actions": "Actions de l’assistant",
-      "actionsHint": "L’assistant peut proposer de créer ou modifier des objets (solutions, méthodes d’authentification, catalogue, dashboards, procédures, matrices…). Rien n’est écrit sans votre clic sur « Appliquer » ; aucune suppression ni exécution."
+      "actionsHint": "L’assistant peut proposer de créer ou modifier des objets (solutions, méthodes d’authentification, catalogue, dashboards, procédures, matrices…). Rien n’est écrit sans votre clic sur « Appliquer » ; aucune suppression ni exécution.",
+      "web": "Accès web (documentation)",
+      "webHint": "L’assistant peut rechercher sur le web et lire des pages de documentation pour vérifier une API avant de la proposer. Lecture seule ; aucune donnée du tenant n’est envoyée.",
+      "webDomains": "Domaines lisibles",
+      "webDomainsHint": "Un domaine par ligne : seules leurs pages peuvent être lues (la recherche reste libre). Vide = tout domaine."
     },
     "knowledge": {
       "intro": "Les fiches actives sont transmises à l’assistant à chaque message : c’est ainsi qu’il apprend vos pratiques (conventions de nommage, particularités d’un client, méthodes éprouvées). Ajoutez-en ici ou depuis une réponse avec « Retenir ».",
@@ -2018,6 +2022,10 @@
     "launcher": {
       "new": "Nouveau",
       "callout": "Une question sur votre configuration ?"
+    },
+    "web": {
+      "searching": "Recherche web :",
+      "reading": "Lecture :"
     }
   },
   "visualizer": {

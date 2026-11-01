@@ -473,6 +473,10 @@ model AssistantSettings {
   actionsActives       Boolean  @default(true) @map("actions_actives")
   // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
   consignes            String   @default("")
+  // Accès web en lecture (WebSearch, WebFetch) pour vérifier la documentation des éditeurs.
+  accesWeb             Boolean  @default(true) @map("acces_web")
+  // Domaines que WebFetch peut lire, un par ligne. Vide = tout domaine.
+  domainesWeb          String   @default("developer.sailpoint.com\ndocumentation.sailpoint.com\ndocs.saviynt.com\nlearn.microsoft.com") @map("domaines_web")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("assistant_settings")

@@ -11,6 +11,8 @@ export type AssistantSettings = {
   journalActif: boolean;
   actionsActives: boolean;
   consignes: string;
+  accesWeb: boolean;
+  domainesWeb: string;
   updatedAt: string;
 };
 
@@ -78,6 +80,7 @@ export const clearActivity = () => request<void>("/activity", { method: "DELETE"
 export type StreamEvent =
   | { type: "conversation"; conversation: AssistantConversation }
   | { type: "delta"; text: string }
+  | { type: "tool"; name: string; detail: string }
   | { type: "done"; message: AssistantMessage }
   | { type: "error"; code: AssistantErrorCode; error: string };
 
