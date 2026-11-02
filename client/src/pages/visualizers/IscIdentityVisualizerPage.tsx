@@ -20,6 +20,7 @@ import { FlowView } from "./isc/FlowView";
 import { MatrixView } from "./isc/MatrixView";
 import { useWorkspace } from "./isc/useWorkspace";
 import { RuleSourceView } from "./isc/RuleSourceView";
+import { IdentitiesView, type FlowValues } from "./isc/IdentitiesView";
 
 /**
  * Visualiseur du modèle d'identité SailPoint ISC.
@@ -51,6 +52,10 @@ export function IscIdentityVisualizerPage() {
   useEffect(() => {
     if (!environnementId && envs?.length === 1) setParams({ env: envs[0].id }, { replace: true });
   }, [envs, environnementId, setParams]);
+
+  // « Afficher sur le flux » : valeurs d'une identité posées sur le canevas (oubliées au changement d'environnement).
+  const [flowValues, setFlowValues] = useState<FlowValues | null>(null);
+  useEffect(() => setFlowValues(null), [environnementId]);
 
   const requiredMissing = env?.readiness ? env.readiness.requiredReady < env.readiness.required : false;
   const [tab, setTab] = useState<string>("calls");
@@ -120,13 +125,14 @@ export function IscIdentityVisualizerPage() {
           <TabsList>
             <TabsTrigger value="flow">{t("visualizer.isc.tabs.flow")}</TabsTrigger>
             <TabsTrigger value="matrix">{t("visualizer.isc.tabs.matrix")}</TabsTrigger>
+            <TabsTrigger value="identities">{t("visualizer.isc.tabs.identities")}</TabsTrigger>
             <TabsTrigger value="calls">
               {t("visualizer.isc.tabs.calls")}
               {requiredMissing && <AlertTriangle className="size-3.5 text-amber-600" />}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="flow" className="pt-3">
-            {last?.model ? <FlowView model={last.model} ws={ws} /> : <Upcoming last={last ?? null} />}
+            {last?.model ? <FlowView model={last.model} ws={ws} values={flowValues} onClearValues={() => setFlowValues(null)} /> : <Upcoming last={last ?? null} />}
           </TabsContent>
           <TabsContent value="matrix" className="space-y-4 pt-3">
             {last?.model ? (
@@ -146,6 +152,20 @@ export function IscIdentityVisualizerPage() {
                   </div>
                 </details>
               </>
+            ) : (
+              <Upcoming last={last ?? null} />
+            )}
+          </TabsContent>
+          <TabsContent value="identities" className="pt-3">
+            {last?.model ? (
+              <IdentitiesView
+                environnementId={env.id}
+                model={last.model}
+                onShowOnFlow={(v) => {
+                  setFlowValues(v);
+                  setTab("flow");
+                }}
+              />
             ) : (
               <Upcoming last={last ?? null} />
             )}
@@ -391,6 +411,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
         <code className="text-xs text-muted-foreground">{item.cle}</code>
         <div className="mt-1 flex flex-wrap gap-1">
           {item.scope === "perSource" && <Badge variant="outline">{t("visualizer.isc.calls.perSource")}</Badge>}
+          {item.scope === "onDemand" && <Badge variant="outline">{t("visualizer.isc.calls.onDemand")}</Badge>}
           {!item.required && <Badge variant="outline">{t("visualizer.isc.calls.optional")}</Badge>}
         </div>
       </td>

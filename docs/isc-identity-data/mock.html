@@ -1,0 +1,489 @@
+<title>ISC Identity Data</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Identity Hub chrome (breadcrumb, toolbar, tabs) over the new "Identities" tab —
+   identity finder on the left, a lineage-with-values grid in the middle, a value-chain panel on the right.
+   Palette follows Identity Hub and the existing visualizer mock: neutral greys, brand blue, one hue per status. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 250);
+  --fg: oklch(0.21 0.01 250);
+  --muted: oklch(0.52 0.012 250);
+  --border: oklch(0.91 0.006 250);
+  --accent: #2563eb;
+  --accent-soft: color-mix(in oklch, var(--accent) 11%, transparent);
+  --k-source: oklch(0.55 0.11 185);
+  --k-transform: oklch(0.55 0.17 295);
+  --k-identity: #2563eb;
+  --k-target: oklch(0.55 0.13 150);
+  --ok: oklch(0.55 0.13 150);
+  --bad: oklch(0.56 0.19 25);
+  --drift: oklch(0.6 0.14 65);
+  --calc: oklch(0.55 0.17 295);
+  --none: oklch(0.6 0.01 250);
+  --hit: oklch(0.93 0.09 95);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+    --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+    --accent: #5b8dff; --k-identity: #5b8dff;
+    --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-target: oklch(0.74 0.13 150);
+    --ok: oklch(0.74 0.13 150); --bad: oklch(0.72 0.16 25); --drift: oklch(0.78 0.13 70); --calc: oklch(0.72 0.15 295); --none: oklch(0.62 0.01 250);
+    --hit: oklch(0.42 0.08 95);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+  --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+  --accent: #5b8dff; --k-identity: #5b8dff;
+  --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-target: oklch(0.74 0.13 150);
+  --ok: oklch(0.74 0.13 150); --bad: oklch(0.72 0.16 25); --drift: oklch(0.78 0.13 70); --calc: oklch(0.72 0.15 295); --none: oklch(0.62 0.01 250);
+  --hit: oklch(0.42 0.08 95);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; line-height: 1.45; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; display: grid; gap: 12px; }
+
+/* Review banner */
+.note { border: 1px dashed var(--border); background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+.note b { font-weight: 600; }
+.note p { margin: 0; max-width: 110ch; }
+
+/* App chrome */
+.crumb { color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.crumb strong { color: var(--fg); font-weight: 500; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-end; }
+.head h1 { font-size: 20px; margin: 0; font-weight: 600; text-wrap: balance; letter-spacing: -0.01em; }
+.head p { margin: 2px 0 0; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; }
+.field label { color: var(--muted); font-size: 12px; }
+.field select, .field input { border: 0; background: transparent; outline: none; min-width: 0; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 5px 10px; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.06); }
+.tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 9px; padding: 3px; flex-wrap: wrap; }
+.tab { border: 0; background: transparent; border-radius: 7px; padding: 4px 11px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px oklch(0 0 0 / 8%); }
+.tab .new { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin-left: 4px; font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 4px 10px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+/* Work area */
+.work { display: grid; grid-template-columns: 260px minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
+@media (max-width: 1180px) { .work { grid-template-columns: 240px minmax(0, 1fr); } .chain { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.panel > header { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.panel > header h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+
+/* Finder */
+.finder { display: grid; gap: 8px; padding: 10px; }
+.finder .field { width: 100%; }
+.finder .field input, .finder .field select { flex: 1; }
+.hint { font-size: 12px; color: var(--muted); }
+.results { list-style: none; margin: 0; padding: 0 6px 8px; display: grid; gap: 2px; max-height: 520px; overflow: auto; }
+.results button { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 7px 8px; display: grid; gap: 1px; }
+.results button:hover { background: var(--surface-2); }
+.results button[aria-current="true"] { background: var(--accent-soft); }
+.results .name { font-weight: 500; display: flex; justify-content: space-between; gap: 6px; }
+.results .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dotcount { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: color-mix(in oklch, var(--bad) 14%, transparent); color: var(--bad); align-self: center; }
+.dotcount.zero { background: color-mix(in oklch, var(--ok) 14%, transparent); color: var(--ok); }
+.more { margin: 0 10px 10px; }
+
+/* Identity header */
+.idhead { padding: 12px; display: grid; gap: 10px; border-bottom: 1px solid var(--border); }
+.idhead .top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+.idhead h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 12px; }
+.meta span b { color: var(--fg); font-weight: 500; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 1px 8px; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.summary { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 2px 9px; font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+.chip[aria-pressed="true"] { border-color: currentColor; background: color-mix(in oklch, currentColor 10%, transparent); }
+.chip .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sw { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.s-ok { color: var(--ok); } .s-bad { color: var(--bad); } .s-drift { color: var(--drift); } .s-calc { color: var(--calc); } .s-none { color: var(--none); }
+.accounts { display: flex; flex-wrap: wrap; gap: 6px; }
+.acct { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; font-size: 12px; }
+.acct i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+
+/* Grid */
+.subtabs { display: flex; gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--border); }
+.subtabs button { border: 0; background: transparent; padding: 8px 0; color: var(--muted); border-bottom: 2px solid transparent; }
+.subtabs button[aria-selected="true"] { color: var(--fg); border-color: var(--accent); font-weight: 500; }
+.scroll { overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+thead th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 500; background: var(--surface-2); position: sticky; top: 0; white-space: nowrap; }
+thead th .k { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--surface-2); }
+tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
+.cell { display: grid; gap: 1px; min-width: 150px; }
+.cell .attr { font-size: 11px; color: var(--muted); font-family: var(--mono); display: flex; gap: 5px; align-items: center; }
+.cell .val { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+.cell .val.empty { color: var(--none); font-style: italic; font-family: var(--font); }
+.mech { font-family: var(--mono); font-size: 10px; border-radius: 4px; padding: 0 4px; border: 1px solid currentColor; line-height: 14px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; }
+td.st-bad { box-shadow: inset 3px 0 0 var(--bad); }
+td.st-drift { box-shadow: inset 3px 0 0 var(--drift); }
+.attrname { font-weight: 500; }
+.attrname small { display: block; color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 11px; }
+.tf { font-size: 11px; color: var(--calc); font-family: var(--mono); }
+.rawgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 12px; }
+.rawcard { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.rawcard h3 { margin: 0; font-size: 12px; font-weight: 600; padding: 7px 10px; background: var(--surface-2); display: flex; justify-content: space-between; gap: 6px; }
+.rawcard dl { margin: 0; padding: 6px 10px 8px; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 3px 10px; }
+.rawcard dt { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.rawcard dd { margin: 0; font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.rawcard dt.used, .rawcard dd.used { color: var(--fg); }
+.rawcard dt.used::after { content: " ●"; color: var(--accent); font-size: 9px; }
+
+/* Value chain */
+.chain .body { padding: 12px; display: grid; gap: 10px; }
+.step { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; position: relative; }
+.step + .step::before { content: ""; position: absolute; left: 18px; top: -11px; height: 10px; border-left: 2px solid var(--border); }
+.step .lbl { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+.step .v { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+.step.kind-source { border-left: 3px solid var(--k-source); }
+.step.kind-transform { border-left: 3px solid var(--k-transform); }
+.step.kind-identity { border-left: 3px solid var(--k-identity); }
+.step.kind-target { border-left: 3px solid var(--k-target); }
+.verdict { border-radius: 8px; padding: 8px 10px; font-size: 12.5px; background: var(--surface-2); }
+.verdict b { font-weight: 600; }
+.diff { font-family: var(--mono); font-size: 12px; }
+.diff del { color: var(--bad); text-decoration: line-through; background: color-mix(in oklch, var(--bad) 10%, transparent); }
+.diff ins { color: var(--ok); text-decoration: none; background: color-mix(in oklch, var(--ok) 12%, transparent); }
+
+/* Profile scan */
+.scanbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.rate { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; min-width: 170px; }
+.rate .bar { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: flex; }
+.rate .bar span { display: block; height: 100%; }
+.rate .num { font-variant-numeric: tabular-nums; font-size: 12px; }
+.privacy { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); }
+@media (prefers-reduced-motion: no-preference) { .rate .bar span { transition: width .3s ease; } }
+</style>
+
+<div class="wrap">
+  <div class="note" role="note">
+    <span aria-hidden="true">✎</span>
+    <p><b>Mock for review.</b> Sample data from a fake ACME tenant. A new <b>Identities</b> tab sits next to Flow, Matrix and API calls. It searches real identities of the selected profile and lines up, for each identity attribute, its origin value on the source account, the identity value, and the values on each target account, using the same lineage the Flow view draws. Click an identity, a row, or a status chip.</p>
+  </div>
+
+  <div class="crumb"><span>Visualizers</span><span aria-hidden="true">›</span><strong>ISC identity model</strong></div>
+
+  <div class="head">
+    <div>
+      <h1>SailPoint ISC identity model</h1>
+      <p>How each identity attribute is computed, from which sources, and where it is provisioned.</p>
+    </div>
+    <div class="toolbar">
+      <div class="field"><label for="env">Environment</label>
+        <select id="env"><option>ACME · production (acme)</option><option>ACME · sandbox (acme-sb)</option></select></div>
+      <button class="btn" type="button">↻ Reload the model</button>
+    </div>
+  </div>
+
+  <div class="toolbar" style="justify-content: space-between">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" aria-selected="false" type="button">Flow</button>
+      <button class="tab" role="tab" aria-selected="false" type="button">Matrix</button>
+      <button class="tab" role="tab" aria-selected="false" type="button">API calls</button>
+      <button class="tab" role="tab" aria-selected="true" type="button">Identities<span class="new">new</span></button>
+    </div>
+    <div class="seg" role="group" aria-label="Mode">
+      <button type="button" id="mode-one" aria-pressed="true">One identity</button>
+      <button type="button" id="mode-scan" aria-pressed="false">Profile scan</button>
+    </div>
+  </div>
+
+  <!-- One identity -->
+  <div class="work" id="view-one">
+    <section class="panel" aria-label="Find identities">
+      <header><h2>Identities</h2><span class="eyebrow">live search</span></header>
+      <div class="finder">
+        <div class="field"><label for="profile">Profile</label>
+          <select id="profile"><option>Employees</option><option>Contractors</option></select></div>
+        <div class="field"><label for="q" aria-label="Search">⌕</label>
+          <input id="q" placeholder="Name, email, employee number…" autocomplete="off"></div>
+        <div class="hint" id="count"></div>
+      </div>
+      <ul class="results" id="results"></ul>
+      <button class="btn more" type="button">Load 25 more</button>
+    </section>
+
+    <section class="panel" aria-label="Identity data">
+      <div class="idhead" id="idhead"></div>
+      <div class="subtabs" role="tablist" aria-label="Detail">
+        <button role="tab" type="button" id="st-lineage" aria-selected="true">Attributes and lineage</button>
+        <button role="tab" type="button" id="st-raw" aria-selected="false">Raw accounts</button>
+      </div>
+      <div id="lineage" class="scroll"></div>
+      <div id="raw" hidden></div>
+      <div class="privacy">🔒 Values are fetched live from the tenant for this screen only. They are not stored, not logged and never sent to the assistant.</div>
+    </section>
+
+    <aside class="panel chain" aria-label="Value chain">
+      <header><h2 id="chain-title">Value chain</h2><span class="eyebrow">click a row</span></header>
+      <div class="body" id="chain"></div>
+    </aside>
+  </div>
+
+  <!-- Profile scan -->
+  <section class="panel" id="view-scan" hidden aria-label="Profile scan">
+    <header><h2>Profile scan · Employees</h2><span class="eyebrow">consistency across identities</span></header>
+    <div class="scanbar">
+      <div class="field"><label for="sample">Sample</label>
+        <select id="sample"><option>First 200 identities</option><option>First 500 identities</option><option>All 1,842 identities</option></select></div>
+      <button class="btn primary" type="button">▶ Run the scan</button>
+      <span class="hint">Last run: 200 identities, 512 accounts, 9 s. Click a cell to list the identities behind it.</span>
+    </div>
+    <div class="scroll"><table id="scan"></table></div>
+    <div class="privacy">🔒 Only counts are kept on screen. The identities behind a cell are fetched again when you open it.</div>
+  </section>
+</div>
+
+<script>
+const SOURCES = {
+  wd:   { name: "Workday", kind: "source", color: "var(--k-source)" },
+  ad:   { name: "Active Directory", kind: "target", color: "var(--k-target)" },
+  snow: { name: "ServiceNow", kind: "target", color: "var(--k-target)" },
+};
+const MECH = { S: "Attribute sync", C: "Create policy", U: "Update policy" };
+
+// Lineage rows, as the identity model already knows them (profile Employees).
+const LINEAGE = [
+  { attr: "firstname", label: "First name", src: ["wd", "FIRST_NAME"], targets: [["ad", "givenName", "S"], ["snow", "first_name", "C"]] },
+  { attr: "lastname", label: "Last name", src: ["wd", "LAST_NAME"], targets: [["ad", "sn", "S"], ["snow", "last_name", "C"]] },
+  { attr: "email", label: "Email", src: ["wd", "EMAIL_ADDRESS"], tf: { name: "Email - Lowercase", type: "lower", fn: (v) => v && v.toLowerCase() }, targets: [["ad", "mail", "S"], ["snow", "email", "C"]] },
+  { attr: "department", label: "Department", src: ["wd", "DEPARTMENT"], targets: [["ad", "department", "S"], ["snow", "department", "C"]] },
+  { attr: "uid", label: "Username", src: ["wd", "FIRST_NAME"], tf: { name: "Username generator", type: "rule", fn: null }, targets: [["ad", "sAMAccountName", "C"], ["snow", "user_name", "C"]] },
+  { attr: "manager", label: "Manager", src: ["wd", "MANAGER_ID"], targets: [["ad", "manager", "U"]] },
+  { attr: "lifecycleState", label: "Lifecycle state", src: ["wd", "WORKER_STATUS"], tf: { name: "Lifecycle - Map status", type: "lookup", fn: (v) => ({ Active: "active", Terminated: "inactive", "Leave of Absence": "leave" })[v] ?? "unknown" }, targets: [] },
+];
+
+const IDS = [
+  { id: "2c91…a01", name: "John Doe", email: "john.doe@acme.com", emp: "100231", state: "active", refresh: "2 h ago",
+    wd: { WORKER_ID: "100231", FIRST_NAME: "John", LAST_NAME: "Doe", EMAIL_ADDRESS: "John.Doe@Acme.com", DEPARTMENT: "Finance", MANAGER_ID: "100004", WORKER_STATUS: "Active", COST_CENTER: "CC-410", HIRE_DATE: "2019-03-11" },
+    attrs: { firstname: "John", lastname: "Doe", email: "john.doe@acme.com", department: "Finance", uid: "jdoe", manager: "Alice Martin", lifecycleState: "active" },
+    ad: { sAMAccountName: "jdoe", givenName: "John", sn: "Doe", mail: "jdoe@acme.com", department: "Finance", manager: "CN=Alice Martin,OU=Users,DC=acme,DC=com", userAccountControl: "512", whenCreated: "2019-03-11" },
+    snow: { user_name: "jdoe", first_name: "John", last_name: "Doe", email: "john.doe@acme.com", department: "Accounting", active: "true" } },
+  { id: "2c91…a02", name: "Alice Martin", email: "alice.martin@acme.com", emp: "100004", state: "active", refresh: "2 h ago",
+    wd: { WORKER_ID: "100004", FIRST_NAME: "Alice", LAST_NAME: "Martin", EMAIL_ADDRESS: "Alice.Martin@Acme.com", DEPARTMENT: "Finance", MANAGER_ID: "100001", WORKER_STATUS: "Active", COST_CENTER: "CC-400", HIRE_DATE: "2014-09-01" },
+    attrs: { firstname: "Alice", lastname: "Martin", email: "alice.martin@acme.com", department: "Finance", uid: "amartin", manager: "Paul Garnier", lifecycleState: "active" },
+    ad: { sAMAccountName: "amartin", givenName: "Alice", sn: "Martin", mail: "alice.martin@acme.com", department: "Finance", manager: "CN=Paul Garnier,OU=Users,DC=acme,DC=com", userAccountControl: "512", whenCreated: "2014-09-01" },
+    snow: { user_name: "amartin", first_name: "Alice", last_name: "Martin", email: "alice.martin@acme.com", department: "Finance", active: "true" } },
+  { id: "2c91…a03", name: "Karim Benali", email: "karim.benali@acme.com", emp: "100877", state: "active", refresh: "2 h ago",
+    wd: { WORKER_ID: "100877", FIRST_NAME: "Karim", LAST_NAME: "Benali", EMAIL_ADDRESS: "Karim.Benali@Acme.com", DEPARTMENT: "Engineering", MANAGER_ID: "100120", WORKER_STATUS: "Active", COST_CENTER: "CC-200", HIRE_DATE: "2022-01-17" },
+    attrs: { firstname: "Karim", lastname: "Benali", email: "karim.benali@acme.com", department: "Engineering", uid: "kbenali", manager: "Sofia Rossi", lifecycleState: "active" },
+    ad: { sAMAccountName: "kbenali", givenName: "Karim", sn: "Benali", mail: "karim.benali@acme.com", department: "R&D", manager: "", userAccountControl: "512", whenCreated: "2022-01-17" },
+    snow: null },
+  { id: "2c91…a04", name: "Emma Laurent", email: "emma.laurent@acme.com", emp: "100512", state: "leave", refresh: "2 h ago",
+    wd: { WORKER_ID: "100512", FIRST_NAME: "Emma", LAST_NAME: "Laurent", EMAIL_ADDRESS: "Emma.Laurent@Acme.com", DEPARTMENT: "Marketing", MANAGER_ID: "100004", WORKER_STATUS: "Leave of Absence", COST_CENTER: "CC-610", HIRE_DATE: "2020-06-02" },
+    attrs: { firstname: "Emma", lastname: "Laurent", email: "emma.laurent@acme.com", department: "Marketing", uid: "elaurent", manager: "Alice Martin", lifecycleState: "leave" },
+    ad: { sAMAccountName: "elaurent", givenName: "Emma", sn: "Laurent", mail: "emma.laurent@acme.com", department: "Marketing", manager: "CN=Alice Martin,OU=Users,DC=acme,DC=com", userAccountControl: "514", whenCreated: "2020-06-02" },
+    snow: { user_name: "elaurent", first_name: "Emma", last_name: "Laurent", email: "emma.laurent@acme.com", department: "Marketing", active: "true" } },
+  { id: "2c91…a05", name: "Lucas Petit", email: "lucas.petit@acme.com", emp: "100990", state: "active", refresh: "2 h ago",
+    wd: { WORKER_ID: "100990", FIRST_NAME: "Lucas", LAST_NAME: "Petit", EMAIL_ADDRESS: "Lucas.Petit@Acme.com", DEPARTMENT: "Sales", MANAGER_ID: "100004", WORKER_STATUS: "Active", COST_CENTER: "CC-700", HIRE_DATE: "2024-02-05" },
+    attrs: { firstname: "Lucas", lastname: "Petit", email: "lucas.petit@acme.com", department: "Sales", uid: "lpetit", manager: "Alice Martin", lifecycleState: "active" },
+    ad: { sAMAccountName: "lpetit", givenName: "Lucas", sn: "Petit", mail: "lucas.petit@acme.com", department: "Sales", manager: "CN=Alice Martin,OU=Users,DC=acme,DC=com", userAccountControl: "512", whenCreated: "2024-02-05" },
+    snow: { user_name: "lpetit", first_name: "Lucas", last_name: "Petit", email: "lucas.petit@acme.com", department: "Sales", active: "true" } },
+];
+
+const norm = (v) => (v === null || v === undefined ? "" : String(v)).trim();
+
+/** Status of one target cell, compared with the identity value. */
+function targetStatus(row, identity, t) {
+  const [sk, attr, mech] = t;
+  const acct = identity[sk];
+  if (!acct) return { st: "none", val: null, why: `No ${SOURCES[sk].name} account for this identity.` };
+  const val = acct[attr];
+  const idv = identity.attrs[row.attr];
+  if (norm(val) === "") return { st: "none", val: "", why: `${SOURCES[sk].name}.${attr} is empty.` };
+  if (row.attr === "manager") return { st: "calc", val, why: "Manager is written as a DN by the connector, so it is not compared as text." };
+  if (norm(val) === norm(idv)) return { st: "ok", val };
+  if (mech === "S") return { st: "bad", val, why: `Attribute sync is enabled for ${attr}: it should match the identity. Check the sync errors on ${SOURCES[sk].name}, or whether the account was changed directly on the target.` };
+  return { st: "drift", val, why: `${attr} is only set when the account is created (${MECH[mech].toLowerCase()}). The identity changed afterwards and nothing updates it.` };
+}
+
+/** Status of the identity value against its origin on the source account. */
+function originStatus(row, identity) {
+  const raw = identity.wd?.[row.src[1]];
+  const idv = identity.attrs[row.attr];
+  if (row.tf?.type === "rule" || (row.tf && !row.tf.fn)) return { st: "calc", expected: null, why: `Computed by ${row.tf.name} (${row.tf.type}). Not evaluated here; the value is shown as ISC computed it.` };
+  const expected = row.tf ? row.tf.fn(raw) : raw;
+  if (row.attr === "manager") return { st: "calc", expected: null, why: "Resolved by ISC from the manager's worker ID to an identity." };
+  if (norm(expected) === norm(idv)) return { st: "ok", expected };
+  return { st: "bad", expected, why: "The identity does not hold what its origin produces. The identity is probably not refreshed since the source changed." };
+}
+
+function evaluate(identity) {
+  return LINEAGE.map((row) => ({ row, origin: originStatus(row, identity), targets: row.targets.map((t) => ({ t, ...targetStatus(row, identity, t) })) }));
+}
+function counts(rows) {
+  const c = { ok: 0, bad: 0, drift: 0, calc: 0, none: 0 };
+  for (const r of rows) { c[r.origin.st]++; for (const t of r.targets) c[t.st]++; }
+  return c;
+}
+
+const STATUS = {
+  ok: { label: "Match", icon: "✓" },
+  bad: { label: "Mismatch", icon: "≠" },
+  drift: { label: "Drift since creation", icon: "↯" },
+  calc: { label: "Computed, not compared", icon: "ƒ" },
+  none: { label: "Empty or no account", icon: "∅" },
+};
+
+let selected = 0, selectedRow = 2, filter = null, query = "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const valHtml = (v) => (v === null ? '<span class="val empty">no account</span>' : norm(v) === "" ? '<span class="val empty">empty</span>' : `<span class="val">${esc(v)}</span>`);
+const badge = (st) => `<span class="badge s-${st}">${STATUS[st].icon} ${STATUS[st].label}</span>`;
+
+function renderResults() {
+  const list = IDS.map((p, i) => ({ p, i })).filter(({ p }) => !query || `${p.name} ${p.email} ${p.emp}`.toLowerCase().includes(query.toLowerCase()));
+  $("count").textContent = `${list.length} of 1,842 identities in Employees${query ? ` matching “${query}”` : ""}`;
+  $("results").innerHTML = list.map(({ p, i }) => {
+    const c = counts(evaluate(p)); const issues = c.bad + c.drift;
+    return `<li><button type="button" data-i="${i}" aria-current="${i === selected}">
+      <span class="name">${esc(p.name)}<span class="dotcount ${issues ? "" : "zero"}" title="Mismatches and drifts">${issues || "✓"}</span></span>
+      <span class="sub">${esc(p.email)} · ${esc(p.emp)} · ${esc(p.state)}</span></button></li>`;
+  }).join("");
+}
+
+function renderHead() {
+  const p = IDS[selected]; const c = counts(evaluate(p));
+  const accts = [["wd", p.wd], ["ad", p.ad], ["snow", p.snow]];
+  $("idhead").innerHTML = `
+    <div class="top">
+      <div><h2>${esc(p.name)}</h2>
+        <div class="meta"><span>Profile <b>Employees</b></span><span>Lifecycle <b>${esc(p.state)}</b></span><span>Employee # <b>${esc(p.emp)}</b></span><span>Last refresh <b>${esc(p.refresh)}</b></span><span class="mono">${esc(p.id)}</span></div>
+      </div>
+      <div class="toolbar"><button class="btn" type="button">Show on Flow</button><button class="btn" type="button">↻ Reload values</button></div>
+    </div>
+    <div class="accounts">${accts.map(([k, a]) => `<span class="acct"><i style="background:${SOURCES[k].color}"></i>${SOURCES[k].name}${a ? "" : ' <span class="muted">· no account</span>'}${k === "wd" ? ' <span class="muted">· authoritative</span>' : ""}</span>`).join("")}</div>
+    <div class="summary" role="group" aria-label="Filter by status">
+      ${Object.keys(STATUS).map((k) => `<button type="button" class="chip s-${k}" data-f="${k}" aria-pressed="${filter === k}"><span class="sw"></span><span class="n">${c[k]}</span>${STATUS[k].label}</button>`).join("")}
+    </div>`;
+}
+
+function renderLineage() {
+  const rows = evaluate(IDS[selected]);
+  const targetCols = [["ad", "Active Directory"], ["snow", "ServiceNow"]];
+  const keep = (r) => !filter || r.origin.st === filter || r.targets.some((t) => t.st === filter);
+  $("lineage").innerHTML = `<table>
+    <thead><tr>
+      <th>Identity attribute</th>
+      <th><span class="k" style="background:var(--k-source)"></span>Origin · Workday</th>
+      <th><span class="k" style="background:var(--k-identity)"></span>Identity value</th>
+      ${targetCols.map(([, n]) => `<th><span class="k" style="background:var(--k-target)"></span>${n}</th>`).join("")}
+    </tr></thead>
+    <tbody>${rows.filter(keep).map((r) => {
+      const i = LINEAGE.indexOf(r.row);
+      const raw = IDS[selected].wd[r.row.src[1]];
+      return `<tr data-row="${i}" aria-selected="${i === selectedRow}">
+        <td><div class="attrname">${esc(r.row.label)}<small>${esc(r.row.attr)}</small></div></td>
+        <td class="${r.origin.st === "bad" ? "st-bad" : ""}"><div class="cell"><span class="attr">${esc(r.row.src[1])}</span>${valHtml(raw)}${r.row.tf ? `<span class="tf">→ ${esc(r.row.tf.name)}</span>` : ""}</div></td>
+        <td><div class="cell"><span class="attr">${esc(r.row.attr)}</span>${valHtml(IDS[selected].attrs[r.row.attr])}${badge(r.origin.st)}</div></td>
+        ${targetCols.map(([sk]) => {
+          const t = r.targets.find((x) => x.t[0] === sk);
+          if (!t) return `<td><span class="muted">—</span></td>`;
+          return `<td class="${t.st === "bad" ? "st-bad" : t.st === "drift" ? "st-drift" : ""}"><div class="cell"><span class="attr">${esc(t.t[1])} <span class="mech" title="${MECH[t.t[2]]}">${t.t[2]}</span></span>${valHtml(t.val)}${badge(t.st)}</div></td>`;
+        }).join("")}
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" class="muted">No attribute with this status for ${esc(IDS[selected].name)}.</td></tr>`}</tbody></table>`;
+}
+
+function renderRaw() {
+  const p = IDS[selected];
+  const used = { wd: new Set(LINEAGE.map((r) => r.src[1])), ad: new Set(), snow: new Set() };
+  LINEAGE.forEach((r) => r.targets.forEach(([sk, a]) => used[sk].add(a)));
+  const card = (k, a) => `<div class="rawcard"><h3><span>${SOURCES[k].name}</span><span class="muted">${a ? Object.keys(a).length + " attributes" : "no account"}</span></h3>
+    ${a ? `<dl>${Object.entries(a).map(([n, v]) => { const u = used[k].has(n) ? "used" : ""; return `<dt class="${u}">${esc(n)}</dt><dd class="${u}">${norm(v) === "" ? '<span class="muted">empty</span>' : esc(v)}</dd>`; }).join("")}</dl>` : ""}</div>`;
+  $("raw").innerHTML = `<div class="rawgrid">${card("wd", p.wd)}${card("ad", p.ad)}${card("snow", p.snow)}</div>
+    <p class="hint" style="padding: 0 12px 10px">● attributes used by the identity model. All other account attributes are listed as returned by ISC.</p>`;
+}
+
+function diffHtml(a, b) {
+  a = norm(a); b = norm(b);
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return `${esc(a.slice(0, i))}<del>${esc(a.slice(i, a.length - j))}</del><ins>${esc(b.slice(i, b.length - j))}</ins>${esc(a.slice(a.length - j))}`;
+}
+
+function renderChain() {
+  const p = IDS[selected]; const row = LINEAGE[selectedRow];
+  const r = evaluate(p).find((x) => x.row === row);
+  const raw = p.wd[row.src[1]];
+  $("chain-title").textContent = `${row.label} · ${p.name}`;
+  const steps = [`<div class="step kind-source"><span class="lbl"><span>Workday · ${esc(row.src[1])}</span><span>source account</span></span><span class="v">${esc(norm(raw) || "∅")}</span></div>`];
+  if (row.tf) steps.push(`<div class="step kind-transform"><span class="lbl"><span>${esc(row.tf.name)}</span><span>${esc(row.tf.type)}</span></span><span class="v">${r.origin.expected != null ? esc(r.origin.expected) : '<span class="muted">not evaluated</span>'}</span></div>`);
+  steps.push(`<div class="step kind-identity"><span class="lbl"><span>Identity · ${esc(row.attr)}</span>${badge(r.origin.st)}</span><span class="v">${esc(norm(p.attrs[row.attr]) || "∅")}</span></div>`);
+  for (const t of r.targets) steps.push(`<div class="step kind-target"><span class="lbl"><span>${SOURCES[t.t[0]].name} · ${esc(t.t[1])} <span class="mech">${t.t[2]}</span></span>${badge(t.st)}</span><span class="v">${t.val === null ? '<span class="muted">no account</span>' : esc(norm(t.val) || "∅")}</span></div>`);
+  const issues = [
+    ...(r.origin.why ? [{ st: r.origin.st, title: "Identity vs origin", why: r.origin.why, diff: r.origin.st === "bad" ? diffHtml(r.origin.expected, p.attrs[row.attr]) : null }] : []),
+    ...r.targets.filter((t) => t.why).map((t) => ({ st: t.st, title: `${SOURCES[t.t[0]].name}.${t.t[1]}`, why: t.why, diff: (t.st === "bad" || t.st === "drift") ? diffHtml(t.val, p.attrs[row.attr]) : null })),
+  ];
+  $("chain").innerHTML = steps.join("") + (issues.length
+    ? issues.map((x) => `<div class="verdict"><b class="s-${x.st}">${STATUS[x.st].icon} ${esc(x.title)}</b><br>${esc(x.why)}${x.diff ? `<div class="diff" style="margin-top:4px">target <span class="muted">→</span> identity: ${x.diff}</div>` : ""}</div>`).join("")
+    : `<div class="verdict"><b class="s-ok">✓ Consistent</b><br>Every value along this chain matches.</div>`);
+}
+
+function renderScan() {
+  const cols = [];
+  LINEAGE.forEach((r) => { cols.push({ row: r, label: "Identity", key: "origin" }); r.targets.forEach((t) => cols.push({ row: r, label: `${SOURCES[t[0]].name}.${t[1]}`, mech: t[2], key: t[0] })); });
+  const fake = { "firstname/origin": [200, 0, 0, 0, 0], "firstname/ad": [196, 1, 0, 0, 3], "firstname/snow": [181, 0, 4, 0, 15],
+    "lastname/origin": [200, 0, 0, 0, 0], "lastname/ad": [189, 8, 0, 0, 3], "lastname/snow": [170, 0, 15, 0, 15],
+    "email/origin": [198, 2, 0, 0, 0], "email/ad": [172, 25, 0, 0, 3], "email/snow": [176, 0, 9, 0, 15],
+    "department/origin": [200, 0, 0, 0, 0], "department/ad": [161, 36, 0, 0, 3], "department/snow": [122, 0, 63, 0, 15],
+    "uid/origin": [0, 0, 0, 200, 0], "uid/ad": [197, 0, 0, 0, 3], "uid/snow": [185, 0, 0, 0, 15],
+    "manager/origin": [0, 0, 0, 200, 0], "manager/ad": [0, 0, 0, 183, 17], "lifecycleState/origin": [199, 1, 0, 0, 0] };
+  const rows = LINEAGE.map((r) => {
+    const cells = [["origin", "Identity vs origin", null], ...r.targets.map((t) => [t[0], `${SOURCES[t[0]].name}.${t[1]}`, t[2]])];
+    return `<tr>${`<td><div class="attrname">${esc(r.label)}<small>${esc(r.attr)}</small></div></td>`}${cells.map(([k, l, m]) => {
+      const f = fake[`${r.attr}/${k}`] ?? [0, 0, 0, 0, 0]; const tot = f.reduce((a, b) => a + b, 0) || 1;
+      const segs = ["ok", "bad", "drift", "calc", "none"].map((s, ix) => `<span class="s-${s}" style="width:${(f[ix] / tot) * 100}%;background:currentColor"></span>`).join("");
+      const issues = f[1] + f[2];
+      return `<td><div class="cell"><span class="attr">${esc(l)} ${m ? `<span class="mech">${m}</span>` : ""}</span>
+        <div class="rate"><span class="num ${issues ? (f[1] ? "s-bad" : "s-drift") : "s-ok"}">${issues ? `${issues} / ${tot}` : "all match"}</span><span class="bar">${segs}</span></div></div></td>`;
+    }).join("")}${"<td></td>".repeat(3 - cells.length)}</tr>`;
+  }).join("");
+  $("scan").innerHTML = `<thead><tr><th>Identity attribute</th><th>Identity vs origin</th><th>Target 1</th><th>Target 2</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function render() { renderResults(); renderHead(); renderLineage(); renderRaw(); renderChain(); }
+
+$("results").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; selected = +b.dataset.i; filter = null; render(); });
+$("q").addEventListener("input", (e) => { query = e.target.value; renderResults(); });
+$("idhead").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; filter = filter === b.dataset.f ? null : b.dataset.f; renderHead(); renderLineage(); });
+$("lineage").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-row]"); if (!tr) return; selectedRow = +tr.dataset.row; renderLineage(); renderChain(); });
+const sub = (raw) => { $("st-lineage").setAttribute("aria-selected", String(!raw)); $("st-raw").setAttribute("aria-selected", String(raw)); $("lineage").hidden = raw; $("raw").hidden = !raw; };
+$("st-lineage").addEventListener("click", () => sub(false));
+$("st-raw").addEventListener("click", () => sub(true));
+const mode = (scan) => { $("mode-one").setAttribute("aria-pressed", String(!scan)); $("mode-scan").setAttribute("aria-pressed", String(scan)); $("view-one").hidden = scan; $("view-scan").hidden = !scan; };
+$("mode-one").addEventListener("click", () => mode(false));
+$("mode-scan").addEventListener("click", () => mode(true));
+
+render(); renderScan();
+</script>

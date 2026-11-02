@@ -2095,7 +2095,8 @@
       "tabs": {
         "flow": "Flow",
         "matrix": "Matrix",
-        "calls": "API calls"
+        "calls": "API calls",
+        "identities": "Identities"
       },
       "load": {
         "run": "Load the model",
@@ -2137,7 +2138,8 @@
         "sequence": "Sequence",
         "ready": "Present",
         "missing": "Missing",
-        "footnote": "The calls are filed in the “Identity model (visualizer)” folder of the solution’s catalog. A call already implemented by one of your requests or sequences is kept as is. The SP-Config export (cloud rules) is a read-only POST: it never asks for confirmation."
+        "footnote": "The calls are filed in the “Identity model (visualizer)” folder of the solution’s catalog. A call already implemented by one of your requests or sequences is kept as is. The SP-Config export (cloud rules) is a read-only POST: it never asks for confirmation.",
+        "onDemand": "on demand"
       },
       "run": {
         "ok_one": "{{count}} item",
@@ -2400,6 +2402,114 @@
         "countDim": "{{kept}} of {{total}} elements in the lineage",
         "countHide": "{{kept}} of {{total}} elements shown",
         "clear": "Clear focus (Esc)"
+      },
+      "data": {
+        "privacy": "Values are read live from the tenant for this screen only: not stored, not logged, never sent to the assistant.",
+        "mode": "Mode",
+        "modes": {
+          "one": "One identity",
+          "scan": "Profile scan"
+        },
+        "noProfile": "This tenant has no identity profile in the loaded model.",
+        "finder": "Find identities",
+        "profile": "Identity profile",
+        "searchPlaceholder": "Name, email, employee number…",
+        "searching": "Searching…",
+        "resultCount_one": "{{count}}{{more}} identity",
+        "resultCount_other": "{{count}}{{more}} identities",
+        "issuesTitle": "Mismatches and drifts on this identity",
+        "noResult": "No identity found in this profile.",
+        "loadMore": "Load 25 more",
+        "identity": "Identity data",
+        "pickIdentity": "Pick an identity on the left to compare its values with its source and target accounts.",
+        "chain": "Value chain",
+        "chainHint": "Click a row to follow its value from the source account to the targets.",
+        "meta": {
+          "profile": "Profile {{value}}",
+          "lifecycle": "Lifecycle {{value}}",
+          "employee": "Employee # {{value}}",
+          "modified": "Modified {{value}}"
+        },
+        "showOnFlow": "Show on Flow",
+        "reload": "Reload values",
+        "disabled": "disabled",
+        "noAccounts": "No account.",
+        "filter": "Filter by status",
+        "status": {
+          "ok": "Match",
+          "bad": "Mismatch",
+          "drift": "Drift since creation",
+          "calc": "Computed, not compared",
+          "none": "Empty or no account"
+        },
+        "tabs": {
+          "lineage": "Attributes and lineage",
+          "raw": "Raw accounts"
+        },
+        "col": {
+          "attribute": "Identity attribute",
+          "origin": "Origin",
+          "identity": "Identity"
+        },
+        "noRowForFilter": "No attribute with this status.",
+        "inline": "inline transform",
+        "noAccount": "no account",
+        "empty": "empty",
+        "rawAll": "Show every account attribute",
+        "rawCount_one": "{{count}} attribute",
+        "rawCount_other": "{{count}} attributes",
+        "rawLegend": "● attributes used by the identity model. Untick the box above to see only those.",
+        "sourceAccount": "source account",
+        "notEvaluated": "not evaluated",
+        "identityVsOrigin": "Identity vs origin",
+        "diffLabel": "Differs from expected:",
+        "consistent": "Consistent",
+        "consistentHint": "Every compared value along this chain matches.",
+        "flowValues": "Values of {{name}}",
+        "hideValues": "Hide the values",
+        "scan": {
+          "sample": "Sample size",
+          "first_one": "First {{count}} identity",
+          "first_other": "First {{count}} identities",
+          "run": "Run the scan",
+          "stamp": "{{identities}} identities, {{accounts}} accounts, {{seconds}} s",
+          "running": "Reading identities and their accounts…",
+          "hint": "Compares every identity of the sample along the lineage, then shows the match rate per attribute and per target.",
+          "privacy": "Only counts and identity names are kept on screen; values are not.",
+          "cellTitle": "Identities to review",
+          "cellHint": "Click a cell to list the identities with a mismatch or a drift.",
+          "noIssue": "No mismatch or drift for this cell.",
+          "issues": "{{count}} / {{total}} to review",
+          "allMatch": "all match",
+          "notCompared": "not compared"
+        },
+        "reason": {
+          "notMapped": "Not computed by this profile (system attribute or computed by ISC).",
+          "managerResolved": "ISC resolves the manager from the source to an identity, so it is not recomputed here.",
+          "notRefreshed": "The identity does not hold what its origin produces. It has probably not been refreshed since the source changed.",
+          "noAccount": "No {{source}} account for this identity.",
+          "empty": "The account value is empty.",
+          "syncMismatch": "Attribute sync is enabled for {{field}}: it should match the identity. Check the sync errors on {{source}}, or whether the account was changed directly on the target.",
+          "updateMismatch": "The Update policy of {{source}} sets {{field}}, yet the account differs. The last update probably failed or was not triggered.",
+          "createOnly": "{{field}} is only set when the account is created. The identity changed afterwards and nothing updates it.",
+          "rule": "Computed by the rule {{name}}: not evaluated here, the value is shown as ISC computed it.",
+          "velocity": "Velocity template too complex to recompute here.",
+          "unsupported": "Transform type {{type}} is not recomputed here.",
+          "unresolved": "Transform {{name}} is not in the tenant.",
+          "noInput": "Transform {{type}} has no input to recompute from.",
+          "tooDeep": "Transform chain too deep to recompute."
+        },
+        "errors": {
+          "searchFailed": "The identity search failed",
+          "analysisFailed": "Could not read this identity",
+          "scanFailed": "The profile scan failed",
+          "missingCall": "The call {{key}} is not in the catalog of this solution. Add it from the API calls tab.",
+          "confirmation": "The call {{key}} requires a confirmation: set it to not ask in the API catalog to use it here.",
+          "callFailed": "The call {{key}} failed (HTTP {{status}}).",
+          "loadModelFirst": "Load the model first: the comparison follows its lineage.",
+          "unknownProfile": "This identity profile is not in the loaded model. Reload the model.",
+          "identityNotFound": "Identity not found on the tenant."
+        }
       }
     }
   },

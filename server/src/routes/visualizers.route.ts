@@ -5,6 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
+import { analyzeOne, scanProfile, searchIdentities, SCAN_MAX } from "../services/visualizers/isc/identityData.service";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -106,5 +107,40 @@ visualizersRouter.get(
     const { environnementId } = envSchema.parse(req.query);
     const m = lastLoad(environnementId);
     res.json(m ? resume(m) : null);
+  })
+);
+
+// ─── Onglet « Identités » : données réelles, à la demande, jamais stockées ──────────────────
+
+const searchSchema = envSchema.extend({
+  profileId: z.string().trim().min(1),
+  q: z.string().max(200).default(""),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(250).default(25),
+});
+
+visualizersRouter.get(
+  "/isc/identities",
+  asyncHandler(async (req, res) => {
+    const { environnementId, profileId, q, offset, limit } = searchSchema.parse(req.query);
+    res.json(await searchIdentities(environnementId, profileId, q, offset, limit));
+  })
+);
+
+visualizersRouter.get(
+  "/isc/identities/:id",
+  asyncHandler(async (req, res) => {
+    const { environnementId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
+    res.json(await analyzeOne(environnementId, req.params.id, profileId));
+  })
+);
+
+visualizersRouter.post(
+  "/isc/identities/scan",
+  asyncHandler(async (req, res) => {
+    const { environnementId, profileId, sample } = envSchema
+      .extend({ profileId: z.string().trim().min(1), sample: z.coerce.number().int().min(1).max(SCAN_MAX).default(200) })
+      .parse(req.body);
+    res.json(await scanProfile(environnementId, profileId, sample));
   })
 );

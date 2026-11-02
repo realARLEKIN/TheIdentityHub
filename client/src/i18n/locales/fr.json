@@ -2095,7 +2095,8 @@
       "tabs": {
         "flow": "Flux",
         "matrix": "Matrice",
-        "calls": "Appels API"
+        "calls": "Appels API",
+        "identities": "Identités"
       },
       "load": {
         "run": "Charger le modèle",
@@ -2137,7 +2138,8 @@
         "sequence": "Séquence",
         "ready": "Présent",
         "missing": "Manquant",
-        "footnote": "Les appels sont rangés dans le dossier « Identity model (visualizer) » du catalogue de la solution. Un appel déjà implémenté par une requête ou une séquence de votre catalogue est conservé tel quel. L’export SP-Config (règles cloud) est un POST en lecture seule : il ne demande jamais de confirmation."
+        "footnote": "Les appels sont rangés dans le dossier « Identity model (visualizer) » du catalogue de la solution. Un appel déjà implémenté par une requête ou une séquence de votre catalogue est conservé tel quel. L’export SP-Config (règles cloud) est un POST en lecture seule : il ne demande jamais de confirmation.",
+        "onDemand": "à la demande"
       },
       "run": {
         "ok_one": "{{count}} élément",
@@ -2400,6 +2402,114 @@
         "countDim": "{{kept}} sur {{total}} éléments dans le lignage",
         "countHide": "{{kept}} sur {{total}} éléments affichés",
         "clear": "Effacer le focus (Échap)"
+      },
+      "data": {
+        "privacy": "Les valeurs sont lues en direct sur le tenant pour cet écran uniquement : ni stockées, ni journalisées, jamais transmises à l'assistant.",
+        "mode": "Mode",
+        "modes": {
+          "one": "Une identité",
+          "scan": "Scan du profil"
+        },
+        "noProfile": "Ce tenant n'a aucun profil d'identité dans le modèle chargé.",
+        "finder": "Rechercher des identités",
+        "profile": "Profil d'identité",
+        "searchPlaceholder": "Nom, e-mail, matricule…",
+        "searching": "Recherche…",
+        "resultCount_one": "{{count}}{{more}} identité",
+        "resultCount_other": "{{count}}{{more}} identités",
+        "issuesTitle": "Écarts et dérives sur cette identité",
+        "noResult": "Aucune identité trouvée dans ce profil.",
+        "loadMore": "Charger 25 de plus",
+        "identity": "Données de l'identité",
+        "pickIdentity": "Choisissez une identité à gauche pour comparer ses valeurs à celles de ses comptes source et cibles.",
+        "chain": "Chaîne de valeurs",
+        "chainHint": "Cliquez sur une ligne pour suivre sa valeur du compte source jusqu'aux cibles.",
+        "meta": {
+          "profile": "Profil {{value}}",
+          "lifecycle": "Cycle de vie {{value}}",
+          "employee": "Matricule {{value}}",
+          "modified": "Modifiée le {{value}}"
+        },
+        "showOnFlow": "Afficher sur le flux",
+        "reload": "Relire les valeurs",
+        "disabled": "désactivé",
+        "noAccounts": "Aucun compte.",
+        "filter": "Filtrer par statut",
+        "status": {
+          "ok": "Concordant",
+          "bad": "Écart",
+          "drift": "Dérive depuis la création",
+          "calc": "Calculé, non comparé",
+          "none": "Vide ou sans compte"
+        },
+        "tabs": {
+          "lineage": "Attributs et lignage",
+          "raw": "Comptes bruts"
+        },
+        "col": {
+          "attribute": "Attribut d'identité",
+          "origin": "Origine",
+          "identity": "Identité"
+        },
+        "noRowForFilter": "Aucun attribut avec ce statut.",
+        "inline": "transform en ligne",
+        "noAccount": "aucun compte",
+        "empty": "vide",
+        "rawAll": "Afficher tous les attributs des comptes",
+        "rawCount_one": "{{count}} attribut",
+        "rawCount_other": "{{count}} attributs",
+        "rawLegend": "● attributs utilisés par le modèle d'identité. Décochez la case ci-dessus pour ne voir qu'eux.",
+        "sourceAccount": "compte source",
+        "notEvaluated": "non évalué",
+        "identityVsOrigin": "Identité / origine",
+        "diffLabel": "Diffère de l'attendu :",
+        "consistent": "Cohérent",
+        "consistentHint": "Toutes les valeurs comparées le long de cette chaîne concordent.",
+        "flowValues": "Valeurs de {{name}}",
+        "hideValues": "Masquer les valeurs",
+        "scan": {
+          "sample": "Taille de l'échantillon",
+          "first_one": "{{count}} première identité",
+          "first_other": "{{count}} premières identités",
+          "run": "Lancer le scan",
+          "stamp": "{{identities}} identités, {{accounts}} comptes, {{seconds}} s",
+          "running": "Lecture des identités et de leurs comptes…",
+          "hint": "Compare chaque identité de l'échantillon le long du lignage, puis affiche le taux de concordance par attribut et par cible.",
+          "privacy": "Seuls les compteurs et les noms d'identités restent à l'écran, pas les valeurs.",
+          "cellTitle": "Identités à revoir",
+          "cellHint": "Cliquez sur une case pour lister les identités en écart ou en dérive.",
+          "noIssue": "Aucun écart ni dérive pour cette case.",
+          "issues": "{{count}} / {{total}} à revoir",
+          "allMatch": "tout concorde",
+          "notCompared": "non comparé"
+        },
+        "reason": {
+          "notMapped": "Non calculé par ce profil (attribut système ou calculé par ISC).",
+          "managerResolved": "ISC résout le manager de la source en une identité : il n'est pas recalculé ici.",
+          "notRefreshed": "L'identité ne contient pas ce que son origine produit. Elle n'a sans doute pas été rafraîchie depuis le changement côté source.",
+          "noAccount": "Aucun compte {{source}} pour cette identité.",
+          "empty": "La valeur du compte est vide.",
+          "syncMismatch": "La synchronisation est activée pour {{field}} : la valeur devrait être celle de l'identité. Vérifiez les erreurs de synchronisation sur {{source}}, ou une modification faite directement sur la cible.",
+          "updateMismatch": "La politique Update de {{source}} alimente {{field}}, pourtant le compte diffère. La dernière mise à jour a sans doute échoué ou n'a pas été déclenchée.",
+          "createOnly": "{{field}} n'est renseigné qu'à la création du compte. L'identité a changé depuis et rien ne le met à jour.",
+          "rule": "Calculé par la règle {{name}} : non évalué ici, la valeur est affichée telle qu'ISC l'a calculée.",
+          "velocity": "Modèle Velocity trop complexe pour être recalculé ici.",
+          "unsupported": "Le transform de type {{type}} n'est pas recalculé ici.",
+          "unresolved": "Le transform {{name}} n'existe pas dans le tenant.",
+          "noInput": "Le transform {{type}} n'a pas d'entrée à partir de laquelle recalculer.",
+          "tooDeep": "Chaîne de transforms trop profonde pour être recalculée."
+        },
+        "errors": {
+          "searchFailed": "La recherche d'identités a échoué",
+          "analysisFailed": "Impossible de lire cette identité",
+          "scanFailed": "Le scan du profil a échoué",
+          "missingCall": "L'appel {{key}} n'est pas dans le catalogue de cette solution. Ajoutez-le depuis l'onglet Appels API.",
+          "confirmation": "L'appel {{key}} exige une confirmation : désactivez-la dans le catalogue d'API pour l'utiliser ici.",
+          "callFailed": "L'appel {{key}} a échoué (HTTP {{status}}).",
+          "loadModelFirst": "Chargez d'abord le modèle : la comparaison suit son lignage.",
+          "unknownProfile": "Ce profil d'identité n'est pas dans le modèle chargé. Rechargez le modèle.",
+          "identityNotFound": "Identité introuvable sur le tenant."
+        }
       }
     }
   },

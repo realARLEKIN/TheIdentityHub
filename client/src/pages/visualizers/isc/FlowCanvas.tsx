@@ -15,7 +15,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { cn } from "@/lib/utils";
-import type { IscMechanism, IscModelNode, IscModelRow } from "@/lib/visualizers";
+import type { IscMechanism, IscModelNode, IscModelRow, IscDataStatus } from "@/lib/visualizers";
 import { MECH_COLOR, lineage, mainMechanism, splitPort, type Filters } from "./lineage";
 import { ATTR_W, HEADER_H, LANES, LOGIC_H, LOGIC_W, PAD, ROW_H, laneX, layout, type VisibleModel } from "./layout";
 
@@ -54,12 +54,17 @@ type AttrData = {
   inPorts: Set<string>;
   outPorts: Set<string>;
   hits?: Set<string>;
+  /** « Afficher sur le flux » : valeur réelle d'une identité par port, et son statut. */
+  values?: Map<string, { text: string; status?: IscDataStatus }>;
   onSelect: (p: string) => void;
 };
 
+/** Couleur d'un statut de valeur sur le canevas. */
+const VALUE_DOT: Record<IscDataStatus, string> = { ok: "bg-emerald-500", bad: "bg-red-500", drift: "bg-amber-500", calc: "bg-violet-500", none: "bg-muted-foreground/40" };
+
 const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
   const { t } = useTranslation();
-  const { node, rows, lit, selected, layers, inPorts, outPorts, hits, onSelect } = data;
+  const { node, rows, lit, selected, layers, inPorts, outPorts, hits, values, onSelect } = data;
   const anyLit = !lit || rows.some((r) => lit.has(`${node.id}|${r.name}`));
   return (
     <div className={cn("rounded-lg border bg-card text-card-foreground shadow-xs transition-opacity", !anyLit && "opacity-30")} style={{ width: ATTR_W }}>
@@ -100,7 +105,13 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
               title={r.displayName && r.displayName !== r.name ? r.displayName : undefined}
             >
               {inPorts.has(p) && <Handle type="target" position={Position.Left} id={`in:${r.name}`} className="!size-2 !border-muted-foreground !bg-card" style={{ left: -9 }} />}
-              <span className="min-w-0 truncate">{r.name}</span>
+              <span className="min-w-0 shrink-0 truncate" style={values ? { maxWidth: "48%" } : undefined}>{r.name}</span>
+              {values?.has(p) && (
+                <span className="flex min-w-0 items-center gap-1 text-muted-foreground" title={values.get(p)!.text}>
+                  {values.get(p)!.status && <span className={cn("size-1.5 shrink-0 rounded-full", VALUE_DOT[values.get(p)!.status!])} />}
+                  <span className="truncate text-foreground/80">{values.get(p)!.text || "∅"}</span>
+                </span>
+              )}
               <span className="ml-auto flex gap-0.5">
                 {(r.mechanisms ?? []).filter((m) => layers.has(m)).map((m) => (
                   <MechBadge key={m} m={m} />
@@ -174,6 +185,7 @@ export type FlowCanvasProps = {
   hits?: Set<string>;
   /** Change quand le contenu affiché change de nature (mode « masquer ») : la vue est recadrée. */
   fitKey?: string | null;
+  values?: Map<string, { text: string; status?: IscDataStatus }>;
   onSelect: (p: string | null) => void;
 };
 
@@ -185,7 +197,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
   );
 }
 
-function Canvas({ visible, filters, selected, focus, hits, fitKey, onSelect }: FlowCanvasProps) {
+function Canvas({ visible, filters, selected, focus, hits, fitKey, values, onSelect }: FlowCanvasProps) {
   const { t } = useTranslation();
   const rf = useReactFlow();
   // Taille du canevas, pour décider entre « tout cadrer » et « zoom lisible ».
@@ -229,7 +241,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, onSelect }: F
               id: n.id,
               type: "attr",
               position: { x: p.x, y: p.y },
-              data: { node: n, rows: n.rows, lit: lin?.all ?? null, selected, layers: filters.layers, inPorts, outPorts, hits, onSelect } satisfies AttrData,
+              data: { node: n, rows: n.rows, lit: lin?.all ?? null, selected, layers: filters.layers, inPorts, outPorts, hits, values, onSelect } satisfies AttrData,
               draggable: false,
             }
           : {
@@ -242,7 +254,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, onSelect }: F
       );
     }
     return list;
-  }, [placed, lin, selected, filters.layers, inPorts, outPorts, hits, hitTitles, onSelect, t]);
+  }, [placed, lin, selected, filters.layers, inPorts, outPorts, hits, hitTitles, values, onSelect, t]);
 
   const edges: Edge[] = useMemo(
     () =>

@@ -16,7 +16,7 @@ export type IscEnvironment = {
 export type IscReadinessItem = {
   cle: string;
   label: string;
-  scope: "tenant" | "perSource" | "job";
+  scope: "tenant" | "perSource" | "job" | "onDemand";
   required: boolean;
   usage: { fr: string; en: string };
   expected: { method: string; path: string };
@@ -124,3 +124,51 @@ export const loadIscModel = (environnementId: string) =>
   request<IscLoadSummary>("/isc/load", { method: "POST", body: JSON.stringify({ environnementId }) });
 export const getLastIscLoad = (environnementId: string) =>
   request<IscLoadSummary | null>(`/isc/load?environnementId=${encodeURIComponent(environnementId)}`);
+
+/* ─── Onglet « Identités » : données réelles (jamais stockées) ─── */
+
+export type IscDataStatus = "ok" | "bad" | "drift" | "calc" | "none";
+export type IscReason = { code: string; params?: Record<string, string> };
+export type IscValueCell = { value: unknown; status: IscDataStatus; expected?: unknown; reason?: IscReason };
+export type IscTargetCell = IscValueCell & { sourceId: string; sourceName: string; attribute: string; mechanisms: IscMechanism[]; port: string };
+export type IscAnalysisRow = {
+  attr: string;
+  displayName?: string;
+  origin: { sourceId: string | null; sourceName: string; attribute: string; value: unknown; port: string | null } | null;
+  transform: { name?: string; type: string } | null;
+  identity: IscValueCell & { port: string };
+  targets: IscTargetCell[];
+};
+export type IscIdentityAnalysis = {
+  identity: { id: string; name: string; email?: string; employeeNumber?: string; lifecycleState?: string; profileId?: string; profileName?: string; modified?: string };
+  rows: IscAnalysisRow[];
+  accounts: { id: string; name: string; sourceId: string; sourceName: string; disabled: boolean; attributes: Record<string, unknown>; used: string[] }[];
+  counts: Record<IscDataStatus, number>;
+};
+export type IscIdentitySummary = { id: string; name: string; email?: string; employeeNumber?: string; lifecycleState?: string; accounts: number; issues: number | null };
+export type IscScanCell = {
+  attr: string;
+  column: string;
+  label: string;
+  mechanisms: IscMechanism[];
+  counts: Record<IscDataStatus, number>;
+  issues: { id: string; name: string; status: "bad" | "drift" }[];
+};
+export type IscProfileScan = {
+  scanned: number;
+  accounts: number;
+  durationMs: number;
+  truncated: boolean;
+  rows: { attr: string; displayName?: string; cells: IscScanCell[] }[];
+};
+
+export const searchIscIdentities = (p: { environnementId: string; profileId: string; q: string; offset: number; limit?: number }) =>
+  request<{ items: IscIdentitySummary[]; hasMore: boolean }>(
+    `/isc/identities?${new URLSearchParams({ environnementId: p.environnementId, profileId: p.profileId, q: p.q, offset: String(p.offset), limit: String(p.limit ?? 25) })}`
+  );
+export const getIscIdentityAnalysis = (environnementId: string, identityId: string, profileId?: string) =>
+  request<IscIdentityAnalysis>(
+    `/isc/identities/${encodeURIComponent(identityId)}?${new URLSearchParams({ environnementId, ...(profileId ? { profileId } : {}) })}`
+  );
+export const scanIscProfile = (p: { environnementId: string; profileId: string; sample: number }) =>
+  request<IscProfileScan>("/isc/identities/scan", { method: "POST", body: JSON.stringify(p) });

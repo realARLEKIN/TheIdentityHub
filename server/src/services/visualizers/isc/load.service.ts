@@ -195,7 +195,7 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
   // 3. Règles : cloud (export) et de connecteur (déjà lues, code dans sourceCode.script).
   const exported = await rulesExport;
   for (const st of exported.statuses) statuses.set(st.cle, st);
-  for (const entry of ISC_STARTER_PACK.filter((e) => e.scope === "job")) {
+  for (const entry of ISC_STARTER_PACK.filter((e) => e.scope === "job" || e.scope === "onDemand")) {
     if (!statuses.has(entry.capability.cle)) statuses.set(entry.capability.cle, { cle: entry.capability.cle, status: "notRun", count: 0, calls: 0, durationMs: 0 });
   }
   const connectorRules = data.connectorRules.map((r) => {

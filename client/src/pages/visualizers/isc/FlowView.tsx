@@ -8,13 +8,16 @@ import { visibleModel, type VisibleModel } from "./layout";
 import { buildIndex, search } from "./search";
 import { Toolbar } from "./Toolbar";
 import type { Workspace } from "./useWorkspace";
+import type { FlowValues } from "./IdentitiesView";
+import { useTranslation } from "react-i18next";
 
 /**
  * Vue « Flux » : barre commune (recherche, profil, couches), canevas de lignage et panneau
  * d'explication. Tous les profils et toutes les couches sont affichés par défaut. Pendant une
  * sélection, le bandeau de focus permet d'estomper le reste (défaut) ou de le masquer.
  */
-export function FlowView({ model, ws }: { model: IscIdentityModel; ws: Workspace }) {
+export function FlowView({ model, ws, values, onClearValues }: { model: IscIdentityModel; ws: Workspace; values?: FlowValues | null; onClearValues?: () => void }) {
+  const { t } = useTranslation();
   const visible = useMemo(() => visibleModel(model, ws.filters, (e) => edgeVisible(e, ws.filters)), [model, ws.filters]);
   const index = useMemo(() => buildIndex(model), [model]);
   // Correspondances de la recherche en cours : surlignées sur le canevas pendant la saisie.
@@ -84,8 +87,17 @@ export function FlowView({ model, ws }: { model: IscIdentityModel; ws: Workspace
             // Recadrage seulement pour le mode « masquer » : à chaque sélection pendant celui-ci, et à
             // l'effacement (retour au modèle complet). En « estomper », la vue est seulement recentrée.
             fitKey={hidden ? `hide:${ws.selected}` : ws.focusMode === "hide" && !ws.selected ? "all" : null}
+            values={values?.values}
             onSelect={ws.select}
           />
+          {values && (
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-2 rounded-md border bg-card/95 px-2.5 py-1 text-xs shadow-sm">
+              <span>{t("visualizer.isc.data.flowValues", { name: values.identityName })}</span>
+              <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClearValues} aria-label={t("visualizer.isc.data.hideValues")}>
+                ✕
+              </button>
+            </div>
+          )}
           {focus && (
             <FocusBar
               name={name}

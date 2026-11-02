@@ -20,7 +20,8 @@ import type { ApiRequestDefinition, CapabilityContract } from "../../../schemas/
 export const ISC_PACK_FOLDER = "Identity model (visualizer)";
 
 /** Capability lue pour chaque source (paramètre `sourceId`). */
-export type PackScope = "tenant" | "perSource" | "job";
+/** `onDemand` : appelée par l'onglet Identités à la demande, jamais au chargement du modèle. */
+export type PackScope = "tenant" | "perSource" | "job" | "onDemand";
 
 export type PackEntry = {
   capability: {
@@ -80,6 +81,11 @@ function req(
     ...rest,
   };
 }
+
+const queryParam = { cle: "query", label: "Search query (ISC syntax)", type: "string" as const, required: true };
+const limitParam = { cle: "limit", label: "Page size (max 250)", type: "number" as const, required: false, defaut: "25" };
+const offsetParam = { cle: "offset", label: "Offset", type: "number" as const, required: false, defaut: "0" };
+const filtersParam = { cle: "filters", label: "Filter (ISC syntax)", type: "string" as const, required: true };
 
 export const ISC_STARTER_PACK: PackEntry[] = [
   {
@@ -289,6 +295,103 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     request: req("ISC - Rules export download", "Objects of the completed SP-Config export.", "GET", "/beta/sp-config/export/{jobId}/download", {
       params: [jobIdParam],
       mapping: { objects: "objects", raw: "." },
+    }),
+  },
+  {
+    capability: {
+      cle: "isc.identities.search",
+      label: "ISC — Search identities",
+      description: "Identities matching an ISC search query, with their identity attributes and account list. Parameters: query, limit, offset.",
+      kind: "collection",
+      contract: {
+        fields: [
+          f("id", "string", true),
+          f("name", "string", true),
+          f("displayName"),
+          f("email"),
+          f("employeeNumber"),
+          f("lifecycleState"),
+          f("profileId"),
+          f("profileName"),
+          f("modified"),
+          f("attributes", "object"),
+          f("accounts", "array"),
+          f("raw", "object"),
+        ],
+      },
+    },
+    scope: "onDemand",
+    required: false,
+    usage: { fr: "Onglet Identités : recherche d'identités réelles d'un profil (valeurs affichées, jamais stockées)", en: "Identities tab: search real identities of a profile (values shown, never stored)" },
+    request: req(
+      "ISC - Search identities",
+      "Search API on the identities index. The visualizer builds the query (profile + text). Read-only despite the POST.",
+      "POST",
+      "/v3/search",
+      {
+        params: [queryParam, limitParam, offsetParam],
+        queryParams: [
+          { cle: "limit", valueTemplate: "{limit}" },
+          { cle: "offset", valueTemplate: "{offset}" },
+        ],
+        bodyType: "json",
+        bodyTemplate: JSON.stringify({ indices: ["identities"], query: { query: "{query}" }, sort: ["name"] }, null, 2),
+        requiresConfirmation: false,
+        mapping: {
+          id: "id",
+          name: "name",
+          displayName: "displayName",
+          email: "email",
+          employeeNumber: "employeeNumber",
+          lifecycleState: "attributes.cloudLifecycleState",
+          profileId: "identityProfile.id",
+          profileName: "identityProfile.name",
+          modified: "modified",
+          attributes: "attributes",
+          accounts: "accounts",
+          raw: ".",
+        },
+      }
+    ),
+  },
+  {
+    capability: {
+      cle: "isc.accounts.list",
+      label: "ISC — Accounts",
+      description: "Accounts with all their attributes, filtered (e.g. identityId eq \"…\"). Parameter: filters.",
+      kind: "collection",
+      contract: {
+        fields: [
+          f("id", "string", true),
+          f("name"),
+          f("nativeIdentity"),
+          f("sourceId", "string", true),
+          f("sourceName"),
+          f("identityId"),
+          f("disabled", "boolean"),
+          f("attributes", "object"),
+          f("raw", "object"),
+        ],
+      },
+    },
+    scope: "onDemand",
+    required: false,
+    usage: { fr: "Onglet Identités : comptes source et cible d'une identité, avec leurs attributs", en: "Identities tab: source and target accounts of an identity, with their attributes" },
+    request: req("ISC - List accounts", "Accounts matching a filter, with their attributes (paginated).", "GET", "/v3/accounts", {
+      params: [filtersParam],
+      queryParams: [{ cle: "filters", valueTemplate: "{filters}" }],
+      pagination: paged,
+      mapping: {
+        id: "id",
+        name: "name",
+        nativeIdentity: "nativeIdentity",
+        sourceId: "sourceId",
+        sourceName: "sourceName",
+        identityId: "identityId",
+        disabled: "disabled",
+        attributes: "attributes",
+        raw: ".",
+      },
     }),
   },
 ];
