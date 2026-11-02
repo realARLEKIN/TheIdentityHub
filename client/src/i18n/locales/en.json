@@ -1731,7 +1731,9 @@
       "bgHint": "Kept as is. Choose Remove to make a plain background transparent.",
       "bgPickHelp": "Click the background colour on the logo",
       "paletteHint": "Main colours, then picked colours.",
-      "alreadyTrimmed": "Already trimmed: the content touches every edge."
+      "alreadyTrimmed": "Already trimmed: the content touches every edge.",
+      "ready": "Background removed and trimmed to the logo",
+      "readyHint": "Ready to download. Undo brings back the full image, Keep brings back the background."
     }
   },
   "flowMatrixTemplates": {

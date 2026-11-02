@@ -1731,7 +1731,9 @@
       "bgHint": "Conservé tel quel. Choisissez Supprimer pour rendre un fond uni transparent.",
       "bgPickHelp": "Cliquez sur la couleur du fond dans le logo",
       "paletteHint": "Couleurs principales, puis couleurs prélevées.",
-      "alreadyTrimmed": "Déjà ajusté : le contenu touche tous les bords."
+      "alreadyTrimmed": "Déjà ajusté : le contenu touche tous les bords.",
+      "ready": "Fond retiré et image recadrée au logo",
+      "readyHint": "Prêt à télécharger. Annuler rend l'image entière, Garder rend le fond."
     }
   },
   "flowMatrixTemplates": {

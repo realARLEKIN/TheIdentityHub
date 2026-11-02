@@ -35,6 +35,8 @@ const PICKED_KEY = "identityhub.toolbox.branding.picked";
 const PICKED_MAX = 24;
 /** Au-delà, l'image est réduite à l'ouverture : la suppression du fond reste instantanée. */
 const MAX_SIDE = 3000;
+const TOLERANCE_MAX = 120;
+const FEATHER_MAX = 60;
 const MAIN_NAMES = ["primary", "secondary", "accent"] as const;
 const RATIOS = [
   { key: "free", value: null },
@@ -107,22 +109,27 @@ export function ToolboxBrandingPage() {
   const [tool, setTool] = useState<Tool>(null);
   const [bgRemove, setBgRemove] = useState(false);
   const [bgColor, setBgColor] = useState<Rgb>([255, 255, 255]);
-  const [tolerance, setTolerance] = useState(38);
-  const [feather, setFeather] = useState(18);
-  const [scope, setScope] = useState<"edges" | "all">("edges");
+  // Réglages par défaut au maximum, sur toute l'image : un logo sur fond uni ressort d'un coup.
+  const [tolerance, setTolerance] = useState(TOLERANCE_MAX);
+  const [feather, setFeather] = useState(FEATHER_MAX);
+  const [scope, setScope] = useState<"edges" | "all">("all");
   const [palette, setPalette] = useState<PaletteColor[]>([]);
   const [picked, setPicked] = useState<Rgb[]>(readPicked);
   const [format, setFormat] = useState<ColorFormat>("hex");
   const [outFormat, setOutFormat] = useState<"png" | "webp" | "jpeg">("png");
   const [outScale, setOutScale] = useState(1);
 
-  const setBase = useCallback((c: HTMLCanvasElement, pushHistory: boolean) => {
+  /**
+   * Nouvelle image de base. La couleur de fond n'est relue sur les coins qu'à l'OUVERTURE d'une
+   * image : après un recadrage au contenu, les coins peuvent être le logo lui-même.
+   */
+  const setBase = useCallback((c: HTMLCanvasElement, pushHistory: boolean, background?: Rgb) => {
     if (pushHistory && baseRef.current) {
       historyRef.current.push(cloneCanvas(baseRef.current));
       if (historyRef.current.length > 20) historyRef.current.shift();
     }
     baseRef.current = c;
-    setBgColor(cornerColor(ctx2d(c).getImageData(0, 0, c.width, c.height).data, c.width, c.height));
+    if (background) setBgColor(background);
     setVersion((v) => v + 1);
   }, []);
 
@@ -170,9 +177,23 @@ export function ToolboxBrandingPage() {
         originalRef.current = cloneCanvas(c);
         historyRef.current = [];
         setFileName(file.name.replace(/\.[^.]+$/, "") || "logo");
-        setBgRemove(false);
         setTool(null);
-        setBase(c, false);
+        const data = ctx2d(c).getImageData(0, 0, c.width, c.height).data;
+        const bg = cornerColor(data, c.width, c.height);
+        setBase(c, false, bg);
+
+        // Prêt à télécharger : fond retiré et image recadrée au ras du logo. Annuler rend l'image
+        // entière, « Garder » le fond — l'utilisateur ajuste au besoin.
+        setBgRemove(true);
+        const probe = new Uint8ClampedArray(data);
+        removeBackground(probe, c.width, c.height, { color: bg, tolerance, feather, scope });
+        const b = contentBounds(probe, c.width, c.height, null, 0, 0);
+        if (b && (b.w < c.width || b.h < c.height)) {
+          const cropped = newCanvas(b.w, b.h);
+          ctx2d(cropped).drawImage(c, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+          setBase(cropped, true);
+        }
+        toast.success(t("toolbox.branding.ready"), { description: t("toolbox.branding.readyHint") });
         if (k < 1) toast.info(t("toolbox.branding.resized", { size: MAX_SIDE }));
       };
       img.onerror = () => {
@@ -181,7 +202,7 @@ export function ToolboxBrandingPage() {
       };
       img.src = url;
     },
-    [setBase, t]
+    [setBase, t, tolerance, feather, scope]
   );
 
   useEffect(() => {
@@ -369,7 +390,8 @@ export function ToolboxBrandingPage() {
     historyRef.current = [];
     setBgRemove(false);
     setTool(null);
-    setBase(cloneCanvas(originalRef.current), false);
+    const o = originalRef.current;
+    setBase(cloneCanvas(o), false, cornerColor(ctx2d(o).getImageData(0, 0, o.width, o.height).data, o.width, o.height));
   }
 
   // Raccourcis : I pipette, C recadrer, Entrée appliquer, Échap annuler, Ctrl+Z annuler.
@@ -552,7 +574,7 @@ export function ToolboxBrandingPage() {
           )}
         </section>
 
-        <aside className="grid gap-3">
+        <aside className="grid min-w-0 gap-3">
           <Panel
             title={t("toolbox.branding.colors")}
             action={
@@ -644,7 +666,7 @@ export function ToolboxBrandingPage() {
           >
             {bgRemove ? (
               <>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="size-5 rounded border border-black/15" style={{ background: hex(bgColor) }} />
                   <span className="font-mono">{hex(bgColor)}</span>
                   <Button size="sm" variant="outline" className="h-7" aria-pressed={tool === "pickBg"} onClick={() => setTool(tool === "pickBg" ? null : "pickBg")} title={t("toolbox.branding.bgPickHelp")}>
@@ -652,15 +674,15 @@ export function ToolboxBrandingPage() {
                   </Button>
                   <span className="flex-1" />
                   <div className="inline-flex overflow-hidden rounded-md border" role="group" title={t("toolbox.branding.scopeHint")}>
-                    {(["edges", "all"] as const).map((v) => (
+                    {(["all", "edges"] as const).map((v) => (
                       <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} className={seg(scope === v)}>
                         {t(`toolbox.branding.scopes.${v}`)}
                       </button>
                     ))}
                   </div>
                 </div>
-                <Range id="branding-tolerance" label={t("toolbox.branding.tolerance")} value={tolerance} max={120} onChange={setTolerance} />
-                <Range id="branding-feather" label={t("toolbox.branding.feather")} value={feather} max={60} onChange={setFeather} />
+                <Range id="branding-tolerance" label={t("toolbox.branding.tolerance")} value={tolerance} max={TOLERANCE_MAX} onChange={setTolerance} />
+                <Range id="branding-feather" label={t("toolbox.branding.feather")} value={feather} max={FEATHER_MAX} onChange={setFeather} />
               </>
             ) : (
               <p className="text-xs text-muted-foreground">{t("toolbox.branding.bgHint")}</p>
