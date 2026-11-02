@@ -1,0 +1,540 @@
+<title>Branding Generator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Identity Hub toolbox page — a working stage (image on a transparency checkerboard, tool bar
+   above) on the left, a side panel on the right: detected palette, picked colours, background, export.
+   Palette follows Identity Hub: neutral greys with a slight blue bias, brand blue for actions. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 250);
+  --fg: oklch(0.21 0.01 250);
+  --muted: oklch(0.52 0.012 250);
+  --border: oklch(0.91 0.006 250);
+  --accent: #2563eb;
+  --accent-soft: color-mix(in oklch, var(--accent) 11%, transparent);
+  --check-a: oklch(0.95 0.003 250);
+  --check-b: oklch(0.99 0.002 250);
+  --ok: oklch(0.55 0.13 150);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+    --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+    --accent: #5b8dff; --check-a: oklch(0.26 0.006 250); --check-b: oklch(0.31 0.006 250); --ok: oklch(0.74 0.13 150);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+  --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+  --accent: #5b8dff; --check-a: oklch(0.26 0.006 250); --check-b: oklch(0.31 0.006 250); --ok: oklch(0.74 0.13 150);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; line-height: 1.45; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; display: grid; gap: 12px; }
+.note { border: 1px dashed var(--border); background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; display: flex; gap: 10px; }
+.note p { margin: 0; max-width: 115ch; }
+.crumb { color: var(--muted); display: flex; gap: 6px; }
+.crumb strong { color: var(--fg); font-weight: 500; }
+.head h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.head p { margin: 2px 0 0; color: var(--muted); }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
+@media (max-width: 980px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.panel > header { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.panel > header h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.body { padding: 12px; display: grid; gap: 10px; }
+
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 5px 10px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .5; cursor: default; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 2px; }
+.toolbar .grow { flex: 1; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface-2); }
+
+/* Stage */
+.stage { position: relative; min-height: 420px; display: grid; place-items: center; padding: 24px; overflow: hidden;
+  background-color: var(--check-b);
+  background-image: linear-gradient(45deg, var(--check-a) 25%, transparent 25%), linear-gradient(-45deg, var(--check-a) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--check-a) 75%), linear-gradient(-45deg, transparent 75%, var(--check-a) 75%);
+  background-size: 18px 18px; background-position: 0 0, 0 9px, 9px -9px, -9px 0; }
+.stage.drag { outline: 2px dashed var(--accent); outline-offset: -8px; }
+.imgbox { position: relative; line-height: 0; max-width: 100%; }
+#view { max-width: 100%; max-height: 460px; display: block; image-rendering: auto; }
+.stage.picking #view { cursor: crosshair; }
+.drop { position: absolute; inset: auto 12px 10px 12px; text-align: center; font-size: 12px; color: var(--muted); }
+.drop label { color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+/* Loupe */
+.loupe { position: fixed; z-index: 30; pointer-events: none; display: grid; gap: 4px; justify-items: center; }
+.loupe canvas { width: 132px; height: 132px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 6px 18px oklch(0 0 0 / 25%), 0 0 0 1px var(--border); image-rendering: pixelated; background: var(--surface); }
+.loupe .tag { font-family: var(--mono); font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; display: flex; gap: 6px; align-items: center; }
+.loupe .tag i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid oklch(0 0 0 / 15%); }
+
+/* Crop overlay */
+.crop { position: absolute; border: 1.5px solid #fff; box-shadow: 0 0 0 9999px oklch(0 0 0 / 45%), 0 0 0 1px oklch(0 0 0 / 50%); cursor: move; touch-action: none; }
+.crop::before, .crop::after { content: ""; position: absolute; border: 0 solid oklch(1 0 0 / 55%); pointer-events: none; }
+.crop::before { inset: 0 33.33%; border-left-width: 1px; border-right-width: 1px; }
+.crop::after { inset: 33.33% 0; border-top-width: 1px; border-bottom-width: 1px; }
+.h { position: absolute; width: 12px; height: 12px; background: #fff; border: 1px solid oklch(0 0 0 / 55%); border-radius: 2px; }
+.h[data-h="nw"] { left: -6px; top: -6px; cursor: nwse-resize; } .h[data-h="ne"] { right: -6px; top: -6px; cursor: nesw-resize; }
+.h[data-h="sw"] { left: -6px; bottom: -6px; cursor: nesw-resize; } .h[data-h="se"] { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.h[data-h="n"] { left: calc(50% - 6px); top: -6px; cursor: ns-resize; } .h[data-h="s"] { left: calc(50% - 6px); bottom: -6px; cursor: ns-resize; }
+.h[data-h="w"] { top: calc(50% - 6px); left: -6px; cursor: ew-resize; } .h[data-h="e"] { top: calc(50% - 6px); right: -6px; cursor: ew-resize; }
+.cropbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--surface-2); }
+.cropbar .dim { font-family: var(--mono); font-size: 12px; }
+.mods { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.mods span.on { color: var(--accent); font-weight: 500; }
+
+/* Palette */
+.swatches { display: grid; gap: 8px; }
+.sw { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.chip { width: 44px; height: 44px; border-radius: 9px; border: 1px solid oklch(0 0 0 / 12%); }
+.sw .hex { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.sw .meta { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+.bar { height: 6px; border-radius: 99px; display: flex; overflow: hidden; background: var(--surface-2); }
+.bar span { height: 100%; }
+.copy { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 3px 8px; font-size: 12px; }
+.copy:hover { background: var(--surface-2); }
+.picked { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px 3px 3px; font-family: var(--mono); font-size: 12px; background: var(--surface); }
+.pk i { width: 20px; height: 20px; border-radius: 5px; border: 1px solid oklch(0 0 0 / 12%); display: inline-block; }
+.pk button { border: 0; background: transparent; color: var(--muted); padding: 0 2px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row label { font-size: 12px; color: var(--muted); }
+input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 4px 9px; color: var(--muted); font-size: 12px; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.bgchip { width: 22px; height: 22px; border-radius: 6px; border: 1px solid oklch(0 0 0 / 15%); display: inline-block; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 7px 12px; border-radius: 8px; font-size: 12.5px; z-index: 40; }
+select { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 3px 6px; }
+</style>
+
+<div class="wrap">
+  <div class="note" role="note"><span aria-hidden="true">✎</span>
+    <p><b>Mock for review, and it works.</b> A sample logo is loaded; drop your own logo on the stage to try it. Everything runs in the browser, like the other Toolbox tools. Downloads are blocked in this preview window but will work in the app.</p>
+  </div>
+  <div class="crumb"><span>Toolbox</span><span aria-hidden="true">›</span><strong>Branding generator</strong></div>
+  <div class="head">
+    <h1>Branding generator</h1>
+    <p>Drop a logo to get its main colours as hex codes, pick any other colour, remove the background and crop it.</p>
+  </div>
+
+  <div class="work">
+    <section class="panel" aria-label="Logo">
+      <div class="toolbar" role="toolbar" aria-label="Tools">
+        <button class="btn" type="button" id="t-pick" aria-pressed="false" title="Eyedropper (I)">⌖ Pick a colour</button>
+        <button class="btn" type="button" id="t-crop" aria-pressed="false" title="Crop (C)">⛶ Crop</button>
+        <button class="btn" type="button" id="t-trim" title="Crop to the visible content">⇲ Trim to content</button>
+        <span class="sep"></span>
+        <button class="btn" type="button" id="t-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="btn" type="button" id="t-reset">Reset</button>
+        <span class="grow"></span>
+        <label class="btn" for="file">⬆ Open an image</label>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden>
+      </div>
+      <div class="stage" id="stage">
+        <div class="imgbox" id="imgbox">
+          <canvas id="view" aria-label="Logo preview"></canvas>
+        </div>
+        <p class="drop">Drop a PNG, JPG, WebP or SVG here, or <label for="file">choose a file</label>. <span class="muted">· <span id="size"></span></span></p>
+      </div>
+      <div class="cropbar" id="cropbar" hidden>
+        <span class="dim" id="cropdim"></span>
+        <div class="seg" role="group" aria-label="Aspect ratio">
+          <button type="button" data-r="free" aria-pressed="true">Free</button>
+          <button type="button" data-r="1">1:1</button>
+          <button type="button" data-r="1.7778">16:9</button>
+          <button type="button" data-r="1.3333">4:3</button>
+          <button type="button" data-r="orig">Original</button>
+        </div>
+        <div class="mods" aria-live="polite">
+          <span id="m-shift"><kbd>Shift</kbd> keep proportions</span>
+          <span id="m-ctrl"><kbd>Ctrl</kbd> crop opposite sides too</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd> both</span>
+        </div>
+        <span class="grow" style="flex:1"></span>
+        <button class="btn" type="button" id="crop-cancel">Cancel</button>
+        <button class="btn primary" type="button" id="crop-apply">Apply crop <kbd style="color:inherit;background:transparent">Enter</kbd></button>
+      </div>
+    </section>
+
+    <aside style="display:grid; gap:12px">
+      <section class="panel" aria-label="Detected colours">
+        <header><h2>Main colours</h2><button class="copy" type="button" id="copy-all">Copy all</button></header>
+        <div class="body">
+          <div class="bar" id="share" aria-hidden="true"></div>
+          <div class="swatches" id="swatches"></div>
+          <div class="row"><label for="fmt">Copy as</label>
+            <select id="fmt"><option value="hex">HEX  #1F3A93</option><option value="rgb">RGB  rgb(31, 58, 147)</option><option value="css">CSS variables</option></select></div>
+          <p class="hint">Background and near-transparent pixels are ignored. Colours closer than the detection threshold are merged.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Picked colours">
+        <header><h2>Picked colours</h2><span class="eyebrow">click on the logo</span></header>
+        <div class="body">
+          <div class="picked" id="picked"></div>
+          <p class="hint" id="picked-hint">Choose <b>Pick a colour</b>, hover the logo: a zoom follows the cursor. Click to keep a colour.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Background">
+        <header><h2>Background</h2>
+          <div class="seg" role="group" aria-label="Background">
+            <button type="button" id="bg-keep" aria-pressed="true">Keep</button>
+            <button type="button" id="bg-remove" aria-pressed="false">Remove</button>
+          </div></header>
+        <div class="body">
+          <div class="row"><label>Colour removed</label><i class="bgchip" id="bgchip"></i><span class="mono" id="bghex"></span>
+            <button class="copy" type="button" id="bg-pick">Pick it</button></div>
+          <div class="row"><label for="tol">Tolerance</label><input id="tol" type="range" min="0" max="120" value="38"><span class="mono" id="tolv">38</span></div>
+          <div class="row"><label for="feather">Soft edge</label><input id="feather" type="range" min="0" max="60" value="18"><span class="mono" id="featherv">18</span></div>
+          <div class="row"><label>Scope</label>
+            <div class="seg" role="group" aria-label="Scope">
+              <button type="button" data-s="edges" aria-pressed="true">Touching the edges</button>
+              <button type="button" data-s="all">Everywhere</button>
+            </div></div>
+          <p class="hint">“Touching the edges” keeps the same colour inside the logo (the white in a letter). “Everywhere” also clears it there.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Export">
+        <header><h2>Download</h2><span class="eyebrow" id="outsize"></span></header>
+        <div class="body">
+          <div class="row"><label for="ofmt">Format</label>
+            <select id="ofmt"><option value="png">PNG (keeps transparency)</option><option value="webp">WebP</option><option value="jpeg">JPG (white background)</option></select>
+            <label for="oscale">Size</label>
+            <select id="oscale"><option value="1">1×</option><option value="2">2×</option><option value="0.5">½×</option></select></div>
+          <button class="btn primary" type="button" id="download">⬇ Download the logo</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="loupe" id="loupe" hidden><canvas id="loupec" width="132" height="132"></canvas><span class="tag"><i id="loupe-sw"></i><span id="loupe-hex"></span></span></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const view = $("view"), vctx = view.getContext("2d", { willReadFrequently: true });
+let base = document.createElement("canvas");     // image after crops
+let work = document.createElement("canvas");     // base + background removal
+const history = [];
+let state = { tool: null, bgRemove: false, tol: 38, feather: 18, scope: "edges", bg: [255, 255, 255], picked: [], fmt: "hex", ratio: "free", fileName: "logo" };
+
+const hex = ([r, g, b]) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+const dist = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 * 0.3 + (a[1] - b[1]) ** 2 * 0.59 + (a[2] - b[2]) ** 2 * 0.11) * 1.6;
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 1800); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast(`Copied ${text.length > 40 ? "" : text}`); } catch { toast("Copy blocked here: select the text and press Ctrl+C"); } }
+const fmtColor = (c, name) => state.fmt === "rgb" ? `rgb(${c.join(", ")})` : state.fmt === "css" ? `--brand-${name}: ${hex(c)};` : hex(c);
+
+/* ── Sample logo ── */
+function sampleLogo() {
+  const c = document.createElement("canvas"); c.width = 640; c.height = 300;
+  const x = c.getContext("2d");
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, 640, 300);
+  x.fillStyle = "#1F3A93"; x.beginPath(); x.roundRect(60, 70, 160, 160, 34); x.fill();
+  x.fillStyle = "#F28C28"; x.beginPath(); x.arc(168, 120, 42, 0, Math.PI * 2); x.fill();
+  x.fillStyle = "#ffffff"; x.beginPath(); x.arc(168, 120, 16, 0, Math.PI * 2); x.fill();
+  x.fillStyle = "#2E2E38"; x.font = "700 92px Geist, system-ui, sans-serif"; x.textBaseline = "middle"; x.fillText("acme", 250, 145);
+  x.fillStyle = "#F28C28"; x.fillRect(254, 205, 120, 10);
+  x.fillStyle = "#8a8f9c"; x.font = "500 22px Geist, system-ui, sans-serif"; x.fillText("identity services", 254, 240);
+  return c;
+}
+
+/* ── Pipeline ── */
+function setBase(canvas, push = true) {
+  if (push && base.width) { const prev = document.createElement("canvas"); prev.width = base.width; prev.height = base.height; prev.getContext("2d").drawImage(base, 0, 0); history.push(prev); if (history.length > 20) history.shift(); }
+  base = canvas;
+  state.bg = cornerColor(base);
+  render();
+}
+function cornerColor(c) {
+  const d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+  const at = (x, y) => { const i = (y * c.width + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+  const pts = [at(0, 0), at(c.width - 1, 0), at(0, c.height - 1), at(c.width - 1, c.height - 1)];
+  const opaque = pts.filter((p) => p[3] > 200);
+  if (!opaque.length) return [255, 255, 255];
+  return [0, 1, 2].map((k) => Math.round(opaque.reduce((s, p) => s + p[k], 0) / opaque.length));
+}
+function applyBackground() {
+  work.width = base.width; work.height = base.height;
+  const w = work.getContext("2d", { willReadFrequently: true });
+  w.clearRect(0, 0, work.width, work.height); w.drawImage(base, 0, 0);
+  if (!state.bgRemove) return;
+  const img = w.getImageData(0, 0, work.width, work.height), d = img.data, W = work.width, H = work.height;
+  const tol = state.tol, fea = state.feather, bg = state.bg;
+  const alphaFor = (i) => { const dd = dist([d[i], d[i + 1], d[i + 2]], bg); if (dd <= tol) return 0; if (dd >= tol + fea) return 1; return (dd - tol) / Math.max(fea, 1); };
+  if (state.scope === "all") {
+    for (let i = 0; i < d.length; i += 4) d[i + 3] = Math.round(d[i + 3] * alphaFor(i));
+  } else {
+    // Flood fill from the borders through pixels close to the background colour.
+    const seen = new Uint8Array(W * H), stack = [];
+    for (let x = 0; x < W; x++) { stack.push(x, (H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { stack.push(y * W, y * W + W - 1); }
+    while (stack.length) {
+      const p = stack.pop(); if (seen[p]) continue; seen[p] = 1;
+      const i = p * 4, a = alphaFor(i);
+      if (a >= 1) continue;
+      d[i + 3] = Math.round(d[i + 3] * a);
+      const x = p % W, y = (p / W) | 0;
+      if (a === 0) { if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1); if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W); }
+    }
+  }
+  w.putImageData(img, 0, 0);
+}
+function render() {
+  applyBackground();
+  view.width = work.width; view.height = work.height;
+  vctx.clearRect(0, 0, view.width, view.height); vctx.drawImage(work, 0, 0);
+  $("size").textContent = `${base.width} × ${base.height} px`;
+  $("bgchip").style.background = hex(state.bg); $("bghex").textContent = hex(state.bg);
+  renderOutSize();
+  renderPalette();
+}
+
+/* ── Palette: quantise, merge, keep the 3 biggest groups ── */
+function palette() {
+  const W = work.width, H = work.height, d = work.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  const step = Math.max(1, Math.floor(Math.sqrt((W * H) / 60000)));
+  const buckets = new Map(); let total = 0;
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+    const i = (y * W + x) * 4; if (d[i + 3] < 160) continue;
+    const c = [d[i], d[i + 1], d[i + 2]];
+    if (dist(c, state.bg) < 24) continue;
+    const k = (c[0] >> 3) << 10 | (c[1] >> 3) << 5 | (c[2] >> 3);
+    const b = buckets.get(k) ?? { n: 0, r: 0, g: 0, b: 0 }; b.n++; b.r += c[0]; b.g += c[1]; b.b += c[2]; buckets.set(k, b); total++;
+  }
+  const groups = [];
+  for (const b of [...buckets.values()].sort((a, z) => z.n - a.n)) {
+    const c = [b.r / b.n, b.g / b.n, b.b / b.n];
+    const g = groups.find((x) => dist(x.c, c) < 46);
+    if (g) { const n = g.n + b.n; g.c = g.c.map((v, k) => (v * g.n + c[k] * b.n) / n); g.n = n; } else groups.push({ c, n: b.n });
+  }
+  groups.sort((a, z) => z.n - a.n);
+  return groups.slice(0, 3).map((g) => ({ c: g.c.map(Math.round), share: g.n / Math.max(total, 1) }));
+}
+const NAMES = ["primary", "secondary", "accent"];
+let current = [];
+function renderPalette() {
+  current = palette();
+  $("swatches").innerHTML = current.map((p, i) => `<div class="sw"><span class="chip" style="background:${hex(p.c)}"></span>
+    <div><div class="hex">${hex(p.c)}</div><div class="meta">rgb(${p.c.join(", ")}) · ${Math.round(p.share * 100)}% · ${NAMES[i]}</div></div>
+    <button class="copy" type="button" data-copy="${i}">Copy</button></div>`).join("") || '<p class="hint">No colour found apart from the background.</p>';
+  $("share").innerHTML = current.map((p) => `<span style="width:${p.share * 100}%;background:${hex(p.c)}"></span>`).join("");
+}
+$("swatches").addEventListener("click", (e) => { const b = e.target.closest("[data-copy]"); if (b) copy(fmtColor(current[+b.dataset.copy].c, NAMES[+b.dataset.copy])); });
+$("copy-all").addEventListener("click", () => copy(current.map((p, i) => fmtColor(p.c, NAMES[i])).join(state.fmt === "css" ? "\n" : ", ")));
+$("fmt").addEventListener("change", (e) => (state.fmt = e.target.value));
+
+/* ── Picked colours ── */
+function renderPicked() {
+  $("picked").innerHTML = state.picked.map((c, i) => `<span class="pk"><i style="background:${hex(c)}"></i>${hex(c)}<button type="button" data-cp="${i}" title="Copy">⧉</button><button type="button" data-rm="${i}" title="Remove">✕</button></span>`).join("");
+  $("picked-hint").hidden = state.picked.length > 0;
+}
+$("picked").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-cp]"), r = e.target.closest("[data-rm]");
+  if (c) copy(fmtColor(state.picked[+c.dataset.cp], `picked-${+c.dataset.cp + 1}`));
+  if (r) { state.picked.splice(+r.dataset.rm, 1); renderPicked(); }
+});
+
+/* ── Eyedropper with loupe ── */
+const loupe = $("loupe"), lctx = $("loupec").getContext("2d");
+let pickTarget = "colour";
+function imgCoords(ev) { const r = view.getBoundingClientRect(); return { x: Math.floor(((ev.clientX - r.left) / r.width) * view.width), y: Math.floor(((ev.clientY - r.top) / r.height) * view.height) }; }
+function pixel(x, y) { const src = pickTarget === "bg" ? base : work; const d = src.getContext("2d", { willReadFrequently: true }).getImageData(Math.max(0, Math.min(src.width - 1, x)), Math.max(0, Math.min(src.height - 1, y)), 1, 1).data; return [d[0], d[1], d[2], d[3]]; }
+function drawLoupe(ev) {
+  const { x, y } = imgCoords(ev), N = 11, S = 12, src = pickTarget === "bg" ? base : work;
+  lctx.imageSmoothingEnabled = false; lctx.clearRect(0, 0, 132, 132);
+  for (let i = 0; i < 132; i += 12) for (let j = 0; j < 132; j += 12) { lctx.fillStyle = ((i + j) / 12) % 2 ? "#e9ebef" : "#ffffff"; lctx.fillRect(i, j, 12, 12); }
+  lctx.drawImage(src, x - 5, y - 5, N, N, 0, 0, N * S, N * S);
+  lctx.strokeStyle = "rgba(0,0,0,.08)"; for (let k = 1; k < N; k++) { lctx.beginPath(); lctx.moveTo(k * S, 0); lctx.lineTo(k * S, 132); lctx.moveTo(0, k * S); lctx.lineTo(132, k * S); lctx.stroke(); }
+  lctx.lineWidth = 2; lctx.strokeStyle = "#111"; lctx.strokeRect(5 * S, 5 * S, S, S); lctx.strokeStyle = "#fff"; lctx.strokeRect(5 * S - 2, 5 * S - 2, S + 4, S + 4); lctx.lineWidth = 1;
+  const p = pixel(x, y);
+  $("loupe-hex").textContent = p[3] < 10 ? "transparent" : hex(p); $("loupe-sw").style.background = p[3] < 10 ? "transparent" : hex(p);
+  let lx = ev.clientX + 22, ly = ev.clientY + 22;
+  if (lx + 150 > innerWidth) lx = ev.clientX - 160; if (ly + 170 > innerHeight) ly = ev.clientY - 180;
+  loupe.style.left = lx + "px"; loupe.style.top = ly + "px"; loupe.hidden = false;
+}
+view.addEventListener("pointermove", (ev) => { if (state.tool === "pick") drawLoupe(ev); });
+view.addEventListener("pointerleave", () => (loupe.hidden = true));
+view.addEventListener("click", (ev) => {
+  if (state.tool !== "pick") return;
+  const p = pixel(...Object.values(imgCoords(ev)));
+  if (p[3] < 10) return toast("Transparent pixel: nothing to pick");
+  if (pickTarget === "bg") { state.bg = p.slice(0, 3); state.bgRemove = true; syncBgButtons(); setTool(null); render(); toast(`Background colour set to ${hex(p)}`); return; }
+  if (!state.picked.some((c) => hex(c) === hex(p))) state.picked.push(p.slice(0, 3)); renderPicked(); copy(hex(p));
+});
+
+/* ── Tools ── */
+function setTool(t, target = "colour") {
+  state.tool = state.tool === t && target === pickTarget ? null : t; pickTarget = target;
+  $("t-pick").setAttribute("aria-pressed", String(state.tool === "pick" && pickTarget === "colour"));
+  $("t-crop").setAttribute("aria-pressed", String(state.tool === "crop"));
+  $("stage").classList.toggle("picking", state.tool === "pick");
+  if (state.tool !== "pick") loupe.hidden = true;
+  state.tool === "crop" ? startCrop() : endCrop();
+}
+$("t-pick").addEventListener("click", () => setTool("pick"));
+$("bg-pick").addEventListener("click", () => { setTool("pick", "bg"); toast("Click the background colour on the logo"); });
+$("t-crop").addEventListener("click", () => setTool("crop"));
+$("t-undo").addEventListener("click", undo);
+$("t-reset").addEventListener("click", () => { if (original) { history.length = 0; const c = document.createElement("canvas"); c.width = original.width; c.height = original.height; c.getContext("2d").drawImage(original, 0, 0); state.bgRemove = false; syncBgButtons(); setBase(c, false); } });
+function undo() { const prev = history.pop(); if (prev) setBase(prev, false); else toast("Nothing to undo"); }
+
+/* ── Background controls ── */
+function syncBgButtons() { $("bg-keep").setAttribute("aria-pressed", String(!state.bgRemove)); $("bg-remove").setAttribute("aria-pressed", String(state.bgRemove)); }
+$("bg-keep").addEventListener("click", () => { state.bgRemove = false; syncBgButtons(); render(); });
+$("bg-remove").addEventListener("click", () => { state.bgRemove = true; syncBgButtons(); render(); });
+for (const [id, key] of [["tol", "tol"], ["feather", "feather"]]) $(id).addEventListener("input", (e) => { state[key] = +e.target.value; $(id + "v").textContent = e.target.value; if (state.bgRemove) render(); });
+document.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => { state.scope = b.dataset.s; document.querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); if (state.bgRemove) render(); }));
+
+/* ── Trim to content ── */
+$("t-trim").addEventListener("click", () => {
+  const W = work.width, H = work.height, d = work.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; const visible = d[i + 3] > 20 && (state.bgRemove || dist([d[i], d[i + 1], d[i + 2]], state.bg) > state.tol);
+    if (visible) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return toast("Nothing visible to trim to");
+  const pad = 8; cropTo({ x: Math.max(0, x0 - pad), y: Math.max(0, y0 - pad), w: Math.min(W, x1 + pad + 1) - Math.max(0, x0 - pad), h: Math.min(H, y1 + pad + 1) - Math.max(0, y0 - pad) });
+  toast("Trimmed to content");
+});
+function cropTo(r) {
+  const c = document.createElement("canvas"); c.width = Math.round(r.w); c.height = Math.round(r.h);
+  c.getContext("2d").drawImage(base, Math.round(r.x), Math.round(r.y), c.width, c.height, 0, 0, c.width, c.height);
+  setBase(c);
+}
+
+/* ── Crop with PowerPoint-like modifiers ── */
+let crop = null, cropEl = null, drag = null;
+function startCrop() {
+  crop = { x: base.width * 0.08, y: base.height * 0.08, w: base.width * 0.84, h: base.height * 0.84 };
+  cropEl = document.createElement("div"); cropEl.className = "crop";
+  cropEl.innerHTML = ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((h) => `<span class="h" data-h="${h}"></span>`).join("");
+  $("imgbox").append(cropEl); $("cropbar").hidden = false; applyRatio(); drawCrop();
+  cropEl.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault(); cropEl.setPointerCapture(ev.pointerId);
+    drag = { h: ev.target.dataset.h ?? "move", sx: ev.clientX, sy: ev.clientY, start: { ...crop }, ratio: crop.w / crop.h };
+  });
+  cropEl.addEventListener("pointermove", onDrag);
+  cropEl.addEventListener("pointerup", () => (drag = null));
+}
+function endCrop() { cropEl?.remove(); cropEl = null; crop = null; $("cropbar").hidden = true; }
+function scale() { return view.getBoundingClientRect().width / view.width; }
+function drawCrop() {
+  const s = scale(); Object.assign(cropEl.style, { left: crop.x * s + "px", top: crop.y * s + "px", width: crop.w * s + "px", height: crop.h * s + "px" });
+  $("cropdim").textContent = `${Math.round(crop.w)} × ${Math.round(crop.h)} px`;
+}
+function fixedRatio() { return state.ratio === "free" ? null : state.ratio === "orig" ? base.width / base.height : +state.ratio; }
+function onDrag(ev) {
+  if (!drag) return;
+  const s = scale(), dx = (ev.clientX - drag.sx) / s, dy = (ev.clientY - drag.sy) / s, st = drag.start, W = base.width, H = base.height;
+  const ctrl = ev.ctrlKey || ev.metaKey, shift = ev.shiftKey;
+  $("m-shift").classList.toggle("on", shift); $("m-ctrl").classList.toggle("on", ctrl);
+  let { x, y, w, h } = st;
+  if (drag.h === "move") { x = Math.max(0, Math.min(W - w, st.x + dx)); y = Math.max(0, Math.min(H - h, st.y + dy)); }
+  else {
+    const hz = drag.h.includes("w") ? -1 : drag.h.includes("e") ? 1 : 0, vt = drag.h.includes("n") ? -1 : drag.h.includes("s") ? 1 : 0;
+    let nw = st.w + hz * dx * (ctrl ? 2 : 1), nh = st.h + vt * dy * (ctrl ? 2 : 1);
+    const ratio = fixedRatio() ?? (shift ? drag.ratio : null);
+    if (ratio) {
+      if (hz && vt) { if (Math.abs(nw / st.w) > Math.abs(nh / st.h)) nh = nw / ratio; else nw = nh * ratio; }
+      else if (hz) nh = nw / ratio; else nw = nh * ratio;
+    }
+    nw = Math.max(16, nw); nh = Math.max(16, nh);
+    if (ctrl) { x = st.x + (st.w - nw) / 2; y = st.y + (st.h - nh) / 2; }  // opposite side moves too: stays centred
+    else {
+      x = hz === -1 ? st.x + st.w - nw : hz === 0 && ratio ? st.x + (st.w - nw) / 2 : st.x;
+      y = vt === -1 ? st.y + st.h - nh : vt === 0 && ratio ? st.y + (st.h - nh) / 2 : st.y;
+    }
+    w = nw; h = nh;
+    // Keep inside the image.
+    if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > W) w = W - x; if (y + h > H) h = H - y;
+  }
+  crop = { x, y, w, h }; drawCrop();
+}
+function applyRatio() {
+  const r = fixedRatio(); if (!r || !crop) return;
+  const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
+  let w = crop.w, h = w / r; if (h > base.height) { h = base.height * 0.9; w = h * r; } if (w > base.width) { w = base.width * 0.9; h = w / r; }
+  crop = { x: Math.max(0, Math.min(base.width - w, cx - w / 2)), y: Math.max(0, Math.min(base.height - h, cy - h / 2)), w, h };
+}
+document.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => { state.ratio = b.dataset.r; document.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); applyRatio(); drawCrop(); }));
+$("crop-cancel").addEventListener("click", () => setTool(null));
+$("crop-apply").addEventListener("click", () => { const r = crop; setTool(null); cropTo(r); toast("Cropped"); });
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, select")) return;
+  if (e.key === "Enter" && state.tool === "crop") $("crop-apply").click();
+  else if (e.key === "Escape" && state.tool) setTool(null);
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  else if (e.key.toLowerCase() === "i" && !e.ctrlKey) setTool("pick");
+  else if (e.key.toLowerCase() === "c" && !e.ctrlKey) setTool("crop");
+  if (e.key === "Shift") $("m-shift").classList.add("on"); if (e.key === "Control") $("m-ctrl").classList.add("on");
+});
+addEventListener("keyup", (e) => { if (e.key === "Shift") $("m-shift").classList.remove("on"); if (e.key === "Control") $("m-ctrl").classList.remove("on"); });
+addEventListener("resize", () => crop && drawCrop());
+
+/* ── Export ── */
+function renderOutSize() { const k = +$("oscale").value; $("outsize").textContent = `${Math.round(work.width * k)} × ${Math.round(work.height * k)} px`; }
+$("oscale").addEventListener("change", renderOutSize);
+$("download").addEventListener("click", () => {
+  const k = +$("oscale").value, f = $("ofmt").value, c = document.createElement("canvas");
+  c.width = Math.round(work.width * k); c.height = Math.round(work.height * k);
+  const x = c.getContext("2d"); if (f === "jpeg") { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); }
+  x.imageSmoothingQuality = "high"; x.drawImage(work, 0, 0, c.width, c.height);
+  c.toBlob((blob) => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${state.fileName}-branded.${f === "jpeg" ? "jpg" : f}`; a.click();
+    toast("Download started (blocked in this preview, works in the app)");
+  }, `image/${f}`, 0.92);
+});
+
+/* ── Drop & open ── */
+let original = null;
+function loadFile(file) {
+  if (!file || !file.type.startsWith("image/")) return toast("Drop an image file (PNG, JPG, WebP, SVG)");
+  state.fileName = file.name.replace(/\.[^.]+$/, "") || "logo";
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const max = 1600, k = Math.min(1, max / Math.max(img.naturalWidth || 800, img.naturalHeight || 800));
+    const c = document.createElement("canvas"); c.width = Math.round((img.naturalWidth || 800) * k); c.height = Math.round((img.naturalHeight || 800) * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    original = c; history.length = 0; state.bgRemove = false; state.picked = []; syncBgButtons(); renderPicked(); setTool(null); setBase(c, false);
+    toast(`${file.name} loaded`);
+  };
+  img.onerror = () => toast("This image could not be read");
+  img.src = url;
+}
+$("file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+const stage = $("stage");
+["dragenter", "dragover"].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.add("drag"); }));
+["dragleave", "drop"].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.remove("drag"); }));
+stage.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files ?? [])][0]; if (f) loadFile(f); });
+
+/* ── Start with the sample ── */
+(document.fonts?.ready ?? Promise.resolve()).then(() => { original = sampleLogo(); setBase(sampleLogo(), false); renderPicked(); });
+</script>
