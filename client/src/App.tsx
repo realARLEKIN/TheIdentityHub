@@ -39,6 +39,7 @@ const AdminImportExportPage = lazy(() => import("@/pages/admin/AdminImportExport
 const ApiCatalogPage = lazy(() => import("@/pages/admin/ApiCatalogPage").then((m) => ({ default: m.ApiCatalogPage })));
 const ApiCapabilitiesPage = lazy(() => import("@/pages/admin/ApiCapabilitiesPage").then((m) => ({ default: m.ApiCapabilitiesPage })));
 const ToolboxIndexPage = lazy(() => import("@/pages/toolbox/ToolboxIndexPage").then((m) => ({ default: m.ToolboxIndexPage })));
+const ToolboxBrandingPage = lazy(() => import("@/pages/toolbox/ToolboxBrandingPage").then((m) => ({ default: m.ToolboxBrandingPage })));
 const ToolboxFormatPage = lazy(() => import("@/pages/toolbox/ToolboxFormatPage").then((m) => ({ default: m.ToolboxFormatPage })));
 const ToolboxCsvConvertPage = lazy(() => import("@/pages/toolbox/ToolboxCsvConvertPage").then((m) => ({ default: m.ToolboxCsvConvertPage })));
 const ToolboxJsonPathPage = lazy(() => import("@/pages/toolbox/ToolboxJsonPathPage").then((m) => ({ default: m.ToolboxJsonPathPage })));
@@ -74,6 +75,14 @@ export default function App() {
         <Route path="/procedures" element={<ProceduresPage />} />
         <Route path="/bulk-operations" element={<BulkOperationsPage />} />
         <Route path="/toolbox" element={<ToolboxIndexPage />} />
+        <Route
+          path="/toolbox/branding"
+          element={
+            <ToolboxUsageTracker>
+              <ToolboxBrandingPage />
+            </ToolboxUsageTracker>
+          }
+        />
         <Route
           path="/toolbox/format"
           element={

@@ -1647,6 +1647,87 @@
         "addedLines_one": "{{count}} ajoutée",
         "addedLines_other": "{{count}} ajoutées"
       }
+    },
+    "branding": {
+      "title": "Générateur de charte",
+      "description": "Déposez un logo pour obtenir ses couleurs principales en hexadécimal, prélever d'autres couleurs, supprimer le fond, le recadrer et le télécharger avec sa palette.",
+      "tools": "Outils",
+      "pick": "Prélever une couleur",
+      "crop": "Recadrer",
+      "trim": "Ajuster au contenu",
+      "undo": "Annuler",
+      "reset": "Réinitialiser",
+      "open": "Ouvrir une image",
+      "preview": "Aperçu du logo",
+      "sampleHint": "Logo d'exemple : déposez ici un PNG, JPG, WebP ou SVG, collez-en un (Ctrl+V) ou ouvrez un fichier",
+      "dropHint": "Déposez ou collez une autre image pour remplacer celle-ci",
+      "notAnImage": "Déposez un fichier image (PNG, JPG, WebP, SVG).",
+      "unreadable": "Impossible de lire cette image.",
+      "resized": "Grande image réduite à {{size}} px sur son plus grand côté.",
+      "copied": "Copié {{value}}",
+      "copyColor": "Copier {{value}}",
+      "removeColor": "Retirer {{value}}",
+      "transparentPixel": "Pixel transparent : rien à prélever.",
+      "transparent": "transparent",
+      "bgSet": "Couleur de fond : {{value}}",
+      "cropped": "Recadré",
+      "trimmed": "Ajusté au contenu",
+      "nothingToTrim": "Rien de visible à quoi ajuster.",
+      "nothingToUndo": "Rien à annuler.",
+      "ratio": "Proportions",
+      "ratios": {
+        "free": "Libre",
+        "original": "Originales"
+      },
+      "modShift": "garder les proportions",
+      "modCtrl": "recadrer aussi le côté opposé",
+      "modBoth": "les deux",
+      "applyCrop": "Appliquer (Entrée)",
+      "mainColors": "Couleurs principales",
+      "copyAll": "Tout copier",
+      "noColor": "Aucune couleur en dehors du fond.",
+      "copyAs": "Copier en",
+      "cssVariables": "Variables CSS",
+      "mainHint": "Jusqu'à 3 couleurs, hors fond et pixels quasi transparents. Un logo moins coloré en affiche moins.",
+      "names": {
+        "primary": "Principale",
+        "secondary": "Secondaire",
+        "accent": "Accent",
+        "picked": "Prélevée {{n}}"
+      },
+      "picked": "Couleurs prélevées",
+      "clear": "Vider",
+      "pickedHint": "Choisissez Prélever une couleur, survolez le logo (une loupe suit le curseur) et cliquez pour garder une couleur. Elles sont conservées sur cet ordinateur.",
+      "background": "Fond",
+      "bgKeep": "Garder",
+      "bgRemove": "Supprimer",
+      "bgColor": "Couleur retirée",
+      "bgPick": "La prélever",
+      "tolerance": "Tolérance",
+      "feather": "Bord adouci",
+      "scope": "Portée",
+      "scopes": {
+        "edges": "Reliée aux bords",
+        "all": "Partout"
+      },
+      "scopeHint": "« Reliée aux bords » garde la même couleur à l'intérieur du logo (le blanc d'une lettre) ; « Partout » la retire aussi.",
+      "export": "Télécharger",
+      "imageFormat": "Format d'image",
+      "imageSize": "Taille de l'image",
+      "formats": {
+        "png": "PNG (garde la transparence)",
+        "jpeg": "JPG (fond blanc)"
+      },
+      "downloadLogo": "Télécharger le logo",
+      "paletteFiles_one": "Fichiers de palette ({{count}} couleur)",
+      "paletteFiles_other": "Fichiers de palette ({{count}} couleurs)",
+      "paletteHint": "Couleurs principales, puis couleurs prélevées.",
+      "paletteHelp": {
+        "css": "Variables CSS (--brand-primary…)",
+        "json": "Jetons de design (format W3C), pour Figma Tokens ou un design system",
+        "gpl": "Palette GIMP, Inkscape et Krita",
+        "ase": "Adobe Swatch Exchange : Illustrator, Photoshop, InDesign, Affinity"
+      }
     }
   },
   "flowMatrixTemplates": {

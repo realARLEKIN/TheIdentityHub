@@ -1,4 +1,4 @@
-import { Braces, FileSpreadsheet, GitCompareArrows, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { Braces, FileSpreadsheet, GitCompareArrows, Palette, Search, Sparkles, type LucideIcon } from "lucide-react";
 
 export type ToolboxToolEntry = { href: string; icon: LucideIcon; titleKey: string; descKey: string };
 
@@ -10,4 +10,5 @@ export const TOOLBOX_TOOLS: ToolboxToolEntry[] = [
   { href: "/toolbox/json-path", icon: Search, titleKey: "toolbox.jsonPath.title", descKey: "toolbox.jsonPath.description" },
   { href: "/toolbox/data-quality", icon: Sparkles, titleKey: "toolbox.dataQuality.title", descKey: "toolbox.dataQuality.description" },
   { href: "/toolbox/compare", icon: GitCompareArrows, titleKey: "toolbox.compare.title", descKey: "toolbox.compare.description" },
+  { href: "/toolbox/branding", icon: Palette, titleKey: "toolbox.branding.title", descKey: "toolbox.branding.description" },
 ];

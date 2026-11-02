@@ -1647,6 +1647,87 @@
         "addedLines_one": "{{count}} added",
         "addedLines_other": "{{count}} added"
       }
+    },
+    "branding": {
+      "title": "Branding generator",
+      "description": "Drop a logo to get its main colours as hex codes, pick any other colour, remove the background, crop it and download it with its palette.",
+      "tools": "Tools",
+      "pick": "Pick a colour",
+      "crop": "Crop",
+      "trim": "Trim to content",
+      "undo": "Undo",
+      "reset": "Reset",
+      "open": "Open an image",
+      "preview": "Logo preview",
+      "sampleHint": "Sample logo: drop a PNG, JPG, WebP or SVG here, paste one (Ctrl+V) or open a file",
+      "dropHint": "Drop or paste another image to replace this one",
+      "notAnImage": "Drop an image file (PNG, JPG, WebP, SVG).",
+      "unreadable": "This image could not be read.",
+      "resized": "Large image reduced to {{size}} px on its longest side.",
+      "copied": "Copied {{value}}",
+      "copyColor": "Copy {{value}}",
+      "removeColor": "Remove {{value}}",
+      "transparentPixel": "Transparent pixel: nothing to pick.",
+      "transparent": "transparent",
+      "bgSet": "Background colour set to {{value}}",
+      "cropped": "Cropped",
+      "trimmed": "Trimmed to content",
+      "nothingToTrim": "Nothing visible to trim to.",
+      "nothingToUndo": "Nothing to undo.",
+      "ratio": "Aspect ratio",
+      "ratios": {
+        "free": "Free",
+        "original": "Original"
+      },
+      "modShift": "keep proportions",
+      "modCtrl": "crop the opposite side too",
+      "modBoth": "both",
+      "applyCrop": "Apply crop (Enter)",
+      "mainColors": "Main colours",
+      "copyAll": "Copy all",
+      "noColor": "No colour found apart from the background.",
+      "copyAs": "Copy as",
+      "cssVariables": "CSS variables",
+      "mainHint": "Up to 3 colours, background and near-transparent pixels left out. A logo with fewer colours shows fewer.",
+      "names": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "accent": "Accent",
+        "picked": "Picked {{n}}"
+      },
+      "picked": "Picked colours",
+      "clear": "Clear",
+      "pickedHint": "Choose Pick a colour, hover the logo (a zoom follows the cursor) and click to keep a colour. Picked colours are remembered on this computer.",
+      "background": "Background",
+      "bgKeep": "Keep",
+      "bgRemove": "Remove",
+      "bgColor": "Colour removed",
+      "bgPick": "Pick it",
+      "tolerance": "Tolerance",
+      "feather": "Soft edge",
+      "scope": "Scope",
+      "scopes": {
+        "edges": "Touching the edges",
+        "all": "Everywhere"
+      },
+      "scopeHint": "“Touching the edges” keeps the same colour inside the logo (the white in a letter); “Everywhere” clears it there too.",
+      "export": "Download",
+      "imageFormat": "Image format",
+      "imageSize": "Image size",
+      "formats": {
+        "png": "PNG (keeps transparency)",
+        "jpeg": "JPG (white background)"
+      },
+      "downloadLogo": "Download the logo",
+      "paletteFiles_one": "Palette files ({{count}} colour)",
+      "paletteFiles_other": "Palette files ({{count}} colours)",
+      "paletteHint": "Main colours, then picked colours.",
+      "paletteHelp": {
+        "css": "CSS variables (--brand-primary…)",
+        "json": "Design tokens (W3C format), for Figma Tokens or a design system",
+        "gpl": "GIMP, Inkscape and Krita palette",
+        "ase": "Adobe Swatch Exchange: Illustrator, Photoshop, InDesign, Affinity"
+      }
     }
   },
   "flowMatrixTemplates": {

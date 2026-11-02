@@ -75,6 +75,7 @@ Supporting several customers on several identity platforms usually means jugglin
 
 ### Toolbox (100 % local)
 - JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.
+- **Branding generator**: drop, paste or open a logo to get its main colours (up to 3, background left out) as HEX, RGB or CSS variables; pick any other colour with a zoom loupe that follows the cursor (picked colours are remembered on this computer); remove a plain background (tolerance, soft edge, connected to the edges or everywhere); crop freely, to a preset ratio or PowerPoint-style (`Shift` keeps proportions, `Ctrl` crops the opposite side too), or trim to the content; download the logo (PNG with transparency, WebP, JPG, ½× to 2×) and palette files (CSS, design-token JSON, GIMP `.gpl`, Adobe `.ase`). The image never leaves the browser.
 
 ### Assistant (Claude)
 - A **chat panel** available on every screen (floating button at the bottom right, or `Ctrl + J`) to speed up configuration: create an authentication method, a catalog request with its pagination and extraction, a bulk scenario, a procedure; explain an API error; suggest the next step.
