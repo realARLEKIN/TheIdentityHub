@@ -1727,10 +1727,11 @@
       "colors": "Couleurs",
       "pickHelp": "Survolez le logo avec une loupe, cliquez pour garder une couleur",
       "cropHelp": "Maj garde les proportions, Ctrl recadre aussi le côté opposé",
-      "trimHelp": "Recadrer au logo visible",
+      "trimHelp": "Recadrer au logo visible (en mode recadrage : y caler le cadre)",
       "bgHint": "Conservé tel quel. Choisissez Supprimer pour rendre un fond uni transparent.",
       "bgPickHelp": "Cliquez sur la couleur du fond dans le logo",
-      "paletteHint": "Couleurs principales, puis couleurs prélevées."
+      "paletteHint": "Couleurs principales, puis couleurs prélevées.",
+      "alreadyTrimmed": "Déjà ajusté : le contenu touche tous les bords."
     }
   },
   "flowMatrixTemplates": {

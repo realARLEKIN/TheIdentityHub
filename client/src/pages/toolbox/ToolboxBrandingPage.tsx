@@ -293,8 +293,9 @@ export function ToolboxBrandingPage() {
       return;
     }
     const b = baseRef.current!;
-    setCrop({ x: b.width * 0.08, y: b.height * 0.08, w: b.width * 0.84, h: b.height * 0.84 });
-  }, [tool]);
+    // Comme PowerPoint : le cadre part des bords de l'image, on le resserre ensuite.
+    setCrop({ x: 0, y: 0, w: b.width, h: b.height });
+  }, [tool, version]);
   useEffect(() => {
     const r = fixedRatio();
     if (r && crop && baseRef.current) setCrop(fitRatio(crop, r, { w: baseRef.current.width, h: baseRef.current.height }));
@@ -337,9 +338,19 @@ export function ToolboxBrandingPage() {
   }
   function trim() {
     const w = workRef.current;
-    const b = contentBounds(ctx2d(w).getImageData(0, 0, w.width, w.height).data, w.width, w.height, bgRemove ? null : bgColor, tolerance);
+    // Au ras du contenu : aucune marge ajoutée.
+    const b = contentBounds(ctx2d(w).getImageData(0, 0, w.width, w.height).data, w.width, w.height, bgRemove ? null : bgColor, tolerance, 0);
     if (!b) {
       toast.info(t("toolbox.branding.nothingToTrim"));
+      return;
+    }
+    // Recadrage ouvert : le cadre se cale sur le contenu, à ajuster avant d'appliquer.
+    if (tool === "crop") {
+      setCrop(b);
+      return;
+    }
+    if (b.x === 0 && b.y === 0 && b.w === w.width && b.h === w.height) {
+      toast.info(t("toolbox.branding.alreadyTrimmed"));
       return;
     }
     cropTo(b);

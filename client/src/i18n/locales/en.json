@@ -1727,10 +1727,11 @@
       "colors": "Colours",
       "pickHelp": "Hover the logo with a zoom, click to keep a colour",
       "cropHelp": "Shift keeps proportions, Ctrl crops the opposite side too",
-      "trimHelp": "Crop to the visible logo",
+      "trimHelp": "Crop to the visible logo (in crop mode: fit the frame to it)",
       "bgHint": "Kept as is. Choose Remove to make a plain background transparent.",
       "bgPickHelp": "Click the background colour on the logo",
-      "paletteHint": "Main colours, then picked colours."
+      "paletteHint": "Main colours, then picked colours.",
+      "alreadyTrimmed": "Already trimmed: the content touches every edge."
     }
   },
   "flowMatrixTemplates": {
