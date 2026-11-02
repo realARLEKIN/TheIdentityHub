@@ -1650,7 +1650,7 @@
     },
     "branding": {
       "title": "Branding generator",
-      "description": "Drop a logo to get its main colours as hex codes, pick any other colour, remove the background, crop it and download it with its palette.",
+      "description": "Drop a logo to get its main colours, pick other colours, remove the background, crop it and download it with its palette.",
       "tools": "Tools",
       "pick": "Pick a colour",
       "crop": "Crop",
@@ -1659,8 +1659,6 @@
       "reset": "Reset",
       "open": "Open an image",
       "preview": "Logo preview",
-      "sampleHint": "Sample logo: drop a PNG, JPG, WebP or SVG here, paste one (Ctrl+V) or open a file",
-      "dropHint": "Drop or paste another image to replace this one",
       "notAnImage": "Drop an image file (PNG, JPG, WebP, SVG).",
       "unreadable": "This image could not be read.",
       "resized": "Large image reduced to {{size}} px on its longest side.",
@@ -1681,9 +1679,7 @@
       },
       "modShift": "keep proportions",
       "modCtrl": "crop the opposite side too",
-      "modBoth": "both",
-      "applyCrop": "Apply crop (Enter)",
-      "mainColors": "Main colours",
+      "applyCrop": "Apply (Enter)",
       "copyAll": "Copy all",
       "noColor": "No colour found apart from the background.",
       "copyAs": "Copy as",
@@ -1697,7 +1693,7 @@
       },
       "picked": "Picked colours",
       "clear": "Clear",
-      "pickedHint": "Choose Pick a colour, hover the logo (a zoom follows the cursor) and click to keep a colour. Picked colours are remembered on this computer.",
+      "pickedHint": "Use Pick a colour, then click the logo. Kept on this computer.",
       "background": "Background",
       "bgKeep": "Keep",
       "bgRemove": "Remove",
@@ -1707,7 +1703,7 @@
       "feather": "Soft edge",
       "scope": "Scope",
       "scopes": {
-        "edges": "Touching the edges",
+        "edges": "Edges",
         "all": "Everywhere"
       },
       "scopeHint": "“Touching the edges” keeps the same colour inside the logo (the white in a letter); “Everywhere” clears it there too.",
@@ -1719,15 +1715,22 @@
         "jpeg": "JPG (white background)"
       },
       "downloadLogo": "Download the logo",
-      "paletteFiles_one": "Palette files ({{count}} colour)",
-      "paletteFiles_other": "Palette files ({{count}} colours)",
-      "paletteHint": "Main colours, then picked colours.",
+      "paletteFiles_one": "Palette · {{count}} colour",
+      "paletteFiles_other": "Palette · {{count}} colours",
       "paletteHelp": {
         "css": "CSS variables (--brand-primary…)",
-        "json": "Design tokens (W3C format), for Figma Tokens or a design system",
-        "gpl": "GIMP, Inkscape and Krita palette",
-        "ase": "Adobe Swatch Exchange: Illustrator, Photoshop, InDesign, Affinity"
-      }
+        "txt": "Plain text: name, HEX and RGB per line"
+      },
+      "emptyTitle": "Drop a logo here",
+      "emptyHint": "PNG, JPG, WebP or SVG — or paste it (Ctrl+V), or click to choose a file. The image stays in your browser.",
+      "noImage": "Open an image to see its colours.",
+      "colors": "Colours",
+      "pickHelp": "Hover the logo with a zoom, click to keep a colour",
+      "cropHelp": "Shift keeps proportions, Ctrl crops the opposite side too",
+      "trimHelp": "Crop to the visible logo",
+      "bgHint": "Kept as is. Choose Remove to make a plain background transparent.",
+      "bgPickHelp": "Click the background colour on the logo",
+      "paletteHint": "Main colours, then picked colours."
     }
   },
   "flowMatrixTemplates": {

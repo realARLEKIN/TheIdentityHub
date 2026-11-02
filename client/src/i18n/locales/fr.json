@@ -1650,7 +1650,7 @@
     },
     "branding": {
       "title": "Générateur de charte",
-      "description": "Déposez un logo pour obtenir ses couleurs principales en hexadécimal, prélever d'autres couleurs, supprimer le fond, le recadrer et le télécharger avec sa palette.",
+      "description": "Déposez un logo pour obtenir ses couleurs principales, prélever d'autres couleurs, supprimer le fond, le recadrer et le télécharger avec sa palette.",
       "tools": "Outils",
       "pick": "Prélever une couleur",
       "crop": "Recadrer",
@@ -1659,8 +1659,6 @@
       "reset": "Réinitialiser",
       "open": "Ouvrir une image",
       "preview": "Aperçu du logo",
-      "sampleHint": "Logo d'exemple : déposez ici un PNG, JPG, WebP ou SVG, collez-en un (Ctrl+V) ou ouvrez un fichier",
-      "dropHint": "Déposez ou collez une autre image pour remplacer celle-ci",
       "notAnImage": "Déposez un fichier image (PNG, JPG, WebP, SVG).",
       "unreadable": "Impossible de lire cette image.",
       "resized": "Grande image réduite à {{size}} px sur son plus grand côté.",
@@ -1681,9 +1679,7 @@
       },
       "modShift": "garder les proportions",
       "modCtrl": "recadrer aussi le côté opposé",
-      "modBoth": "les deux",
       "applyCrop": "Appliquer (Entrée)",
-      "mainColors": "Couleurs principales",
       "copyAll": "Tout copier",
       "noColor": "Aucune couleur en dehors du fond.",
       "copyAs": "Copier en",
@@ -1697,7 +1693,7 @@
       },
       "picked": "Couleurs prélevées",
       "clear": "Vider",
-      "pickedHint": "Choisissez Prélever une couleur, survolez le logo (une loupe suit le curseur) et cliquez pour garder une couleur. Elles sont conservées sur cet ordinateur.",
+      "pickedHint": "Utilisez Prélever une couleur, puis cliquez sur le logo. Gardées sur cet ordinateur.",
       "background": "Fond",
       "bgKeep": "Garder",
       "bgRemove": "Supprimer",
@@ -1707,7 +1703,7 @@
       "feather": "Bord adouci",
       "scope": "Portée",
       "scopes": {
-        "edges": "Reliée aux bords",
+        "edges": "Bords",
         "all": "Partout"
       },
       "scopeHint": "« Reliée aux bords » garde la même couleur à l'intérieur du logo (le blanc d'une lettre) ; « Partout » la retire aussi.",
@@ -1719,15 +1715,22 @@
         "jpeg": "JPG (fond blanc)"
       },
       "downloadLogo": "Télécharger le logo",
-      "paletteFiles_one": "Fichiers de palette ({{count}} couleur)",
-      "paletteFiles_other": "Fichiers de palette ({{count}} couleurs)",
-      "paletteHint": "Couleurs principales, puis couleurs prélevées.",
+      "paletteFiles_one": "Palette · {{count}} couleur",
+      "paletteFiles_other": "Palette · {{count}} couleurs",
       "paletteHelp": {
         "css": "Variables CSS (--brand-primary…)",
-        "json": "Jetons de design (format W3C), pour Figma Tokens ou un design system",
-        "gpl": "Palette GIMP, Inkscape et Krita",
-        "ase": "Adobe Swatch Exchange : Illustrator, Photoshop, InDesign, Affinity"
-      }
+        "txt": "Texte brut : nom, HEX et RGB par ligne"
+      },
+      "emptyTitle": "Déposez un logo ici",
+      "emptyHint": "PNG, JPG, WebP ou SVG — ou collez-le (Ctrl+V), ou cliquez pour choisir un fichier. L'image reste dans votre navigateur.",
+      "noImage": "Ouvrez une image pour voir ses couleurs.",
+      "colors": "Couleurs",
+      "pickHelp": "Survolez le logo avec une loupe, cliquez pour garder une couleur",
+      "cropHelp": "Maj garde les proportions, Ctrl recadre aussi le côté opposé",
+      "trimHelp": "Recadrer au logo visible",
+      "bgHint": "Conservé tel quel. Choisissez Supprimer pour rendre un fond uni transparent.",
+      "bgPickHelp": "Cliquez sur la couleur du fond dans le logo",
+      "paletteHint": "Couleurs principales, puis couleurs prélevées."
     }
   },
   "flowMatrixTemplates": {

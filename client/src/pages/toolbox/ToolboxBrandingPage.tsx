@@ -12,10 +12,8 @@ import {
   extractPalette,
   fitRatio,
   hex,
-  paletteAse,
   paletteCss,
-  paletteGpl,
-  paletteJson,
+  paletteTxt,
   removeBackground,
   type CropHandle,
   type NamedColor,
@@ -27,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Générateur de charte : couleurs principales d'un logo, pipette avec loupe, suppression du fond,
- * recadrage façon PowerPoint (Maj, Ctrl), export du logo et de fichiers de palette.
+ * recadrage façon PowerPoint (Maj, Ctrl), export du logo et de la palette (CSS, texte).
  *
  * 100 % local, comme le reste de la Toolbox : l'image ne quitte jamais le navigateur. Seules les
  * couleurs prélevées sont gardées (localStorage), pour les retrouver à la visite suivante.
@@ -93,33 +91,6 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Logo d'exemple dessiné à l'ouverture : l'outil montre tout de suite ce qu'il fait. */
-function sampleLogo(): HTMLCanvasElement {
-  const c = newCanvas(640, 300);
-  const x = ctx2d(c);
-  x.fillStyle = "#ffffff";
-  x.fillRect(0, 0, 640, 300);
-  x.fillStyle = "#1F3A93";
-  x.beginPath();
-  x.roundRect(60, 70, 160, 160, 34);
-  x.fill();
-  x.fillStyle = "#F28C28";
-  x.beginPath();
-  x.arc(168, 120, 42, 0, Math.PI * 2);
-  x.fill();
-  x.fillStyle = "#ffffff";
-  x.beginPath();
-  x.arc(168, 120, 16, 0, Math.PI * 2);
-  x.fill();
-  x.fillStyle = "#2E2E38";
-  x.font = "700 92px system-ui, sans-serif";
-  x.textBaseline = "middle";
-  x.fillText("acme", 250, 145);
-  x.fillStyle = "#F28C28";
-  x.fillRect(254, 205, 120, 10);
-  return c;
-}
-
 export function ToolboxBrandingPage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.branding.title") }]);
@@ -131,7 +102,6 @@ export function ToolboxBrandingPage() {
   const historyRef = useRef<HTMLCanvasElement[]>([]);
   const [version, setVersion] = useState(0);
   const [fileName, setFileName] = useState("logo");
-  const [isSample, setIsSample] = useState(true);
   const [dragOver, setDragOver] = useState(false);
 
   const [tool, setTool] = useState<Tool>(null);
@@ -155,12 +125,6 @@ export function ToolboxBrandingPage() {
     setBgColor(cornerColor(ctx2d(c).getImageData(0, 0, c.width, c.height).data, c.width, c.height));
     setVersion((v) => v + 1);
   }, []);
-
-  useEffect(() => {
-    const s = sampleLogo();
-    originalRef.current = cloneCanvas(s);
-    setBase(s, false);
-  }, [setBase]);
 
   // Image affichée = image de base (après recadrages) + suppression du fond éventuelle.
   useEffect(() => {
@@ -206,7 +170,6 @@ export function ToolboxBrandingPage() {
         originalRef.current = cloneCanvas(c);
         historyRef.current = [];
         setFileName(file.name.replace(/\.[^.]+$/, "") || "logo");
-        setIsSample(false);
         setBgRemove(false);
         setTool(null);
         setBase(c, false);
@@ -445,43 +408,48 @@ export function ToolboxBrandingPage() {
     g.drawImage(w, 0, 0, c.width, c.height);
     c.toBlob((blob) => blob && download(blob, `${fileName}-branding.${outFormat === "jpeg" ? "jpg" : outFormat}`), `image/${outFormat}`, 0.92);
   }
-  function downloadPalette(kind: "css" | "json" | "gpl" | "ase") {
-    const title = `${fileName} — ${t("toolbox.branding.title")}`;
-    const blob =
-      kind === "ase"
-        ? new Blob([paletteAse(named) as BlobPart], { type: "application/octet-stream" })
-        : new Blob([kind === "css" ? paletteCss(named) : kind === "json" ? paletteJson(named, title) : paletteGpl(named, title)], { type: "text/plain;charset=utf-8" });
-    download(blob, `${fileName}-palette.${kind === "json" ? "tokens.json" : kind}`);
+  function downloadPalette(kind: "css" | "txt") {
+    const text = kind === "css" ? paletteCss(named) : paletteTxt(named, `${fileName} — ${t("toolbox.branding.title")}`);
+    download(new Blob([text], { type: kind === "css" ? "text/css;charset=utf-8" : "text/plain;charset=utf-8" }), `${fileName}-palette.${kind}`);
   }
 
+
   const base = baseRef.current;
+  const hasImage = Boolean(base);
   const s = displayScale();
   const picking = tool === "pick" || tool === "pickBg";
+  const seg = (on: boolean) => cn("px-2 py-0.5 text-xs", on ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted");
+  const toolBtn = (on: boolean) => (on ? "secondary" : "outline") as "secondary" | "outline";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader title={t("toolbox.branding.title")} description={t("toolbox.branding.description")} />
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
-          <div className="flex flex-wrap items-center gap-1.5 border-b p-2" role="toolbar" aria-label={t("toolbox.branding.tools")}>
-            <Button size="sm" variant={tool === "pick" ? "secondary" : "outline"} aria-pressed={tool === "pick"} onClick={() => setTool(tool === "pick" ? null : "pick")} title={`${t("toolbox.branding.pick")} (I)`}>
+          <div className="flex flex-wrap items-center gap-1 border-b p-1.5" role="toolbar" aria-label={t("toolbox.branding.tools")}>
+            <Button size="sm" variant={toolBtn(tool === "pick")} aria-pressed={tool === "pick"} disabled={!hasImage} onClick={() => setTool(tool === "pick" ? null : "pick")} title={`${t("toolbox.branding.pickHelp")} (I)`}>
               <Pipette /> {t("toolbox.branding.pick")}
             </Button>
-            <Button size="sm" variant={tool === "crop" ? "secondary" : "outline"} aria-pressed={tool === "crop"} onClick={() => setTool(tool === "crop" ? null : "crop")} title={`${t("toolbox.branding.crop")} (C)`}>
+            <Button size="sm" variant={toolBtn(tool === "crop")} aria-pressed={tool === "crop"} disabled={!hasImage} onClick={() => setTool(tool === "crop" ? null : "crop")} title={`${t("toolbox.branding.cropHelp")} (C)`}>
               <Crop /> {t("toolbox.branding.crop")}
             </Button>
-            <Button size="sm" variant="outline" onClick={trim}>
+            <Button size="sm" variant="outline" disabled={!hasImage} onClick={trim} title={t("toolbox.branding.trimHelp")}>
               <Scan /> {t("toolbox.branding.trim")}
             </Button>
-            <span className="mx-1 h-6 w-px bg-border" />
-            <Button size="sm" variant="outline" onClick={undo} title={`${t("toolbox.branding.undo")} (Ctrl+Z)`}>
-              <Undo2 /> {t("toolbox.branding.undo")}
+            <span className="mx-0.5 h-5 w-px bg-border" />
+            <Button size="icon-sm" variant="ghost" disabled={!hasImage} onClick={undo} title={`${t("toolbox.branding.undo")} (Ctrl+Z)`} aria-label={t("toolbox.branding.undo")}>
+              <Undo2 />
             </Button>
-            <Button size="sm" variant="outline" onClick={reset}>
-              <RotateCcw /> {t("toolbox.branding.reset")}
+            <Button size="icon-sm" variant="ghost" disabled={!hasImage} onClick={reset} title={t("toolbox.branding.reset")} aria-label={t("toolbox.branding.reset")}>
+              <RotateCcw />
             </Button>
             <span className="flex-1" />
+            {base && (
+              <span className="px-1 font-mono text-xs text-muted-foreground">
+                {base.width} × {base.height} px
+              </span>
+            )}
             <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm hover:bg-muted">
               <ImageUp className="size-4" /> {t("toolbox.branding.open")}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => loadFile(e.target.files?.[0])} />
@@ -489,7 +457,11 @@ export function ToolboxBrandingPage() {
           </div>
 
           <div
-            className={cn("relative grid min-h-[420px] place-items-center overflow-hidden p-6 select-none", CHECKER, dragOver && "outline-2 -outline-offset-8 outline-primary outline-dashed")}
+            className={cn(
+              "relative grid h-[calc(100svh-17rem)] min-h-80 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden p-4 select-none",
+              hasImage && CHECKER,
+              dragOver && "outline-2 -outline-offset-8 outline-primary outline-dashed"
+            )}
             onDragOver={(e) => {
               e.preventDefault();
               setDragOver(true);
@@ -501,10 +473,18 @@ export function ToolboxBrandingPage() {
               loadFile(e.dataTransfer.files[0]);
             }}
           >
-            <div className="relative leading-none">
+            {!hasImage && (
+              <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-center hover:bg-muted/40">
+                <ImageUp className="size-8 text-muted-foreground" />
+                <span className="text-sm font-medium">{t("toolbox.branding.emptyTitle")}</span>
+                <span className="max-w-sm text-xs text-muted-foreground">{t("toolbox.branding.emptyHint")}</span>
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => loadFile(e.target.files?.[0])} />
+              </label>
+            )}
+            <div className={cn("relative min-w-0 max-w-full leading-none", !hasImage && "hidden")}>
               <canvas
                 ref={viewRef}
-                className={cn("block max-h-[480px] max-w-full", picking && "cursor-crosshair")}
+                className={cn("block max-h-[calc(100svh-19rem)] max-w-full", picking && "cursor-crosshair")}
                 onPointerMove={onMove}
                 onPointerLeave={() => setLoupe(null)}
                 onClick={onClick}
@@ -532,42 +512,26 @@ export function ToolboxBrandingPage() {
                 </div>
               )}
             </div>
-            <p className="absolute inset-x-3 bottom-2 text-center text-xs text-muted-foreground">
-              {isSample ? t("toolbox.branding.sampleHint") : t("toolbox.branding.dropHint")} · {base ? `${base.width} × ${base.height} px` : ""}
-            </p>
           </div>
 
           {tool === "crop" && crop && (
-            <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-2 py-1.5">
               <span className="font-mono text-xs">
-                {Math.round(crop.w)} × {Math.round(crop.h)} px
+                {Math.round(crop.w)} × {Math.round(crop.h)}
               </span>
               <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("toolbox.branding.ratio")}>
                 {RATIOS.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    aria-pressed={ratioKey === r.key}
-                    onClick={() => setRatioKey(r.key)}
-                    className={cn("px-2.5 py-1 text-xs", ratioKey === r.key ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
-                  >
+                  <button key={r.key} type="button" aria-pressed={ratioKey === r.key} onClick={() => setRatioKey(r.key)} className={seg(ratioKey === r.key)}>
                     {r.key === "free" || r.key === "original" ? t(`toolbox.branding.ratios.${r.key}`) : r.key}
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-live="polite">
-                <span className={cn(mods.shift && "font-medium text-primary")}>
-                  <kbd className="rounded border px-1 font-mono">Shift</kbd> {t("toolbox.branding.modShift")}
-                </span>
-                <span className={cn(mods.ctrl && "font-medium text-primary")}>
-                  <kbd className="rounded border px-1 font-mono">Ctrl</kbd> {t("toolbox.branding.modCtrl")}
-                </span>
-                <span>
-                  <kbd className="rounded border px-1 font-mono">Ctrl</kbd>+<kbd className="rounded border px-1 font-mono">Shift</kbd> {t("toolbox.branding.modBoth")}
-                </span>
-              </div>
+              <span className="text-xs text-muted-foreground" aria-live="polite">
+                <kbd className={cn("rounded border px-1 font-mono", mods.shift && "border-primary text-primary")}>Shift</kbd> {t("toolbox.branding.modShift")} ·{" "}
+                <kbd className={cn("rounded border px-1 font-mono", mods.ctrl && "border-primary text-primary")}>Ctrl</kbd> {t("toolbox.branding.modCtrl")}
+              </span>
               <span className="flex-1" />
-              <Button size="sm" variant="outline" onClick={() => setTool(null)}>
+              <Button size="sm" variant="ghost" onClick={() => setTool(null)}>
                 {t("common.cancel")}
               </Button>
               <Button size="sm" onClick={applyCrop}>
@@ -577,81 +541,82 @@ export function ToolboxBrandingPage() {
           )}
         </section>
 
-        <aside className="grid gap-4">
+        <aside className="grid gap-3">
           <Panel
-            title={t("toolbox.branding.mainColors")}
+            title={t("toolbox.branding.colors")}
             action={
-              palette.length > 0 && (
-                <Button size="sm" variant="outline" onClick={() => copy(palette.map((p, i) => formatColor(p.rgb, MAIN_NAMES[i])).join(format === "css" ? "\n" : ", "))}>
+              <div className="flex items-center gap-1">
+                <select
+                  id="branding-format"
+                  aria-label={t("toolbox.branding.copyAs")}
+                  title={t("toolbox.branding.copyAs")}
+                  className="h-7 rounded-md border bg-background px-1 text-xs"
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as ColorFormat)}
+                >
+                  <option value="hex">HEX</option>
+                  <option value="rgb">RGB</option>
+                  <option value="css">CSS</option>
+                </select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7"
+                  disabled={!palette.length}
+                  onClick={() => copy(palette.map((p, i) => formatColor(p.rgb, MAIN_NAMES[i])).join(format === "css" ? "\n" : ", "))}
+                >
                   <Copy /> {t("toolbox.branding.copyAll")}
                 </Button>
-              )
+              </div>
             }
           >
-            <div className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-              {palette.map((p) => (
-                <span key={hex(p.rgb)} style={{ width: `${p.share * 100}%`, background: hex(p.rgb) }} />
-              ))}
-            </div>
             {palette.length ? (
-              <ul className="grid gap-2.5">
+              <ul className="grid gap-1.5" title={t("toolbox.branding.mainHint")}>
                 {palette.map((p, i) => (
-                  <li key={hex(p.rgb)} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-2.5">
-                    <span className="size-11 rounded-lg border border-black/10" style={{ background: hex(p.rgb) }} />
-                    <div className="min-w-0">
+                  <li key={hex(p.rgb)} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2">
+                    <span className="size-8 rounded-md border border-black/10" style={{ background: hex(p.rgb) }} />
+                    <div className="min-w-0 leading-tight">
                       <div className="font-mono text-sm font-medium">{hex(p.rgb)}</div>
-                      <div className="truncate font-mono text-[11px] text-muted-foreground">
-                        rgb({p.rgb.join(", ")}) · {Math.round(p.share * 100)}% · {t(`toolbox.branding.names.${MAIN_NAMES[i]}`)}
+                      <div className="truncate text-[11px] text-muted-foreground">
+                        {t(`toolbox.branding.names.${MAIN_NAMES[i]}`)} · {Math.round(p.share * 100)}% · rgb({p.rgb.join(", ")})
                       </div>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => copy(formatColor(p.rgb, MAIN_NAMES[i]))} aria-label={t("toolbox.branding.copyColor", { value: hex(p.rgb) })}>
+                    <Button size="icon-sm" variant="ghost" onClick={() => copy(formatColor(p.rgb, MAIN_NAMES[i]))} aria-label={t("toolbox.branding.copyColor", { value: hex(p.rgb) })} title={t("toolbox.branding.copyColor", { value: hex(p.rgb) })}>
                       <Copy />
                     </Button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">{t("toolbox.branding.noColor")}</p>
+              <p className="text-xs text-muted-foreground">{hasImage ? t("toolbox.branding.noColor") : t("toolbox.branding.noImage")}</p>
             )}
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              {t("toolbox.branding.copyAs")}
-              <select id="branding-format" className="h-7 rounded-md border bg-background px-1.5 text-xs text-foreground" value={format} onChange={(e) => setFormat(e.target.value as ColorFormat)}>
-                <option value="hex">HEX · #1F3A93</option>
-                <option value="rgb">RGB · rgb(31, 58, 147)</option>
-                <option value="css">{t("toolbox.branding.cssVariables")}</option>
-              </select>
-            </label>
-            <p className="text-xs text-muted-foreground">{t("toolbox.branding.mainHint")}</p>
-          </Panel>
-
-          <Panel
-            title={t("toolbox.branding.picked")}
-            action={
-              picked.length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
-                  {t("toolbox.branding.clear")}
-                </Button>
-              )
-            }
-          >
-            {picked.length ? (
-              <div className="flex flex-wrap gap-1.5">
-                {picked.map((c, i) => (
-                  <span key={hex(c)} className="inline-flex items-center gap-1.5 rounded-md border py-0.5 pr-1 pl-0.5 font-mono text-xs">
-                    <span className="size-5 rounded border border-black/10" style={{ background: hex(c) }} />
-                    {hex(c)}
-                    <button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => copy(formatColor(c, `picked-${i + 1}`))} aria-label={t("toolbox.branding.copyColor", { value: hex(c) })}>
-                      <Copy className="size-3" />
-                    </button>
-                    <button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setPicked((p) => p.filter((_, k) => k !== i))} aria-label={t("toolbox.branding.removeColor", { value: hex(c) })}>
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                ))}
+            <div className="border-t pt-2">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium">{t("toolbox.branding.picked")}</span>
+                {picked.length > 0 && (
+                  <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>
+                    {t("toolbox.branding.clear")}
+                  </button>
+                )}
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("toolbox.branding.pickedHint")}</p>
-            )}
+              {picked.length ? (
+                <div className="flex flex-wrap gap-1">
+                  {picked.map((c, i) => (
+                    <span key={hex(c)} className="group inline-flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-0.5 font-mono text-[11px]">
+                      <button type="button" className="inline-flex items-center gap-1" onClick={() => copy(formatColor(c, `picked-${i + 1}`))} title={t("toolbox.branding.copyColor", { value: hex(c) })}>
+                        <span className="size-4 rounded-sm border border-black/10" style={{ background: hex(c) }} />
+                        {hex(c)}
+                      </button>
+                      <button type="button" className="rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => setPicked((p) => p.filter((_, k) => k !== i))} aria-label={t("toolbox.branding.removeColor", { value: hex(c) })}>
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("toolbox.branding.pickedHint")}</p>
+              )}
+            </div>
           </Panel>
 
           <Panel
@@ -659,81 +624,64 @@ export function ToolboxBrandingPage() {
             action={
               <div className="inline-flex overflow-hidden rounded-md border" role="group">
                 {([false, true] as const).map((v) => (
-                  <button
-                    key={String(v)}
-                    type="button"
-                    aria-pressed={bgRemove === v}
-                    onClick={() => setBgRemove(v)}
-                    className={cn("px-2.5 py-1 text-xs", bgRemove === v ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
-                  >
+                  <button key={String(v)} type="button" aria-pressed={bgRemove === v} disabled={!hasImage} onClick={() => setBgRemove(v)} className={seg(bgRemove === v)}>
                     {t(v ? "toolbox.branding.bgRemove" : "toolbox.branding.bgKeep")}
                   </button>
                 ))}
               </div>
             }
           >
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">{t("toolbox.branding.bgColor")}</span>
-              <span className="size-5 rounded border border-black/15" style={{ background: hex(bgColor) }} />
-              <span className="font-mono">{hex(bgColor)}</span>
-              <Button size="sm" variant="outline" className="h-7" aria-pressed={tool === "pickBg"} onClick={() => setTool(tool === "pickBg" ? null : "pickBg")}>
-                <Pipette /> {t("toolbox.branding.bgPick")}
-              </Button>
-            </div>
-            <Range id="branding-tolerance" label={t("toolbox.branding.tolerance")} value={tolerance} max={120} onChange={setTolerance} />
-            <Range id="branding-feather" label={t("toolbox.branding.feather")} value={feather} max={60} onChange={setFeather} />
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">{t("toolbox.branding.scope")}</span>
-              <div className="inline-flex overflow-hidden rounded-md border" role="group">
-                {(["edges", "all"] as const).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={scope === v}
-                    onClick={() => setScope(v)}
-                    className={cn("px-2.5 py-1", scope === v ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
-                  >
-                    {t(`toolbox.branding.scopes.${v}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">{t("toolbox.branding.scopeHint")}</p>
+            {bgRemove ? (
+              <>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="size-5 rounded border border-black/15" style={{ background: hex(bgColor) }} />
+                  <span className="font-mono">{hex(bgColor)}</span>
+                  <Button size="sm" variant="outline" className="h-7" aria-pressed={tool === "pickBg"} onClick={() => setTool(tool === "pickBg" ? null : "pickBg")} title={t("toolbox.branding.bgPickHelp")}>
+                    <Pipette /> {t("toolbox.branding.bgPick")}
+                  </Button>
+                  <span className="flex-1" />
+                  <div className="inline-flex overflow-hidden rounded-md border" role="group" title={t("toolbox.branding.scopeHint")}>
+                    {(["edges", "all"] as const).map((v) => (
+                      <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} className={seg(scope === v)}>
+                        {t(`toolbox.branding.scopes.${v}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <Range id="branding-tolerance" label={t("toolbox.branding.tolerance")} value={tolerance} max={120} onChange={setTolerance} />
+                <Range id="branding-feather" label={t("toolbox.branding.feather")} value={feather} max={60} onChange={setFeather} />
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("toolbox.branding.bgHint")}</p>
+            )}
           </Panel>
 
-          <Panel title={t("toolbox.branding.export")} action={<span className="text-xs text-muted-foreground">{base ? `${Math.round(base.width * outScale)} × ${Math.round(base.height * outScale)} px` : ""}</span>}>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select id="branding-out-format" aria-label={t("toolbox.branding.imageFormat")} className="h-8 rounded-md border bg-background px-1.5" value={outFormat} onChange={(e) => setOutFormat(e.target.value as typeof outFormat)}>
+          <Panel title={t("toolbox.branding.export")}>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <select id="branding-out-format" aria-label={t("toolbox.branding.imageFormat")} className="h-8 rounded-md border bg-background px-1" value={outFormat} onChange={(e) => setOutFormat(e.target.value as typeof outFormat)}>
                 <option value="png">{t("toolbox.branding.formats.png")}</option>
                 <option value="webp">WebP</option>
                 <option value="jpeg">{t("toolbox.branding.formats.jpeg")}</option>
               </select>
-              <select id="branding-out-scale" aria-label={t("toolbox.branding.imageSize")} className="h-8 rounded-md border bg-background px-1.5" value={outScale} onChange={(e) => setOutScale(Number(e.target.value))}>
+              <select id="branding-out-scale" aria-label={t("toolbox.branding.imageSize")} className="h-8 rounded-md border bg-background px-1" value={outScale} onChange={(e) => setOutScale(Number(e.target.value))}>
                 <option value={0.5}>½×</option>
                 <option value={1}>1×</option>
                 <option value={2}>2×</option>
               </select>
-              <Button size="sm" onClick={downloadLogo}>
+              <Button size="sm" className="flex-1" disabled={!hasImage} onClick={downloadLogo} title={base ? `${Math.round(base.width * outScale)} × ${Math.round(base.height * outScale)} px` : undefined}>
                 <Download /> {t("toolbox.branding.downloadLogo")}
               </Button>
             </div>
-            <div className="space-y-1.5 border-t pt-2.5">
-              <p className="text-xs font-medium">{t("toolbox.branding.paletteFiles", { count: named.length })}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ["css", "CSS"],
-                    ["json", "JSON"],
-                    ["gpl", "GIMP .gpl"],
-                    ["ase", "Adobe .ase"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <Button key={k} size="sm" variant="outline" disabled={!named.length} onClick={() => downloadPalette(k)} title={t(`toolbox.branding.paletteHelp.${k}`)}>
-                    <Download /> {label}
-                  </Button>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">{t("toolbox.branding.paletteHint")}</p>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground" title={t("toolbox.branding.paletteHint")}>
+                {t("toolbox.branding.paletteFiles", { count: named.length })}
+              </span>
+              <span className="flex-1" />
+              {(["css", "txt"] as const).map((k) => (
+                <Button key={k} size="sm" variant="outline" className="h-7" disabled={!named.length} onClick={() => downloadPalette(k)} title={t(`toolbox.branding.paletteHelp.${k}`)}>
+                  <Download /> .{k}
+                </Button>
+              ))}
             </div>
           </Panel>
         </aside>
@@ -755,11 +703,11 @@ export function ToolboxBrandingPage() {
 function Panel({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
         <h2 className="text-sm font-semibold">{title}</h2>
         {action}
       </header>
-      <div className="grid gap-2.5 p-3">{children}</div>
+      <div className="grid gap-2 p-2.5">{children}</div>
     </section>
   );
 }
@@ -767,7 +715,7 @@ function Panel({ title, action, children }: { title: string; action?: React.Reac
 function Range({ id, label, value, max, onChange }: { id: string; label: string; value: number; max: number; onChange: (v: number) => void }) {
   return (
     <label htmlFor={id} className="flex items-center gap-2 text-xs">
-      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
+      <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
       <input id={id} type="range" min={0} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="min-w-0 flex-1 accent-primary" />
       <span className="w-7 text-right font-mono tabular-nums">{value}</span>
     </label>

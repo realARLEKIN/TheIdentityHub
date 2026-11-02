@@ -218,55 +218,9 @@ export function paletteCss(colors: NamedColor[]): string {
   return `:root {\n${colors.map((c) => `  --brand-${slug(c.name)}: ${hex(c.rgb)};`).join("\n")}\n}\n`;
 }
 
-/** Jetons de design (format W3C Design Tokens, lisible tel quel). */
-export function paletteJson(colors: NamedColor[], title: string): string {
-  const tokens: Record<string, { $type: "color"; $value: string }> = {};
-  for (const c of colors) tokens[slug(c.name)] = { $type: "color", $value: hex(c.rgb) };
-  return `${JSON.stringify({ $description: title, brand: tokens }, null, 2)}\n`;
-}
-
-/** Palette GIMP / Inkscape / Krita (.gpl). */
-export function paletteGpl(colors: NamedColor[], title: string): string {
-  const lines = colors.map((c) => `${c.rgb.map((v) => String(v).padStart(3)).join(" ")}\t${c.name} ${hex(c.rgb)}`);
-  return `GIMP Palette\nName: ${title.replace(/\s+/g, " ").trim()}\nColumns: ${Math.min(colors.length, 8) || 1}\n#\n${lines.join("\n")}\n`;
-}
-
-/** Adobe Swatch Exchange (.ase) : Illustrator, Photoshop, InDesign, Affinity. Couleurs RGB globales. */
-export function paletteAse(colors: NamedColor[]): Uint8Array {
-  const blocks = colors.map((c) => {
-    const name = `${c.name} ${hex(c.rgb)}`;
-    const nameLen = name.length + 1; // UTF-16 + terminateur
-    const len = 2 + nameLen * 2 + 4 + 12 + 2;
-    const buf = new DataView(new ArrayBuffer(6 + len));
-    let o = 0;
-    buf.setUint16(o, 0x0001);
-    o += 2; // entrée de couleur
-    buf.setUint32(o, len);
-    o += 4;
-    buf.setUint16(o, nameLen);
-    o += 2;
-    for (let i = 0; i < name.length; i++, o += 2) buf.setUint16(o, name.charCodeAt(i));
-    buf.setUint16(o, 0);
-    o += 2;
-    for (const ch of "RGB ") buf.setUint8(o++, ch.charCodeAt(0));
-    for (const v of c.rgb) {
-      buf.setFloat32(o, v / 255);
-      o += 4;
-    }
-    buf.setUint16(o, 0); // couleur globale
-    return new Uint8Array(buf.buffer);
-  });
-  const head = new DataView(new ArrayBuffer(12));
-  "ASEF".split("").forEach((ch, i) => head.setUint8(i, ch.charCodeAt(0)));
-  head.setUint16(4, 1);
-  head.setUint16(6, 0);
-  head.setUint32(8, blocks.length);
-  const out = new Uint8Array(12 + blocks.reduce((n, b) => n + b.length, 0));
-  out.set(new Uint8Array(head.buffer), 0);
-  let off = 12;
-  for (const b of blocks) {
-    out.set(b, off);
-    off += b.length;
-  }
-  return out;
+/** Palette en texte lisible : une ligne par couleur, nom, HEX et RGB alignés. */
+export function paletteTxt(colors: NamedColor[], title: string): string {
+  const width = Math.max(4, ...colors.map((c) => c.name.length));
+  const lines = colors.map((c) => `${c.name.padEnd(width)}  ${hex(c.rgb)}  rgb(${c.rgb.join(", ")})`);
+  return `${title}\n\n${lines.join("\n")}\n`;
 }
