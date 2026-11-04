@@ -2413,7 +2413,9 @@
         "noInputs": "Aucune entrée visible.",
         "ruleSource": "Code de la règle",
         "returns": "Peut renvoyer : {{list}}",
-        "definition": "Définition"
+        "definition": "Définition",
+        "notMappedShort": "non calculé",
+        "checksTitle": "Contrôles"
       },
       "search": {
         "placeholder": "Rechercher un attribut, un transform, une règle… ou « où est provisionné email » (touche /)",
@@ -2568,7 +2570,8 @@
           "noIssue": "Aucun écart ni dérive pour cette case.",
           "issues": "{{count}} / {{total}} à revoir",
           "allMatch": "tout concorde",
-          "notCompared": "non comparé"
+          "notCompared": "non comparé",
+          "onlyIssues": "Seulement les attributs à revoir"
         },
         "reason": {
           "notMapped": "Non calculé par ce profil (attribut système ou calculé par ISC).",
@@ -2596,7 +2599,62 @@
           "loadModelFirst": "Chargez d'abord le modèle : la comparaison suit son lignage.",
           "unknownProfile": "Ce profil d'identité n'est pas dans le modèle chargé. Rechargez le modèle.",
           "identityNotFound": "Identité introuvable sur le tenant."
-        }
+        },
+        "show": "Afficher",
+        "toReview": "À revoir",
+        "all": "Toutes",
+        "reviewNeedsModel": "Chargez le modèle pour compter les écarts de chaque identité",
+        "lifecycle": "Cycle de vie",
+        "anyLifecycle": "Tout cycle de vie",
+        "noneToReview": "Aucune identité à revoir parmi celles chargées. Chargez-en plus, ou affichez tout.",
+        "reviewCount": "{{count}} à revoir sur {{loaded}} chargées",
+        "accountsCount_one": "{{count}} compte",
+        "accountsCount_other": "{{count}} comptes",
+        "filterAttributes": "Filtrer les attributs",
+        "columns": "Colonnes",
+        "targetColumns": "Colonnes cibles",
+        "rowsTitle": "Lignes",
+        "groupByStatus": "Grouper par statut",
+        "groups": {
+          "issues": "Écart ou dérive",
+          "calc": "Calculé, non comparé",
+          "none": "Vide ou sans compte",
+          "ok": "Tout concorde"
+        },
+        "rawCountUsed": "{{used}} utilisés · {{count}} attributs",
+        "targets": "Cibles",
+        "why": "Pourquoi"
+      },
+      "layout": {
+        "openPanel": "Ouvrir le panneau",
+        "closePanel": "Replier le panneau",
+        "expandAll": "Déplier toutes les sections",
+        "collapseAll": "Replier toutes les sections",
+        "legend": "Légende",
+        "keys": "H estompe ou masque le reste pendant une sélection · Échap efface la sélection.",
+        "explanation": "Explication",
+        "checkFiltered": "filtré sur un contrôle",
+        "clear": "effacer",
+        "density": "Densité des lignes",
+        "compact": "Compact",
+        "comfortable": "Confortable",
+        "showInMatrix": "Voir dans la matrice",
+        "model": "Modèle",
+        "links": "liens",
+        "rules": "Règles"
+      },
+      "filters": {
+        "button": "Filtres",
+        "sources": "Sources",
+        "targets": "Cibles",
+        "attributes": "Attributs d'identité",
+        "all": "Toutes",
+        "onlyChecks": "Seulement les attributs avec un contrôle",
+        "hideUnmapped": "Masquer les attributs qu'aucun profil ne calcule",
+        "hideNeverProvisioned": "Masquer les attributs jamais provisionnés",
+        "collapseLogic": "Dessiner transforms et règles comme de simples liens",
+        "reset": "Réinitialiser les filtres",
+        "remembered": "Mémorisés pour cet environnement"
       }
     }
   },

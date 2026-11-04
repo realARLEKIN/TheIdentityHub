@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, Lock, Network, Play, RefreshCw, Search } from "lucide-react";
+import { Columns3, Loader2, Lock, Network, Play, RefreshCw, Search } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,8 @@ import type {
 } from "@/lib/visualizers";
 import { cn } from "@/lib/utils";
 import { MECH_COLOR } from "./lineage";
+import { Fold, SidePanel, SubFold } from "./panels";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
  * Onglet « Identités » : les valeurs RÉELLES d'identités d'un profil, le long du lignage du
@@ -127,10 +129,11 @@ export function IdentitiesView({
   if (!model.profiles.length) return <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t("visualizer.isc.data.noProfile")}</p>;
 
   return (
-    <div className="space-y-3">
+    // Remplit la hauteur : seules la liste, la grille et la chaîne de valeurs défilent.
+    <div className="flex h-full min-h-[480px] flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Lock className="size-3.5" /> {t("visualizer.isc.data.privacy")}
+        <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground" title={t("visualizer.isc.data.privacy")}>
+          <Lock className="size-3.5 shrink-0" /> <span className="truncate">{t("visualizer.isc.data.privacy")}</span>
         </p>
         <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.data.mode")}>
           {(["one", "scan"] as const).map((m) => (
@@ -139,7 +142,7 @@ export function IdentitiesView({
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={cn("px-3 py-1 text-sm", mode === m ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}
+              className={cn("px-2.5 py-0.5 text-xs", mode === m ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}
             >
               {t(`visualizer.isc.data.modes.${m}`)}
             </button>
@@ -147,6 +150,7 @@ export function IdentitiesView({
         </div>
       </div>
 
+      <div className="min-h-0 flex-1">
       {mode === "one" ? (
         <OneIdentity
           environnementId={environnementId}
@@ -170,6 +174,7 @@ export function IdentitiesView({
           }}
         />
       )}
+      </div>
     </div>
   );
 }
@@ -209,7 +214,13 @@ function OneIdentity({
 
   const limit = Math.min(25 * pages, 250);
   const search = useIscIdentitySearch(profileId ? { environnementId, profileId, q, offset: 0, limit } : null);
-  const items = search.data?.items ?? [];
+  const all = search.data?.items ?? [];
+  // « À revoir » par défaut : seulement les identités en écart (quand le compteur est connu).
+  const [review, setReview] = useState(true);
+  const [lifecycle, setLifecycle] = useState("");
+  const counted = all.some((it) => it.issues !== null);
+  const lifecycles = [...new Set(all.map((it) => it.lifecycleState).filter(Boolean))] as string[];
+  const items = all.filter((it) => (!review || !counted || (it.issues ?? 0) > 0) && (!lifecycle || it.lifecycleState === lifecycle));
   const analysis = useIscIdentityAnalysis(environnementId, selectedId, profileId);
   const [row, setRow] = useState<string | null>(null);
   useEffect(() => setRow(null), [selectedId]);
@@ -217,22 +228,50 @@ function OneIdentity({
   const authoritative = model.profiles.find((p) => p.id === profileId)?.authoritativeSourceId ?? null;
 
   return (
-    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[250px_minmax(0,1fr)] min-[1760px]:grid-cols-[260px_minmax(0,1fr)_340px]">
-      <section className="rounded-lg border bg-card" aria-label={t("visualizer.isc.data.finder")}>
-        <div className="space-y-2 border-b p-2.5">
+    <div className="flex h-full min-h-0 flex-col gap-2 lg:flex-row">
+      <section className="flex min-h-0 shrink-0 flex-col rounded-lg border bg-card max-lg:max-h-[50svh] lg:w-[250px]" aria-label={t("visualizer.isc.data.finder")}>
+        <div className="space-y-1.5 border-b p-2">
           <SearchableSelect className="w-full" value={profileId} onValueChange={setProfileId} options={profileOptions} placeholder={t("visualizer.isc.data.profile")} />
           <div className="relative">
             <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input id="isc-data-q" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("visualizer.isc.data.searchPlaceholder")} className="h-8 pl-7 text-sm" />
           </div>
-          <p className="text-xs text-muted-foreground">
-            {search.isFetching ? t("visualizer.isc.data.searching") : t("visualizer.isc.data.resultCount", { count: items.length, more: search.data?.hasMore ? "+" : "" })}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.data.show")}>
+              {([false, true] as const).map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  aria-pressed={review === v}
+                  disabled={v && !counted && !search.isLoading}
+                  onClick={() => setReview(v)}
+                  title={v && !counted ? t("visualizer.isc.data.reviewNeedsModel") : undefined}
+                  className={cn("px-2 py-0.5 text-xs whitespace-nowrap disabled:opacity-50", review === v ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
+                >
+                  {t(v ? "visualizer.isc.data.toReview" : "visualizer.isc.data.all")}
+                </button>
+              ))}
+            </span>
+            <select
+              id="isc-data-lifecycle"
+              aria-label={t("visualizer.isc.data.lifecycle")}
+              value={lifecycle}
+              onChange={(e) => setLifecycle(e.target.value)}
+              className="h-7 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs"
+            >
+              <option value="">{t("visualizer.isc.data.anyLifecycle")}</option>
+              {lifecycles.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         {search.error ? (
           <p className="p-3 text-xs text-destructive">{apiError(search.error, "visualizer.isc.data.errors.searchFailed")}</p>
         ) : (
-          <ul className="max-h-[60svh] space-y-0.5 overflow-auto p-1.5">
+          <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto p-1.5">
             {search.isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
             {items.map((it) => (
               <li key={it.id}>
@@ -257,19 +296,28 @@ function OneIdentity({
                 </button>
               </li>
             ))}
-            {!search.isLoading && !items.length && <li className="p-2 text-xs text-muted-foreground">{t("visualizer.isc.data.noResult")}</li>}
+            {!search.isLoading && !items.length && (
+              <li className="p-2 text-xs text-muted-foreground">{all.length ? t("visualizer.isc.data.noneToReview") : t("visualizer.isc.data.noResult")}</li>
+            )}
           </ul>
         )}
-        {search.data?.hasMore && limit < 250 && (
-          <div className="border-t p-2">
-            <Button variant="outline" size="sm" onClick={() => setPages((p) => p + 1)} disabled={search.isFetching}>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1.5 text-xs text-muted-foreground">
+          <span className="truncate">
+            {search.isFetching
+              ? t("visualizer.isc.data.searching")
+              : review && counted
+                ? t("visualizer.isc.data.reviewCount", { count: items.length, loaded: all.length })
+                : t("visualizer.isc.data.resultCount", { count: items.length, more: search.data?.hasMore ? "+" : "" })}
+          </span>
+          {search.data?.hasMore && limit < 250 && (
+            <Button variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setPages((p) => p + 1)} disabled={search.isFetching}>
               {t("visualizer.isc.data.loadMore")}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
-      <section className="min-w-0 rounded-lg border bg-card" aria-label={t("visualizer.isc.data.identity")}>
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card max-lg:min-h-[60svh]" aria-label={t("visualizer.isc.data.identity")}>
         {!selectedId ? (
           <p className="p-6 text-sm text-muted-foreground">{t("visualizer.isc.data.pickIdentity")}</p>
         ) : analysis.isLoading ? (
@@ -292,9 +340,15 @@ function OneIdentity({
         ) : null}
       </section>
 
-      <aside className="min-w-0 rounded-lg border bg-card lg:col-span-2 min-[1760px]:col-span-1" aria-label={t("visualizer.isc.data.chain")}>
-        {analysis.data && current ? <ValueChain row={current} name={analysis.data.identity.name} /> : <p className="p-4 text-sm text-muted-foreground">{t("visualizer.isc.data.chainHint")}</p>}
-      </aside>
+      <SidePanel
+        id="identity-chain"
+        width={320}
+        expandable={false}
+        title={analysis.data && current ? `${current.displayName ?? current.attr} · ${analysis.data.identity.name}` : t("visualizer.isc.data.chain")}
+        railLabel={t("visualizer.isc.data.chain")}
+      >
+        {analysis.data && current ? <ValueChain row={current} /> : <p className="p-4 text-sm text-muted-foreground">{t("visualizer.isc.data.chainHint")}</p>}
+      </SidePanel>
     </div>
   );
 }
@@ -329,6 +383,11 @@ function IdentityPanel({
   const { t } = useTranslation();
   const [filter, setFilter] = useState<IscDataStatus | null>(null);
   const [tab, setTab] = useState<"lineage" | "raw">("lineage");
+  const [attrQ, setAttrQ] = useState("");
+  const [hiddenCols, setHiddenCols] = useState<string[]>([]);
+  const [grouped, setGrouped] = useState(true);
+  // Groupes repliés : « tout concorde » par défaut, pour ne montrer d'abord que ce qui est à revoir.
+  const [closed, setClosed] = useState<Set<RowGroup>>(() => new Set<RowGroup>(["ok"]));
   const id = a.identity;
 
   // Colonnes cibles : une par source cible rencontrée, dans l'ordre d'apparition.
@@ -337,34 +396,44 @@ function IdentityPanel({
     for (const r of a.rows) for (const x of r.targets) if (!m.has(x.sourceId)) m.set(x.sourceId, x.sourceName);
     return [...m.entries()];
   }, [a]);
-  const rows = a.rows.filter((r) => !filter || r.identity.status === filter || r.targets.some((x) => x.status === filter));
+  const cols = targetCols.filter(([sid]) => !hiddenCols.includes(sid));
+  const q = attrQ.trim().toLowerCase();
+  const rows = a.rows.filter(
+    (r) => (!filter || r.identity.status === filter || r.targets.some((x) => x.status === filter)) && (!q || r.attr.toLowerCase().includes(q) || (r.displayName ?? "").toLowerCase().includes(q))
+  );
+  const groups = grouped
+    ? ROW_GROUPS.map((g) => ({ g, rows: rows.filter((r) => rowGroup(r) === g) })).filter((x) => x.rows.length)
+    : [{ g: null, rows }];
+  const lineRow = (r: IscAnalysisRow) => <LineageRow key={r.attr} r={r} cols={cols.map(([sid]) => sid)} selected={r.attr === selectedRow} onSelect={() => onRow(r.attr)} />;
 
   return (
-    <div>
-      <div className="space-y-2.5 border-b p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold">{id.name}</h2>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 space-y-1.5 border-b px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+            <h2 className="text-sm font-semibold">{id.name}</h2>
             <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
               {id.profileName && <span>{t("visualizer.isc.data.meta.profile", { value: id.profileName })}</span>}
               {id.lifecycleState && <span>{t("visualizer.isc.data.meta.lifecycle", { value: id.lifecycleState })}</span>}
               {id.employeeNumber && <span>{t("visualizer.isc.data.meta.employee", { value: id.employeeNumber })}</span>}
               {id.modified && <span>{t("visualizer.isc.data.meta.modified", { value: new Date(id.modified).toLocaleString() })}</span>}
-              <span className="font-mono">{id.id}</span>
+              <span className="font-mono" title={id.id}>
+                {t("visualizer.isc.data.accountsCount", { count: a.accounts.length })}
+              </span>
             </p>
           </div>
           <div className="flex gap-1.5">
-            <Button variant="outline" size="sm" onClick={onShowOnFlow}>
+            <Button variant="outline" size="sm" className="h-7" onClick={onShowOnFlow}>
               <Network /> {t("visualizer.isc.data.showOnFlow")}
             </Button>
-            <Button variant="outline" size="sm" onClick={onReload} disabled={refreshing}>
-              {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("visualizer.isc.data.reload")}
+            <Button variant="outline" size="icon-sm" onClick={onReload} disabled={refreshing} title={t("visualizer.isc.data.reload")} aria-label={t("visualizer.isc.data.reload")}>
+              {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             </Button>
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {a.accounts.map((acc) => (
-            <span key={acc.id} className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs">
+            <span key={acc.id} className="inline-flex items-center gap-1.5 rounded-md border px-1.5 py-px text-[11px]">
               <span className={cn("size-2 rounded-sm", acc.sourceId === authoritative ? "bg-teal-600" : "bg-green-600")} />
               {acc.sourceName}
               {acc.sourceId === authoritative && <span className="text-muted-foreground">· {t("visualizer.isc.flow.authoritative")}</span>}
@@ -373,14 +442,20 @@ function IdentityPanel({
           ))}
           {!a.accounts.length && <span className="text-xs text-muted-foreground">{t("visualizer.isc.data.noAccounts")}</span>}
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("visualizer.isc.data.filter")}>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-1.5">
+        <div className="relative">
+          <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input id="isc-data-attr" value={attrQ} onChange={(e) => setAttrQ(e.target.value)} placeholder={t("visualizer.isc.data.filterAttributes")} className="h-7 w-40 pl-7 text-xs" />
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("visualizer.isc.data.filter")}>
           {STATUSES.map((s) => (
             <button
               key={s}
               type="button"
               aria-pressed={filter === s}
               onClick={() => setFilter(filter === s ? null : s)}
-              className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs", STATUS_TEXT[s], filter === s && "border-current bg-current/10")}
+              className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-px text-[11px]", STATUS_TEXT[s], filter === s && "border-current bg-current/10")}
             >
               <span className={cn("size-2 rounded-full", STATUS_BG[s])} />
               <b className="tabular-nums">{a.counts[s]}</b>
@@ -388,32 +463,56 @@ function IdentityPanel({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="flex gap-4 border-b px-3" role="tablist">
-        {(["lineage", "raw"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={cn("border-b-2 py-2 text-sm", tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground")}
-          >
-            {t(`visualizer.isc.data.tabs.${k}`)}
-          </button>
-        ))}
+        <span className="flex-1" />
+        <Popover>
+          <PopoverTrigger render={<Button variant="outline" size="sm" className="h-7" />}>
+            <Columns3 /> {t("visualizer.isc.data.columns")}
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-60 space-y-2 text-sm">
+            <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t("visualizer.isc.data.targetColumns")}</p>
+            {targetCols.map(([sid, name]) => (
+              <label key={sid} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={!hiddenCols.includes(sid)}
+                  onChange={(e) => setHiddenCols((h) => (e.target.checked ? h.filter((x) => x !== sid) : [...h, sid]))}
+                />
+                <span className="truncate">{name}</span>
+              </label>
+            ))}
+            <p className="border-t pt-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{t("visualizer.isc.data.rowsTitle")}</p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-primary" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} />
+              {t("visualizer.isc.data.groupByStatus")}
+            </label>
+          </PopoverContent>
+        </Popover>
+        <span className="inline-flex overflow-hidden rounded-md border" role="tablist">
+          {(["lineage", "raw"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn("px-2 py-0.5 text-xs whitespace-nowrap", tab === k ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
+            >
+              {t(`visualizer.isc.data.tabs.${k}`)}
+            </button>
+          ))}
+        </span>
       </div>
 
       {tab === "lineage" ? (
-        <div className="overflow-x-auto">
+        <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-[11px] tracking-wide text-muted-foreground uppercase">
+            <thead className="sticky top-0 z-10 bg-muted text-[11px] tracking-wide text-muted-foreground uppercase">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">{t("visualizer.isc.data.col.attribute")}</th>
                 <th className="px-3 py-2 text-left font-medium">{t("visualizer.isc.data.col.origin")}</th>
                 <th className="px-3 py-2 text-left font-medium">{t("visualizer.isc.data.col.identity")}</th>
-                {targetCols.map(([sid, name]) => (
+                {cols.map(([sid, name]) => (
                   <th key={sid} className="px-3 py-2 text-left font-medium whitespace-nowrap">
                     {name}
                   </th>
@@ -421,12 +520,32 @@ function IdentityPanel({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <LineageRow key={r.attr} r={r} cols={targetCols.map(([sid]) => sid)} selected={r.attr === selectedRow} onSelect={() => onRow(r.attr)} />
-              ))}
+              {groups.map(({ g, rows: gr }) =>
+                g === null ? (
+                  gr.map(lineRow)
+                ) : (
+                  <GroupRows
+                    key={g}
+                    label={t(`visualizer.isc.data.groups.${g}`)}
+                    count={gr.length}
+                    span={3 + cols.length}
+                    open={!closed.has(g)}
+                    onToggle={() =>
+                      setClosed((c) => {
+                        const n = new Set(c);
+                        if (n.has(g)) n.delete(g);
+                        else n.add(g);
+                        return n;
+                      })
+                    }
+                  >
+                    {gr.map(lineRow)}
+                  </GroupRows>
+                )
+              )}
               {!rows.length && (
                 <tr>
-                  <td colSpan={3 + targetCols.length} className="px-3 py-4 text-muted-foreground">
+                  <td colSpan={3 + cols.length} className="px-3 py-4 text-muted-foreground">
                     {t("visualizer.isc.data.noRowForFilter")}
                   </td>
                 </tr>
@@ -435,9 +554,36 @@ function IdentityPanel({
           </table>
         </div>
       ) : (
-        <RawAccounts a={a} />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <RawAccounts a={a} />
+        </div>
       )}
     </div>
+  );
+}
+
+type RowGroup = "issues" | "calc" | "none" | "ok";
+const ROW_GROUPS: RowGroup[] = ["issues", "calc", "none", "ok"];
+/** Groupe d'une ligne : son statut le plus grave, de l'identité ou d'une cible. */
+function rowGroup(r: IscAnalysisRow): RowGroup {
+  const st = [r.identity.status, ...r.targets.map((x) => x.status)];
+  if (st.some((s) => s === "bad" || s === "drift")) return "issues";
+  if (st.includes("calc")) return "calc";
+  if (st.includes("none")) return "none";
+  return "ok";
+}
+
+function GroupRows({ label, count, span, open, onToggle, children }: { label: string; count: number; span: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <tr className="cursor-pointer bg-muted/50 hover:bg-muted" onClick={onToggle} aria-expanded={open}>
+        <td colSpan={span} className="px-3 py-1 text-xs font-semibold">
+          <span className={cn("mr-1 inline-block text-[10px] text-muted-foreground transition-transform", open && "rotate-90")}>▸</span>
+          {label} <span className="font-normal text-muted-foreground">· {count}</span>
+        </td>
+      </tr>
+      {open && children}
+    </>
   );
 }
 
@@ -518,20 +664,24 @@ function RawAccounts({ a }: { a: IscIdentityAnalysis }) {
         <input type="checkbox" className="accent-primary" checked={all} onChange={(e) => setAll(e.target.checked)} />
         {t("visualizer.isc.data.rawAll")}
       </label>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
-        {a.accounts.map((acc) => {
+      <div className="space-y-2">
+        {a.accounts.map((acc, i) => {
           const used = new Set(acc.used);
           const entries = Object.entries(acc.attributes)
             .filter(([k]) => all || used.has(k))
             .sort(([x], [y]) => Number(used.has(y)) - Number(used.has(x)) || x.localeCompare(y));
           return (
-            <div key={acc.id} className="overflow-hidden rounded-md border">
-              <h3 className="flex justify-between gap-2 bg-muted/50 px-2.5 py-1.5 text-xs font-semibold">
-                <span className="truncate">{acc.sourceName}</span>
-                <span className="font-normal text-muted-foreground">{t("visualizer.isc.data.rawCount", { count: Object.keys(acc.attributes).length })}</span>
-              </h3>
-              <p className="truncate px-2.5 pt-1 font-mono text-[11px] text-muted-foreground">{acc.name}</p>
-              <dl className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-x-2.5 gap-y-0.5 px-2.5 pt-1 pb-2">
+            <SubFold
+              key={acc.id}
+              defaultOpen={i === 0}
+              title={
+                <span>
+                  {acc.sourceName} <span className="font-mono font-normal text-muted-foreground">· {acc.name}</span>
+                </span>
+              }
+              meta={t("visualizer.isc.data.rawCountUsed", { count: Object.keys(acc.attributes).length, used: acc.used.length })}
+            >
+              <dl className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-x-2.5 gap-y-0.5 sm:grid-cols-[minmax(0,0.5fr)_minmax(0,1fr)_minmax(0,0.5fr)_minmax(0,1fr)]">
                 {entries.map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className={cn("font-mono text-[11px] break-all", used.has(k) ? "text-foreground" : "text-muted-foreground")}>
@@ -542,7 +692,7 @@ function RawAccounts({ a }: { a: IscIdentityAnalysis }) {
                   </div>
                 ))}
               </dl>
-            </div>
+            </SubFold>
           );
         })}
       </div>
@@ -551,7 +701,7 @@ function RawAccounts({ a }: { a: IscIdentityAnalysis }) {
   );
 }
 
-function ValueChain({ row, name }: { row: IscAnalysisRow; name: string }) {
+function ValueChain({ row }: { row: IscAnalysisRow }) {
   const { t } = useTranslation();
   const reason = useReason();
   const step = (kind: string, label: React.ReactNode, right: React.ReactNode, value: React.ReactNode) => (
@@ -571,12 +721,7 @@ function ValueChain({ row, name }: { row: IscAnalysisRow; name: string }) {
   ];
   return (
     <div>
-      <header className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
-        <h2 className="truncate text-sm font-semibold">
-          {row.displayName ?? row.attr} · {name}
-        </h2>
-      </header>
-      <div className="space-y-2.5 p-3">
+      <div className="space-y-2.5 p-3 pb-1">
         {row.origin && step("border-l-teal-600", `${row.origin.sourceName} · ${row.origin.attribute}`, <span>{t("visualizer.isc.data.sourceAccount")}</span>, <Value v={row.origin.value} />)}
         {row.transform &&
           step(
@@ -586,6 +731,9 @@ function ValueChain({ row, name }: { row: IscAnalysisRow; name: string }) {
             row.identity.expected !== undefined ? <Value v={row.identity.expected} /> : <span className="text-xs text-muted-foreground italic">{t("visualizer.isc.data.notEvaluated")}</span>
           )}
         {step("border-l-blue-600", `${t("visualizer.isc.data.col.identity")} · ${row.attr}`, <StatusBadge status={row.identity.status} />, <Value v={row.identity.value} />)}
+      </div>
+      {row.targets.length > 0 && (
+      <Fold title={t("visualizer.isc.data.targets")} count={row.targets.length}>
         {row.targets.map((x) => (
           <div key={x.port}>
             {step(
@@ -598,6 +746,9 @@ function ValueChain({ row, name }: { row: IscAnalysisRow; name: string }) {
             )}
           </div>
         ))}
+      </Fold>
+      )}
+      <Fold title={t("visualizer.isc.data.why")} count={issues.length || undefined} warn={issues.length > 0}>
         {issues.length ? (
           issues.map((x, i) => (
             <div key={i} className="rounded-md bg-muted/60 px-2.5 py-2 text-[12.5px]">
@@ -618,7 +769,7 @@ function ValueChain({ row, name }: { row: IscAnalysisRow; name: string }) {
             <p className="mt-0.5">{t("visualizer.isc.data.consistentHint")}</p>
           </div>
         )}
-      </div>
+      </Fold>
     </div>
   );
 }
@@ -645,6 +796,8 @@ function ProfileScanView({
   const [result, setResult] = useState<{ profileId: string; scan: IscProfileScan } | null>(null);
   const [cell, setCell] = useState<IscScanCell | null>(null);
   const shown = result?.profileId === profileId ? result.scan : null;
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const scanRows = shown ? (onlyIssues ? shown.rows.filter((r) => r.cells.some((c) => c.counts.bad + c.counts.drift > 0)) : shown.rows) : [];
 
   async function run() {
     setCell(null);
@@ -656,9 +809,9 @@ function ProfileScanView({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="min-w-0 rounded-lg border bg-card">
-        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+    <div className="flex h-full min-h-0 flex-col gap-2 lg:flex-row">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-2">
           <SearchableSelect className="w-56" value={profileId} onValueChange={setProfileId} options={profileOptions} />
           <select
             id="isc-scan-sample"
@@ -677,6 +830,12 @@ function ProfileScanView({
             {scan.isPending ? <Loader2 className="animate-spin" /> : <Play />} {t("visualizer.isc.data.scan.run")}
           </Button>
           {shown && (
+            <label className="flex items-center gap-1.5 text-xs">
+              <input type="checkbox" className="accent-primary" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />
+              {t("visualizer.isc.data.scan.onlyIssues")}
+            </label>
+          )}
+          {shown && (
             <span className="text-xs text-muted-foreground">
               {t("visualizer.isc.data.scan.stamp", { identities: shown.scanned, accounts: shown.accounts, seconds: (shown.durationMs / 1000).toFixed(1) })}
             </span>
@@ -686,8 +845,8 @@ function ProfileScanView({
         {!shown ? (
           <p className="p-6 text-sm text-muted-foreground">{scan.isPending ? t("visualizer.isc.data.scan.running") : t("visualizer.isc.data.scan.hint")}</p>
         ) : (
-          <div className="divide-y">
-            {shown.rows.map((r) => (
+          <div className="min-h-0 flex-1 divide-y overflow-auto">
+            {scanRows.map((r) => (
               <div key={r.attr} className="grid gap-2 px-3 py-2.5 md:grid-cols-[180px_minmax(0,1fr)]">
                 <div>
                   <div className="text-sm font-medium">{r.displayName ?? r.attr}</div>
@@ -702,17 +861,22 @@ function ProfileScanView({
             ))}
           </div>
         )}
-        <p className="flex items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground">
+        <p className="flex shrink-0 items-center gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground">
           <Lock className="size-3.5" /> {t("visualizer.isc.data.scan.privacy")}
         </p>
       </section>
 
-      <aside className="rounded-lg border bg-card">
-        <header className="border-b px-3 py-2.5 text-sm font-semibold">{cell ? `${cell.attr} · ${cell.column === "identity" ? t("visualizer.isc.data.identityVsOrigin") : cell.label}` : t("visualizer.isc.data.scan.cellTitle")}</header>
+      <SidePanel
+        id="scan-cell"
+        width={300}
+        expandable={false}
+        title={cell ? `${cell.attr} · ${cell.column === "identity" ? t("visualizer.isc.data.identityVsOrigin") : cell.label}` : t("visualizer.isc.data.scan.cellTitle")}
+        railLabel={t("visualizer.isc.data.scan.cellTitle")}
+      >
         {!cell ? (
           <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.cellHint")}</p>
         ) : cell.issues.length ? (
-          <ul className="max-h-[60svh] overflow-auto p-1.5">
+          <ul className="p-1.5">
             {cell.issues.map((x) => (
               <li key={x.id}>
                 <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
@@ -725,7 +889,7 @@ function ProfileScanView({
         ) : (
           <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.noIssue")}</p>
         )}
-      </aside>
+      </SidePanel>
     </div>
   );
 }

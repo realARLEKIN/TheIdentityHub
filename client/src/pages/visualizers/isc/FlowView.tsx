@@ -6,7 +6,7 @@ import { ExplainPanel } from "./ExplainPanel";
 import { FocusBar } from "./FocusBar";
 import { visibleModel, type VisibleModel } from "./layout";
 import { buildIndex, search } from "./search";
-import { Toolbar } from "./Toolbar";
+import { SidePanel } from "./panels";
 import type { Workspace } from "./useWorkspace";
 import type { FlowValues } from "./IdentitiesView";
 import { useTranslation } from "react-i18next";
@@ -74,10 +74,9 @@ export function FlowView({ model, ws, values, onClearValues }: { model: IscIdent
   const hidden = Boolean(focus) && ws.focusMode === "hide";
 
   return (
-    <div className="flex flex-col gap-2">
-      <Toolbar model={model} ws={ws} onPick={(p, intent) => ws.ask(p, intent)} />
-      <div className="grid h-[72svh] min-h-[520px] grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="relative min-h-[420px] overflow-hidden rounded-lg border bg-muted/20">
+    // Remplit la hauteur disponible : seul le panneau latéral défile (la barre d'outils est sur la ligne d'onglets).
+    <div className="flex h-full min-h-[480px] flex-col gap-2 lg:flex-row">
+        <div className="relative min-h-[420px] min-w-0 flex-1 overflow-hidden rounded-lg border bg-muted/20">
           <FlowCanvas
             visible={shown}
             filters={ws.filters}
@@ -113,10 +112,11 @@ export function FlowView({ model, ws, values, onClearValues }: { model: IscIdent
             />
           )}
         </div>
-        <aside className="min-h-0 overflow-auto rounded-lg border bg-card p-3" aria-live="polite">
-          <ExplainPanel model={model} filters={ws.filters} selected={ws.selected} intent={ws.intent} onSelect={ws.select} />
-        </aside>
-      </div>
+        <SidePanel id="flow" title={ws.selected ? name : t("visualizer.isc.layout.explanation")} railLabel={t("visualizer.isc.layout.explanation")}>
+          <div aria-live="polite">
+            <ExplainPanel model={model} filters={ws.filters} selected={ws.selected} intent={ws.intent} onSelect={ws.select} />
+          </div>
+        </SidePanel>
     </div>
   );
 }

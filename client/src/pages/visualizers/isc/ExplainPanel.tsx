@@ -7,6 +7,7 @@ import type { IscIdentityModel, IscModelEdge, IscModelNode } from "@/lib/visuali
 import { destinations, lineage, portLabel, splitPort, edgeVisible as isVisible, type Filters } from "./lineage";
 import { KindIcon, MechBadge } from "./FlowCanvas";
 import { RuleSourceView } from "./RuleSourceView";
+import { Fold, SubFold } from "./panels";
 
 /**
  * Panneau d'explication : répond en clair à la question que pose la sélection — comment un
@@ -32,7 +33,8 @@ export function ExplainPanel({
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!intent) return;
-    const el = rootRef.current?.querySelector(`[data-answer="${intent.dir}"]`);
+    const el = rootRef.current?.querySelector<HTMLDetailsElement>(`[data-answer="${intent.dir}"]`);
+    if (el) el.open = true;
     el?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [intent, selected]);
   const nodes = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
@@ -47,8 +49,8 @@ export function ExplainPanel({
   const row = attr !== undefined ? node.rows?.find((r) => r.name === attr) : undefined;
 
   return (
-    <div ref={rootRef} className="space-y-4">
-      <div className="flex items-start gap-2">
+    <div ref={rootRef}>
+      <div className="flex items-start gap-2 border-b px-3 py-2.5">
         <KindIcon kind={node.kind} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           <div className="text-xs text-muted-foreground">
@@ -71,12 +73,12 @@ export function ExplainPanel({
   );
 }
 
-function Section({ title, children, answer }: { title: string; children: React.ReactNode; answer?: "up" | "down" }) {
+/** Section repliable du panneau (titre collant, ouverte par défaut). */
+function Section({ title, children, answer, count, warn, defaultOpen = true }: { title: string; children: React.ReactNode; answer?: "up" | "down"; count?: number; warn?: boolean; defaultOpen?: boolean }) {
   return (
-    <section className="scroll-mt-2 space-y-1.5" data-answer={answer}>
-      <h3 className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{title}</h3>
+    <Fold title={title} answer={answer} count={count} warn={warn} defaultOpen={defaultOpen}>
       {children}
-    </section>
+    </Fold>
   );
 }
 
@@ -169,20 +171,21 @@ function IdentityAnswer({
   const dests = destinations(edges, nodes, port);
   return (
     <>
-      <Section title={t("visualizer.isc.panel.howComputed")} answer="up">
-        {profiles.map((p) => {
+      <Section title={t("visualizer.isc.panel.howComputed")} answer="up" count={profiles.length}>
+        {profiles.map((p, i) => {
           // Liens de correspondance de CE profil, plus tout ce qui n'appartient à aucun profil.
           const pe = edges.filter((e) => !e.profileIds?.length || e.profileIds.includes(p.id));
-          const has = pe.some((e) => e.to === port);
+          const inc = pe.filter((e) => e.to === port);
+          const kind = inc.length === 1 ? nodes.get(splitPort(inc[0].from).nodeId)?.kind : undefined;
+          const meta = !inc.length ? t("visualizer.isc.panel.notMappedShort") : kind === "source" ? "1:1" : kind ? t(`visualizer.isc.kind.${kind}`) : undefined;
           return (
-            <div key={p.id} className="space-y-1">
-              <div className="text-xs font-semibold">{t("visualizer.isc.panel.profile", { name: p.name })}</div>
-              {has ? <UpTree nodes={nodes} edges={pe} port={port} onPick={onPick} /> : <p className="text-xs text-muted-foreground">{t("visualizer.isc.panel.notMapped")}</p>}
-            </div>
+            <SubFold key={p.id} title={p.name} meta={meta} defaultOpen={i === 0 || profiles.length === 1}>
+              {inc.length ? <UpTree nodes={nodes} edges={pe} port={port} onPick={onPick} /> : <p className="text-xs text-muted-foreground">{t("visualizer.isc.panel.notMapped")}</p>}
+            </SubFold>
           );
         })}
       </Section>
-      <Section title={t("visualizer.isc.panel.whereProvisioned")} answer="down">
+      <Section title={t("visualizer.isc.panel.whereProvisioned")} answer="down" count={dests.length}>
         {dests.length ? <DestTable nodes={nodes} rows={dests} onPick={onPick} /> : <p className="text-xs text-muted-foreground">{t("visualizer.isc.panel.notProvisioned")}</p>}
       </Section>
     </>
@@ -311,7 +314,8 @@ function Overview({ model, nodes, onPick }: { model: IscIdentityModel; nodes: Ma
   }, [model, nodes]);
   const s = model.stats;
   return (
-    <div className="space-y-4">
+    <div>
+      <div className="space-y-3 border-b px-3 py-3">
       <p className="text-sm text-muted-foreground">{t("visualizer.isc.panel.intro")}</p>
       <div className="grid grid-cols-3 gap-1.5">
         {(
@@ -327,6 +331,7 @@ function Overview({ model, nodes, onPick }: { model: IscIdentityModel; nodes: Ma
           </div>
         ))}
       </div>
+      </div>
       {questions.length > 0 && (
         <Section title={t("visualizer.isc.panel.questions")}>
           <div className="flex flex-col gap-1.5">
@@ -339,7 +344,7 @@ function Overview({ model, nodes, onPick }: { model: IscIdentityModel; nodes: Ma
         </Section>
       )}
       {model.checks.length > 0 && (
-        <Section title={t("visualizer.isc.panel.checks", { count: model.checks.length })}>
+        <Section title={t("visualizer.isc.panel.checksTitle")} count={model.checks.length} warn defaultOpen={false}>
           <ul className="space-y-1">
             {model.checks.slice(0, 40).map((c) => (
               <li key={c.code + c.ports.join()} className="text-xs">

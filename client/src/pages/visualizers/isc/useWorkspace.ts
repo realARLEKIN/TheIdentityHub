@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { IscMechanism } from "@/lib/visualizers";
 import { ALL_MECHANISMS, type Filters } from "./lineage";
+import { NO_FILTERS, readFilters, saveFilters, type ModelFilters } from "./modelFilters";
 
 export type FocusMode = "dim" | "hide";
 const FOCUS_KEY = "identityhub.visualizer.focusMode";
@@ -16,7 +17,7 @@ const lireFocus = (): FocusMode => {
  * État partagé par les vues Flux et Matrice : filtres, sélection, recherche. Tenu au niveau de la
  * page pour qu'un clic dans la matrice ouvre le même attribut dans le flux, filtres conservés.
  */
-export function useWorkspace() {
+export function useWorkspace(environnementId = "") {
   const [profileId, setProfileId] = useState<string>("all");
   const [layers, setLayers] = useState<Set<IscMechanism>>(() => new Set(ALL_MECHANISMS));
   const [selected, setSelected] = useState<string | null>(null);
@@ -40,6 +41,17 @@ export function useWorkspace() {
     setQueryState(q);
     setHighlight(Boolean(q.trim()));
   }, []);
+
+  // Filtres du bouton « Filtres », communs au Flux et à la Matrice, mémorisés par environnement.
+  const [modelFilters, setModelFiltersState] = useState<ModelFilters>(() => (environnementId ? readFilters(environnementId) : NO_FILTERS));
+  useEffect(() => setModelFiltersState(environnementId ? readFilters(environnementId) : NO_FILTERS), [environnementId]);
+  const setModelFilters = useCallback(
+    (f: ModelFilters) => {
+      setModelFiltersState(f);
+      if (environnementId) saveFilters(environnementId, f);
+    },
+    [environnementId]
+  );
 
   const filters: Filters = useMemo(() => ({ profileId, layers }), [profileId, layers]);
 
@@ -80,6 +92,8 @@ export function useWorkspace() {
     highlight,
     focusMode,
     setFocusMode,
+    modelFilters,
+    setModelFilters,
   };
 }
 

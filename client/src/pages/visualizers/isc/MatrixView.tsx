@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,8 @@ import type { IscIdentityModel, IscMechanism, IscModelEdge, IscModelNode } from 
 import { destinations, edgeVisible, lineage, splitPort } from "./lineage";
 import { KindIcon, MechBadge } from "./FlowCanvas";
 import { normalize } from "./search";
-import { Toolbar } from "./Toolbar";
+import { SidePanel } from "./panels";
+import { cn } from "@/lib/utils";
 import type { Workspace } from "./useWorkspace";
 
 /**
@@ -59,8 +60,36 @@ function computeRows(model: IscIdentityModel, edges: IscModelEdge[], profileIds:
   });
 }
 
-export function MatrixView({ model, ws, onOpen }: { model: IscIdentityModel; ws: Workspace; onOpen: (port: string, intent: "up" | "down" | null) => void }) {
+export function MatrixView({
+  model,
+  ws,
+  onOpen,
+  summary,
+}: {
+  model: IscIdentityModel;
+  ws: Workspace;
+  onOpen: (port: string, intent: "up" | "down" | null) => void;
+  /** Résumé du modèle (panneau latéral) ; reçoit de quoi filtrer la matrice sur des attributs. */
+  summary: (showInMatrix: (ports: string[]) => void) => React.ReactNode;
+}) {
   const { t } = useTranslation();
+  // « Afficher dans la matrice » depuis un contrôle du résumé : seulement ces attributs.
+  const [only, setOnly] = useState<string[] | null>(null);
+  const [dense, setDense] = useState(() => {
+    try {
+      return localStorage.getItem("identityhub.visualizer.matrixDense") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setDensity = (v: boolean) => {
+    setDense(v);
+    try {
+      localStorage.setItem("identityhub.visualizer.matrixDense", v ? "1" : "0");
+    } catch {
+      /* sans importance */
+    }
+  };
   const edges = useMemo(() => model.edges.filter((e) => edgeVisible(e, ws.filters)), [model, ws.filters]);
   const profiles = ws.profileId === "all" ? model.profiles : model.profiles.filter((p) => p.id === ws.profileId);
   const targets = useMemo(() => model.nodes.filter((n) => n.kind === "target"), [model]);
@@ -68,7 +97,8 @@ export function MatrixView({ model, ws, onOpen }: { model: IscIdentityModel; ws:
 
   // La recherche filtre les lignes : nom, origines, destinations (« tout ce qui touche à mail »).
   const term = normalize(ws.query.trim()).replace(/[?!]/g, "");
-  const shown = term ? rows.filter((r) => r.text.includes(term) || term.split(/\s+/).some((w) => w.length > 2 && normalize(r.attr) === w)) : rows;
+  const searched = term ? rows.filter((r) => r.text.includes(term) || term.split(/\s+/).some((w) => w.length > 2 && normalize(r.attr) === w)) : rows;
+  const shown = only ? searched.filter((r) => only.includes(r.port)) : searched;
 
   function exportCsv() {
     const cols = [
@@ -99,16 +129,10 @@ export function MatrixView({ model, ws, onOpen }: { model: IscIdentityModel; ws:
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <Toolbar model={model} ws={ws} onPick={onOpen} legend={false} />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">{t("visualizer.isc.matrix.count", { shown: shown.length, total: rows.length })}</p>
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}>
-          <Download /> {t("visualizer.isc.matrix.export")}
-        </Button>
-      </div>
-      <div className="max-h-[72svh] overflow-auto rounded-lg border">
-        <table className="w-full min-w-[900px] border-separate border-spacing-0 text-xs">
+    <div className="flex h-full min-h-[480px] flex-col gap-2 lg:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+        <table className={cn("w-full min-w-[900px] border-separate border-spacing-0 text-xs", dense && "[&_tbody_td]:py-1 [&_tbody_th]:py-1")}>
           <thead>
             <tr className="text-left">
               <th className="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2" />
@@ -185,6 +209,36 @@ export function MatrixView({ model, ws, onOpen }: { model: IscIdentityModel; ws:
           </tbody>
         </table>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          {t("visualizer.isc.matrix.count", { shown: shown.length, total: rows.length })}
+          {only && (
+            <>
+              {" · "}
+              {t("visualizer.isc.layout.checkFiltered")}{" "}
+              <button type="button" className="text-primary hover:underline" onClick={() => setOnly(null)}>
+                {t("visualizer.isc.layout.clear")}
+              </button>
+            </>
+          )}
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.layout.density")}>
+            {([true, false] as const).map((v) => (
+              <button key={String(v)} type="button" aria-pressed={dense === v} onClick={() => setDensity(v)} className={cn("px-2 py-0.5", dense === v ? "bg-primary/10 font-medium text-primary" : "bg-card hover:bg-muted")}>
+                {t(v ? "visualizer.isc.layout.compact" : "visualizer.isc.layout.comfortable")}
+              </button>
+            ))}
+          </span>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}>
+            <Download /> {t("visualizer.isc.matrix.export")}
+          </Button>
+        </span>
+      </div>
+      </div>
+      <SidePanel id="matrix" title={t("visualizer.isc.model.summaryTitle")} railLabel={t("visualizer.isc.model.summaryTitle")} width={340}>
+        {summary(setOnly)}
+      </SidePanel>
     </div>
   );
 }

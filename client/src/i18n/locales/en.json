@@ -2413,7 +2413,9 @@
         "noInputs": "No visible input.",
         "ruleSource": "Rule source",
         "returns": "Can return: {{list}}",
-        "definition": "Definition"
+        "definition": "Definition",
+        "notMappedShort": "not computed",
+        "checksTitle": "Checks"
       },
       "search": {
         "placeholder": "Search an attribute, transform, rule… or “where is email provisioned” (press /)",
@@ -2568,7 +2570,8 @@
           "noIssue": "No mismatch or drift for this cell.",
           "issues": "{{count}} / {{total}} to review",
           "allMatch": "all match",
-          "notCompared": "not compared"
+          "notCompared": "not compared",
+          "onlyIssues": "Only attributes to review"
         },
         "reason": {
           "notMapped": "Not computed by this profile (system attribute or computed by ISC).",
@@ -2596,7 +2599,62 @@
           "loadModelFirst": "Load the model first: the comparison follows its lineage.",
           "unknownProfile": "This identity profile is not in the loaded model. Reload the model.",
           "identityNotFound": "Identity not found on the tenant."
-        }
+        },
+        "show": "Show",
+        "toReview": "To review",
+        "all": "All",
+        "reviewNeedsModel": "Load the model to count the issues of each identity",
+        "lifecycle": "Lifecycle",
+        "anyLifecycle": "Any lifecycle",
+        "noneToReview": "No identity to review among those loaded. Load more, or show all.",
+        "reviewCount": "{{count}} to review of {{loaded}} loaded",
+        "accountsCount_one": "{{count}} account",
+        "accountsCount_other": "{{count}} accounts",
+        "filterAttributes": "Filter attributes",
+        "columns": "Columns",
+        "targetColumns": "Target columns",
+        "rowsTitle": "Rows",
+        "groupByStatus": "Group by status",
+        "groups": {
+          "issues": "Mismatch or drift",
+          "calc": "Computed, not compared",
+          "none": "Empty or no account",
+          "ok": "All values match"
+        },
+        "rawCountUsed": "{{used}} used · {{count}} attributes",
+        "targets": "Targets",
+        "why": "Why"
+      },
+      "layout": {
+        "openPanel": "Open the panel",
+        "closePanel": "Collapse the panel",
+        "expandAll": "Expand all sections",
+        "collapseAll": "Collapse all sections",
+        "legend": "Legend",
+        "keys": "H dims or hides the rest while something is selected · Esc clears the selection.",
+        "explanation": "Explanation",
+        "checkFiltered": "filtered by a check",
+        "clear": "clear",
+        "density": "Row density",
+        "compact": "Compact",
+        "comfortable": "Comfortable",
+        "showInMatrix": "Show in the matrix",
+        "model": "Model",
+        "links": "links",
+        "rules": "Rules"
+      },
+      "filters": {
+        "button": "Filters",
+        "sources": "Sources",
+        "targets": "Targets",
+        "attributes": "Identity attributes",
+        "all": "All",
+        "onlyChecks": "Only attributes with a check",
+        "hideUnmapped": "Hide attributes no profile computes",
+        "hideNeverProvisioned": "Hide attributes never provisioned",
+        "collapseLogic": "Draw transforms and rules as links only",
+        "reset": "Reset the filters",
+        "remembered": "Remembered for this environment"
       }
     }
   },

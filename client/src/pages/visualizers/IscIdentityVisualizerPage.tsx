@@ -2,13 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, Download, Info, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
-import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useInstallIscPack, useIscEnvironments, useIscLastLoad, useIscReadiness, useLoadIscModel } from "@/hooks/useVisualizers";
@@ -21,6 +19,9 @@ import { MatrixView } from "./isc/MatrixView";
 import { useWorkspace } from "./isc/useWorkspace";
 import { RuleSourceView } from "./isc/RuleSourceView";
 import { IdentitiesView, type FlowValues } from "./isc/IdentitiesView";
+import { Toolbar } from "./isc/Toolbar";
+import { FiltersButton, Fold, LegendButton, SubFold } from "./isc/panels";
+import { applyModelFilters } from "./isc/modelFilters";
 
 /**
  * Visualiseur du modèle d'identité SailPoint ISC.
@@ -41,7 +42,7 @@ export function IscIdentityVisualizerPage() {
   const load = useLoadIscModel();
   const apiError = useApiErrorMessage();
   // Filtres, sélection et recherche partagés par le flux et la matrice ; remis à zéro au changement d'environnement.
-  const ws = useWorkspace();
+  const ws = useWorkspace(environnementId);
   const { select, setQuery } = ws;
   useEffect(() => {
     select(null);
@@ -89,15 +90,22 @@ export function IscIdentityVisualizerPage() {
     }
   }
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title={t("visualizer.isc.title")} description={t("visualizer.isc.description")} />
+  // Filtres partagés (bouton « Filtres ») : le Flux et la Matrice reçoivent le même modèle élagué.
+  const shownModel = useMemo(() => (last?.model ? applyModelFilters(last.model, ws.modelFilters) : null), [last?.model, ws.modelFilters]);
+  const modelTab = tab === "flow" || tab === "matrix";
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border p-3">
-        <div className="flex min-w-64 flex-1 flex-col gap-1">
-          <Label className="text-xs">{t("visualizer.isc.environment")}</Label>
+  return (
+    // Une page sur un écran : en-tête sur une ligne, onglets + filtres sur une ligne, puis la vue
+    // remplit la hauteur restante. Seuls les panneaux à contenu long défilent (sous lg : la page défile).
+    <div className="flex min-h-0 flex-1 flex-col gap-2 lg:overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold tracking-tight whitespace-nowrap">{t("visualizer.isc.title")}</h1>
+        <span className="text-muted-foreground" title={t("visualizer.isc.description")}>
+          <Info className="size-4" aria-label={t("visualizer.isc.description")} />
+        </span>
+        <div className="flex min-w-64 max-w-xl flex-1 items-center gap-2">
           {isLoading ? (
-            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-8 w-full" />
           ) : (
             <SearchableSelect
               className="w-full"
@@ -111,7 +119,7 @@ export function IscIdentityVisualizerPage() {
             />
           )}
         </div>
-        <Button type="button" onClick={onLoad} disabled={!environnementId || load.isPending || requiredMissing} title={requiredMissing ? t("visualizer.isc.load.needCalls") : undefined}>
+        <Button type="button" size="sm" onClick={onLoad} disabled={!environnementId || load.isPending || requiredMissing} title={requiredMissing ? t("visualizer.isc.load.needCalls") : undefined}>
           {load.isPending ? <Loader2 className="animate-spin" /> : last ? <RefreshCw /> : <Download />}
           {load.isPending ? t("visualizer.isc.load.running") : last ? t("visualizer.isc.load.reload") : t("visualizer.isc.load.run")}
         </Button>
@@ -121,42 +129,53 @@ export function IscIdentityVisualizerPage() {
       {envs && envs.length === 0 && <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t("visualizer.isc.noEnvironment")}</p>}
 
       {env && (
-        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="min-h-0 flex-1">
-          <TabsList>
-            <TabsTrigger value="flow">{t("visualizer.isc.tabs.flow")}</TabsTrigger>
-            <TabsTrigger value="matrix">{t("visualizer.isc.tabs.matrix")}</TabsTrigger>
-            <TabsTrigger value="identities">{t("visualizer.isc.tabs.identities")}</TabsTrigger>
-            <TabsTrigger value="calls">
-              {t("visualizer.isc.tabs.calls")}
-              {requiredMissing && <AlertTriangle className="size-3.5 text-amber-600" />}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="flow" className="pt-3">
-            {last?.model ? <FlowView model={last.model} ws={ws} values={flowValues} onClearValues={() => setFlowValues(null)} /> : <Upcoming last={last ?? null} />}
-          </TabsContent>
-          <TabsContent value="matrix" className="space-y-4 pt-3">
-            {last?.model ? (
+        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="min-h-0 flex-1 gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <TabsList>
+              <TabsTrigger value="flow">{t("visualizer.isc.tabs.flow")}</TabsTrigger>
+              <TabsTrigger value="matrix">{t("visualizer.isc.tabs.matrix")}</TabsTrigger>
+              <TabsTrigger value="identities">{t("visualizer.isc.tabs.identities")}</TabsTrigger>
+              <TabsTrigger value="calls">
+                {t("visualizer.isc.tabs.calls")}
+                {requiredMissing && <AlertTriangle className="size-3.5 text-amber-600" />}
+              </TabsTrigger>
+            </TabsList>
+            {modelTab && shownModel && last?.model && (
               <>
-                <MatrixView
-                  model={last.model}
-                  ws={ws}
-                  onOpen={(p, intent) => {
-                    setTab("flow");
-                    ws.ask(p, intent);
-                  }}
-                />
-                <details className="rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">{t("visualizer.isc.model.summaryTitle")}</summary>
-                  <div className="mt-3">
-                    <ModelSummary model={last.model} />
-                  </div>
-                </details>
+                <div className="min-w-0 flex-1">
+                  <Toolbar
+                    model={shownModel}
+                    ws={ws}
+                    onPick={(p, intent) => {
+                      if (tab === "matrix") setTab("flow");
+                      ws.ask(p, intent);
+                    }}
+                  />
+                </div>
+                <FiltersButton model={last.model} value={ws.modelFilters} onChange={ws.setModelFilters} flow={tab === "flow"} />
+                {tab === "flow" && <LegendButton />}
               </>
+            )}
+          </div>
+          <TabsContent value="flow" className="min-h-0">
+            {shownModel ? <FlowView model={shownModel} ws={ws} values={flowValues} onClearValues={() => setFlowValues(null)} /> : <Upcoming last={last ?? null} />}
+          </TabsContent>
+          <TabsContent value="matrix" className="min-h-0">
+            {shownModel ? (
+              <MatrixView
+                model={shownModel}
+                ws={ws}
+                onOpen={(p, intent) => {
+                  setTab("flow");
+                  ws.ask(p, intent);
+                }}
+                summary={(showInMatrix) => <ModelSummary model={last!.model!} onShow={showInMatrix} />}
+              />
             ) : (
               <Upcoming last={last ?? null} />
             )}
           </TabsContent>
-          <TabsContent value="identities" className="pt-3">
+          <TabsContent value="identities" className="min-h-0">
             {last?.model ? (
               <IdentitiesView
                 environnementId={env.id}
@@ -170,7 +189,7 @@ export function IscIdentityVisualizerPage() {
               <Upcoming last={last ?? null} />
             )}
           </TabsContent>
-          <TabsContent value="calls" className="pt-3">
+          <TabsContent value="calls" className="min-h-0 overflow-auto">
             <CallsTab solutionId={env.solutionId} last={last ?? null} />
           </TabsContent>
         </Tabs>
@@ -222,7 +241,8 @@ const CHECK_ORDER: IscCheckCode[] = [
 ];
 
 /** Chiffres du modèle et contrôles, groupés par nature. */
-function ModelSummary({ model }: { model: IscIdentityModel }) {
+/** Résumé du modèle (panneau latéral de la Matrice) : chiffres, contrôles groupés, règles. */
+function ModelSummary({ model, onShow }: { model: IscIdentityModel; onShow: (ports: string[]) => void }) {
   const { t } = useTranslation();
   const stats = [
     ["sources", model.stats.sources],
@@ -231,38 +251,43 @@ function ModelSummary({ model }: { model: IscIdentityModel }) {
     ["transforms", model.stats.transforms],
     ["rules", model.stats.rules],
     ["targets", model.stats.targets],
-    ["edges", model.stats.edges],
   ] as const;
   const groups = CHECK_ORDER.map((code) => ({ code, items: model.checks.filter((c) => c.code === code) })).filter((g) => g.items.length);
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {stats.map(([k, v]) => (
-          <div key={k} className="rounded-lg border p-3">
-            <div className="text-xl font-semibold tabular-nums">{v}</div>
-            <div className="text-xs text-muted-foreground">{t(`visualizer.isc.model.stats.${k}`)}</div>
-          </div>
-        ))}
-      </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t("visualizer.isc.model.checksTitle")}</p>
+    <div>
+      <Fold title={t("visualizer.isc.layout.model")} count={model.stats.edges + " " + t("visualizer.isc.layout.links")}>
+        <div className="grid grid-cols-3 gap-1.5">
+          {stats.map(([k, v]) => (
+            <div key={k} className="rounded-md border px-2 py-1.5">
+              <div className="text-base font-semibold tabular-nums">{v}</div>
+              <div className="text-[11px] leading-tight text-muted-foreground">{t(`visualizer.isc.model.stats.${k}`)}</div>
+            </div>
+          ))}
+        </div>
+      </Fold>
+      <Fold title={t("visualizer.isc.model.checksTitle")} count={model.checks.length} warn={model.checks.length > 0}>
         {groups.length === 0 && <p className="text-sm text-muted-foreground">{t("visualizer.isc.model.noChecks")}</p>}
-        {groups.map((g) => (
-          <details key={g.code} className="rounded-lg border p-3 text-sm" open={g.items.length <= 5}>
-            <summary className="cursor-pointer font-medium">
-              {t(`visualizer.isc.model.checks.${g.code}.title`, { count: g.items.length })}
-              <span className="ml-2 font-normal text-muted-foreground">{t(`visualizer.isc.model.checks.${g.code}.hint`)}</span>
-            </summary>
-            <ul className="mt-2 space-y-0.5 text-xs">
-              {g.items.map((c) => (
-                <li key={c.ports.join()} className="font-mono">
-                  {t(`visualizer.isc.model.checks.${g.code}.item`, c.detail)}
-                </li>
-              ))}
-            </ul>
-          </details>
-        ))}
-      </div>
+        {groups.map((g, i) => {
+          const identityPorts = [...new Set(g.items.flatMap((c) => c.ports).filter((p) => p.startsWith("identity|")))];
+          return (
+            <SubFold key={g.code} title={t(`visualizer.isc.model.checks.${g.code}.title`, { count: g.items.length })} meta={g.items.length} defaultOpen={i < 2}>
+              <p className="text-xs text-muted-foreground">{t(`visualizer.isc.model.checks.${g.code}.hint`)}</p>
+              <ul className="space-y-0.5 text-xs">
+                {g.items.map((c) => (
+                  <li key={c.ports.join()} className="font-mono break-all">
+                    {t(`visualizer.isc.model.checks.${g.code}.item`, c.detail)}
+                  </li>
+                ))}
+              </ul>
+              {identityPorts.length > 0 && (
+                <Button variant="outline" size="sm" className="h-7" onClick={() => onShow(identityPorts)}>
+                  {t("visualizer.isc.layout.showInMatrix")}
+                </Button>
+              )}
+            </SubFold>
+          );
+        })}
+      </Fold>
       <RulesSection model={model} />
     </div>
   );
@@ -283,13 +308,12 @@ function RulesSection({ model }: { model: IscIdentityModel }) {
   const rules = [...new Map(model.nodes.filter((n) => n.kind === "rule").map((n) => [n.title, n])).values()];
   if (!rules.length) return null;
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium">{t("visualizer.isc.rules.title", { count: rules.length })}</p>
+    <Fold title={t("visualizer.isc.layout.rules")} count={rules.length} defaultOpen={false}>
       {rules.map((n) => {
         const l = n.logic!;
         const outputs = model.edges.filter((e) => model.nodes.some((x) => x.kind === "rule" && x.title === n.title && x.id === e.from)).map((e) => e.to);
         return (
-          <details key={n.title} className="rounded-lg border p-3 text-sm">
+          <details key={n.title} className="rounded-md border p-2 text-sm">
             <summary className="cursor-pointer">
               <span className="font-medium">{n.title}</span>
               {l.ruleType && <Badge variant="secondary" className="ml-2 font-mono text-[10px]">{l.ruleType}</Badge>}
@@ -314,7 +338,7 @@ function RulesSection({ model }: { model: IscIdentityModel }) {
           </details>
         );
       })}
-    </div>
+    </Fold>
   );
 }
 

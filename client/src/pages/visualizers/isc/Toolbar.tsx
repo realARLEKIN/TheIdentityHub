@@ -15,7 +15,7 @@ export function Toolbar({
   model,
   ws,
   onPick,
-  legend = true,
+  legend = false,
 }: {
   model: IscIdentityModel;
   ws: Workspace;
@@ -130,7 +130,7 @@ function SearchBox({ model, ws, onPick }: { model: IscIdentityModel; ws: Workspa
 
   let index_ = -1;
   return (
-    <div ref={boxRef} className="relative min-w-64 flex-1 basis-80" style={{ maxWidth: 520 }}>
+    <div ref={boxRef} className="relative min-w-48 flex-1 basis-64" style={{ maxWidth: 440 }}>
       <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
       <input
         ref={inputRef}
