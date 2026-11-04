@@ -175,23 +175,41 @@ const nodeTypes = { attr: AttrNode, logic: LogicNode, lane: LaneNode };
 /* ─────────────── Liens animés ─────────────── */
 
 type FlowEdgeData = { animate?: boolean; color?: string; delay?: number };
-/** Durée d'un trajet de point le long d'un lien. */
-const TRAVEL_S = 1.8;
+/** Vitesse des points, en unités du canevas par seconde : la même sur tous les liens. */
+const SPEED = 110;
+/** Distance entre deux points d'un même lien : un lien court n'en porte qu'un. */
+const SPACING = 260;
+
+/** Longueur réelle d'une courbe SVG (mesurée par le navigateur, sinon approchée par la corde). */
+function pathLength(d: string, fallback: number): number {
+  try {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    el.setAttribute("d", d);
+    return el.getTotalLength() || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 /**
  * Lien du flux : la même courbe que le lien par défaut, plus, quand il appartient au lignage
- * sélectionné, trois points qui le parcourent de la source vers la destination. Le départ est
- * décalé selon la colonne du lien, pour que le mouvement se lise comme une vague de gauche à droite.
+ * sélectionné, des points qui le parcourent de la source vers la destination. Vitesse constante :
+ * la durée du trajet suit la longueur du lien, et les points sont espacés d'une distance fixe.
+ * Le départ est décalé selon la colonne du lien, pour une vague de gauche à droite.
  */
 const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data }: EdgeProps<Edge<FlowEdgeData>>) {
   const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const animate = Boolean(data?.animate);
+  const length = useMemo(() => (animate ? pathLength(path, Math.hypot(targetX - sourceX, targetY - sourceY)) : 0), [animate, path, sourceX, sourceY, targetX, targetY]);
+  const duration = Math.max(0.6, length / SPEED);
+  const dots = Math.max(1, Math.floor(length / SPACING));
   return (
     <>
       <BaseEdge id={id} path={path} style={style} />
-      {data?.animate &&
-        [0, 1, 2].map((k) => (
-          <circle key={k} r={3} fill={data.color} className="pointer-events-none">
-            <animateMotion dur={`${TRAVEL_S}s`} repeatCount="indefinite" begin={`${(data.delay ?? 0) + (k * TRAVEL_S) / 3}s`} path={path} />
+      {animate &&
+        Array.from({ length: dots }, (_, k) => (
+          <circle key={k} r={3} fill={data?.color} className="pointer-events-none">
+            <animateMotion dur={`${duration.toFixed(2)}s`} repeatCount="indefinite" begin={`${((data?.delay ?? 0) + (k * duration) / dots).toFixed(2)}s`} path={path} />
           </circle>
         ))}
     </>
