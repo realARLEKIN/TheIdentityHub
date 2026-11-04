@@ -1,0 +1,645 @@
+<title>ISC Visualizer Layout</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one screen, no page scroll. A compact header line, a tab line that also carries the view's
+   filters, then a work area that takes the rest of the height. Inside it, only the panels that hold
+   long content scroll (side panel, matrix table, identity list, attribute grid). Palette follows
+   Identity Hub and the earlier visualizer mocks. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 250);
+  --fg: oklch(0.21 0.01 250);
+  --muted: oklch(0.52 0.012 250);
+  --border: oklch(0.91 0.006 250);
+  --grid: oklch(0.86 0.006 250);
+  --accent: #7c3aed;
+  --accent-soft: color-mix(in oklch, var(--accent) 11%, transparent);
+  --k-source: oklch(0.55 0.11 185);
+  --k-transform: oklch(0.55 0.17 295);
+  --k-identity: #2563eb;
+  --k-target: oklch(0.55 0.13 150);
+  --m-c: #16a34a; --m-u: #d97706; --m-e: #0891b2; --m-o: #64748b; --m-s: #2563eb;
+  --ok: oklch(0.55 0.13 150); --bad: oklch(0.56 0.19 25); --drift: oklch(0.6 0.14 65); --calc: oklch(0.55 0.17 295); --none: oklch(0.6 0.01 250);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+    --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
+    --accent: #a78bfa; --k-identity: #5b8dff; --m-s: #5b8dff;
+    --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-target: oklch(0.74 0.13 150);
+    --ok: oklch(0.74 0.13 150); --bad: oklch(0.72 0.16 25); --drift: oklch(0.78 0.13 70); --calc: oklch(0.72 0.15 295); --none: oklch(0.62 0.01 250);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+  --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%); --grid: oklch(1 0 0 / 9%);
+  --accent: #a78bfa; --k-identity: #5b8dff; --m-s: #5b8dff;
+  --k-source: oklch(0.72 0.11 185); --k-transform: oklch(0.72 0.15 295); --k-target: oklch(0.74 0.13 150);
+  --ok: oklch(0.74 0.13 150); --bad: oklch(0.72 0.16 25); --drift: oklch(0.78 0.13 70); --calc: oklch(0.72 0.15 295); --none: oklch(0.62 0.01 250);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; line-height: 1.4; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+
+/* App frame */
+.app { height: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.rail { border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 6px; padding-block: 10px; }
+.rail i { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); font-style: normal; font-size: 14px; }
+.rail i.on { background: var(--accent-soft); color: var(--accent); }
+.page { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 10px; }
+
+.note { border: 1px dashed var(--border); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.note b { font-weight: 600; }
+.note button { margin-left: auto; border: 0; background: transparent; color: var(--muted); }
+
+/* Header line */
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.head h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.info { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); display: inline-grid; place-items: center; font-size: 11px; color: var(--muted); cursor: help; }
+.field { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; min-width: 0; }
+.field select, .field input { border: 0; background: transparent; outline: none; min-width: 0; }
+.field.env { flex: 1; min-width: 260px; max-width: 560px; }
+.field.env select { flex: 1; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 4px 9px; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn[aria-pressed="true"], .btn.on { background: var(--accent-soft); border-color: color-mix(in oklch, var(--accent) 50%, var(--border)); color: var(--accent); }
+.btn .count { background: var(--accent); color: #fff; border-radius: 99px; font-size: 10.5px; padding: 0 5px; font-weight: 600; }
+.stamp { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* Tab line + view filters */
+.bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 9px; padding: 3px; }
+.tab { border: 0; background: transparent; border-radius: 7px; padding: 3px 11px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px oklch(0 0 0 / 8%); font-weight: 500; }
+.bar .grow { flex: 1; }
+.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 2px 9px; font-size: 12px; display: inline-flex; gap: 5px; align-items: center; }
+.chip[aria-pressed="false"] { opacity: .55; }
+.chip .d { width: 8px; height: 8px; border-radius: 50%; }
+.search { flex: 0 1 280px; }
+.search input { width: 100%; }
+
+/* Popover */
+.pop-wrap { position: relative; }
+.pop { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: 300px; max-height: 60vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px oklch(0 0 0 / 18%); padding: 10px; display: grid; gap: 10px; }
+.pop h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+.pop label { display: flex; gap: 7px; align-items: center; padding: 2px 0; }
+.pop .row { display: flex; justify-content: space-between; gap: 8px; }
+.pop .link { border: 0; background: transparent; color: var(--accent); padding: 0; font-size: 12px; }
+.legend { display: grid; gap: 5px; font-size: 12px; }
+.legend span { display: inline-flex; gap: 8px; align-items: center; }
+
+/* Work area: takes the rest of the height. */
+.work { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.view { min-height: 0; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.panel > header { padding: 7px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.panel > header h2 { margin: 0; font-size: 13px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+.icon { border: 0; background: transparent; color: var(--muted); border-radius: 6px; padding: 2px 6px; }
+.icon:hover { background: var(--surface-2); color: var(--fg); }
+
+/* Side panel, collapsible to a rail */
+.side { width: 360px; transition: width .18s ease; }
+.side.closed { width: 40px; }
+.side.closed > header h2, .side.closed .scroll, .side.closed .tools { display: none; }
+.side.closed > header { flex-direction: column; border-bottom: 0; padding: 8px 4px; }
+.side .vtitle { display: none; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12px; color: var(--muted); margin-top: 6px; }
+.side.closed .vtitle { display: block; }
+.tools { display: flex; gap: 2px; }
+
+/* Collapsible sections */
+details.sec { border-bottom: 1px solid var(--border); }
+details.sec > summary { list-style: none; cursor: pointer; padding: 8px 10px; display: flex; align-items: center; gap: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); z-index: 2; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+details.sec[open] > summary::before { transform: rotate(90deg); }
+details.sec > summary .n { margin-left: auto; font-family: var(--mono); font-size: 11px; background: var(--surface-2); border-radius: 99px; padding: 0 6px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+details.sec > summary .n.warn { color: var(--drift); }
+.secbody { padding: 0 10px 10px; display: grid; gap: 8px; }
+details.sub { border: 1px solid var(--border); border-radius: 8px; }
+details.sub > summary { list-style: none; cursor: pointer; padding: 6px 8px; display: flex; gap: 6px; align-items: center; font-weight: 500; }
+details.sub > summary::-webkit-details-marker { display: none; }
+details.sub > summary::before { content: "▸"; font-size: 10px; color: var(--muted); transition: transform .15s; }
+details.sub[open] > summary::before { transform: rotate(90deg); }
+details.sub > summary .meta { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 400; }
+.subbody { padding: 0 8px 8px; display: grid; gap: 5px; }
+.ref { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-family: var(--mono); font-size: 12px; background: var(--surface); width: fit-content; max-width: 100%; }
+.ref.nest { margin-left: 18px; }
+.k { width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; color: #fff; font-size: 9.5px; font-weight: 700; font-family: var(--font); flex-shrink: 0; }
+.k.s { background: var(--k-source); } .k.t { background: var(--k-transform); } .k.i { background: var(--k-identity); } .k.a { background: var(--k-target); }
+.mech { font-family: var(--mono); font-size: 10px; border-radius: 4px; padding: 0 4px; color: #fff; font-weight: 600; }
+.mC { background: var(--m-c); } .mU { background: var(--m-u); } .mE { background: var(--m-e); } .mO { background: var(--m-o); } .mS { background: var(--m-s); }
+.expl { font-size: 12px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stat { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
+.check .mono { font-size: 11.5px; }
+.check button { margin-left: auto; }
+
+/* Flow canvas */
+.flowgrid { grid-template-columns: minmax(0, 1fr) auto; }
+.canvas { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; min-height: 0;
+  background-color: var(--surface-2); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 18px 18px; }
+.canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lane-labels { position: absolute; top: 10px; left: 0; right: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 14px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.node { position: absolute; width: 180px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 1px 2px oklch(0 0 0 / 6%); font-size: 12px; }
+.node h5 { margin: 0; padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.node h5 small { color: var(--muted); font-weight: 400; margin-left: auto; font-size: 10.5px; }
+.node ul { list-style: none; margin: 0; padding: 3px; }
+.node li { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+.node li.sel { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.node.logic { width: 170px; padding: 6px 8px; display: flex; gap: 6px; align-items: center; }
+.focusbar { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 3px 4px 3px 12px; display: flex; gap: 6px; align-items: center; box-shadow: 0 4px 14px oklch(0 0 0 / 10%); font-size: 12px; white-space: nowrap; }
+.focusbar .seg { display: inline-flex; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+.focusbar .seg button { border: 0; background: var(--surface); padding: 2px 9px; color: var(--muted); }
+.focusbar .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.zoom { position: absolute; left: 10px; bottom: 10px; display: grid; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.zoom button { border: 0; background: transparent; width: 28px; height: 26px; }
+.zoom button + button { border-top: 1px solid var(--border); }
+.minimap { position: absolute; right: 10px; bottom: 10px; width: 150px; height: 90px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.minimap i { position: absolute; background: var(--grid); border-radius: 2px; }
+.minimap b { position: absolute; border: 1.5px solid var(--accent); border-radius: 3px; background: var(--accent-soft); }
+
+/* Tables */
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-2); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; white-space: nowrap; }
+thead tr.group th { top: 0; text-transform: none; letter-spacing: 0; color: var(--fg); font-weight: 600; }
+thead tr.cols th { top: 27px; }
+tbody th { position: sticky; left: 0; z-index: 2; background: var(--surface); font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+thead th:first-child { left: 0; z-index: 4; }
+tr.grp td { background: var(--surface-2); font-weight: 600; cursor: pointer; position: sticky; top: 27px; z-index: 2; }
+tr.grp td::before { content: "▾ "; color: var(--muted); }
+tr.grp.closed td::before { content: "▸ "; }
+.dense td, .dense tbody th { padding-block: 3px; }
+.val { font-family: var(--mono); font-size: 12px; }
+.empty { color: var(--none); font-style: italic; }
+.st { font-size: 11px; font-weight: 500; }
+.st.ok { color: var(--ok); } .st.bad { color: var(--bad); } .st.drift { color: var(--drift); } .st.calc { color: var(--calc); } .st.none { color: var(--none); }
+td.edge-bad { box-shadow: inset 3px 0 0 var(--bad); } td.edge-drift { box-shadow: inset 3px 0 0 var(--drift); }
+.issue { color: var(--drift); font-size: 11px; }
+
+/* Matrix */
+.matrixgrid { grid-template-columns: minmax(0, 1fr) auto; }
+.tablewrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; min-height: 0; background: var(--surface); }
+.foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); padding: 0 2px; }
+
+/* Identities */
+.idgrid { grid-template-columns: 250px minmax(0, 1fr) auto; }
+.finder .ctl { padding: 8px; display: grid; gap: 6px; border-bottom: 1px solid var(--border); }
+.finder .field { width: 100%; }
+.finder .field select, .finder .field input { flex: 1; }
+.seg2 { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg2 button { border: 0; background: var(--surface); padding: 2px 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.seg2 button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.results { list-style: none; margin: 0; padding: 4px; }
+.results button { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 7px; padding: 5px 7px; display: grid; gap: 0; }
+.results button:hover { background: var(--surface-2); }
+.results button[aria-current="true"] { background: var(--accent-soft); }
+.results .n { display: flex; justify-content: space-between; font-weight: 500; }
+.results .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: color-mix(in oklch, var(--bad) 14%, transparent); color: var(--bad); }
+.dot.zero { background: color-mix(in oklch, var(--ok) 14%, transparent); color: var(--ok); }
+.idhead { padding: 7px 10px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.idhead h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.idhead .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.schip { border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 1px 8px; font-size: 11.5px; display: inline-flex; gap: 5px; align-items: center; }
+.schip[aria-pressed="true"] { border-color: currentColor; background: color-mix(in oklch, currentColor 10%, transparent); }
+.schip .d { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.gridbar { padding: 6px 10px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.step { border: 1px solid var(--border); border-left-width: 3px; border-radius: 7px; padding: 5px 8px; display: grid; gap: 1px; }
+.step .l { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); gap: 6px; }
+.step.s { border-left-color: var(--k-source); } .step.t { border-left-color: var(--k-transform); } .step.i { border-left-color: var(--k-identity); } .step.a { border-left-color: var(--k-target); }
+.verdict { background: var(--surface-2); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  .app { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .rail { display: none; }
+  .page { height: auto; }
+  .flowgrid, .matrixgrid, .idgrid { grid-template-columns: minmax(0, 1fr); }
+  .side, .side.closed { width: auto; }
+  .canvas { height: 420px; }
+  .tablewrap, .panel { max-height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<div class="app">
+  <nav class="rail" aria-label="Main menu"><i>⌂</i><i>▦</i><i>∿</i><i>☰</i><i>⚙</i><i class="on">⋔</i><i>≡</i></nav>
+  <div class="page">
+    <div class="note" id="note" role="note"><span aria-hidden="true">✎</span><span><b>Layout mock.</b> The page never scrolls: each view fills the window and only its long lists and panels scroll on their own. Sample data. Try the tabs, the ⛭ Filters buttons, the collapsible sections and the side panel's « button.</span><button type="button" aria-label="Hide" onclick="this.parentElement.hidden=true">✕</button></div>
+
+    <div class="head">
+      <h1>SailPoint ISC identity model</h1>
+      <span class="info" title="How each identity attribute is computed, from which sources, and where it is provisioned.">i</span>
+      <div class="field env"><label class="muted" for="env">Environment</label><select id="env"><option>SOMFY · POC (company25553-poc) — SailPoint ISC</option></select></div>
+      <button class="btn primary" type="button">↻ Reload</button>
+      <span class="stamp">Loaded at 12:10 · 45 calls · 173 objects · 4.4 s</span>
+    </div>
+
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-tab="flow" type="button">Flow</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="matrix" type="button">Matrix</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="ids" type="button">Identities</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="calls" type="button">API calls</button>
+      </div>
+      <div class="field search" id="bar-search"><span class="muted">⌕</span><input id="q" placeholder="Search, or “where is email provisioned”"></div>
+      <div class="field" id="bar-profile"><select id="profile"><option>All identity profiles</option><option>Identités Internes - Oracle</option><option>Identités Somfy - Fichier Plat</option><option>Human Resources</option><option>ISC Admins</option></select></div>
+      <span id="bar-layers" style="display:inline-flex;gap:5px">
+        <button class="chip" type="button" aria-pressed="true"><span class="d" style="background:var(--m-c)"></span>Create</button>
+        <button class="chip" type="button" aria-pressed="true"><span class="d" style="background:var(--m-e)"></span>Enable</button>
+        <button class="chip" type="button" aria-pressed="true"><span class="d" style="background:var(--m-o)"></span>Other</button>
+        <button class="chip" type="button" aria-pressed="true"><span class="d" style="background:var(--m-s)"></span>Sync</button>
+      </span>
+      <span class="grow"></span>
+      <div class="pop-wrap"><button class="btn" type="button" data-pop="filters">⛭ Filters <span class="count" id="fcount">2</span></button>
+        <div class="pop" id="pop-filters" hidden></div></div>
+      <div class="pop-wrap" id="legend-wrap"><button class="btn" type="button" data-pop="legend" title="Legend">? Legend</button>
+        <div class="pop" id="pop-legend" hidden>
+          <div class="legend">
+            <h4>Links</h4>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="currentColor" stroke-width="2"/></svg>Mapping</span>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="var(--m-s)" stroke-width="2" stroke-dasharray="5 4"/></svg>Attribute sync</span>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="1.5 4"/></svg>Read from rule source</span>
+            <span>↻ Read back from the target</span>
+            <h4 style="margin-top:6px">Keys</h4>
+            <span><kbd>H</kbd> Dim / hide others · <kbd>Esc</kbd> clear the focus</span>
+          </div>
+        </div></div>
+    </div>
+
+    <div class="work">
+      <!-- FLOW -->
+      <section class="view flowgrid" id="v-flow" aria-label="Flow">
+        <div class="canvas" id="canvas">
+          <svg id="wires" aria-hidden="true"></svg>
+          <div class="lane-labels"><span>Sources · account attributes</span><span>Identity profile mappings</span><span>Identity attributes</span><span>Provisioning logic</span><span>Target accounts</span></div>
+          <div id="nodes"></div>
+          <div class="focusbar"><span>Focus on <b class="mono">email</b></span><span class="seg"><button type="button">Dim others</button><button type="button" class="on">Hide others</button></span><span class="muted">14 of 231 shown</span><button class="icon" type="button" aria-label="Clear the focus">✕</button></div>
+          <div class="zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Fit" title="Fit to screen">⤢</button></div>
+          <div class="minimap" aria-hidden="true"><i style="left:8px;top:14px;width:22px;height:60px"></i><i style="left:38px;top:24px;width:20px;height:40px"></i><i style="left:66px;top:10px;width:20px;height:70px"></i><i style="left:120px;top:12px;width:22px;height:66px"></i><b style="left:4px;top:8px;width:110px;height:72px"></b></div>
+        </div>
+        <aside class="panel side" id="side-flow">
+          <header><button class="icon" type="button" data-toggle-side="side-flow" title="Collapse the panel">»</button><h2>Identity attribute · email</h2>
+            <span class="tools"><button class="icon" type="button" data-expand="side-flow" title="Expand all">⊞</button><button class="icon" type="button" data-collapse="side-flow" title="Collapse all">⊟</button></span>
+            <span class="vtitle">email</span></header>
+          <div class="scroll" id="flow-side"></div>
+        </aside>
+      </section>
+
+      <!-- MATRIX -->
+      <section class="view matrixgrid" id="v-matrix" hidden aria-label="Matrix">
+        <div style="min-height:0;display:flex;flex-direction:column;gap:6px">
+          <div class="tablewrap" style="flex:1"><table id="matrix"></table></div>
+          <div class="foot"><span id="mcount"></span><span style="display:flex;gap:6px"><span class="seg2"><button type="button" id="dense-on" aria-pressed="true">Compact</button><button type="button" id="dense-off" aria-pressed="false">Comfortable</button></span><button class="btn" type="button">⬇ Export CSV</button></span></div>
+        </div>
+        <aside class="panel side" id="side-matrix">
+          <header><button class="icon" type="button" data-toggle-side="side-matrix" title="Collapse the panel">»</button><h2>Model summary</h2>
+            <span class="tools"><button class="icon" type="button" data-expand="side-matrix" title="Expand all">⊞</button><button class="icon" type="button" data-collapse="side-matrix" title="Collapse all">⊟</button></span>
+            <span class="vtitle">Model summary</span></header>
+          <div class="scroll" id="matrix-side"></div>
+        </aside>
+      </section>
+
+      <!-- IDENTITIES -->
+      <section class="view idgrid" id="v-ids" hidden aria-label="Identities">
+        <section class="panel finder">
+          <div class="ctl">
+            <div class="field"><select aria-label="Identity profile"><option>Identités Internes - Oracle</option><option>Identités Somfy - Fichier Plat</option></select></div>
+            <div class="field"><span class="muted">⌕</span><input placeholder="Name, email, employee #"></div>
+            <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+              <span class="seg2" role="group" aria-label="Show"><button type="button" aria-pressed="false" id="f-all">All</button><button type="button" aria-pressed="true" id="f-issues">To review</button></span>
+              <select class="field" style="padding:2px 4px;font-size:12px" aria-label="Lifecycle"><option>Any lifecycle</option><option>active</option><option>inactive</option><option>leave</option></select>
+            </div>
+          </div>
+          <div class="scroll"><ul class="results" id="results"></ul></div>
+          <div style="padding:6px 8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px" class="muted"><span id="rcount"></span><button class="btn" type="button" style="padding:2px 8px">Load 25 more</button></div>
+        </section>
+
+        <section class="panel">
+          <div class="idhead">
+            <h2 id="idname">John Doe</h2>
+            <span class="meta"><span>Lifecycle <b>active</b></span><span>Emp. # <b>100231</b></span><span>3 accounts</span></span>
+            <span class="grow" style="flex:1"></span>
+            <span class="seg2"><button type="button" aria-pressed="true">One identity</button><button type="button" aria-pressed="false">Profile scan</button></span>
+            <button class="btn" type="button" style="padding:2px 8px">⋔ Show on Flow</button>
+            <button class="btn" type="button" style="padding:2px 8px">↻</button>
+          </div>
+          <div class="gridbar">
+            <div class="field" style="padding:2px 6px"><span class="muted">⌕</span><input placeholder="Filter attributes" id="attrq" style="width:140px"></div>
+            <span class="chips" id="schips"></span>
+            <span class="grow" style="flex:1"></span>
+            <div class="pop-wrap"><button class="btn" type="button" data-pop="cols" style="padding:2px 8px">▥ Columns</button>
+              <div class="pop" id="pop-cols" hidden style="width:220px">
+                <h4>Target columns</h4>
+                <label><input type="checkbox" checked> Active Directory</label>
+                <label><input type="checkbox" checked> ServiceNow</label>
+                <label><input type="checkbox" checked> Oracle HCM Cloud (write-back)</label>
+                <h4>Rows</h4>
+                <label><input type="checkbox" checked id="grouped"> Group by status</label>
+                <label><input type="checkbox" checked> Compact rows</label>
+              </div></div>
+            <span class="seg2"><button type="button" aria-pressed="true" id="t-lin">Lineage</button><button type="button" aria-pressed="false" id="t-raw">Raw accounts</button></span>
+          </div>
+          <div class="scroll" id="idgridwrap"><table class="dense" id="idgrid"></table></div>
+        </section>
+
+        <aside class="panel side" id="side-ids" style="width:320px">
+          <header><button class="icon" type="button" data-toggle-side="side-ids" title="Collapse the panel">»</button><h2 id="chain-title">Email · John Doe</h2><span class="vtitle">Value chain</span></header>
+          <div class="scroll" id="chain"></div>
+        </aside>
+      </section>
+
+      <section class="view" id="v-calls" hidden><div class="panel"><div class="scroll" style="padding:14px" class="muted">API calls tab: unchanged, already fits on one screen. Its list scrolls inside the panel like the others.</div></div></section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ── Tabs: the tab line also swaps in each view's own filters ── */
+const TAB_BAR = { flow: ["bar-search", "bar-profile", "bar-layers", "legend-wrap"], matrix: ["bar-search", "bar-profile", "bar-layers"], ids: [], calls: [] };
+let tab = "flow";
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  for (const v of ["flow", "matrix", "ids", "calls"]) $("v-" + v).hidden = v !== t;
+  for (const id of ["bar-search", "bar-profile", "bar-layers", "legend-wrap"]) $(id).hidden = !TAB_BAR[t].includes(id);
+  document.querySelector("[data-pop='filters']").parentElement.hidden = t === "ids" || t === "calls";
+  renderFilters();
+  closePops();
+  if (t === "flow") drawWires();
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+/* ── Popovers ── */
+function closePops() { document.querySelectorAll(".pop").forEach((p) => (p.hidden = true)); }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pop]");
+  if (b) { const p = $("pop-" + b.dataset.pop); const was = p.hidden; closePops(); p.hidden = !was; e.stopPropagation(); return; }
+  if (!e.target.closest(".pop")) closePops();
+});
+
+/* ── Filters popover (Flow & Matrix) ── */
+const filters = { sources: { HR: true, "HR Employees": true, "ISC Admins": true, "Oracle HCM Cloud": true }, targets: { "Active Directory": true, ServiceNow: true, "Oracle HCM Cloud": true }, onlyChecks: false, hideUnmapped: true, hideNever: false, collapseLogic: false };
+function renderFilters() {
+  const n = Object.values(filters.sources).filter((v) => !v).length + Object.values(filters.targets).filter((v) => !v).length + [filters.onlyChecks, filters.hideUnmapped, filters.hideNever, filters.collapseLogic].filter(Boolean).length;
+  $("fcount").textContent = n; $("fcount").hidden = !n;
+  const box = (group, k, v) => `<label><input type="checkbox" data-f="${group}" data-k="${esc(k)}" ${v ? "checked" : ""}> ${esc(k)}</label>`;
+  $("pop-filters").innerHTML = `
+    <div><div class="row"><h4>Sources</h4><button type="button" class="link" data-all="sources">All</button></div>${Object.entries(filters.sources).map(([k, v]) => box("sources", k, v)).join("")}</div>
+    <div><div class="row"><h4>Targets</h4><button type="button" class="link" data-all="targets">All</button></div>${Object.entries(filters.targets).map(([k, v]) => box("targets", k, v)).join("")}</div>
+    <div><h4>Attributes</h4>
+      <label><input type="checkbox" data-t="onlyChecks" ${filters.onlyChecks ? "checked" : ""}> Only attributes with a check</label>
+      <label><input type="checkbox" data-t="hideUnmapped" ${filters.hideUnmapped ? "checked" : ""}> Hide attributes no profile computes</label>
+      <label><input type="checkbox" data-t="hideNever" ${filters.hideNever ? "checked" : ""}> Hide attributes never provisioned</label>
+      ${tab === "flow" ? `<label><input type="checkbox" data-t="collapseLogic" ${filters.collapseLogic ? "checked" : ""}> Draw transforms and rules as links only</label>` : ""}
+    </div>
+    <div class="row"><button type="button" class="link" id="freset">Reset filters</button><span class="muted" style="font-size:12px">Kept per environment</span></div>`;
+}
+$("pop-filters").addEventListener("change", (e) => {
+  const i = e.target; if (i.dataset.f) filters[i.dataset.f][i.dataset.k] = i.checked; if (i.dataset.t) filters[i.dataset.t] = i.checked;
+  renderFilters(); renderMatrix();
+});
+$("pop-filters").addEventListener("click", (e) => {
+  if (e.target.dataset.all) { for (const k in filters[e.target.dataset.all]) filters[e.target.dataset.all][k] = true; renderFilters(); renderMatrix(); }
+  if (e.target.id === "freset") { for (const g of ["sources", "targets"]) for (const k in filters[g]) filters[g][k] = true; Object.assign(filters, { onlyChecks: false, hideUnmapped: false, hideNever: false, collapseLogic: false }); renderFilters(); renderMatrix(); }
+});
+document.querySelectorAll("#bar-layers .chip").forEach((c) => c.addEventListener("click", () => c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true"))));
+
+/* ── Side panels: collapse to a rail, expand / collapse all sections ── */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-toggle-side]");
+  if (t) { const p = $(t.dataset.toggleSide); p.classList.toggle("closed"); t.textContent = p.classList.contains("closed") ? "«" : "»"; t.title = p.classList.contains("closed") ? "Open the panel" : "Collapse the panel"; setTimeout(drawWires, 200); }
+  const x = e.target.closest("[data-expand]"), c = e.target.closest("[data-collapse]");
+  if (x) $(x.dataset.expand).querySelectorAll("details").forEach((d) => (d.open = true));
+  if (c) $(c.dataset.collapse).querySelectorAll("details").forEach((d) => (d.open = false));
+});
+
+/* ── FLOW: sample focus on email, nodes laid out in five lanes ── */
+const NODES = [
+  { id: "hr", lane: 0, y: 40, kind: "s", title: "HR", sub: "JDBC · authoritative", rows: ["email"] },
+  { id: "hre", lane: 0, y: 115, kind: "s", title: "HR Employees", sub: "DelimitedFile", rows: ["familyName", "givenName"] },
+  { id: "adm", lane: 0, y: 205, kind: "s", title: "ISC Admins", sub: "DelimitedFile", rows: ["e-mail"] },
+  { id: "hcm", lane: 0, y: 275, kind: "s", title: "Oracle HCM Cloud", sub: "authoritative", rows: ["FIRST_NAME", "LAST_NAME"] },
+  { id: "t1", lane: 1, y: 135, kind: "t", title: "Somfy Email - HR Employees", logic: true },
+  { id: "t2", lane: 1, y: 245, kind: "t", title: "Somfy Email - Oracle HCM", logic: true },
+  { id: "idn", lane: 2, y: 40, kind: "i", title: "Identity attributes", sub: "1 shown", rows: ["email"], sel: "email" },
+  { id: "ad", lane: 4, y: 40, kind: "a", title: "Active Directory", rows: ["mail"] },
+  { id: "hcmw", lane: 4, y: 115, kind: "a", title: "Oracle HCM Cloud", rows: ["WORK_EMAIL"] },
+  { id: "sn", lane: 4, y: 190, kind: "a", title: "ServiceNow", rows: ["email", "u_email"] },
+  { id: "ent", lane: 4, y: 280, kind: "a", title: "Entra ID", rows: ["mail"] },
+];
+const WIRES = [["hr|email", "idn|email"], ["hre|familyName", "t1"], ["hre|givenName", "t1"], ["adm|e-mail", "idn|email"], ["hcm|FIRST_NAME", "t2"], ["hcm|LAST_NAME", "t2"], ["t1", "idn|email"], ["t2", "idn|email"],
+  ["idn|email", "ad|mail", "C"], ["idn|email", "hcmw|WORK_EMAIL", "S"], ["idn|email", "sn|email", "C"], ["idn|email", "sn|u_email", "S"], ["idn|email", "ent|mail", "C"]];
+function renderNodes() {
+  $("nodes").innerHTML = NODES.map((n) => n.logic
+    ? `<div class="node logic" data-id="${n.id}" data-lane="${n.lane}" style="top:${n.y + 34}px"><span class="k t">T</span><span>${esc(n.title)}<br><small class="muted">concat</small></span></div>`
+    : `<div class="node" data-id="${n.id}" data-lane="${n.lane}" style="top:${n.y + 34}px"><h5><span class="k ${n.kind}">${n.kind.toUpperCase()}</span>${esc(n.title)}${n.sub ? `<small>${esc(n.sub)}</small>` : ""}</h5><ul>${n.rows.map((r) => `<li data-port="${n.id}|${r}" class="${n.sel === r ? "sel" : ""}">${esc(r)}</li>`).join("")}</ul></div>`).join("");
+}
+function drawWires() {
+  const c = $("canvas"); if (!c || $("v-flow").hidden) return;
+  const W = c.clientWidth, laneW = (W - 28) / 5;
+  c.querySelectorAll(".node").forEach((el) => (el.style.left = 14 + +el.dataset.lane * laneW + (laneW - el.offsetWidth) / 2 + "px"));
+  const box = c.getBoundingClientRect();
+  const pt = (p, side) => {
+    const el = p.includes("|") ? c.querySelector(`[data-port="${CSS.escape(p)}"]`) : c.querySelector(`[data-id="${p}"]`);
+    const r = el.getBoundingClientRect();
+    return [side === "out" ? r.right - box.left : r.left - box.left, r.top - box.top + r.height / 2];
+  };
+  $("wires").innerHTML = WIRES.map(([a, b, m]) => {
+    const [x1, y1] = pt(a, "out"), [x2, y2] = pt(b, "in"), dx = (x2 - x1) / 2;
+    const color = m === "S" ? "var(--m-s)" : m === "C" ? "var(--m-c)" : "var(--muted)";
+    return `<path d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}" fill="none" stroke="${color}" stroke-width="1.6" ${m === "S" ? 'stroke-dasharray="6 4"' : ""} opacity=".9"/>`;
+  }).join("");
+}
+function flowSide() {
+  const prof = (name, tf, inputs, open) => `<details class="sub" ${open ? "open" : ""}><summary>${esc(name)}<span class="meta">${tf ? "transform" : "1:1"}</span></summary><div class="subbody">
+    ${tf ? `<span class="ref"><span class="k t">T</span>${esc(tf)}</span><span class="expl">Concatenation of: lower, ".", lower, "@somfy-sailpointpoc.com".</span>` : ""}
+    ${inputs.map((i) => `<span class="ref ${tf ? "nest" : ""}"><span class="k s">S</span>${esc(i)}</span>`).join("")}</div></details>`;
+  const tgt = (name, attr, mechs, how) => `<details class="sub" open><summary><span class="k a">A</span>${esc(name)}<span class="meta">${mechs.map((m) => `<span class="mech m${m}">${m}</span>`).join(" ")}</span></summary><div class="subbody"><span class="ref">${esc(attr)}</span><span class="expl">${esc(how)}</span></div></details>`;
+  $("flow-side").innerHTML = `
+    <details class="sec" open><summary>How it is computed<span class="n">4 profiles</span></summary><div class="secbody">
+      ${prof("Identités Internes - Oracle", "Somfy Email - Oracle HCM Cloud", ["Oracle HCM Cloud · FIRST_NAME", "Oracle HCM Cloud · LAST_NAME"], true)}
+      ${prof("Identités Somfy - Fichier Plat", "Somfy Email - HR Employees", ["HR Employees · givenName", "HR Employees · familyName"], false)}
+      ${prof("Human Resources", null, ["HR · email"], false)}
+      ${prof("ISC Admins", null, ["ISC Admins · e-mail"], false)}
+    </div></details>
+    <details class="sec" open><summary>Where it is provisioned<span class="n">5 fields · 4 targets</span></summary><div class="secbody">
+      ${tgt("Active Directory", "mail", ["C"], "Direct, at creation.")}
+      ${tgt("Oracle HCM Cloud", "WORK_EMAIL", ["C", "S"], "Direct, at creation, then kept in sync.")}
+      ${tgt("ServiceNow", "email · u_email", ["C", "S"], "email at creation, u_email kept in sync.")}
+      ${tgt("Entra ID", "mail", ["C"], "Direct, at creation.")}
+    </div></details>
+    <details class="sec"><summary>Checks on email<span class="n warn">2</span></summary><div class="secbody">
+      <div class="check"><span>↻</span><span>Read back from <span class="mono">Oracle HCM Cloud · WORK_EMAIL</span></span></div>
+      <div class="check"><span>!</span><span>Attribute <span class="mono">e-mail</span> missing from the ISC Admins schema</span></div>
+    </div></details>
+    <details class="sec"><summary>Definition (JSON)</summary><div class="secbody"><pre class="mono" style="margin:0;white-space:pre-wrap;background:var(--surface-2);padding:8px;border-radius:6px">{ "type": "concat", "attributes": { "values": [ … ] } }</pre></div></details>`;
+}
+
+/* ── MATRIX ── */
+const MROWS = [
+  { a: "email", src: { "Identités Internes - Oracle": "Somfy Email - Oracle HCM Cloud", "Identités Somfy - Fichier Plat": "Somfy Email - HR Employees", "Human Resources": "HR · email 1:1", "ISC Admins": "ISC Admins · e-mail 1:1" }, dst: { "Active Directory": "mail C", ServiceNow: "email C · u_email S", "Oracle HCM Cloud": "WORK_EMAIL C S" }, check: true, srcs: ["HR", "HR Employees", "ISC Admins", "Oracle HCM Cloud"] },
+  { a: "firstname", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · FIRST_NAME 1:1", "Identités Somfy - Fichier Plat": "HR Employees · givenName 1:1", "Human Resources": "HR · firstname 1:1" }, dst: { "Active Directory": "givenName C S", ServiceNow: "first_name C" }, srcs: ["HR", "HR Employees", "Oracle HCM Cloud"] },
+  { a: "lastname", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · LAST_NAME 1:1", "Identités Somfy - Fichier Plat": "HR Employees · familyName 1:1", "Human Resources": "HR · lastname 1:1" }, dst: { "Active Directory": "sn C S", ServiceNow: "last_name C" }, srcs: ["HR", "HR Employees", "Oracle HCM Cloud"] },
+  { a: "department", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · DEPARTMENT 1:1", "Human Resources": "HR · dept 1:1" }, dst: { "Active Directory": "department U", ServiceNow: "department C" }, srcs: ["HR", "Oracle HCM Cloud"] },
+  { a: "uid", src: { "Identités Internes - Oracle": "rule Somfy Username", "Identités Somfy - Fichier Plat": "rule Somfy Username" }, dst: { "Active Directory": "sAMAccountName C", ServiceNow: "user_name C" }, srcs: [] },
+  { a: "manager", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · MANAGER_ID 1:1" }, dst: { "Active Directory": "manager U" }, srcs: ["Oracle HCM Cloud"] },
+  { a: "cloudLifecycleState", src: { "Identités Internes - Oracle": "Lifecycle - Map status", "Human Resources": "Lifecycle - Map status" }, dst: {}, check: true, srcs: ["HR", "Oracle HCM Cloud"] },
+  { a: "costCenter", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · COST_CENTER 1:1" }, dst: {}, check: true, srcs: ["Oracle HCM Cloud"] },
+  { a: "location", src: {}, dst: {}, unmapped: true, srcs: [] },
+  { a: "phone", src: { "Human Resources": "HR · phone 1:1" }, dst: { "Active Directory": "telephoneNumber C" }, srcs: ["HR"] },
+  { a: "jobTitle", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · JOB 1:1", "Human Resources": "HR · title 1:1" }, dst: { "Active Directory": "title U", ServiceNow: "title C" }, srcs: ["HR", "Oracle HCM Cloud"] },
+  { a: "company", src: { "Identités Internes - Oracle": "static “Somfy”" }, dst: { "Active Directory": "company C" }, srcs: [] },
+  { a: "country", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · COUNTRY 1:1" }, dst: { ServiceNow: "country C" }, srcs: ["Oracle HCM Cloud"] },
+  { a: "startDate", src: { "Identités Internes - Oracle": "Oracle HCM Cloud · HIRE_DATE 1:1" }, dst: {}, check: true, srcs: ["Oracle HCM Cloud"] },
+];
+const PROFILES = ["Identités Internes - Oracle", "Identités Somfy - Fichier Plat", "Human Resources", "ISC Admins"];
+let dense = true, checkFilter = null;
+function cell(v) {
+  if (!v) return '<span class="muted">—</span>';
+  return esc(v).replace(/ (C|U|S)(?= |$)/g, (m, x) => ` <span class="mech m${x}">${x}</span>`).replace(/ 1:1/, ' <span class="muted">1:1</span>');
+}
+function renderMatrix() {
+  const q = ($("q").value || "").toLowerCase();
+  const targets = Object.keys(filters.targets).filter((k) => filters.targets[k]);
+  const srcOn = Object.keys(filters.sources).filter((k) => filters.sources[k]);
+  const rows = MROWS.filter((r) => (!q || r.a.toLowerCase().includes(q))
+    && (!filters.onlyChecks || r.check) && (!filters.hideUnmapped || !r.unmapped)
+    && (!filters.hideNever || Object.keys(r.dst).length) && (!checkFilter || checkFilter.includes(r.a))
+    && (srcOn.length === 4 || !r.srcs.length || r.srcs.some((s) => srcOn.includes(s))));
+  $("matrix").className = dense ? "dense" : "";
+  $("matrix").innerHTML = `<thead><tr class="group"><th></th><th colspan="${PROFILES.length}">Computed from</th><th colspan="${targets.length}" style="border-left:1px solid var(--border)">Provisioned to</th></tr>
+    <tr class="cols"><th>Attribute</th>${PROFILES.map((p) => `<th>${esc(p)}</th>`).join("")}${targets.map((t, i) => `<th style="${i ? "" : "border-left:1px solid var(--border)"}">${esc(t)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r) => `<tr><th>${esc(r.a)}${r.check ? ' <span class="issue" title="Has a check">●</span>' : ""}</th>${PROFILES.map((p) => `<td>${cell(r.src[p])}</td>`).join("")}${targets.map((t, i) => `<td style="${i ? "" : "border-left:1px solid var(--border)"}">${cell(r.dst[t])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("mcount").innerHTML = `${rows.length} of ${MROWS.length} attributes${checkFilter ? ` · filtered by a check <button class="link" style="border:0;background:none;color:var(--accent)" id="clearcheck">clear</button>` : ""}`;
+  $("clearcheck")?.addEventListener("click", () => { checkFilter = null; renderMatrix(); });
+}
+$("dense-on").addEventListener("click", () => { dense = true; $("dense-on").setAttribute("aria-pressed", "true"); $("dense-off").setAttribute("aria-pressed", "false"); renderMatrix(); });
+$("dense-off").addEventListener("click", () => { dense = false; $("dense-on").setAttribute("aria-pressed", "false"); $("dense-off").setAttribute("aria-pressed", "true"); renderMatrix(); });
+$("q").addEventListener("input", renderMatrix);
+function matrixSide() {
+  const checks = [
+    ["Never provisioned", "Computed on identities but written nowhere.", ["cloudLifecycleState", "costCenter", "startDate"]],
+    ["Missing from the source schema", "Read by a mapping but absent from the account schema.", ["email"]],
+    ["Read back from the target", "Written to a source that also feeds it.", ["email"]],
+    ["Computed by no profile", "In the attribute catalogue, but no profile computes it.", ["location"]],
+  ];
+  $("matrix-side").innerHTML = `
+    <details class="sec" open><summary>Model<span class="n">173 objects</span></summary><div class="secbody"><div class="stats">
+      ${[["5", "sources"], ["4", "profiles"], ["14", "identity attributes"], ["9", "transforms"], ["3", "rules"], ["4", "targets"]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}
+    </div></div></details>
+    <details class="sec" open><summary>Checks<span class="n warn">${checks.reduce((n, c) => n + c[2].length, 0)}</span></summary><div class="secbody">
+      ${checks.map(([t, h, items], i) => `<details class="sub" ${i < 2 ? "open" : ""}><summary>${esc(t)}<span class="meta">${items.length}</span></summary><div class="subbody"><span class="expl">${esc(h)}</span>
+        ${items.map((a) => `<div class="check"><span class="mono">${esc(a)}</span></div>`).join("")}
+        <button class="btn" type="button" style="justify-self:start;padding:1px 8px;font-size:12px" data-checkf="${esc(items.join(","))}">Show in the matrix</button></div></details>`).join("")}
+    </div></details>
+    <details class="sec"><summary>Rules<span class="n">3</span></summary><div class="secbody">
+      ${["Somfy Username Generator · AttributeGenerator", "AD BeforeProvisioning · BeforeProvisioning", "HR Correlation · Correlation"].map((r) => `<details class="sub"><summary>${esc(r.split(" · ")[0])}<span class="meta">${esc(r.split(" · ")[1])}</span></summary><div class="subbody"><span class="expl">Source code from the SP-Config export · reads firstname, lastname.</span></div></details>`).join("")}
+    </div></details>`;
+}
+$("matrix-side").addEventListener("click", (e) => { const b = e.target.closest("[data-checkf]"); if (b) { checkFilter = b.dataset.checkf.split(","); renderMatrix(); } });
+
+/* ── IDENTITIES ── */
+const PEOPLE = [["John Doe", "john.doe@somfy.com · 100231", 2], ["Karim Benali", "karim.benali@somfy.com · 100877", 1], ["Sophie Morel", "sophie.morel@somfy.com · 100433", 3], ["Alice Martin", "alice.martin@somfy.com · 100004", 0], ["Emma Laurent", "emma.laurent@somfy.com · 100512", 0], ["Lucas Petit", "lucas.petit@somfy.com · 100990", 0], ["Nadia Haddad", "nadia.haddad@somfy.com · 101204", 1], ["Pierre Roux", "pierre.roux@somfy.com · 101330", 0]];
+let onlyIssues = true, sel = 0, statusF = null, groupClosed = { ok: true };
+function renderResults() {
+  const list = PEOPLE.map((p, i) => ({ p, i })).filter(({ p }) => !onlyIssues || p[2] > 0);
+  $("results").innerHTML = list.map(({ p, i }) => `<li><button type="button" data-i="${i}" aria-current="${i === sel}"><span class="n">${esc(p[0])}<span class="dot ${p[2] ? "" : "zero"}">${p[2] || "✓"}</span></span><span class="sub">${esc(p[1])}</span></button></li>`).join("");
+  $("rcount").textContent = onlyIssues ? `${list.length} to review of 25 loaded` : `25 of 1,842 identities`;
+}
+$("results").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { sel = +b.dataset.i; $("idname").textContent = PEOPLE[sel][0]; renderResults(); } });
+$("f-all").addEventListener("click", () => { onlyIssues = false; $("f-all").setAttribute("aria-pressed", "true"); $("f-issues").setAttribute("aria-pressed", "false"); renderResults(); });
+$("f-issues").addEventListener("click", () => { onlyIssues = true; $("f-all").setAttribute("aria-pressed", "false"); $("f-issues").setAttribute("aria-pressed", "true"); renderResults(); });
+
+const ROWS = [
+  ["email", "Oracle HCM · FIRST_NAME+LAST_NAME", "john.doe@somfy.com", "ok", [["mail C", "jdoe@somfy.com", "drift"], ["email C", "john.doe@somfy.com", "ok"], ["WORK_EMAIL S", "john.doe@somfy.fr", "bad"]]],
+  ["department", "Oracle HCM · DEPARTMENT", "Finance", "ok", [["department U", "Finance", "ok"], ["department C", "Accounting", "drift"], null]],
+  ["uid", "rule Somfy Username", "jdoe", "calc", [["sAMAccountName C", "jdoe", "ok"], ["user_name C", "jdoe", "ok"], null]],
+  ["manager", "Oracle HCM · MANAGER_ID", "Alice Martin", "calc", [["manager U", "CN=Alice Martin,…", "calc"], null, null]],
+  ["firstname", "Oracle HCM · FIRST_NAME", "John", "ok", [["givenName C S", "John", "ok"], ["first_name C", "John", "ok"], null]],
+  ["lastname", "Oracle HCM · LAST_NAME", "Doe", "ok", [["sn C S", "Doe", "ok"], ["last_name C", "Doe", "ok"], null]],
+  ["jobTitle", "Oracle HCM · JOB", "Controller", "ok", [["title U", "Controller", "ok"], ["title C", "Controller", "ok"], null]],
+  ["phone", "HR · phone", "+33 4 50 96 70 00", "ok", [["telephoneNumber C", "+33 4 50 96 70 00", "ok"], null, null]],
+  ["country", "Oracle HCM · COUNTRY", "FR", "ok", [null, ["country C", "FR", "ok"], null]],
+  ["company", "static “Somfy”", "Somfy", "ok", [["company C", "Somfy", "ok"], null, null]],
+  ["costCenter", "Oracle HCM · COST_CENTER", "CC-410", "ok", [null, null, null]],
+  ["startDate", "Oracle HCM · HIRE_DATE", "2019-03-11", "ok", [null, null, null]],
+  ["cloudLifecycleState", "Lifecycle - Map status", "active", "ok", [null, null, null]],
+];
+const STATUS = { bad: "Mismatch", drift: "Drift since creation", calc: "Computed, not compared", ok: "Match", none: "Empty" };
+const worst = (r) => (["bad", "drift"].find((s) => r[4].some((c) => c?.[2] === s)) ?? (r[3] === "calc" || r[4].some((c) => c?.[2] === "calc") ? "calc" : "ok"));
+function renderChips() {
+  const c = { ok: 0, bad: 0, drift: 0, calc: 0 };
+  ROWS.forEach((r) => { c[r[3]]++; r[4].forEach((x) => x && c[x[2]]++); });
+  $("schips").innerHTML = ["bad", "drift", "calc", "ok"].map((s) => `<button type="button" class="schip st ${s}" data-s="${s}" aria-pressed="${statusF === s}"><span class="d"></span><b>${c[s]}</b> ${STATUS[s]}</button>`).join("");
+}
+$("schips").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) { statusF = statusF === b.dataset.s ? null : b.dataset.s; renderChips(); renderIdGrid(); } });
+function renderIdGrid() {
+  const q = ($("attrq").value || "").toLowerCase(), grouped = $("grouped").checked;
+  const cols = ["Active Directory", "ServiceNow", "Oracle HCM (write-back)"];
+  const rows = ROWS.filter((r) => (!q || r[0].includes(q)) && (!statusF || r[3] === statusF || r[4].some((x) => x?.[2] === statusF)));
+  const tr = (r) => `<tr data-a="${r[0]}"><th>${esc(r[0])}</th><td><span class="val">${esc(r[1])}</span></td><td><span class="val">${esc(r[2])}</span><br><span class="st ${r[3]}">${STATUS[r[3]]}</span></td>
+    ${r[4].map((x) => x ? `<td class="${x[2] === "bad" ? "edge-bad" : x[2] === "drift" ? "edge-drift" : ""}"><span class="muted mono" style="font-size:11px">${cell(x[0])}</span><br><span class="val">${esc(x[1])}</span> <span class="st ${x[2]}">${STATUS[x[2]]}</span></td>` : '<td class="muted">—</td>').join("")}</tr>`;
+  let body = "";
+  if (grouped) {
+    for (const [g, label] of [["bad", "Mismatch or drift"], ["calc", "Computed, not compared"], ["ok", "All values match"]]) {
+      const inG = rows.filter((r) => (g === "bad" ? ["bad", "drift"].includes(worst(r)) : worst(r) === g));
+      if (!inG.length) continue;
+      body += `<tr class="grp ${groupClosed[g] ? "closed" : ""}" data-g="${g}"><td colspan="${3 + cols.length}">${label} <span class="muted" style="font-weight:400">· ${inG.length}</span></td></tr>`;
+      if (!groupClosed[g]) body += inG.map(tr).join("");
+    }
+  } else body = rows.map(tr).join("");
+  $("idgrid").innerHTML = `<thead><tr><th>Attribute</th><th>Origin</th><th>Identity</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody>`;
+}
+$("idgrid").addEventListener("click", (e) => { const g = e.target.closest("tr.grp"); if (g) { groupClosed[g.dataset.g] = !groupClosed[g.dataset.g]; renderIdGrid(); } });
+$("attrq").addEventListener("input", renderIdGrid);
+$("grouped").addEventListener("change", renderIdGrid);
+$("t-raw").addEventListener("click", () => { $("t-raw").setAttribute("aria-pressed", "true"); $("t-lin").setAttribute("aria-pressed", "false");
+  $("idgrid").innerHTML = `<tbody><tr><td style="padding:10px">${["Oracle HCM Cloud · 42 attributes", "Active Directory · 38 attributes", "ServiceNow · 27 attributes"].map((t, i) => `<details class="sub" ${i ? "" : "open"} style="margin-bottom:6px"><summary>${esc(t)}<span class="meta">5 used by the model</span></summary><div class="subbody mono" style="font-size:11.5px">FIRST_NAME ● John · LAST_NAME ● Doe · EMAIL ● John.Doe@Somfy.com · DEPARTMENT ● Finance · …</div></details>`).join("")}</td></tr></tbody>`; });
+$("t-lin").addEventListener("click", () => { $("t-lin").setAttribute("aria-pressed", "true"); $("t-raw").setAttribute("aria-pressed", "false"); renderIdGrid(); });
+function chain() {
+  $("chain").innerHTML = `<div style="padding:10px;display:grid;gap:8px">
+    <div class="step s"><span class="l"><span>Oracle HCM · FIRST_NAME, LAST_NAME</span><span>source</span></span><span class="val">John · Doe</span></div>
+    <div class="step t"><span class="l"><span>Somfy Email - Oracle HCM Cloud</span><span>concat</span></span><span class="val">john.doe@somfy.com</span></div>
+    <div class="step i"><span class="l"><span>Identity · email</span><span class="st ok">Match</span></span><span class="val">john.doe@somfy.com</span></div>
+    <details class="sub" open><summary>Targets<span class="meta">3</span></summary><div class="subbody">
+      <div class="step a"><span class="l"><span>Active Directory · mail <span class="mech mC">C</span></span><span class="st drift">Drift</span></span><span class="val">jdoe@somfy.com</span></div>
+      <div class="step a"><span class="l"><span>ServiceNow · email <span class="mech mC">C</span></span><span class="st ok">Match</span></span><span class="val">john.doe@somfy.com</span></div>
+      <div class="step a"><span class="l"><span>Oracle HCM · WORK_EMAIL <span class="mech mS">S</span></span><span class="st bad">Mismatch</span></span><span class="val">john.doe@somfy.fr</span></div>
+    </div></details>
+    <details class="sub" open><summary>Why<span class="meta">2 issues</span></summary><div class="subbody">
+      <div class="verdict"><b class="st bad">≠ Oracle HCM · WORK_EMAIL</b><br>Attribute sync is on: it should match the identity. Check the sync errors on Oracle HCM Cloud.</div>
+      <div class="verdict"><b class="st drift">↯ Active Directory · mail</b><br>Only set at creation; the identity changed afterwards.</div>
+    </div></details></div>`;
+}
+
+addEventListener("resize", drawWires);
+renderNodes(); flowSide(); renderFilters(); matrixSide(); renderMatrix(); renderResults(); renderChips(); renderIdGrid(); chain();
+requestAnimationFrame(() => { setTab("flow"); });
+(document.fonts?.ready ?? Promise.resolve()).then(drawWires);
+</script>
