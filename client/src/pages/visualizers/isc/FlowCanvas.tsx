@@ -7,6 +7,9 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  BaseEdge,
+  getBezierPath,
+  type EdgeProps,
   useReactFlow,
   useStore,
   type Edge,
@@ -169,6 +172,34 @@ function LaneNode({ data }: NodeProps<Node<{ label: string }>>) {
 
 const nodeTypes = { attr: AttrNode, logic: LogicNode, lane: LaneNode };
 
+/* ─────────────── Liens animés ─────────────── */
+
+type FlowEdgeData = { animate?: boolean; color?: string; delay?: number };
+/** Durée d'un trajet de point le long d'un lien. */
+const TRAVEL_S = 1.8;
+
+/**
+ * Lien du flux : la même courbe que le lien par défaut, plus, quand il appartient au lignage
+ * sélectionné, trois points qui le parcourent de la source vers la destination. Le départ est
+ * décalé selon la colonne du lien, pour que le mouvement se lise comme une vague de gauche à droite.
+ */
+const FlowEdge = memo(function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data }: EdgeProps<Edge<FlowEdgeData>>) {
+  const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} />
+      {data?.animate &&
+        [0, 1, 2].map((k) => (
+          <circle key={k} r={3} fill={data.color} className="pointer-events-none">
+            <animateMotion dur={`${TRAVEL_S}s`} repeatCount="indefinite" begin={`${(data.delay ?? 0) + (k * TRAVEL_S) / 3}s`} path={path} />
+          </circle>
+        ))}
+    </>
+  );
+});
+
+const edgeTypes = { flow: FlowEdge };
+
 /* ─────────────── Canevas ─────────────── */
 
 /** En dessous, le texte des nœuds devient illisible. */
@@ -186,6 +217,8 @@ export type FlowCanvasProps = {
   /** Change quand le contenu affiché change de nature (mode « masquer ») : la vue est recadrée. */
   fitKey?: string | null;
   values?: Map<string, { text: string; status?: IscDataStatus }>;
+  /** Anime le lignage sélectionné : des points circulent de la source vers la destination. */
+  animate?: boolean;
   onSelect: (p: string | null) => void;
 };
 
@@ -197,7 +230,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
   );
 }
 
-function Canvas({ visible, filters, selected, focus, hits, fitKey, values, onSelect }: FlowCanvasProps) {
+function Canvas({ visible, filters, selected, focus, hits, fitKey, values, animate, onSelect }: FlowCanvasProps) {
   const { t } = useTranslation();
   const rf = useReactFlow();
   // Taille du canevas, pour décider entre « tout cadrer » et « zoom lisible ».
@@ -264,8 +297,13 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, onSel
         const m = mainMechanism(e, filters);
         const on = lin ? (lin.up.has(e.to) && lin.up.has(e.from)) || (lin.down.has(e.from) && lin.down.has(e.to)) : false;
         const color = m ? MECH_COLOR[m] : "var(--muted-foreground)";
+        // Colonne de départ du lien (0 = sources) : décale l'animation pour une vague de gauche à droite.
+        const lane = visible.nodes.find((n) => n.id === a.nodeId)?.lane;
+        const col = lane ? LANES.indexOf(lane) : 0;
         return {
           id: `${e.from}->${e.to}`,
+          type: "flow",
+          data: { animate: Boolean(animate && on), color, delay: Math.max(0, col) * 0.3 } satisfies FlowEdgeData,
           source: a.nodeId,
           target: b.nodeId,
           sourceHandle: a.attr === undefined ? "out" : `out:${a.attr}`,
@@ -279,7 +317,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, onSel
           },
         } satisfies Edge;
       }),
-    [visible.edges, filters, lin]
+    [visible.edges, visible.nodes, filters, lin, animate]
   );
 
   // Centre la vue sur un élément choisi depuis le panneau, la recherche ou un contrôle.
@@ -338,6 +376,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, onSel
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
       onPaneClick={() => onSelect(null)}
       // Déclarer un gestionnaire de clic rend les nœuds interactifs : sans lui, React Flow leur
       // retire les événements de pointeur (ni sélection ni déplacement autorisés ici).

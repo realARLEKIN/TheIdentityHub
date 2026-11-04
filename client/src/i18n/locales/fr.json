@@ -2490,7 +2490,9 @@
         "hide": "Masquer les autres",
         "countDim": "{{kept}} sur {{total}} éléments dans le lignage",
         "countHide": "{{kept}} sur {{total}} éléments affichés",
-        "clear": "Effacer le focus (Échap)"
+        "clear": "Effacer le focus (Échap)",
+        "animateFlow": "Animer le flux des sources vers les cibles",
+        "stopFlow": "Arrêter l'animation"
       },
       "data": {
         "privacy": "Les valeurs sont lues en direct sur le tenant pour cet écran uniquement : ni stockées, ni journalisées, jamais transmises à l'assistant.",

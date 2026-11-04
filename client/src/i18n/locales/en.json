@@ -2490,7 +2490,9 @@
         "hide": "Hide others",
         "countDim": "{{kept}} of {{total}} elements in the lineage",
         "countHide": "{{kept}} of {{total}} elements shown",
-        "clear": "Clear focus (Esc)"
+        "clear": "Clear focus (Esc)",
+        "animateFlow": "Animate the flow from sources to targets",
+        "stopFlow": "Stop the animation"
       },
       "data": {
         "privacy": "Values are read live from the tenant for this screen only: not stored, not logged, never sent to the assistant.",

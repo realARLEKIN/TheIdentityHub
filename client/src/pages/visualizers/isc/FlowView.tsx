@@ -87,6 +87,7 @@ export function FlowView({ model, ws, values, onClearValues }: { model: IscIdent
             // l'effacement (retour au modèle complet). En « estomper », la vue est seulement recentrée.
             fitKey={hidden ? `hide:${ws.selected}` : ws.focusMode === "hide" && !ws.selected ? "all" : null}
             values={values?.values}
+            animate={ws.animate}
             onSelect={ws.select}
           />
           {values && (
@@ -109,6 +110,8 @@ export function FlowView({ model, ws, values, onClearValues }: { model: IscIdent
                 if (m === "dim" && ws.selected) ws.select(ws.selected, true);
               }}
               onClear={() => ws.select(null)}
+              animate={ws.animate}
+              onAnimate={ws.setAnimate}
             />
           )}
         </div>

@@ -5,6 +5,7 @@ import { NO_FILTERS, readFilters, saveFilters, type ModelFilters } from "./model
 
 export type FocusMode = "dim" | "hide";
 const FOCUS_KEY = "identityhub.visualizer.focusMode";
+const ANIMATE_KEY = "identityhub.visualizer.animate";
 const lireFocus = (): FocusMode => {
   try {
     return localStorage.getItem(FOCUS_KEY) === "hide" ? "hide" : "dim";
@@ -30,6 +31,24 @@ export function useWorkspace(environnementId = "") {
     setFocusModeState(m);
     try {
       localStorage.setItem(FOCUS_KEY, m);
+    } catch {
+      /* sans importance */
+    }
+  }, []);
+  // Animation du lignage sélectionné : mémorisée ; désactivée d'office si le système réduit les animations.
+  const [animate, setAnimateState] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem(ANIMATE_KEY);
+      if (v !== null) return v === "1";
+      return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      return true;
+    }
+  });
+  const setAnimate = useCallback((v: boolean) => {
+    setAnimateState(v);
+    try {
+      localStorage.setItem(ANIMATE_KEY, v ? "1" : "0");
     } catch {
       /* sans importance */
     }
@@ -94,6 +113,8 @@ export function useWorkspace(environnementId = "") {
     setFocusMode,
     modelFilters,
     setModelFilters,
+    animate,
+    setAnimate,
   };
 }
 
