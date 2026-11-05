@@ -1,5 +1,6 @@
 import { createApp } from "./app";
 import { env } from "./config/env";
+import { runMigrations } from "./lib/migrate";
 
 const BOUCLE_LOCALE = new Set(["127.0.0.1", "localhost", "::1"]);
 
@@ -13,9 +14,23 @@ if (!BOUCLE_LOCALE.has(env.HOST) && !env.ACCESS_TOKEN) {
   process.exit(1);
 }
 
-const app = createApp();
+async function start() {
+  // Migrations en attente appliquées au démarrage, comme le fait l'exécutable : après un pull,
+  // `npm run dev` suffit, sans `prisma migrate deploy` à lancer à la main. Sans effet si la base
+  // est déjà à jour (même table `_prisma_migrations` que le CLI Prisma).
+  try {
+    const applied = await runMigrations();
+    if (applied.length) console.log(`Migrations appliquées : ${applied.join(", ")}`);
+  } catch (err) {
+    console.error("Échec des migrations de la base :", err);
+    process.exit(1);
+  }
 
-app.listen(env.PORT, env.HOST, () => {
-  console.log(`Identity Hub server listening on http://${env.HOST}:${env.PORT}`);
-  if (env.ACCESS_TOKEN) console.log("Accès protégé par jeton : ouvrir l'application avec ?access_token=<jeton>");
-});
+  const app = createApp();
+  app.listen(env.PORT, env.HOST, () => {
+    console.log(`Identity Hub server listening on http://${env.HOST}:${env.PORT}`);
+    if (env.ACCESS_TOKEN) console.log("Accès protégé par jeton : ouvrir l'application avec ?access_token=<jeton>");
+  });
+}
+
+void start();

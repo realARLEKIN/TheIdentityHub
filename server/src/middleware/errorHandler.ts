@@ -20,6 +20,14 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
     if (err.code === "P2003") {
       return res.status(409).json({ error: "Référence invalide (clé étrangère)" });
     }
+    // Table ou colonne absente : base pas encore migrée (ex. serveur lancé avant un pull).
+    if (err.code === "P2021" || err.code === "P2022") {
+      console.error(err);
+      return res.status(503).json({
+        error: "Base de données pas à jour : redémarrez le serveur pour appliquer les migrations",
+        i18n: { key: "common.dbOutdated" },
+      });
+    }
     if (err.code === "P2002") {
       return res.status(409).json({ error: "Un enregistrement identique existe déjà (contrainte d'unicité)" });
     }

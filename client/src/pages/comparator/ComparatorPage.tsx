@@ -214,7 +214,7 @@ export function ComparatorPage() {
             )}
           </TabsContent>
           <TabsContent value="types" className="min-h-0">
-            <TypesView solutionId={solutionId} solutionName={left.solution?.nom ?? ""} types={types.data ?? []} loading={types.isLoading} />
+            <TypesView solutionId={solutionId} solutionName={left.solution?.nom ?? ""} types={types.data ?? []} loading={types.isLoading} error={types.error} />
           </TabsContent>
         </Tabs>
       )}

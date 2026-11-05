@@ -48,7 +48,8 @@
     "duplicateFailed": "Échec de la duplication",
     "saveBeforeDuplicate": "Enregistrez avant de dupliquer : la copie reprend la version enregistrée.",
     "duplicateUnbound": "Copie créée : {{name}}. Elle n’implémente aucune capability — liez-la si besoin.",
-    "showingOf": "{{shown}} sur {{total}} affichés — faites défiler pour la suite"
+    "showingOf": "{{shown}} sur {{total}} affichés — faites défiler pour la suite",
+    "dbOutdated": "La base de données n'est pas à jour : redémarrez le serveur pour appliquer la dernière mise à jour."
   },
   "statusBadge": {
     "active": "Actif",
@@ -2905,7 +2906,8 @@
       "confirmRequired": "Confirmez l'écriture sur {{target}}.",
       "writeFailed": "L'écriture a échoué (HTTP {{status}}).",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme."
+      "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme.",
+      "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage."
     }
   }
 }

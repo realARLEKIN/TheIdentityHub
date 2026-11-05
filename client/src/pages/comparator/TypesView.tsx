@@ -18,7 +18,7 @@ import { WriteBadge } from "./InventoryView";
  * Types d'objets comparables de la Solution : starter packs, puis réglage de chaque type —
  * appels du catalogue, appariement, champs ignorés, ids remplacés par des noms, et écriture.
  */
-export function TypesView({ solutionId, solutionName, types, loading }: { solutionId: string; solutionName: string; types: ComparatorType[]; loading: boolean }) {
+export function TypesView({ solutionId, solutionName, types, loading, error }: { solutionId: string; solutionName: string; types: ComparatorType[]; loading: boolean; error?: unknown }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const apiError = useApiErrorMessage();
@@ -65,6 +65,10 @@ export function TypesView({ solutionId, solutionName, types, loading }: { soluti
         <div className="min-h-0 flex-1 overflow-auto">
           {loading ? (
             <Skeleton className="m-3 h-32" />
+          ) : error ? (
+            <p className="flex items-start gap-1.5 p-6 text-sm text-destructive">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {apiError(error, "comparator.errors.typesFailed")}
+            </p>
           ) : !types.length ? (
             <p className="p-6 text-sm text-muted-foreground">{t("comparator.types.empty")}</p>
           ) : (

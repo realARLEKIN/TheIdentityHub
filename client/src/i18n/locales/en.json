@@ -48,7 +48,8 @@
     "duplicateFailed": "Duplication failed",
     "saveBeforeDuplicate": "Save before duplicating: the copy uses the saved version.",
     "duplicateUnbound": "Copy created: {{name}}. It implements no capability — bind it if needed.",
-    "showingOf": "Showing {{shown}} of {{total}} — scroll for more"
+    "showingOf": "Showing {{shown}} of {{total}} — scroll for more",
+    "dbOutdated": "The database is not up to date: restart the server to apply the latest update."
   },
   "statusBadge": {
     "active": "Active",
@@ -2905,7 +2906,8 @@
       "confirmRequired": "Confirm the write to {{target}}.",
       "writeFailed": "The write failed (HTTP {{status}}).",
       "alreadyUndone": "This change was already undone.",
-      "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform."
+      "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform.",
+      "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup."
     }
   }
 }
