@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,15 @@ export function ApiRequestParamsForm({
           </Label>
           {param.type === "file" ? (
             <FileParamInput id={`input-${param.cle}`} value={inputs[param.cle]} onChange={(v) => onChange(param.cle, v)} />
+          ) : param.type === "json" ? (
+            <Textarea
+              id={`input-${param.cle}`}
+              rows={4}
+              className="font-mono text-xs"
+              value={typeof inputs[param.cle] === "string" ? (inputs[param.cle] as string) : ""}
+              placeholder={param.defaut || '{ "key": "value" }'}
+              onChange={(e) => onChange(param.cle, e.target.value)}
+            />
           ) : param.type === "boolean" ? (
             <Switch
               id={`input-${param.cle}`}

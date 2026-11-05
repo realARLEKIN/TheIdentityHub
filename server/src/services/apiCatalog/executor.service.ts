@@ -15,6 +15,7 @@ import {
   TemplateResolutionError,
   type EnvContext,
   type ResolutionContext,
+  RawJson,
 } from "../template";
 import {
   FILE_INPUT_MAX_BYTES,
@@ -202,6 +203,18 @@ function prepareInputs(
 
     if (param.type === "file") {
       prepared[param.cle] = decodeFileInput(param.cle, raw, budget);
+      continue;
+    }
+
+    if (param.type === "json") {
+      // Objet ou liste fournis par le serveur, ou texte JSON saisi dans le catalogue : toujours validé.
+      let text: string;
+      try {
+        text = typeof raw === "string" ? JSON.stringify(JSON.parse(raw)) : JSON.stringify(raw);
+      } catch {
+        throw badRequest(`Le paramètre ${param.cle} doit être du JSON valide`);
+      }
+      prepared[param.cle] = new RawJson(text);
       continue;
     }
 

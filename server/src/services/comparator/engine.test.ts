@@ -1,0 +1,96 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  AlignError,
+  buildChangedFields,
+  buildCreateBody,
+  buildFullObject,
+  buildJsonPatch,
+  diffObjects,
+  inventory,
+  MASK,
+  normalizeObject,
+  normalizeText,
+  type CompareConfig,
+} from "./engine";
+
+const cfg: CompareConfig = {
+  matchPath: "name",
+  idPath: "id",
+  ignore: ["created", "modified", "**.etag"],
+  resolve: [{ id: "owner.id", name: "owner.name" }],
+  secrets: [],
+  listKey: "name",
+};
+const opts = { ignoreFormatting: true, ignoreListOrder: false };
+
+test("normalizeObject : ids, champs ignorés, ids résolus en noms, secrets masqués", () => {
+  const n = normalizeObject(
+    { id: "a1", name: "Workday", created: "x", owner: { id: "o1", name: "Alice" }, nested: { etag: "1", v: 2 }, connectorAttributes: { password: "s3cret", pageSize: 500 } },
+    cfg
+  ) as Record<string, any>;
+  assert.equal(n.id, undefined);
+  assert.equal(n.created, undefined);
+  assert.deepEqual(n.owner, { name: "Alice" });
+  assert.deepEqual(n.nested, { v: 2 });
+  assert.equal(n.connectorAttributes.password, MASK);
+  const deep = normalizeObject({ id: "t", attributes: { input: { attributes: { sourceId: "x9", sourceName: "HR" } } } }, { ...cfg, resolve: [{ id: "**.sourceId", name: "**.sourceName" }] }) as any;
+  assert.deepEqual(deep.attributes.input.attributes, { sourceName: "HR" });
+});
+
+test("diffObjects : formatage et ordre des clés ignorés, scripts comparés sans indentation", () => {
+  const a = { b: 1, a: { x: "if (a) {\n    return b;\n}\n" } };
+  const b = { a: { x: "if (a) {\n\treturn b;  \n}" }, b: 1 };
+  assert.deepEqual(diffObjects(a, b, opts, "name"), []);
+  assert.equal(normalizeText("  x  ", true), "x");
+  const d = diffObjects({ a: 1, list: [1, 2] }, { a: 2, list: [1, 2], extra: true }, opts, "name");
+  assert.deepEqual(d.map((x) => `${x.kind}:${x.path}`), ["changed:a", "onlyRight:extra"]);
+});
+
+test("diffObjects : ordre des listes ignoré (objets par clé, valeurs comme ensemble)", () => {
+  const l = { s: [{ name: "a", v: 1 }, { name: "b", v: 2 }], tags: ["x", "y"] };
+  const r = { s: [{ name: "b", v: 3 }, { name: "a", v: 1 }], tags: ["y", "x"] };
+  const d = diffObjects(l, r, { ignoreFormatting: true, ignoreListOrder: true }, "name");
+  assert.deepEqual(d.map((x) => x.path), ["s[name=b].v"]);
+  assert.ok(diffObjects(l, r, opts, "name").length > 1, "sans l'option, l'ordre compte");
+});
+
+test("inventory : exact, nom approché, renommé suggéré, seulement d'un côté", () => {
+  const L = [{ id: "1", name: "Workday", p: 1 }, { id: "2", name: "Active Directory" }, { id: "3", name: "Okta (POC)" }, { id: "4", name: "HR Flat File" }];
+  const R = [{ id: "9", name: "Workday", p: 2 }, { id: "8", name: "active_directory" }, { id: "7", name: "Okta POC" }];
+  const rows = inventory(L, R, cfg, opts);
+  const by = (n: string) => rows.find((r) => (r.left?.name ?? r.right?.name) === n)!;
+  assert.equal(by("Workday").status, "diff");
+  assert.deepEqual(by("Workday").changes, ["p"]);
+  assert.equal(by("Active Directory").match, "loose");
+  assert.equal(by("Active Directory").status, "same");
+  assert.equal(by("Okta (POC)").status, "onlyLeft");
+  assert.equal(by("Okta (POC)").suggestion, "Okta POC");
+  assert.equal(by("HR Flat File").suggestion, undefined);
+  const manual = inventory(L, R, cfg, opts, { "Okta (POC)": "Okta POC" });
+  assert.equal(manual.find((r) => r.left?.name === "Okta (POC)")!.match, "manual");
+});
+
+test("buildJsonPatch : replace / add / remove, éléments de liste par clé, champs protégés refusés", () => {
+  const src = { description: "new", connectorAttributes: { pageSize: 500, extra: true }, schedules: [{ name: "full", cron: "0 2" }] };
+  const tgt = { description: "old", connectorAttributes: { pageSize: 100, gone: 1 }, schedules: [{ name: "delta", cron: "0 1" }, { name: "full", cron: "0 4" }] };
+  const ops = buildJsonPatch(src, tgt, ["description", "connectorAttributes.extra", "connectorAttributes.gone", "schedules[name=full].cron"], ["type"]);
+  assert.deepEqual(ops, [
+    { op: "replace", path: "/description", value: "new" },
+    { op: "add", path: "/connectorAttributes/extra", value: true },
+    { op: "remove", path: "/connectorAttributes/gone" },
+    { op: "replace", path: "/schedules/1/cron", value: "0 2" },
+  ]);
+  assert.throws(() => buildJsonPatch({ type: "a" }, { type: "b" }, ["type"], ["type"]), AlignError);
+});
+
+test("buildFullObject, buildChangedFields, buildCreateBody", () => {
+  const src = { id: "s", name: "T", type: "lower", attributes: { input: "a" } };
+  const tgt = { id: "t", name: "T", type: "lower", attributes: { input: "b" }, internal: false };
+  assert.deepEqual(buildFullObject(src, tgt, ["attributes.input"], ["name", "type", "attributes"]), { name: "T", type: "lower", attributes: { input: "a" } });
+  assert.throws(() => buildFullObject(src, tgt, ["internal"], ["name", "type", "attributes"]), AlignError);
+  assert.deepEqual(buildChangedFields({ name: "C", PAGE_SIZE: "500", X: 1 }, { name: "C", PAGE_SIZE: "100" }, ["PAGE_SIZE"], cfg), { name: "C", PAGE_SIZE: "500" });
+  const c = buildCreateBody({ id: "1", name: "AD", created: "x", attrs: { PASSWORD: "p", url: "u" } }, cfg);
+  assert.deepEqual(c.body, { name: "AD", attrs: { url: "u" } });
+  assert.deepEqual(c.missingSecrets, ["attrs.PASSWORD"]);
+});

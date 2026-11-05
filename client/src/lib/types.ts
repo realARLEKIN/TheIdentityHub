@@ -319,7 +319,7 @@ export type CapabilityKind = "collection" | "item" | "scalar";
 /** `multipart` : form-data à champs texte, édité en paires comme `form_urlencoded`. */
 export type ApiBodyType = "none" | "json" | "form_urlencoded" | "multipart";
 /** `file` : fichier fourni à l'exécution, valeur entière d'un champ de corps multipart. */
-export type ApiParamType = "string" | "number" | "boolean" | "file";
+export type ApiParamType = "string" | "number" | "boolean" | "file" | "json";
 
 /** Fichier transmis avec une exécution (base64), jamais stocké. */
 export type FileInput = { name: string; type?: string; base64: string };

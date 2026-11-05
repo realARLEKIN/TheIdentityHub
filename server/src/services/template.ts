@@ -110,7 +110,7 @@ export function allowedTemplateKeys(paramKeys: string[]): Set<string> {
   return allowed;
 }
 
-function lookup(key: string, context: ResolutionContext): string {
+function lookup(key: string, context: ResolutionContext): string | RawJson {
   if (key.startsWith("env.")) {
     const envKey = key.slice(4) as (typeof ENV_CONTEXT_KEYS)[number];
     if ((ENV_CONTEXT_KEYS as readonly string[]).includes(envKey)) return context.env[envKey] ?? "";
@@ -127,10 +127,23 @@ function lookup(key: string, context: ResolutionContext): string {
 
   const value = context.inputs[inputKey];
   if (value === null || value === undefined) return "";
+  if (value instanceof RawJson) return value;
   return String(value);
 }
 
 export type EscapeMode = "raw" | "url" | "json" | "form";
+
+/**
+ * Valeur d'un paramètre `json` : du JSON déjà valide, inséré TEL QUEL dans un corps JSON (un objet
+ * entier comme corps de requête, une liste d'opérations JSON Patch). Ailleurs (URL, en-tête,
+ * formulaire), c'est son texte qui est échappé comme n'importe quelle valeur.
+ */
+export class RawJson {
+  constructor(readonly text: string) {}
+  toString() {
+    return this.text;
+  }
+}
 
 function escapeValue(value: string, mode: EscapeMode): string {
   switch (mode) {
@@ -155,5 +168,9 @@ function escapeValue(value: string, mode: EscapeMode): string {
  * d'entrée contenant des caractères spéciaux ne corrompe pas la requête.
  */
 export function resolveStrictTemplate(template: string, context: ResolutionContext, mode: EscapeMode): string {
-  return template.replace(STRICT_PLACEHOLDER, (_match, key: string) => escapeValue(lookup(key, context), mode));
+  return template.replace(STRICT_PLACEHOLDER, (_match, key: string) => {
+    const value = lookup(key, context);
+    if (value instanceof RawJson) return mode === "json" ? value.text : escapeValue(value.text, mode);
+    return escapeValue(value, mode);
+  });
 }

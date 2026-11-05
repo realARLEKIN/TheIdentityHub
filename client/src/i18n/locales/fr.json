@@ -729,7 +729,8 @@
         "string": "Texte",
         "number": "Nombre",
         "boolean": "Booléen",
-        "file": "Fichier"
+        "file": "Fichier",
+        "json": "JSON"
       }
     },
     "headers": {

@@ -15,7 +15,8 @@ export const CAPABILITY_KINDS = ["collection", "item", "scalar"] as const;
 export const BODY_TYPES = ["none", "json", "form_urlencoded", "multipart"] as const;
 // `file` : un fichier fourni À L'EXÉCUTION (jamais stocké dans le catalogue), utilisable
 // seulement comme valeur entière d'un champ de corps `multipart` (cf. validation.ts).
-export const PARAM_TYPES = ["string", "number", "boolean", "file"] as const;
+/** `json` : valeur JSON (objet, liste…) insérée telle quelle dans un corps JSON, jamais comme texte. */
+export const PARAM_TYPES = ["string", "number", "boolean", "file", "json"] as const;
 
 /** Plafond d'un fichier fourni à une exécution, et du total des fichiers d'un même envoi. */
 export const FILE_INPUT_MAX_BYTES = 25 * 1024 * 1024;

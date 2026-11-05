@@ -52,6 +52,7 @@ model Solution {
   dashboards        Dashboard[]
   dashboardWidgets  DashboardWidget[]
   procedures        Procedure[]
+  comparatorTypes   ComparatorType[]
 
   @@index([authMethodId])
   @@map("solutions")
@@ -545,3 +546,72 @@ model ActivityLog {
   @@index([createdAt])
   @@map("activity_logs")
 }
+
+// Comparateur d'environnements — un type d'objet comparable d'une Solution (sources, transforms,
+// connexions…) : comment lire ses objets (capabilities du catalogue), comment les apparier et les
+// comparer, et, si l'API le permet, comment les créer ou les mettre à jour sur l'autre environnement.
+model ComparatorType {
+  id               String   @id @default(cuid())
+  solutionId       String   @map("solution_id")
+  solution         Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  cle              String
+  label            String
+  ordre            Int      @default(0)
+  // Capability qui liste les objets (champ `raw` = objet complet) ; capability de détail facultative (paramètre `id`).
+  listCapability   String   @map("list_capability")
+  detailCapability String?  @map("detail_capability")
+  matchPath        String   @default("name") @map("match_path")
+  idPath           String   @default("id") @map("id_path")
+  listKey          String   @default("name") @map("list_key")
+  // JSON : string[] — chemins ignorés (`**.clé` = à toute profondeur).
+  ignore           String   @default("[]")
+  // JSON : [{ id, name }] — l'id est ignoré quand le nom voisin est présent.
+  resolve          String   @default("[]")
+  // JSON : string[] — secrets jamais montrés ni copiés (en plus des clés reconnues).
+  secrets          String   @default("[]")
+  // JSON : string[] — chemins que l'API refuse de modifier.
+  protectedPaths   String   @default("[]") @map("protected_paths")
+  // Écriture : capabilities de mise à jour (paramètres `id`, `body`) et de création (`body`).
+  updateCapability String?  @map("update_capability")
+  // jsonPatch | fullObject | changedFields
+  updateMode       String   @default("jsonPatch") @map("update_mode")
+  // JSON : string[] | null — champs de premier niveau acceptés par une mise à jour « objet complet ».
+  writableFields   String?  @map("writable_fields")
+  createCapability String?  @map("create_capability")
+  // JSON : objet ajouté à chaque corps d'écriture (ex. Saviynt : { "saveconnection": "Y" }).
+  writeExtras      String   @default("{}") @map("write_extras")
+  // JSON : string[] — champs toujours envoyés avec une mise à jour « champs modifiés » (ex. le type de connexion).
+  alwaysInclude    String   @default("[]") @map("always_include")
+  // supported | toVerify | unsupported — ce que l'on sait de l'API ; l'écriture reste à activer.
+  writeStatus      String   @default("unsupported") @map("write_status")
+  writeEnabled     Boolean  @default(false) @map("write_enabled")
+  note             String?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([solutionId, cle])
+  @@index([solutionId])
+  @@map("comparator_types")
+}
+
+// Comparateur — état d'un objet juste AVANT une écriture du comparateur, pour pouvoir l'annuler.
+model ComparatorSnapshot {
+  id              String   @id @default(cuid())
+  environnementId String   @map("environnement_id")
+  typeId          String   @map("type_id")
+  typeLabel       String   @map("type_label")
+  objectId        String?  @map("object_id")
+  objectName      String   @map("object_name")
+  // create | update
+  action          String
+  // JSON : objet avant l'écriture (null pour une création).
+  before          String?
+  // JSON : chemins écrits et corps envoyé (sans secret).
+  applied         String
+  undoneAt        DateTime? @map("undone_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([environnementId])
+  @@map("comparator_snapshots")
+}
+
