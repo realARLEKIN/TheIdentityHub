@@ -63,6 +63,17 @@ Supporting several customers on several identity platforms usually means jugglin
 - Identity values are read live for the screen only: never stored, logged or sent to the assistant.
 - Read-only towards the tenant; the model is kept in memory per environment while the app runs, nothing tenant-side is stored.
 
+### Environment comparator
+- **Two environments of the same solution, face to face** (left / right, swappable, production tagged), read live through the API catalog: nothing tenant-side is stored.
+- **Inventory** of every configured object type at once: identical, different, only left, only right, with the fields that differ. Differences are shown by default. Objects pair by name, then by a looser name (case, spaces, punctuation), then by hand; likely renames are suggested. **Export to Excel**: a summary sheet plus one sheet per object type.
+- **Compare any two objects**, even with different names, field by field or side by side. Like `git diff -b`, *Ignore formatting* (on by default) ignores spaces, tabs, indentation, blank lines and key order, and compares JSON held in text fields (e.g. Saviynt `ConnectionJSON`) as JSON. *Ignore list order* compares lists as sets. Per type, configured fields are ignored (dates, ids, counters), ids are resolved to names, and secrets are masked and never compared.
+- **Align** where the API allows it: copy chosen fields one way, or create an object missing on one side. You see the exact request first; production targets ask for confirmation; secrets, protected fields and name references are refused. The target object is saved before every write, so an update can be **undone** from *Recent changes*.
+- **Configurable per solution** (*Object types* tab): list / detail calls, match and id fields, ignored, resolved, secret and protected paths, update mode (JSON Patch, full object with writable fields, changed fields only), write status (supported / to verify / no API) and an align switch. Every call is an ordinary API catalog request.
+- **Starter packs**:
+  - SailPoint ISC: sources (JSON Patch), transforms (PUT of the attributes) and workflows (writes to verify).
+  - Saviynt EIC: connections (saved through testConnection), security systems, endpoints, technical rules, and user update rules (compare only: no supported write API).
+  - Align is off for every type until you turn it on.
+
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
 - Dashboards per solution, previewed on a reference environment.
