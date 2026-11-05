@@ -112,7 +112,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       else if (t.updateMode === "fullObject") {
         const protectedHit = input.paths.find((p) => t.protectedPaths.includes(topKey(p)));
         if (protectedHit) throw new AlignError(`Champ non modifiable par l'API : ${protectedHit}`);
-        body = { ...buildFullObject(source, target, input.paths, t.writableFields), ...t.writeExtras };
+        body = { ...buildFullObject(source, target, input.paths, t.writableFields, cfg), ...t.writeExtras };
       } else {
         const b = buildChangedFields(source, target, input.paths, cfg);
         for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(target, k) ?? getAt(source, k);
@@ -214,7 +214,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const cfg = compareConfig(t);
   let body: Json;
   if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
-  else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields), ...t.writeExtras };
+  else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields, cfg), ...t.writeExtras };
   else body = { ...buildChangedFields(before, current, applied.paths, cfg), ...t.writeExtras };
   const outcome = await runCapability(env.id, t.updateCapability, { id: s.objectId ?? "", name: s.objectName, body }, undefined, { confirmed: true });
   if (!outcome.covered || outcome.confirmationRequired || outcome.result.status !== "ok") {

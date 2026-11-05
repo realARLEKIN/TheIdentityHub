@@ -2743,7 +2743,8 @@
       "compare": "Compare",
       "aligned": "No difference: this type is aligned.",
       "noRow": "Nothing matches this filter.",
-      "count": "{{shown}} of {{total}} objects"
+      "count_one": "{{shown}} of {{total}} objects",
+      "count_other": "{{shown}} of {{total}} objects"
     },
     "export": {
       "button": "Export to Excel",

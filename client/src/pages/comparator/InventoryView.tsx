@@ -208,7 +208,7 @@ export function InventoryView({
           )}
         </div>
         <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-          <span>{t("comparator.inventory.count", { shown: rows.length, total: current?.rows.length ?? 0 })}</span>
+          <span>{t("comparator.inventory.count", { count: rows.length, shown: rows.length, total: current?.rows.length ?? 0 })}</span>
           <span className="flex-1" />
           <Button variant="outline" size="sm" className="h-7" onClick={exportXlsx}>
             <Download /> {t("comparator.export.button")}
@@ -261,7 +261,7 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
           "—"
         )}
       </td>
-      <td className="px-3 py-1.5 text-right">{r.status !== "same" && <span className="text-xs text-primary">{t("comparator.inventory.compare")} →</span>}</td>
+      <td className="px-3 py-1.5 text-right whitespace-nowrap">{r.status !== "same" && <span className="text-xs text-primary">{t("comparator.inventory.compare")} →</span>}</td>
     </tr>
   );
 }

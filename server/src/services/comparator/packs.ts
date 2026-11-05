@@ -324,7 +324,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       writeExtras: { saveconnection: "Y" },
       createCapability: "sav.connections.save",
       writeStatus: "toVerify",
-      note: "Saved through testConnection (saveconnection=Y); fields depend on the connection type. Secrets come back masked and must be typed on the target.",
+      note: "Saved through testConnection (saveconnection=Y); fields depend on the connection type, and your version may expect the connection attributes as top-level fields: check one write before enabling align. Secrets come back masked and must be typed on the target.",
     },
     {
       cle: "securitysystems",

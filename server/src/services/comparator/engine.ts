@@ -77,6 +77,13 @@ function deleteAt(obj: Json, segs: Segment[]): void {
   if ("key" in last && isObj(cur)) delete cur[last.key];
 }
 
+function setAt(obj: Json, path: string, value: Json): void {
+  const segs = parsePath(path);
+  const last = segs[segs.length - 1];
+  const parent = segs.length > 1 ? getAt(obj, path.slice(0, path.length - ("key" in last ? last.key.length + 1 : 0))) : obj;
+  if ("key" in last && isObj(parent)) parent[last.key] = value;
+}
+
 /** Supprime une clé à toute profondeur (`**.clé`). */
 function deleteEverywhere(obj: Json, key: string): void {
   if (Array.isArray(obj)) obj.forEach((x) => deleteEverywhere(x, key));
@@ -138,14 +145,27 @@ export function normalizeObject(obj: Json, cfg: CompareConfig): Json {
   return maskSecrets(copy, new Set(cfg.secrets));
 }
 
-/** Texte comparable : un script est comparé sans indentation ni espaces de fin. */
+/**
+ * Texte comparable, façon `git diff -b` : indentation, espaces de fin et suites d'espaces ou de
+ * tabulations ne comptent pas, pas plus que les lignes vides répétées. Un texte qui est un JSON
+ * (objet ou tableau, ex. ConnectionJSON Saviynt) est comparé en JSON canonique : la mise en forme
+ * et l'ordre des clés n'y comptent pas.
+ */
 export function normalizeText(s: string, ignoreFormatting: boolean): string {
   if (!ignoreFormatting) return s;
-  if (!/\r?\n/.test(s)) return s.trim();
+  const t = s.trim();
+  if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
+    try {
+      return canonicalJson(JSON.parse(t) as Json);
+    } catch {
+      /* pas du JSON : comparé comme texte */
+    }
+  }
+  if (!/\r?\n/.test(s)) return t.replace(/[ \t]+/g, " ");
   return s
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map((l) => l.trim())
+    .map((l) => l.trim().replace(/[ \t]+/g, " "))
     .filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== ""))
     .join("\n")
     .trim();
@@ -357,7 +377,7 @@ export function buildJsonPatch(source: Json, target: Json, paths: string[], prot
 }
 
 /** Objet complet pour un PUT : la cible, avec les valeurs de la source pour ces chemins (champs autorisés seulement). */
-export function buildFullObject(source: Json, target: Json, paths: string[], writable: string[] | null): Row {
+export function buildFullObject(source: Json, target: Json, paths: string[], writable: string[] | null, cfg: Pick<CompareConfig, "secrets"> = { secrets: [] }): Row {
   const out = JSON.parse(JSON.stringify(target ?? {})) as Row;
   for (const p of paths) {
     const k = topKey(p);
@@ -365,13 +385,28 @@ export function buildFullObject(source: Json, target: Json, paths: string[], wri
     out[k] = JSON.parse(JSON.stringify((source as Row)?.[k] ?? null));
   }
   if (writable) for (const k of Object.keys(out)) if (!writable.includes(k)) delete out[k];
-  return out;
+  return keepTargetSecrets(out, target, cfg, "keep");
 }
 
 /** Champs modifiés seulement (API « clé + champs », ex. Saviynt) : le nom pour désigner l'objet, puis chaque champ de premier niveau. */
 export function buildChangedFields(source: Json, target: Json, paths: string[], cfg: CompareConfig): Row {
   const out: Row = { [topKey(cfg.matchPath)]: getAt(target, cfg.matchPath) ?? getAt(source, cfg.matchPath) };
-  for (const p of paths) out[topKey(p)] = (source as Row)?.[topKey(p)];
+  for (const p of paths) out[topKey(p)] = JSON.parse(JSON.stringify((source as Row)?.[topKey(p)] ?? null));
+  return keepTargetSecrets(out, target, cfg, "drop");
+}
+
+/**
+ * Un champ de premier niveau copié en entier (ex. connectionattributes) peut contenir des secrets :
+ * ceux de la source (souvent renvoyés masqués « ******** ») ne doivent jamais partir vers la cible.
+ * `keep` (PUT d'objet complet) remet la valeur actuelle de la cible, `drop` (mise à jour partielle)
+ * retire le champ pour que la cible garde le sien.
+ */
+function keepTargetSecrets(out: Row, target: Json, cfg: Pick<CompareConfig, "secrets">, mode: "keep" | "drop"): Row {
+  for (const p of secretPaths(out, { secrets: cfg.secrets } as CompareConfig)) {
+    const current = getAt(target, p);
+    if (mode === "keep" && current !== undefined) setAt(out, p, current);
+    else deleteAt(out, parsePath(p));
+  }
   return out;
 }
 

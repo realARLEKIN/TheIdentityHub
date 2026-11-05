@@ -43,6 +43,9 @@ test("diffObjects : formatage et ordre des clés ignorés, scripts comparés san
   const b = { a: { x: "if (a) {\n\treturn b;  \n}" }, b: 1 };
   assert.deepEqual(diffObjects(a, b, opts, "name"), []);
   assert.equal(normalizeText("  x  ", true), "x");
+  assert.equal(normalizeText("Corporate \t AD", true), normalizeText("Corporate AD", true));
+  assert.equal(normalizeText("{\n  \"b\": 1, \"a\": [2]\n}", true), normalizeText("{\"a\":[2],\"b\":1}", true));
+  assert.notEqual(normalizeText("{\"a\":1}", false), normalizeText("{ \"a\": 1 }", false));
   const d = diffObjects({ a: 1, list: [1, 2] }, { a: 2, list: [1, 2], extra: true }, opts, "name");
   assert.deepEqual(d.map((x) => `${x.kind}:${x.path}`), ["changed:a", "onlyRight:extra"]);
 });
@@ -93,4 +96,14 @@ test("buildFullObject, buildChangedFields, buildCreateBody", () => {
   const c = buildCreateBody({ id: "1", name: "AD", created: "x", attrs: { PASSWORD: "p", url: "u" } }, cfg);
   assert.deepEqual(c.body, { name: "AD", attrs: { url: "u" } });
   assert.deepEqual(c.missingSecrets, ["attrs.PASSWORD"]);
+});
+
+test("write bodies never carry secrets found inside a copied field", () => {
+  const cfg = { matchPath: "connectionname", idPath: "connectionkey", ignore: [], resolve: [], secrets: ["connectionattributes.PASSWORD"], listKey: "name" };
+  const source = { connectionname: "AD", connectionattributes: { URL: "ldap://a", PASSWORD: "********", SEARCHFILTER: "ou=users" } };
+  const target = { connectionname: "AD", connectionattributes: { URL: "ldap://a", PASSWORD: "real", SEARCHFILTER: "ou=people" } };
+  const changed = buildChangedFields(source, target, ["connectionattributes.SEARCHFILTER"], cfg);
+  assert.deepEqual(changed, { connectionname: "AD", connectionattributes: { URL: "ldap://a", SEARCHFILTER: "ou=users" } });
+  const full = buildFullObject({ name: "t", attributes: { client_secret: "left", x: 1 } }, { name: "t", attributes: { client_secret: "right", x: 2 } }, ["attributes.x"], null, cfg);
+  assert.deepEqual(full, { name: "t", attributes: { client_secret: "right", x: 1 } });
 });

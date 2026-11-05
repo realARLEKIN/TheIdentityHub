@@ -243,10 +243,10 @@ function FieldTable({
                     </span>
                   ) : (
                     <span className="inline-flex overflow-hidden rounded-md border">
-                      <button type="button" aria-pressed={direction === "toRight" && picked.has(f.path)} onClick={() => onPick(f.path, "toRight")} title={t("comparator.compare.toRight")} className={cn("px-1.5 py-0.5", direction === "toRight" && picked.has(f.path) ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" : "text-muted-foreground hover:bg-muted")}>
+                      <button type="button" aria-pressed={direction === "toRight" && picked.has(f.path)} onClick={() => onPick(f.path, "toRight")} title={t("comparator.compare.toRight")} aria-label={t("comparator.compare.toRight")} className={cn("px-1.5 py-0.5", direction === "toRight" && picked.has(f.path) ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" : "text-muted-foreground hover:bg-muted")}>
                         <ArrowRight className="size-3.5" />
                       </button>
-                      <button type="button" aria-pressed={direction === "toLeft" && picked.has(f.path)} onClick={() => onPick(f.path, "toLeft")} title={t("comparator.compare.toLeft")} className={cn("border-l px-1.5 py-0.5", direction === "toLeft" && picked.has(f.path) ? "bg-teal-500/15 text-teal-700 dark:text-teal-300" : "text-muted-foreground hover:bg-muted")}>
+                      <button type="button" aria-pressed={direction === "toLeft" && picked.has(f.path)} onClick={() => onPick(f.path, "toLeft")} title={t("comparator.compare.toLeft")} aria-label={t("comparator.compare.toLeft")} className={cn("border-l px-1.5 py-0.5", direction === "toLeft" && picked.has(f.path) ? "bg-teal-500/15 text-teal-700 dark:text-teal-300" : "text-muted-foreground hover:bg-muted")}>
                         <ArrowLeft className="size-3.5" />
                       </button>
                     </span>
