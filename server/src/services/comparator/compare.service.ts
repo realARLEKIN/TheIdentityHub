@@ -1,0 +1,214 @@
+import { prisma } from "../../lib/prisma";
+import { HttpError, badRequest } from "../../lib/httpError";
+import { mapBounded } from "../../lib/concurrency";
+import { msg } from "../../lib/i18nMessage";
+import { runCapability } from "../apiCatalog/capabilityResolver.service";
+import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../apiCatalog/executor.service";
+import { getSupervisionConcurrency } from "../appSettings.service";
+import { canonicalJson, diffObjects, getAt, inventory, normalizeObject, type CompareOptions, type FieldDiff, type InventoryRow } from "./engine";
+import { compareConfig, getType, listTypes, type ComparatorTypeDto } from "./types.service";
+
+/**
+ * Comparaison EN DIRECT de deux environnements d'une même Solution. Les objets lus (configuration,
+ * pas de données personnelles) sont gardés en mémoire 30 minutes par paire d'environnements, pour
+ * ouvrir une paire ou un diff sans relancer les appels ; rien n'est écrit en base.
+ */
+
+type Json = unknown;
+type Row = Record<string, unknown>;
+const TTL_MS = 30 * 60 * 1000;
+
+type SideObjects = { objects: Json[]; calls: number };
+type Cached = { at: number; types: Map<string, { left: SideObjects; right: SideObjects }> };
+const cache = new Map<string, Cached>();
+const pairKey = (l: string, r: string) => `${l}|${r}`;
+
+export class CompareCallError extends HttpError {}
+
+async function envPair(leftId: string, rightId: string) {
+  if (leftId === rightId) throw badRequest("Choisissez deux environnements différents", msg("comparator.errors.sameEnvironment"));
+  const [l, r] = await Promise.all([
+    prisma.environnement.findUnique({ where: { id: leftId }, include: { client: true, solution: true } }),
+    prisma.environnement.findUnique({ where: { id: rightId }, include: { client: true, solution: true } }),
+  ]);
+  if (!l || !r) throw badRequest("Environnement inconnu");
+  if (l.solutionId !== r.solutionId) throw badRequest("Les deux environnements doivent appartenir à la même solution", msg("comparator.errors.differentSolutions"));
+  const label = (e: typeof l) => `${e.client.nom} · ${e.classification} (${e.nomTenant})`;
+  return { left: l, right: r, solutionId: l.solutionId, labels: { left: label(l), right: label(r) } };
+}
+
+const asRows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : v && typeof v === "object" ? [v as Row] : []);
+const rawOf = (r: Row): Json => (r.raw && typeof r.raw === "object" ? r.raw : r);
+
+async function runOrThrow(envId: string, cle: string, inputs: Row, ctx: EnvironnementExecutionContext) {
+  const outcome = await runCapability(envId, cle, inputs, ctx);
+  if (!outcome.covered) throw new CompareCallError(409, `Capability ${cle} non implémentée`, msg("comparator.errors.missingCall", { key: cle }));
+  if (outcome.confirmationRequired) throw new CompareCallError(409, `Confirmation requise pour ${cle}`, msg("comparator.errors.confirmation", { key: cle }));
+  if (outcome.result.status !== "ok") throw new CompareCallError(502, `Échec de ${cle}`, msg("comparator.errors.callFailed", { key: cle, status: outcome.result.httpStatus ?? "—" }));
+  return outcome.result.extracted;
+}
+
+/** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
+async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
+  const list = asRows(await runOrThrow(envId, t.listCapability, {}, ctx)).map(rawOf);
+  let calls = 1;
+  if (!t.detailCapability) return { objects: list, calls };
+  const detailed: Json[] = new Array(list.length);
+  await mapBounded(list, concurrency, async (o, i) => {
+    const id = getAt(o, t.idPath);
+    const name = getAt(o, t.matchPath);
+    try {
+      const d = asRows(await runOrThrow(envId, t.detailCapability!, { id: id ?? name ?? "", name: name ?? id ?? "" }, ctx))[0];
+      detailed[i] = d ? { ...(o as Row), ...(rawOf(d) as Row) } : o;
+    } catch {
+      detailed[i] = o; // un détail illisible : l'objet reste comparable sur ce que la liste donne
+    }
+    calls++;
+  });
+  return { objects: detailed, calls };
+}
+
+export type InventoryType = {
+  typeId: string;
+  cle: string;
+  label: string;
+  writeStatus: string;
+  writeEnabled: boolean;
+  counts: { same: number; diff: number; onlyLeft: number; onlyRight: number };
+  rows: InventoryRow[];
+  error?: { message: string; i18n?: unknown };
+};
+
+export async function runInventory(
+  leftId: string,
+  rightId: string,
+  opts: CompareOptions,
+  pairs: Record<string, Record<string, string>> = {},
+  typeIds?: string[],
+  /** Réutiliser les objets déjà lus (appariement manuel, changement d'option) au lieu de rappeler les tenants. */
+  useCache = false
+) {
+  const started = Date.now();
+  const pair = await envPair(leftId, rightId);
+  const types = (await listTypes(pair.solutionId)).filter((t) => !typeIds?.length || typeIds.includes(t.id));
+  if (!types.length) throw badRequest("Aucun type d'objet pour cette solution", msg("comparator.errors.noTypes"));
+  const [lctx, rctx] = await Promise.all([loadEnvironnementExecutionContext(leftId), loadEnvironnementExecutionContext(rightId)]);
+  const concurrency = await getSupervisionConcurrency();
+  const previous = cache.get(pairKey(leftId, rightId));
+  const reusable = useCache && previous && Date.now() - previous.at < TTL_MS ? previous : undefined;
+  const entry: Cached = { at: reusable?.at ?? Date.now(), types: previous?.types ?? new Map() };
+  let calls = 0;
+
+  const out: InventoryType[] = [];
+  await mapBounded(types, Math.max(1, Math.min(3, concurrency)), async (t) => {
+    const base = { typeId: t.id, cle: t.cle, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled };
+    try {
+      const cached = reusable?.types.get(t.id);
+      const [left, right] = cached ? [cached.left, cached.right] : await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);
+      if (!cached) calls += left.calls + right.calls;
+      entry.types.set(t.id, { left, right });
+      const rows = inventory(left.objects, right.objects, compareConfig(t), opts, pairs[t.id] ?? {});
+      const counts = { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 };
+      for (const r of rows) counts[r.status]++;
+      out.push({ ...base, counts, rows });
+    } catch (err) {
+      out.push({
+        ...base,
+        counts: { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 },
+        rows: [],
+        error: { message: err instanceof Error ? err.message : String(err), i18n: err instanceof HttpError ? err.i18n : undefined },
+      });
+    }
+  });
+  cache.set(pairKey(leftId, rightId), entry);
+  const order = new Map(types.map((t, i) => [t.id, i]));
+  out.sort((a, b) => (order.get(a.typeId) ?? 0) - (order.get(b.typeId) ?? 0));
+  return { environments: pair.labels, types: out, calls, durationMs: Date.now() - started, comparedAt: new Date(entry.at).toISOString() };
+}
+
+/** Objets d'un type des deux côtés : depuis la dernière comparaison, sinon relus. */
+async function typeObjects(leftId: string, rightId: string, t: ComparatorTypeDto, refresh = false) {
+  const hit = cache.get(pairKey(leftId, rightId));
+  const fresh = hit && Date.now() - hit.at < TTL_MS ? hit.types.get(t.id) : undefined;
+  if (fresh && !refresh) return fresh;
+  const [lctx, rctx] = await Promise.all([loadEnvironnementExecutionContext(leftId), loadEnvironnementExecutionContext(rightId)]);
+  const concurrency = await getSupervisionConcurrency();
+  const [left, right] = await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);
+  const entry = hit ?? { at: Date.now(), types: new Map() };
+  entry.types.set(t.id, { left, right });
+  cache.set(pairKey(leftId, rightId), entry);
+  return { left, right };
+}
+
+/** Oublie un objet écrit : la prochaine lecture le relira. */
+export function invalidate(leftId: string, rightId: string, typeId: string) {
+  cache.get(pairKey(leftId, rightId))?.types.delete(typeId);
+}
+
+const find = (objs: Json[], t: ComparatorTypeDto, ref: string) =>
+  objs.find((o) => String(getAt(o, t.idPath) ?? "") === ref) ?? objs.find((o) => String(getAt(o, t.matchPath) ?? "") === ref);
+
+export async function objectNames(leftId: string, rightId: string, typeId: string) {
+  await envPair(leftId, rightId);
+  const t = await getType(typeId);
+  const { left, right } = await typeObjects(leftId, rightId, t);
+  const names = (objs: Json[]) =>
+    objs.map((o) => ({ id: String(getAt(o, t.idPath) ?? getAt(o, t.matchPath) ?? ""), name: String(getAt(o, t.matchPath) ?? getAt(o, t.idPath) ?? "") })).sort((a, b) => a.name.localeCompare(b.name));
+  return { left: names(left.objects), right: names(right.objects) };
+}
+
+export type ObjectDiff = {
+  type: { id: string; label: string; writeStatus: string; writeEnabled: boolean; updateMode: string; canCreate: boolean; canUpdate: boolean; protectedPaths: string[]; note: string | null };
+  left: { id: string; name: string } | null;
+  right: { id: string; name: string } | null;
+  fields: FieldDiff[];
+  ignoredCount: number;
+  leftText: string;
+  rightText: string;
+};
+
+/** Deux objets (n'importe lesquels, même de noms différents) comparés champ par champ. */
+export async function objectDiff(leftId: string, rightId: string, typeId: string, leftRef: string | null, rightRef: string | null, opts: CompareOptions & { showIgnored?: boolean }, refresh = false): Promise<ObjectDiff> {
+  await envPair(leftId, rightId);
+  const t = await getType(typeId);
+  const { left, right } = await typeObjects(leftId, rightId, t, refresh);
+  const lo = leftRef ? find(left.objects, t, leftRef) : undefined;
+  const ro = rightRef ? find(right.objects, t, rightRef) : undefined;
+  if (leftRef && !lo) throw badRequest("Objet introuvable à gauche", msg("comparator.errors.objectNotFound", { name: leftRef }));
+  if (rightRef && !ro) throw badRequest("Objet introuvable à droite", msg("comparator.errors.objectNotFound", { name: rightRef }));
+  const cfg = compareConfig(t);
+  // « Montrer les champs ignorés » : même comparaison, sans liste d'ignorés ni résolution (les secrets restent masqués).
+  const loose = { ...cfg, ignore: [], resolve: [], idPath: "__none__" };
+  const nl = lo !== undefined ? normalizeObject(lo, opts.showIgnored ? loose : cfg) : {};
+  const nr = ro !== undefined ? normalizeObject(ro, opts.showIgnored ? loose : cfg) : {};
+  const fields = diffObjects(nl, nr, opts, cfg.listKey);
+  const all = lo !== undefined && ro !== undefined ? diffObjects(normalizeObject(lo, loose), normalizeObject(ro, loose), opts, cfg.listKey).length : 0;
+  const ref = (o: Json | undefined) => (o === undefined ? null : { id: String(getAt(o, t.idPath) ?? ""), name: String(getAt(o, t.matchPath) ?? "") });
+  return {
+    type: {
+      id: t.id,
+      label: t.label,
+      writeStatus: t.writeStatus,
+      writeEnabled: t.writeEnabled,
+      updateMode: t.updateMode,
+      canCreate: Boolean(t.createCapability),
+      canUpdate: Boolean(t.updateCapability),
+      protectedPaths: t.protectedPaths,
+      note: t.note,
+    },
+    left: ref(lo),
+    right: ref(ro),
+    fields,
+    ignoredCount: opts.showIgnored ? 0 : Math.max(0, all - fields.length),
+    leftText: lo !== undefined ? canonicalJson(nl) : "",
+    rightText: ro !== undefined ? canonicalJson(nr) : "",
+  };
+}
+
+/** Objets bruts (non normalisés) pour l'alignement. */
+export async function rawPair(leftId: string, rightId: string, t: ComparatorTypeDto, leftRef: string | null, rightRef: string | null) {
+  const { left, right } = await typeObjects(leftId, rightId, t);
+  return { lo: leftRef ? find(left.objects, t, leftRef) : undefined, ro: rightRef ? find(right.objects, t, rightRef) : undefined };
+}
+
+export { envPair };

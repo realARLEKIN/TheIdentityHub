@@ -22,7 +22,8 @@
     "apis": "APIs",
     "assistant": "Assistant",
     "visualizers": "Visualizers",
-    "iscIdentity": "ISC identity model"
+    "iscIdentity": "ISC identity model",
+    "comparator": "Comparator"
   },
   "common": {
     "save": "Save",
@@ -2664,5 +2665,246 @@
   "shortcuts": {
     "openIscIdentity": "Open the ISC identity model",
     "callsMissing": "{{name}}: calls to add to the catalog first"
+  },
+  "comparator": {
+    "title": "Environment comparator",
+    "description": "Compare two environments of the same solution: every object type at once, or any two objects, and align them where the API allows it.",
+    "left": "Left",
+    "right": "Right",
+    "pickLeft": "Pick the left environment",
+    "pickRight": "Pick the right environment",
+    "pickLeftFirst": "Pick the left environment first",
+    "swap": "Swap left and right",
+    "run": "Compare",
+    "stamp": "Compared at {{time}} · {{types}} object types · {{calls}} calls · {{seconds}} s",
+    "done": "{{count}} object types compared",
+    "doneWithErrors": "{{count}} object types compared, {{failed}} could not be read",
+    "intro": "Pick two environments of the same solution. The comparison is live: nothing is stored, and the Excel export keeps a copy if you need one.",
+    "tabs": {
+      "inventory": "Inventory",
+      "compare": "Compare objects",
+      "types": "Object types"
+    },
+    "options": {
+      "ignoreFormatting": "Ignore formatting",
+      "ignoreFormattingHint": "Spaces, tabs, line breaks, indentation and key order never count as a difference",
+      "ignoreListOrder": "Ignore list order",
+      "ignoreListOrderHint": "Lists are compared as sets; items with a name are matched by it"
+    },
+    "status": {
+      "same": "Identical",
+      "diff": "Different",
+      "onlyLeft": "Only left",
+      "onlyRight": "Only right"
+    },
+    "filters": {
+      "changes": "Differences",
+      "diff": "Different",
+      "onlyLeft": "Only left",
+      "onlyRight": "Only right",
+      "all": "All"
+    },
+    "match": {
+      "exact": "same name",
+      "loose": "similar name",
+      "manual": "paired by hand"
+    },
+    "write": {
+      "canAlign": "Can align",
+      "toVerify": "Align: to verify",
+      "alignOff": "Align off",
+      "compareOnly": "Compare only"
+    },
+    "writeStatus": {
+      "supported": "Documented by the vendor",
+      "toVerify": "To verify on your version",
+      "unsupported": "No write API"
+    },
+    "updateModes": {
+      "jsonPatch": "JSON Patch, field by field",
+      "fullObject": "Whole object (PUT)",
+      "changedFields": "Name + changed fields"
+    },
+    "inventory": {
+      "empty": "Compare the two environments to see, for every object type, what is identical, different, or missing on one side.",
+      "types": "Object types",
+      "differences_one": "{{count}} difference",
+      "differences_other": "{{count}} differences",
+      "filter": "Filter by status",
+      "search": "Filter by name",
+      "status": "Status",
+      "what": "What differs",
+      "missing": "missing",
+      "more": "+{{count}} more",
+      "renamed": "Possibly renamed: {{name}}",
+      "pair": "pair them",
+      "canCreateRight": "Can be created on the right",
+      "canCreateLeft": "Can be created on the left",
+      "compare": "Compare",
+      "aligned": "No difference: this type is aligned.",
+      "noRow": "Nothing matches this filter.",
+      "count": "{{shown}} of {{total}} objects"
+    },
+    "export": {
+      "button": "Export to Excel",
+      "summary": "Summary",
+      "type": "Object type",
+      "error": "Error",
+      "status": "Status",
+      "match": "Paired by",
+      "fields": "Fields that differ",
+      "suggestion": "Possibly renamed",
+      "comparedAt": "Compared at"
+    },
+    "compare": {
+      "pickObject": "Pick an object",
+      "type": "Object type",
+      "views": {
+        "fields": "Changed fields",
+        "side": "Side by side"
+      },
+      "showIgnored": "Show ignored fields",
+      "showIgnoredHint": "Also compare ids, dates and the other fields this type ignores (secrets stay hidden)",
+      "summary_one": "{{count}} field differs",
+      "summary_other": "{{count}} fields differ",
+      "oneSide": "Exists on one side only",
+      "reload": "Read the objects again",
+      "hint": "Pick an object on the left, on the right, or both — they may have different names.",
+      "none": "— none —",
+      "loading": "Loading…",
+      "identical": "Identical: no difference once ignored fields are set aside.",
+      "field": "Field",
+      "copy": "Copy",
+      "absent": "absent",
+      "protected": "protected",
+      "protectedHint": "The API refuses to change this field: it stays compare-only.",
+      "toRight": "Copy the left value to the right",
+      "toLeft": "Copy the right value to the left"
+    },
+    "align": {
+      "title": "Align",
+      "pickFirst": "Pick objects to compare first.",
+      "unsupported": "This object type has no write API: compare only.",
+      "disabled": "Align is off for this type. An administrator can turn it on in Object types once the API is verified.",
+      "createHint": "{{name}} is missing on {{target}}: it can be created there from this side.",
+      "noCreate": "No create call is configured for this type.",
+      "picked_one": "{{count}} field will be copied to {{target}}.",
+      "picked_other": "{{count}} fields will be copied to {{target}}.",
+      "pickHint": "Use → or ← on a field to copy its value to the other side. The exact request is shown before anything is sent.",
+      "preview": "Preview the request",
+      "requestTo": "Request sent to {{target}}:",
+      "secretsNotCopied": "Secrets are never copied: set {{fields}} on the target after creating it.",
+      "productionWarning": "Production target: you will be asked to confirm. The object is saved first so an update can be undone.",
+      "savedFirst": "The object is saved before the change, so an update can be undone below.",
+      "apply_one": "Apply {{count}} change to {{target}}",
+      "apply_other": "Apply {{count}} changes to {{target}}",
+      "applyCreate": "Create on {{target}}",
+      "confirmTitle": "Write to {{target}}?",
+      "confirmText": "{{method}} on {{name}}. This changes the environment directly.",
+      "confirmAction": "Write",
+      "created": "{{name}} created on {{target}}",
+      "updated": "{{name}} updated on {{target}}",
+      "secretsToSet": "Set these secrets on the target: {{fields}}",
+      "recent": "Recent changes",
+      "undo": "Undo",
+      "undone": "Change undone on {{name}}",
+      "wasUndone": "undone",
+      "createdNoUndo": "created — remove it in the platform",
+      "createdAction": "created",
+      "fields_one": "{{count}} field",
+      "fields_other": "{{count}} fields"
+    },
+    "types": {
+      "title": "Object types · {{solution}}",
+      "pack": {
+        "isc": "SailPoint ISC pack",
+        "saviynt": "Saviynt pack"
+      },
+      "packHint": "Adds the missing calls to the API catalog and the missing object types; your changes to existing types are kept",
+      "installed": "{{calls}} calls and {{types}} object types added",
+      "installPartial": "{{count}} calls could not be added: {{detail}}",
+      "missingCalls": "Some calls are not in this solution's catalog yet: {{calls}}. Install the pack to add them.",
+      "empty": "No object type yet: install the SailPoint ISC or Saviynt pack, then adjust each type.",
+      "col": {
+        "type": "Object type",
+        "list": "List call",
+        "match": "Matched by",
+        "ignored": "Ignored",
+        "align": "Align"
+      },
+      "callsMissing": "Calls missing",
+      "edit": "Object type",
+      "pick": "Pick an object type to edit it.",
+      "saved": "{{name}} saved",
+      "deleted": "{{name}} deleted",
+      "delete": "Delete",
+      "badJson": "Fixed fields must be a JSON object.",
+      "sec": {
+        "read": "Read",
+        "compare": "Compare",
+        "write": "Align (write)"
+      },
+      "f": {
+        "label": "Name",
+        "listCapability": "List call (capability)",
+        "detailCapability": "Detail call (optional)",
+        "matchPath": "Matched by",
+        "idPath": "Technical id",
+        "listKey": "List item key",
+        "ignore": "Ignored fields",
+        "resolve": "Ids replaced by names",
+        "secrets": "Secrets",
+        "protectedPaths": "Protected fields",
+        "writableFields": "Fields accepted by a whole-object update",
+        "alwaysInclude": "Fields always sent",
+        "writeExtras": "Fixed fields added to every write (JSON)",
+        "updateCapability": "Update call",
+        "createCapability": "Create call",
+        "updateMode": "Update mode",
+        "writeStatus": "What the API allows",
+        "writeEnabled": "Allow aligning this type",
+        "note": "Note"
+      },
+      "h": {
+        "listCapability": "Capability returning every object, with the full object in raw.",
+        "detailCapability": "Called for each object when the list is incomplete (parameters id and name).",
+        "matchPath": "Field used to pair objects across environments, then a looser version of it.",
+        "idPath": "Tenant-specific id, never compared.",
+        "listKey": "Identifies list items when list order is ignored.",
+        "ignore": "One path per line; **.key ignores the key at any depth.",
+        "resolve": "One per line: id path → name path. The id is ignored when the name is present.",
+        "secrets": "Never shown nor copied (password, secret and token keys are always hidden).",
+        "protectedPaths": "Fields the API refuses to change.",
+        "writableFields": "Top-level fields kept in a whole-object update.",
+        "alwaysInclude": "Sent with every changed-fields update.",
+        "writeExtras": "e.g. {\"saveconnection\": \"Y\"}",
+        "updateMode": "How the update body is built.",
+        "writeStatus": "From the vendor documentation; unsupported turns align off.",
+        "writeEnabled": "Off by default: turn it on once the calls are verified."
+      }
+    },
+    "errors": {
+      "failed": "The comparison failed",
+      "diffFailed": "Could not compare these objects",
+      "installFailed": "The pack could not be installed",
+      "previewFailed": "Could not prepare the request",
+      "saveFailed": "Could not save",
+      "undoFailed": "The undo failed",
+      "writeFailedGeneric": "The write failed",
+      "sameEnvironment": "Pick two different environments.",
+      "differentSolutions": "Both environments must belong to the same solution.",
+      "noTypes": "This solution has no object type yet: install a pack in Object types.",
+      "missingCall": "The call {{key}} is not in this solution's catalog.",
+      "confirmation": "The call {{key}} asks for a confirmation: set it to not ask in the API catalog to use it here.",
+      "callFailed": "The call {{key}} failed (HTTP {{status}}).",
+      "objectNotFound": "{{name}} was not found.",
+      "alignDisabled": "Align is off for {{type}}.",
+      "sourceMissing": "The object to copy was not found.",
+      "alignRefused": "Not possible: {{reason}}",
+      "confirmRequired": "Confirm the write to {{target}}.",
+      "writeFailed": "The write failed (HTTP {{status}}).",
+      "alreadyUndone": "This change was already undone.",
+      "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform."
+    }
   }
 }

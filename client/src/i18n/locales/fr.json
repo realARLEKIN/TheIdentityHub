@@ -22,7 +22,8 @@
     "apis": "APIs",
     "assistant": "Assistant",
     "visualizers": "Visualiseurs",
-    "iscIdentity": "Modèle d’identité ISC"
+    "iscIdentity": "Modèle d’identité ISC",
+    "comparator": "Comparateur"
   },
   "common": {
     "save": "Enregistrer",
@@ -2664,5 +2665,246 @@
   "shortcuts": {
     "openIscIdentity": "Ouvrir le modèle d’identité ISC",
     "callsMissing": "{{name}} : appels à ajouter au catalogue d’abord"
+  },
+  "comparator": {
+    "title": "Comparateur d'environnements",
+    "description": "Comparez deux environnements d'une même solution : tous les types d'objets d'un coup, ou deux objets quelconques, et alignez-les là où l'API le permet.",
+    "left": "Gauche",
+    "right": "Droite",
+    "pickLeft": "Choisir l'environnement de gauche",
+    "pickRight": "Choisir l'environnement de droite",
+    "pickLeftFirst": "Choisissez d'abord la gauche",
+    "swap": "Inverser gauche et droite",
+    "run": "Comparer",
+    "stamp": "Comparé à {{time}} · {{types}} types d'objets · {{calls}} appels · {{seconds}} s",
+    "done": "{{count}} types d'objets comparés",
+    "doneWithErrors": "{{count}} types d'objets comparés, {{failed}} illisibles",
+    "intro": "Choisissez deux environnements d'une même solution. La comparaison se fait en direct : rien n'est stocké, l'export Excel en garde une copie si besoin.",
+    "tabs": {
+      "inventory": "Inventaire",
+      "compare": "Comparer des objets",
+      "types": "Types d'objets"
+    },
+    "options": {
+      "ignoreFormatting": "Ignorer la mise en forme",
+      "ignoreFormattingHint": "Espaces, tabulations, retours à la ligne, indentation et ordre des clés ne comptent jamais",
+      "ignoreListOrder": "Ignorer l'ordre des listes",
+      "ignoreListOrderHint": "Les listes sont comparées comme des ensembles ; les éléments nommés sont appariés par leur nom"
+    },
+    "status": {
+      "same": "Identique",
+      "diff": "Différent",
+      "onlyLeft": "Seulement à gauche",
+      "onlyRight": "Seulement à droite"
+    },
+    "filters": {
+      "changes": "Différences",
+      "diff": "Différents",
+      "onlyLeft": "Seulement à gauche",
+      "onlyRight": "Seulement à droite",
+      "all": "Tous"
+    },
+    "match": {
+      "exact": "même nom",
+      "loose": "nom approchant",
+      "manual": "apparié à la main"
+    },
+    "write": {
+      "canAlign": "Alignable",
+      "toVerify": "Alignement : à vérifier",
+      "alignOff": "Alignement coupé",
+      "compareOnly": "Comparaison seule"
+    },
+    "writeStatus": {
+      "supported": "Documenté par l'éditeur",
+      "toVerify": "À vérifier sur votre version",
+      "unsupported": "Pas d'API d'écriture"
+    },
+    "updateModes": {
+      "jsonPatch": "JSON Patch, champ par champ",
+      "fullObject": "Objet complet (PUT)",
+      "changedFields": "Nom + champs modifiés"
+    },
+    "inventory": {
+      "empty": "Comparez les deux environnements pour voir, type par type, ce qui est identique, différent ou absent d'un côté.",
+      "types": "Types d'objets",
+      "differences_one": "{{count}} différence",
+      "differences_other": "{{count}} différences",
+      "filter": "Filtrer par statut",
+      "search": "Filtrer par nom",
+      "status": "Statut",
+      "what": "Ce qui diffère",
+      "missing": "absent",
+      "more": "+{{count}} autres",
+      "renamed": "Renommé ? {{name}}",
+      "pair": "les apparier",
+      "canCreateRight": "Peut être créé à droite",
+      "canCreateLeft": "Peut être créé à gauche",
+      "compare": "Comparer",
+      "aligned": "Aucune différence : ce type est aligné.",
+      "noRow": "Rien ne correspond à ce filtre.",
+      "count": "{{shown}} objets sur {{total}}"
+    },
+    "export": {
+      "button": "Exporter en Excel",
+      "summary": "Synthèse",
+      "type": "Type d'objet",
+      "error": "Erreur",
+      "status": "Statut",
+      "match": "Apparié par",
+      "fields": "Champs qui diffèrent",
+      "suggestion": "Renommé ?",
+      "comparedAt": "Comparé le"
+    },
+    "compare": {
+      "pickObject": "Choisir un objet",
+      "type": "Type d'objet",
+      "views": {
+        "fields": "Champs modifiés",
+        "side": "Côte à côte"
+      },
+      "showIgnored": "Montrer les champs ignorés",
+      "showIgnoredHint": "Compare aussi les ids, dates et autres champs que ce type ignore (les secrets restent masqués)",
+      "summary_one": "{{count}} champ diffère",
+      "summary_other": "{{count}} champs diffèrent",
+      "oneSide": "N'existe que d'un côté",
+      "reload": "Relire les objets",
+      "hint": "Choisissez un objet à gauche, à droite, ou les deux — leurs noms peuvent différer.",
+      "none": "— aucun —",
+      "loading": "Chargement…",
+      "identical": "Identiques : aucune différence hors champs ignorés.",
+      "field": "Champ",
+      "copy": "Copier",
+      "absent": "absent",
+      "protected": "protégé",
+      "protectedHint": "L'API refuse de modifier ce champ : il reste en comparaison seule.",
+      "toRight": "Copier la valeur de gauche à droite",
+      "toLeft": "Copier la valeur de droite à gauche"
+    },
+    "align": {
+      "title": "Aligner",
+      "pickFirst": "Choisissez d'abord des objets à comparer.",
+      "unsupported": "Ce type d'objet n'a pas d'API d'écriture : comparaison seule.",
+      "disabled": "L'alignement est coupé pour ce type. Un administrateur peut l'activer dans Types d'objets une fois l'API vérifiée.",
+      "createHint": "{{name}} est absent de {{target}} : il peut y être créé à partir de ce côté.",
+      "noCreate": "Aucun appel de création n'est configuré pour ce type.",
+      "picked_one": "{{count}} champ sera copié vers {{target}}.",
+      "picked_other": "{{count}} champs seront copiés vers {{target}}.",
+      "pickHint": "Utilisez → ou ← sur un champ pour copier sa valeur de l'autre côté. La requête exacte est montrée avant tout envoi.",
+      "preview": "Prévisualiser la requête",
+      "requestTo": "Requête envoyée à {{target}} :",
+      "secretsNotCopied": "Les secrets ne sont jamais copiés : renseignez {{fields}} sur la cible après la création.",
+      "productionWarning": "Cible de production : une confirmation vous sera demandée. L'objet est sauvegardé avant, pour pouvoir annuler une mise à jour.",
+      "savedFirst": "L'objet est sauvegardé avant la modification : une mise à jour s'annule ci-dessous.",
+      "apply_one": "Appliquer {{count}} modification à {{target}}",
+      "apply_other": "Appliquer {{count}} modifications à {{target}}",
+      "applyCreate": "Créer sur {{target}}",
+      "confirmTitle": "Écrire sur {{target}} ?",
+      "confirmText": "{{method}} sur {{name}}. L'environnement est modifié directement.",
+      "confirmAction": "Écrire",
+      "created": "{{name}} créé sur {{target}}",
+      "updated": "{{name}} mis à jour sur {{target}}",
+      "secretsToSet": "Renseignez ces secrets sur la cible : {{fields}}",
+      "recent": "Modifications récentes",
+      "undo": "Annuler",
+      "undone": "Modification annulée sur {{name}}",
+      "wasUndone": "annulée",
+      "createdNoUndo": "créé — à retirer dans la plateforme",
+      "createdAction": "création",
+      "fields_one": "{{count}} champ",
+      "fields_other": "{{count}} champs"
+    },
+    "types": {
+      "title": "Types d'objets · {{solution}}",
+      "pack": {
+        "isc": "Pack SailPoint ISC",
+        "saviynt": "Pack Saviynt"
+      },
+      "packHint": "Ajoute au catalogue d'API les appels manquants et les types d'objets absents ; vos réglages des types existants sont gardés",
+      "installed": "{{calls}} appels et {{types}} types d'objets ajoutés",
+      "installPartial": "{{count}} appels n'ont pas pu être ajoutés : {{detail}}",
+      "missingCalls": "Des appels manquent au catalogue de cette solution : {{calls}}. Installez le pack pour les ajouter.",
+      "empty": "Aucun type d'objet : installez le pack SailPoint ISC ou Saviynt, puis ajustez chaque type.",
+      "col": {
+        "type": "Type d'objet",
+        "list": "Appel de liste",
+        "match": "Apparié par",
+        "ignored": "Ignorés",
+        "align": "Alignement"
+      },
+      "callsMissing": "Appels manquants",
+      "edit": "Type d'objet",
+      "pick": "Choisissez un type d'objet pour le modifier.",
+      "saved": "{{name}} enregistré",
+      "deleted": "{{name}} supprimé",
+      "delete": "Supprimer",
+      "badJson": "Les champs fixes doivent être un objet JSON.",
+      "sec": {
+        "read": "Lecture",
+        "compare": "Comparaison",
+        "write": "Alignement (écriture)"
+      },
+      "f": {
+        "label": "Nom",
+        "listCapability": "Appel de liste (capability)",
+        "detailCapability": "Appel de détail (facultatif)",
+        "matchPath": "Apparié par",
+        "idPath": "Id technique",
+        "listKey": "Clé des éléments de liste",
+        "ignore": "Champs ignorés",
+        "resolve": "Ids remplacés par des noms",
+        "secrets": "Secrets",
+        "protectedPaths": "Champs protégés",
+        "writableFields": "Champs acceptés par une mise à jour d'objet complet",
+        "alwaysInclude": "Champs toujours envoyés",
+        "writeExtras": "Champs fixes ajoutés à chaque écriture (JSON)",
+        "updateCapability": "Appel de mise à jour",
+        "createCapability": "Appel de création",
+        "updateMode": "Mode de mise à jour",
+        "writeStatus": "Ce que permet l'API",
+        "writeEnabled": "Autoriser l'alignement de ce type",
+        "note": "Note"
+      },
+      "h": {
+        "listCapability": "Capability qui renvoie tous les objets, l'objet complet dans raw.",
+        "detailCapability": "Appelée pour chaque objet quand la liste est incomplète (paramètres id et name).",
+        "matchPath": "Champ qui apparie les objets d'un environnement à l'autre, puis une version approchée.",
+        "idPath": "Id propre au tenant, jamais comparé.",
+        "listKey": "Identifie les éléments de liste quand l'ordre est ignoré.",
+        "ignore": "Un chemin par ligne ; **.clé ignore la clé à toute profondeur.",
+        "resolve": "Un par ligne : chemin de l'id → chemin du nom. L'id est ignoré quand le nom est présent.",
+        "secrets": "Jamais montrés ni copiés (les clés password, secret, token sont toujours masquées).",
+        "protectedPaths": "Champs que l'API refuse de modifier.",
+        "writableFields": "Champs de premier niveau gardés dans une mise à jour d'objet complet.",
+        "alwaysInclude": "Envoyés avec chaque mise à jour « champs modifiés ».",
+        "writeExtras": "ex. {\"saveconnection\": \"Y\"}",
+        "updateMode": "Comment le corps de la mise à jour est construit.",
+        "writeStatus": "D'après la documentation de l'éditeur ; « pas d'API » coupe l'alignement.",
+        "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés."
+      }
+    },
+    "errors": {
+      "failed": "La comparaison a échoué",
+      "diffFailed": "Impossible de comparer ces objets",
+      "installFailed": "Le pack n'a pas pu être installé",
+      "previewFailed": "Impossible de préparer la requête",
+      "saveFailed": "Enregistrement impossible",
+      "undoFailed": "L'annulation a échoué",
+      "writeFailedGeneric": "L'écriture a échoué",
+      "sameEnvironment": "Choisissez deux environnements différents.",
+      "differentSolutions": "Les deux environnements doivent appartenir à la même solution.",
+      "noTypes": "Cette solution n'a aucun type d'objet : installez un pack dans Types d'objets.",
+      "missingCall": "L'appel {{key}} n'est pas dans le catalogue de cette solution.",
+      "confirmation": "L'appel {{key}} demande une confirmation : désactivez-la dans le catalogue d'API pour l'utiliser ici.",
+      "callFailed": "L'appel {{key}} a échoué (HTTP {{status}}).",
+      "objectNotFound": "{{name}} est introuvable.",
+      "alignDisabled": "L'alignement est coupé pour {{type}}.",
+      "sourceMissing": "L'objet à copier est introuvable.",
+      "alignRefused": "Impossible : {{reason}}",
+      "confirmRequired": "Confirmez l'écriture sur {{target}}.",
+      "writeFailed": "L'écriture a échoué (HTTP {{status}}).",
+      "alreadyUndone": "Cette modification a déjà été annulée.",
+      "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme."
+    }
   }
 }

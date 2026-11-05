@@ -4,6 +4,7 @@ import {
   BookText,
   Bot,
   Building2,
+  GitCompareArrows,
   House,
   KeyRound,
   Layers,
@@ -35,6 +36,7 @@ export const MAIN_NAV: NavEntry[] = [
   { href: "/supervision", labelKey: "nav.supervision", icon: Activity, tour: "nav-supervision" },
   { href: "/procedures", labelKey: "nav.procedures", icon: BookText, tour: "nav-procedures" },
   { href: "/bulk-operations", labelKey: "nav.bulkOperations", icon: Layers, tour: "nav-bulk" },
+  { href: "/comparator", labelKey: "nav.comparator", icon: GitCompareArrows, tour: "nav-comparator" },
   { href: "/toolbox", labelKey: "nav.toolbox", icon: Wrench, tour: "nav-toolbox" },
 ];
 

@@ -48,6 +48,7 @@ const ToolboxComparePage = lazy(() => import("@/pages/toolbox/ToolboxComparePage
 const GuidePage = lazy(() => import("@/pages/GuidePage").then((m) => ({ default: m.GuidePage })));
 const AssistantPage = lazy(() => import("@/pages/admin/AssistantPage").then((m) => ({ default: m.AssistantPage })));
 const IscIdentityVisualizerPage = lazy(() => import("@/pages/visualizers/IscIdentityVisualizerPage").then((m) => ({ default: m.IscIdentityVisualizerPage })));
+const ComparatorPage = lazy(() => import("@/pages/comparator/ComparatorPage").then((m) => ({ default: m.ComparatorPage })));
 const BulkOperationsPage = lazy(() => import("@/pages/bulk/BulkOperationsPage").then((m) => ({ default: m.BulkOperationsPage })));
 
 export default function App() {
@@ -69,6 +70,7 @@ export default function App() {
 
         <Route path="/admin/settings" element={<AdminSettingsPage />} />
         <Route path="/visualizers/isc-identity" element={<IscIdentityVisualizerPage />} />
+        <Route path="/comparator" element={<ComparatorPage />} />
         <Route path="/admin/assistant" element={<AssistantPage />} />
         <Route path="/admin/dashboards" element={<DashboardsPage />} />
         <Route path="/supervision" element={<SupervisionPage />} />

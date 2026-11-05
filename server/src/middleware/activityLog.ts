@@ -16,7 +16,11 @@ import { reglagesAssistant } from "../services/assistant/assistantSettings.servi
 
 const METHODES_ECRITURE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Routes exclues : celles de l'assistant lui-même (il ne doit pas se raconter ses propres messages). */
-const EXCLUSIONS = [/^\/api\/assistant(\/|$)/];
+const EXCLUSIONS = [
+  /^\/api\/assistant(\/|$)/,
+  // Comparateur : lectures en POST (inventaire, objets, diff, aperçu) — seules les écritures comptent.
+  /^\/api\/comparator\/(inventory|objects|diff|align\/preview)$/,
+];
 /** Rétention : le journal sert de mémoire récente, pas d'archive. */
 const LIGNES_MAX = 2_000;
 
