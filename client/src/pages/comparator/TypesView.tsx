@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { deleteComparatorType, installComparatorPack, updateComparatorType, type ComparatorType, type UpdateMode, type WriteStatus } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
+import { FOCUS_RING } from "@/lib/focusRing";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SidePanel } from "@/pages/visualizers/isc/panels";
 import { WriteBadge } from "./InventoryView";
 
@@ -59,21 +61,21 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
         </header>
         {missing.length > 0 && (
           <p className="flex items-start gap-1.5 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" /> {t("comparator.types.missingCalls", { calls: missing.join(", ") })}
+            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" /> {t("comparator.types.missingCalls", { calls: missing.join(", ") })}
           </p>
         )}
         <div className="min-h-0 flex-1 overflow-auto">
           {loading ? (
             <Skeleton className="m-3 h-32" />
           ) : error ? (
-            <p className="flex items-start gap-1.5 p-6 text-sm text-destructive">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {apiError(error, "comparator.errors.typesFailed")}
+            <p role="alert" className="flex items-start gap-1.5 p-6 text-sm text-destructive">
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> {apiError(error, "comparator.errors.typesFailed")}
             </p>
           ) : !types.length ? (
             <p className="p-6 text-sm text-muted-foreground">{t("comparator.types.empty")}</p>
           ) : (
             <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-muted text-[11px] tracking-wide text-muted-foreground uppercase">
+              <thead className="sticky top-0 z-10 bg-muted text-xs tracking-wide text-foreground/75 uppercase">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium">{t("comparator.types.col.type")}</th>
                   <th className="px-3 py-2 text-left font-medium">{t("comparator.types.col.list")}</th>
@@ -85,13 +87,23 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
               <tbody>
                 {types.map((x) => (
                   <tr key={x.id} onClick={() => setSelected(x.id)} className={cn("cursor-pointer border-b hover:bg-muted/40", x.id === current?.id && "bg-primary/5")}>
-                    <td className="px-3 py-1.5 font-medium">{x.label}</td>
+                    <td className="px-3 py-1 font-medium">
+                      {/* Bouton : la ligne cliquable seule n'était pas atteignable au clavier. */}
+                      <button type="button" aria-current={x.id === current?.id ? "true" : undefined} onClick={() => setSelected(x.id)} className={cn("min-h-6 rounded-sm text-left", FOCUS_RING)}>
+                        {x.label}
+                      </button>
+                    </td>
                     <td className="px-3 py-1.5 font-mono text-xs">
                       {x.listCapability}
-                      {x.missingCalls.length > 0 && <AlertTriangle className="ml-1 inline size-3.5 text-amber-600" aria-label={t("comparator.types.callsMissing")} />}
+                      {x.missingCalls.length > 0 && (
+                        <>
+                          <AlertTriangle aria-hidden className="ml-1 inline size-3.5 text-amber-700 dark:text-amber-400" />
+                          <span className="sr-only"> — {t("comparator.types.callsMissing")}</span>
+                        </>
+                      )}
                     </td>
                     <td className="px-3 py-1.5 font-mono text-xs">{x.matchPath}</td>
-                    <td className="px-3 py-1.5 text-xs text-muted-foreground">{x.ignore.length + x.resolve.length}</td>
+                    <td className="px-3 py-1.5 text-xs text-foreground/70">{x.ignore.length + x.resolve.length}</td>
                     <td className="px-3 py-1.5">
                       <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
                     </td>
@@ -183,7 +195,9 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
       setSaving(false);
     }
   }
+  const [confirmDelete, setConfirmDelete] = useState(false);
   async function remove() {
+    setConfirmDelete(false);
     try {
       await deleteComparatorType(type.id);
       toast.success(t("comparator.types.deleted", { name: type.label }));
@@ -194,13 +208,13 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
   }
 
   const text = (k: "label" | "listCapability" | "detailCapability" | "matchPath" | "idPath" | "listKey" | "updateCapability" | "createCapability", mono = true) => (
-    <Row label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
-      <Input id={`ct-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} className={cn("h-7 text-xs", mono && "font-mono")} />
+    <Row htmlFor={`ct-${k}`} label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
+      <Input id={`ct-${k}`} aria-describedby={t(`comparator.types.h.${k}`, { defaultValue: "" }) ? `ct-${k}-hint` : undefined} value={f[k]} onChange={(e) => set(k, e.target.value)} className={cn("h-7 text-xs", mono && "font-mono")} />
     </Row>
   );
   const area = (k: "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "alwaysInclude" | "writeExtras") => (
-    <Row label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
-      <Textarea id={`ct-${k}`} rows={Math.min(6, Math.max(2, f[k].split("\n").length))} value={f[k]} onChange={(e) => set(k, e.target.value)} className="min-h-0 font-mono text-xs [field-sizing:fixed]" />
+    <Row htmlFor={`ct-${k}`} label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
+      <Textarea id={`ct-${k}`} aria-describedby={t(`comparator.types.h.${k}`, { defaultValue: "" }) ? `ct-${k}-hint` : undefined} rows={Math.min(6, Math.max(2, f[k].split("\n").length))} value={f[k]} onChange={(e) => set(k, e.target.value)} className="min-h-0 font-mono text-xs [field-sizing:fixed]" />
     </Row>
   );
   return (
@@ -219,8 +233,8 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
         {area("secrets")}
       </Section>
       <Section title={t("comparator.types.sec.write")}>
-        <Row label={t("comparator.types.f.writeStatus")} hint={t("comparator.types.h.writeStatus")}>
-          <select id="ct-writeStatus" className="h-7 w-full rounded-md border bg-background px-1.5 text-xs" value={f.writeStatus} onChange={(e) => set("writeStatus", e.target.value as WriteStatus)}>
+        <Row htmlFor="ct-writeStatus" label={t("comparator.types.f.writeStatus")} hint={t("comparator.types.h.writeStatus")}>
+          <select id="ct-writeStatus" aria-describedby="ct-writeStatus-hint" className="h-7 w-full rounded-md border bg-background px-1.5 text-xs" value={f.writeStatus} onChange={(e) => set("writeStatus", e.target.value as WriteStatus)}>
             {(["supported", "toVerify", "unsupported"] as const).map((s) => (
               <option key={s} value={s}>
                 {t(`comparator.writeStatus.${s}`)}
@@ -228,12 +242,12 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
             ))}
           </select>
         </Row>
-        <Row label={t("comparator.types.f.writeEnabled")} hint={t("comparator.types.h.writeEnabled")}>
-          <Switch id="ct-writeEnabled" checked={f.writeStatus !== "unsupported" && f.writeEnabled} disabled={f.writeStatus === "unsupported"} onCheckedChange={(v) => set("writeEnabled", v)} />
+        <Row htmlFor="ct-writeEnabled" label={t("comparator.types.f.writeEnabled")} hint={t("comparator.types.h.writeEnabled")}>
+          <Switch id="ct-writeEnabled" aria-describedby="ct-writeEnabled-hint" checked={f.writeStatus !== "unsupported" && f.writeEnabled} disabled={f.writeStatus === "unsupported"} onCheckedChange={(v) => set("writeEnabled", v)} />
         </Row>
         {text("updateCapability")}
-        <Row label={t("comparator.types.f.updateMode")} hint={t("comparator.types.h.updateMode")}>
-          <select id="ct-updateMode" className="h-7 w-full rounded-md border bg-background px-1.5 text-xs" value={f.updateMode} onChange={(e) => set("updateMode", e.target.value as UpdateMode)}>
+        <Row htmlFor="ct-updateMode" label={t("comparator.types.f.updateMode")} hint={t("comparator.types.h.updateMode")}>
+          <select id="ct-updateMode" aria-describedby="ct-updateMode-hint" className="h-7 w-full rounded-md border bg-background px-1.5 text-xs" value={f.updateMode} onChange={(e) => set("updateMode", e.target.value as UpdateMode)}>
             {(["jsonPatch", "fullObject", "changedFields"] as const).map((m) => (
               <option key={m} value={m}>
                 {t(`comparator.updateModes.${m}`)}
@@ -246,7 +260,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
         {area("alwaysInclude")}
         {area("writeExtras")}
         {text("createCapability")}
-        <Row label={t("comparator.types.f.note")}>
+        <Row htmlFor="ct-note" label={t("comparator.types.f.note")}>
           <Textarea id="ct-note" rows={3} value={f.note} onChange={(e) => set("note", e.target.value)} className="min-h-0 text-xs [field-sizing:fixed]" />
         </Row>
       </Section>
@@ -255,10 +269,24 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
           {saving ? <Loader2 className="animate-spin" /> : <Save />} {t("common.save")}
         </Button>
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" className="text-destructive" onClick={remove}>
+        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmDelete(true)}>
           <Trash2 /> {t("comparator.types.delete")}
         </Button>
       </div>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("comparator.types.deleteTitle", { name: type.label })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("comparator.types.deleteText")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={remove}>
+              {t("comparator.types.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -266,20 +294,25 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{title}</legend>
+      <legend className="mb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</legend>
       {children}
     </fieldset>
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** Libellé VISIBLE relié à son champ (htmlFor), indice relié par aria-describedby (`<id>-hint`). */
+function Row({ htmlFor, label, hint, children }: { htmlFor: string; label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1">
-      <span className="text-xs font-medium" title={hint || undefined}>
+      <label htmlFor={htmlFor} className="text-xs font-medium">
         {label}
-      </span>
+      </label>
       {children}
-      {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+      {hint && (
+        <span id={`${htmlFor}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

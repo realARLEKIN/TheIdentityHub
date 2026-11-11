@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { isProduction, listComparatorTypes, runInventory, type CompareOptions, type Inventory } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { InventoryView } from "./InventoryView";
 import { CompareView, type CompareTarget } from "./CompareView";
 import { TypesView } from "./TypesView";
@@ -98,13 +99,18 @@ export function ComparatorPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-2 lg:overflow-hidden">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold tracking-tight whitespace-nowrap">{t("comparator.title")}</h1>
-        <span className="text-muted-foreground" title={t("comparator.description")}>
-          <Info className="size-4" aria-label={t("comparator.description")} />
-        </span>
+        {/* Bouton (et non une infobulle au survol) : l'explication reste lisible au clavier et au toucher. */}
+        <Popover>
+          <PopoverTrigger render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t("comparator.about")} />}>
+            <Info />
+          </PopoverTrigger>
+          <PopoverContent className="w-80 text-sm">{t("comparator.description")}</PopoverContent>
+        </Popover>
         <div className="flex min-w-80 flex-1 flex-wrap items-center gap-1.5">
           <EnvBox side="left" production={left ? isProduction(left.classification) : false}>
             <SearchableSelect
               className="w-full border-0 shadow-none"
+              aria-label={t("comparator.leftEnv")}
               value={leftId}
               onValueChange={(id) => {
                 const l = active.find((e) => e.id === id);
@@ -121,6 +127,7 @@ export function ComparatorPage() {
           <EnvBox side="right" production={right ? isProduction(right.classification) : false}>
             <SearchableSelect
               className="w-full border-0 shadow-none"
+              aria-label={t("comparator.rightEnv")}
               value={rightId}
               onValueChange={(id) => setPair(leftId, id)}
               placeholder={left ? t("comparator.pickRight") : t("comparator.pickLeftFirst")}
@@ -200,6 +207,8 @@ export function ComparatorPage() {
                 rightId={rightId}
                 leftLabel={label(left)}
                 rightLabel={label(right)}
+                leftProduction={isProduction(left.classification)}
+                rightProduction={isProduction(right.classification)}
                 types={types.data ?? []}
                 options={options}
                 target={target}
@@ -226,20 +235,29 @@ function EnvBox({ side, production, children }: { side: "left" | "right"; produc
   const { t } = useTranslation();
   return (
     <div className={cn("flex min-w-60 flex-1 items-center gap-1.5 rounded-md border border-l-4 bg-card pl-2", side === "left" ? "border-l-teal-600" : "border-l-indigo-600")}>
-      <span className={cn("text-[10.5px] font-semibold tracking-wider uppercase", side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400")}>
+      <span aria-hidden className={cn("text-[11px] font-semibold tracking-wider uppercase", side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400")}>
         {t(`comparator.${side}`)}
       </span>
       <div className="min-w-0 flex-1">{children}</div>
-      {production && <span className="mr-1.5 rounded border border-red-500 px-1 text-[10px] font-semibold text-red-600 dark:text-red-400">PROD</span>}
+      {production && (
+        <span className="mr-1.5 rounded border border-red-500 px-1 text-[11px] font-semibold text-red-700 dark:text-red-400" title={t("comparator.production")}>
+          PROD<span className="sr-only"> — {t("comparator.production")}</span>
+        </span>
+      )}
     </div>
   );
 }
 
 function OptionToggle({ checked, label, hint, onChange }: { checked: boolean; label: string; hint: string; onChange: (v: boolean) => void }) {
+  const id = useId();
   return (
-    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-xs" title={hint}>
-      <input type="checkbox" className="accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    // L'indice reste en infobulle pour la souris, et est lu par les lecteurs d'écran (aria-describedby).
+    <label className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring" title={hint}>
+      <input type="checkbox" className="m-1 size-4 accent-primary outline-none" checked={checked} aria-describedby={id} onChange={(e) => onChange(e.target.checked)} />
       {label}
+      <span id={id} className="sr-only">
+        {hint}
+      </span>
     </label>
   );
 }

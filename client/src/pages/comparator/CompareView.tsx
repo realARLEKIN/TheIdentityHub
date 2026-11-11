@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Loader2, Plus, RefreshCw, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Plus, RefreshCw, Undo2 } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,8 +22,10 @@ import {
   type CompareOptions,
   type FieldDiff,
   type ObjectDiff,
+  type Snapshot,
 } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
+import { FOCUS_RING } from "@/lib/focusRing";
 import { SidePanel, Fold } from "@/pages/visualizers/isc/panels";
 import { SideBySideDiff } from "@/pages/toolbox/components/SideBySideDiff";
 import { WriteBadge } from "./InventoryView";
@@ -38,6 +40,8 @@ export function CompareView({
   rightId,
   leftLabel,
   rightLabel,
+  leftProduction,
+  rightProduction,
   types,
   options,
   target,
@@ -48,6 +52,8 @@ export function CompareView({
   rightId: string;
   leftLabel: string;
   rightLabel: string;
+  leftProduction: boolean;
+  rightProduction: boolean;
   types: ComparatorType[];
   options: CompareOptions;
   target: CompareTarget | null;
@@ -103,7 +109,7 @@ export function CompareView({
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="grid shrink-0 grid-cols-1 items-center gap-2 border-b p-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <Picker side="left" value={leftRef ?? ""} options={opt(objects.data?.left)} loading={objects.isLoading} onChange={(v) => set({ left: v || null })} placeholder={t("comparator.compare.pickObject")} />
-          <span className="text-center text-xs text-muted-foreground">vs</span>
+          <span aria-hidden className="text-center text-xs text-muted-foreground">vs</span>
           <Picker side="right" value={rightRef ?? ""} options={opt(objects.data?.right)} loading={objects.isLoading} onChange={(v) => set({ right: v || null })} placeholder={t("comparator.compare.pickObject")} />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
@@ -120,21 +126,27 @@ export function CompareView({
               </option>
             ))}
           </select>
-          <span className="inline-flex overflow-hidden rounded-md border" role="group">
+          <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("comparator.compare.view")}>
             {(["fields", "side"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("px-2 py-0.5 text-xs whitespace-nowrap", view === v ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}>
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-6 px-2 py-0.5 text-xs whitespace-nowrap", FOCUS_RING, view === v ? "bg-primary font-medium text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted")}>
                 {t(`comparator.compare.views.${v}`)}
               </button>
             ))}
           </span>
-          <label className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs" title={t("comparator.compare.showIgnoredHint")}>
-            <input type="checkbox" className="accent-primary" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
+          <button
+            type="button"
+            aria-pressed={showIgnored}
+            onClick={() => setShowIgnored((v) => !v)}
+            title={t("comparator.compare.showIgnoredHint")}
+            className={cn("inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs", FOCUS_RING, showIgnored ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
+          >
+            {showIgnored ? <Eye aria-hidden className="size-3.5" /> : <EyeOff aria-hidden className="size-3.5" />}
             {t("comparator.compare.showIgnored")}
             {d && !showIgnored && d.ignoredCount > 0 && <span className="text-muted-foreground">({d.ignoredCount})</span>}
-          </label>
+          </button>
           <span className="flex-1" />
           {d && (
-            <span className="text-xs text-muted-foreground">
+            <span role="status" className="text-xs text-muted-foreground">
               {d.left && d.right ? t("comparator.compare.summary", { count: d.fields.length }) : t("comparator.compare.oneSide")}
             </span>
           )}
@@ -142,7 +154,7 @@ export function CompareView({
             {diff.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="min-h-0 flex-1 overflow-auto" aria-busy={diff.isFetching || undefined}>
           {!leftRef && !rightRef ? (
             <p className="p-6 text-sm text-muted-foreground">{t("comparator.compare.hint")}</p>
           ) : diff.isLoading ? (
@@ -151,7 +163,7 @@ export function CompareView({
               <Skeleton className="h-32 w-full" />
             </div>
           ) : diff.error ? (
-            <p className="p-4 text-sm text-destructive">{apiError(diff.error, "comparator.errors.diffFailed")}</p>
+            <p role="alert" className="p-4 text-sm text-destructive">{apiError(diff.error, "comparator.errors.diffFailed")}</p>
           ) : d && view === "fields" ? (
             <FieldTable fields={d.fields} bothSides={Boolean(d.left && d.right)} canPick={Boolean(d.left && d.right && d.type.writeEnabled && d.type.canUpdate)} picked={picked} direction={direction} onPick={pick} protectedPaths={d.type.protectedPaths} />
           ) : d ? (
@@ -179,7 +191,16 @@ export function CompareView({
         ) : (
           <p className="p-3 text-sm text-muted-foreground">{t("comparator.align.pickFirst")}</p>
         )}
-        <RecentChanges envIds={[leftId, rightId]} />
+        <RecentChanges
+          envs={[
+            { id: leftId, label: leftLabel, production: leftProduction },
+            { id: rightId, label: rightLabel, production: rightProduction },
+          ]}
+          onUndone={() => {
+            setRefresh((n) => n + 1);
+            onWritten();
+          }}
+        />
       </SidePanel>
     </div>
   );
@@ -189,9 +210,9 @@ function Picker({ side, value, options, loading, onChange, placeholder }: { side
   const { t } = useTranslation();
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5 rounded-md border border-l-4 pl-2", side === "left" ? "border-l-teal-600" : "border-l-indigo-600")}>
-      <span className={cn("text-[10.5px] font-semibold tracking-wider uppercase", side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400")}>{t(`comparator.${side}`)}</span>
+      <span aria-hidden className={cn("text-[11px] font-semibold tracking-wider uppercase", side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400")}>{t(`comparator.${side}`)}</span>
       <div className="min-w-0 flex-1">
-        <SearchableSelect className="w-full border-0 font-mono text-xs shadow-none" value={value} onValueChange={onChange} options={[{ value: "", label: t("comparator.compare.none") }, ...options]} placeholder={loading ? t("comparator.compare.loading") : placeholder} />
+        <SearchableSelect className="w-full border-0 font-mono text-xs shadow-none" aria-label={t(`comparator.compare.${side}Object`)} value={value} onValueChange={onChange} options={[{ value: "", label: t("comparator.compare.none") }, ...options]} placeholder={loading ? t("comparator.compare.loading") : placeholder} />
       </div>
     </div>
   );
@@ -215,11 +236,16 @@ function FieldTable({
   protectedPaths: string[];
 }) {
   const { t } = useTranslation();
-  if (bothSides && !fields.length) return <p className="p-6 text-sm text-emerald-600 dark:text-emerald-400">✓ {t("comparator.compare.identical")}</p>;
+  if (bothSides && !fields.length)
+    return (
+      <p className="flex items-center gap-1.5 p-6 text-sm text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 aria-hidden className="size-4" /> {t("comparator.compare.identical")}
+      </p>
+    );
   const isProtected = (p: string) => protectedPaths.some((x) => p === x || p.startsWith(`${x}.`) || p.startsWith(`${x}[`));
   return (
     <table className="w-full text-sm">
-      <thead className="sticky top-0 z-10 bg-muted text-[11px] tracking-wide text-muted-foreground uppercase">
+      <thead className="sticky top-0 z-10 bg-muted text-xs tracking-wide text-foreground/75 uppercase">
         <tr>
           <th className="px-3 py-2 text-left font-medium">{t("comparator.compare.field")}</th>
           <th className="px-3 py-2 text-left font-medium text-teal-700 dark:text-teal-400">{t("comparator.left")}</th>
@@ -238,16 +264,16 @@ function FieldTable({
               {canPick && (
                 <td className="px-3 py-1.5 whitespace-nowrap">
                   {locked ? (
-                    <span className="text-[11px] text-muted-foreground" title={t("comparator.compare.protectedHint")}>
+                    <span className="text-xs text-muted-foreground" title={t("comparator.compare.protectedHint")}>
                       {t("comparator.compare.protected")}
                     </span>
                   ) : (
-                    <span className="inline-flex overflow-hidden rounded-md border">
-                      <button type="button" aria-pressed={direction === "toRight" && picked.has(f.path)} onClick={() => onPick(f.path, "toRight")} title={t("comparator.compare.toRight")} aria-label={t("comparator.compare.toRight")} className={cn("px-1.5 py-0.5", direction === "toRight" && picked.has(f.path) ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" : "text-muted-foreground hover:bg-muted")}>
-                        <ArrowRight className="size-3.5" />
+                    <span className="inline-flex rounded-md border" role="group" aria-label={f.path}>
+                      <button type="button" aria-pressed={direction === "toRight" && picked.has(f.path)} onClick={() => onPick(f.path, "toRight")} title={t("comparator.compare.toRight")} aria-label={t("comparator.compare.toRightField", { field: f.path })} className={cn("inline-flex size-7 items-center justify-center rounded-l-md", FOCUS_RING, direction === "toRight" && picked.has(f.path) ? "bg-indigo-600 text-white dark:bg-indigo-500" : "text-muted-foreground hover:bg-muted")}>
+                        <ArrowRight aria-hidden className="size-4" />
                       </button>
-                      <button type="button" aria-pressed={direction === "toLeft" && picked.has(f.path)} onClick={() => onPick(f.path, "toLeft")} title={t("comparator.compare.toLeft")} aria-label={t("comparator.compare.toLeft")} className={cn("border-l px-1.5 py-0.5", direction === "toLeft" && picked.has(f.path) ? "bg-teal-500/15 text-teal-700 dark:text-teal-300" : "text-muted-foreground hover:bg-muted")}>
-                        <ArrowLeft className="size-3.5" />
+                      <button type="button" aria-pressed={direction === "toLeft" && picked.has(f.path)} onClick={() => onPick(f.path, "toLeft")} title={t("comparator.compare.toLeft")} aria-label={t("comparator.compare.toLeftField", { field: f.path })} className={cn("inline-flex size-7 items-center justify-center rounded-r-md border-l", FOCUS_RING, direction === "toLeft" && picked.has(f.path) ? "bg-teal-600 text-white dark:bg-teal-500" : "text-muted-foreground hover:bg-muted")}>
+                        <ArrowLeft aria-hidden className="size-4" />
                       </button>
                     </span>
                   )}
@@ -324,7 +350,7 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
           <p className="text-xs text-muted-foreground">{t("comparator.align.noCreate")}</p>
         )
       ) : (
-        <p className="text-xs">
+        <p className="text-xs" role="status">
           {count ? t("comparator.align.picked", { count, target: targetLabel }) : t("comparator.align.pickHint")}
         </p>
       )}
@@ -336,12 +362,12 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
       {plan && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">{t("comparator.align.requestTo", { target: plan.target.label })}</p>
-          <pre className="max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap break-all">{`${plan.method} ${plan.url}\n\n${JSON.stringify(plan.body, null, 2)}`}</pre>
+          <pre tabIndex={0} aria-label={t("comparator.align.requestTo", { target: plan.target.label })} className={cn("max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all", FOCUS_RING)}>{`${plan.method} ${plan.url}\n\n${JSON.stringify(plan.body, null, 2)}`}</pre>
           {plan.missingSecrets.length > 0 && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">{t("comparator.align.secretsNotCopied", { fields: plan.missingSecrets.join(", ") })}</p>}
           <p className={cn("rounded-md border p-2 text-xs", plan.target.production ? "border-red-500/50 bg-red-500/10" : "border-emerald-500/40 bg-emerald-500/10")}>
             {t(plan.target.production ? "comparator.align.productionWarning" : "comparator.align.savedFirst")}
           </p>
-          <Button size="sm" variant={plan.target.production ? "destructive" : "default"} className="w-full" disabled={busy} onClick={() => (plan.requiresConfirmation ? setConfirm(true) : apply())}>
+          <Button size="sm" variant={plan.target.production ? "destructive" : "default"} className="w-full" disabled={busy} onClick={() => (plan.requiresConfirmation || plan.target.production ? setConfirm(true) : apply())}>
             {busy ? <Loader2 className="animate-spin" /> : null}
             {t(create ? "comparator.align.applyCreate" : "comparator.align.apply", { count, target: plan.target.label })}
           </Button>
@@ -356,25 +382,33 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={apply}>{t("comparator.align.confirmAction")}</AlertDialogAction>
+            <AlertDialogAction variant={plan?.target.production ? "destructive" : "default"} onClick={apply}>
+              {t("comparator.align.confirmAction")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
   );
 }
-function RecentChanges({ envIds }: { envIds: string[] }) {
+function RecentChanges({ envs, onUndone }: { envs: { id: string; label: string; production: boolean }[]; onUndone: () => void }) {
   const { t } = useTranslation();
   const apiError = useApiErrorMessage();
+  const envIds = envs.map((e) => e.id);
   const snaps = useQuery({ queryKey: ["comparator", "snapshots", envIds.join(",")], queryFn: () => listSnapshots(envIds), refetchOnWindowFocus: false });
   const [undoing, setUndoing] = useState<string | null>(null);
+  // Annuler réécrit l'objet sur l'environnement : même confirmation qu'une écriture.
+  const [asking, setAsking] = useState<Snapshot | null>(null);
+  const askingEnv = envs.find((e) => e.id === asking?.environnementId);
   if (!snaps.data?.length) return null;
   async function undo(id: string) {
+    setAsking(null);
     setUndoing(id);
     try {
       const r = await undoSnapshot(id, true);
       toast.success(t("comparator.align.undone", { name: r.nom }));
       await snaps.refetch();
+      onUndone();
     } catch (err) {
       toast.error(apiError(err, "comparator.errors.undoFailed"));
     } finally {
@@ -391,7 +425,7 @@ function RecentChanges({ envIds }: { envIds: string[] }) {
                 {s.typeLabel} · <span className="font-mono">{s.objectName}</span>
               </span>
               {s.canUndo ? (
-                <Button variant="ghost" size="sm" className="h-6 px-1.5 text-xs" disabled={undoing === s.id} onClick={() => undo(s.id)}>
+                <Button variant="ghost" size="sm" className="h-7 px-1.5 text-xs" disabled={undoing === s.id} onClick={() => setAsking(s)} aria-label={t("comparator.align.undoNamed", { name: s.objectName })}>
                   {undoing === s.id ? <Loader2 className="animate-spin" /> : <Undo2 />} {t("comparator.align.undo")}
                 </Button>
               ) : (
@@ -404,6 +438,20 @@ function RecentChanges({ envIds }: { envIds: string[] }) {
           </li>
         ))}
       </ul>
+      <AlertDialog open={Boolean(asking)} onOpenChange={(o) => !o && setAsking(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("comparator.align.undoTitle", { name: asking?.objectName, target: askingEnv?.label ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t(askingEnv?.production ? "comparator.align.undoTextProduction" : "comparator.align.undoText", { count: asking?.paths.length ?? 0 })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant={askingEnv?.production ? "destructive" : "default"} onClick={() => asking && undo(asking.id)}>
+              {t("comparator.align.undo")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Fold>
   );
 }

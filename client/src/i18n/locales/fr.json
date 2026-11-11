@@ -2745,7 +2745,9 @@
       "aligned": "Aucune différence : ce type est aligné.",
       "noRow": "Rien ne correspond à ce filtre.",
       "count_one": "{{shown}} objet sur {{total}}",
-      "count_other": "{{shown}} objets sur {{total}}"
+      "count_other": "{{shown}} objets sur {{total}}",
+      "actions": "Actions",
+      "compareNamed": "Comparer {{name}}"
     },
     "export": {
       "button": "Exporter en Excel",
@@ -2781,7 +2783,12 @@
       "protected": "protégé",
       "protectedHint": "L'API refuse de modifier ce champ : il reste en comparaison seule.",
       "toRight": "Copier la valeur de gauche à droite",
-      "toLeft": "Copier la valeur de droite à gauche"
+      "toLeft": "Copier la valeur de droite à gauche",
+      "view": "Affichage",
+      "leftObject": "Objet de gauche",
+      "rightObject": "Objet de droite",
+      "toRightField": "Copier {{field}} de gauche à droite",
+      "toLeftField": "Copier {{field}} de droite à gauche"
     },
     "align": {
       "title": "Aligner",
@@ -2814,7 +2821,13 @@
       "createdNoUndo": "créé — à retirer dans la plateforme",
       "createdAction": "création",
       "fields_one": "{{count}} champ",
-      "fields_other": "{{count}} champs"
+      "fields_other": "{{count}} champs",
+      "undoNamed": "Annuler la modification de {{name}}",
+      "undoTitle": "Annuler la modification de {{name}} sur {{target}} ?",
+      "undoText_one": "Le champ modifié est réécrit avec sa valeur précédente.",
+      "undoText_other": "Les {{count}} champs modifiés sont réécrits avec leurs valeurs précédentes.",
+      "undoTextProduction_one": "C'est un environnement de production. Le champ modifié est réécrit avec sa valeur précédente.",
+      "undoTextProduction_other": "C'est un environnement de production. Les {{count}} champs modifiés sont réécrits avec leurs valeurs précédentes."
     },
     "types": {
       "title": "Types d'objets · {{solution}}",
@@ -2883,7 +2896,9 @@
         "updateMode": "Comment le corps de la mise à jour est construit.",
         "writeStatus": "D'après la documentation de l'éditeur ; « pas d'API » coupe l'alignement.",
         "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés."
-      }
+      },
+      "deleteTitle": "Supprimer le type d'objet {{name}} ?",
+      "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack."
     },
     "errors": {
       "failed": "La comparaison a échoué",
@@ -2908,6 +2923,10 @@
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme.",
       "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage."
-    }
+    },
+    "about": "À propos du comparateur",
+    "leftEnv": "Environnement de gauche",
+    "rightEnv": "Environnement de droite",
+    "production": "environnement de production"
   }
 }

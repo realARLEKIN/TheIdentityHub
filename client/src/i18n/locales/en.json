@@ -2745,7 +2745,9 @@
       "aligned": "No difference: this type is aligned.",
       "noRow": "Nothing matches this filter.",
       "count_one": "{{shown}} of {{total}} objects",
-      "count_other": "{{shown}} of {{total}} objects"
+      "count_other": "{{shown}} of {{total}} objects",
+      "actions": "Actions",
+      "compareNamed": "Compare {{name}}"
     },
     "export": {
       "button": "Export to Excel",
@@ -2781,7 +2783,12 @@
       "protected": "protected",
       "protectedHint": "The API refuses to change this field: it stays compare-only.",
       "toRight": "Copy the left value to the right",
-      "toLeft": "Copy the right value to the left"
+      "toLeft": "Copy the right value to the left",
+      "view": "View",
+      "leftObject": "Left object",
+      "rightObject": "Right object",
+      "toRightField": "Copy {{field}} from left to right",
+      "toLeftField": "Copy {{field}} from right to left"
     },
     "align": {
       "title": "Align",
@@ -2814,7 +2821,13 @@
       "createdNoUndo": "created — remove it in the platform",
       "createdAction": "created",
       "fields_one": "{{count}} field",
-      "fields_other": "{{count}} fields"
+      "fields_other": "{{count}} fields",
+      "undoNamed": "Undo the change on {{name}}",
+      "undoTitle": "Undo the change on {{name}} in {{target}}?",
+      "undoText_one": "The field changed is written back with its previous value.",
+      "undoText_other": "The {{count}} fields changed are written back with their previous values.",
+      "undoTextProduction_one": "This is a production environment. The field changed is written back with its previous value.",
+      "undoTextProduction_other": "This is a production environment. The {{count}} fields changed are written back with their previous values."
     },
     "types": {
       "title": "Object types · {{solution}}",
@@ -2883,7 +2896,9 @@
         "updateMode": "How the update body is built.",
         "writeStatus": "From the vendor documentation; unsupported turns align off.",
         "writeEnabled": "Off by default: turn it on once the calls are verified."
-      }
+      },
+      "deleteTitle": "Delete the {{name}} object type?",
+      "deleteText": "It is removed from the comparator for this solution. The API catalog calls it uses are kept, and the type can be installed again from its pack."
     },
     "errors": {
       "failed": "The comparison failed",
@@ -2908,6 +2923,10 @@
       "alreadyUndone": "This change was already undone.",
       "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform.",
       "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup."
-    }
+    },
+    "about": "About the comparator",
+    "leftEnv": "Left environment",
+    "rightEnv": "Right environment",
+    "production": "production environment"
   }
 }

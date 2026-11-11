@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Download, Loader2, Play, Search } from "lucide-react";
+import { AlertTriangle, ArrowRight, Download, Loader2, Play, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useI18nMessage } from "@/lib/i18nMessage";
 import type { Inventory, InventoryRow, InventoryStatus, InventoryType, WriteStatus } from "@/lib/comparator";
 import { downloadXlsx } from "@/lib/xlsx";
 import { cn } from "@/lib/utils";
+import { FOCUS_RING } from "@/lib/focusRing";
 import type { CompareTarget } from "./CompareView";
 
 type Filter = "changes" | "all" | InventoryStatus;
 const FILTERS: Filter[] = ["changes", "diff", "onlyLeft", "onlyRight", "all"];
 export const STATUS_TEXT: Record<InventoryStatus, string> = {
-  same: "text-emerald-600 dark:text-emerald-400",
-  diff: "text-amber-600 dark:text-amber-400",
+  same: "text-emerald-700 dark:text-emerald-400",
+  diff: "text-amber-800 dark:text-amber-400",
   onlyLeft: "text-teal-700 dark:text-teal-400",
   onlyRight: "text-indigo-700 dark:text-indigo-400",
 };
@@ -26,8 +27,8 @@ export function WriteBadge({ status, enabled }: { status: WriteStatus; enabled: 
   return (
     <span
       className={cn(
-        "shrink-0 rounded border px-1 text-[10px] font-semibold whitespace-nowrap",
-        key === "canAlign" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : key === "toVerify" ? "border-amber-500 text-amber-600 dark:text-amber-400" : "border-border text-muted-foreground"
+        "shrink-0 rounded border px-1 text-[11px] font-semibold whitespace-nowrap",
+        key === "canAlign" ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : key === "toVerify" ? "border-amber-600 text-amber-700 dark:text-amber-400" : "border-border text-muted-foreground"
       )}
     >
       {t(`comparator.write.${key}`)}
@@ -38,7 +39,7 @@ export function WriteBadge({ status, enabled }: { status: WriteStatus; enabled: 
 function Stack({ counts }: { counts: InventoryType["counts"] }) {
   const total = ORDER.reduce((n, s) => n + counts[s], 0) || 1;
   return (
-    <span className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+    <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted">
       {ORDER.map((s) => (
         <span key={s} className={STATUS_BG[s]} style={{ width: `${(counts[s] / total) * 100}%` }} />
       ))}
@@ -126,22 +127,22 @@ export function InventoryView({
             <li key={x.typeId}>
               <button
                 type="button"
-                aria-current={x.typeId === current?.typeId}
+                aria-current={x.typeId === current?.typeId ? "true" : undefined}
                 onClick={() => setTypeId(x.typeId)}
-                className={cn("grid w-full gap-1 rounded-md px-2 py-1.5 text-left hover:bg-muted", x.typeId === current?.typeId && "bg-primary/10 hover:bg-primary/10")}
+                className={cn("grid w-full gap-1 rounded-md px-2 py-1.5 text-left hover:bg-muted", FOCUS_RING, x.typeId === current?.typeId && "bg-primary/10 hover:bg-primary/10")}
               >
                 <span className="flex items-center justify-between gap-2 text-sm font-medium">
                   <span className="truncate">{x.label}</span>
                   <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
                 </span>
                 {x.error ? (
-                  <span className="flex items-start gap-1 text-[11px] text-destructive">
+                  <span role="alert" className="flex items-start gap-1 text-xs text-destructive">
                     <AlertTriangle className="mt-0.5 size-3 shrink-0" /> <span className="line-clamp-2">{i18n(x.error.i18n) || x.error.message}</span>
                   </span>
                 ) : (
                   <>
                     <Stack counts={x.counts} />
-                    <span className="flex flex-wrap gap-x-2 text-[11px]">
+                    <span className="flex flex-wrap gap-x-2 text-xs">
                       {ORDER.map((s) => (
                         <span key={s} className={STATUS_TEXT[s]}>
                           {x.counts[s]} {t(`comparator.status.${s}`).toLowerCase()}
@@ -159,14 +160,14 @@ export function InventoryView({
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <header className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
           <h2 className="text-sm font-semibold">{current?.label}</h2>
-          <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("comparator.inventory.filter")}>
+          <span className="inline-flex flex-wrap overflow-hidden rounded-md border" role="group" aria-label={t("comparator.inventory.filter")}>
             {FILTERS.map((f) => (
               <button
                 key={f}
                 type="button"
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={cn("px-2 py-0.5 text-xs whitespace-nowrap", filter === f ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
+                className={cn("min-h-6 px-2 py-0.5 text-xs whitespace-nowrap", FOCUS_RING, filter === f ? "bg-primary font-medium text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted")}
               >
                 {t(`comparator.filters.${f}`)}
               </button>
@@ -174,22 +175,27 @@ export function InventoryView({
           </span>
           <span className="flex-1" />
           <div className="relative">
-            <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input id="cmp-inv-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("comparator.inventory.search")} className="h-7 w-44 pl-7 text-xs" />
+            <Search aria-hidden className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input id="cmp-inv-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("comparator.inventory.search")} aria-label={t("comparator.inventory.search")} className="h-7 w-44 pl-7 text-xs" />
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className="min-h-0 flex-1 overflow-auto" aria-busy={running || undefined}>
           {current?.error ? (
-            <p className="p-4 text-sm text-destructive">{i18n(current.error.i18n) || current.error.message}</p>
+            /* role=alert : l'échec de lecture est annoncé, pas seulement coloré. */
+            <p role="alert" className="flex items-start gap-1.5 p-4 text-sm text-destructive">
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> {i18n(current.error.i18n) || current.error.message}
+            </p>
           ) : (
             <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-muted text-[11px] tracking-wide text-muted-foreground uppercase">
+              <thead className="sticky top-0 z-10 bg-muted text-xs tracking-wide text-foreground/75 uppercase">
                 <tr>
                   <th className="px-3 py-2 text-left font-medium text-teal-700 dark:text-teal-400">{t("comparator.left")}</th>
                   <th className="px-3 py-2 text-left font-medium text-indigo-700 dark:text-indigo-400">{t("comparator.right")}</th>
                   <th className="px-3 py-2 text-left font-medium">{t("comparator.inventory.status")}</th>
                   <th className="px-3 py-2 text-left font-medium">{t("comparator.inventory.what")}</th>
-                  <th />
+                  <th className="px-3 py-2">
+                    <span className="sr-only">{t("comparator.inventory.actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -207,8 +213,9 @@ export function InventoryView({
             </table>
           )}
         </div>
-        <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-          <span>{t("comparator.inventory.count", { count: rows.length, shown: rows.length, total: current?.rows.length ?? 0 })}</span>
+        {/* pr-20 : le bouton flottant de l'assistant ne recouvre pas « Exporter » (ni son focus). */}
+        <footer className="flex flex-wrap items-center gap-2 border-t py-1.5 pr-20 pl-3 text-xs text-muted-foreground">
+          <span role="status">{t("comparator.inventory.count", { count: rows.length, shown: rows.length, total: current?.rows.length ?? 0 })}</span>
           <span className="flex-1" />
           <Button variant="outline" size="sm" className="h-7" onClick={exportXlsx}>
             <Download /> {t("comparator.export.button")}
@@ -224,15 +231,15 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
   const open = () => onOpen({ typeId: type.typeId, left: r.left?.id ?? null, right: r.right?.id ?? null });
   const missing = <span className="text-muted-foreground italic">{t("comparator.inventory.missing")}</span>;
   return (
-    <tr className={cn("border-b align-top", r.status !== "same" && "cursor-pointer hover:bg-muted/40")} onClick={r.status !== "same" ? open : undefined}>
+    <tr className="cursor-pointer border-b align-top hover:bg-muted/40" onClick={open}>
       <td className="px-3 py-1.5 font-mono text-xs">{r.left ? r.left.name : missing}</td>
       <td className="px-3 py-1.5 font-mono text-xs">{r.right ? r.right.name : missing}</td>
       <td className="px-3 py-1.5">
         <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap", STATUS_TEXT[r.status])}>
-          <span className={cn("size-1.5 rounded-full", STATUS_BG[r.status])} />
+          <span aria-hidden className={cn("size-1.5 rounded-full", STATUS_BG[r.status])} />
           {t(`comparator.status.${r.status}`)}
         </span>
-        {r.match && r.match !== "exact" && <span className="ml-1 text-[11px] text-muted-foreground">· {t(`comparator.match.${r.match}`)}</span>}
+        {r.match && r.match !== "exact" && <span className="ml-1 text-xs text-muted-foreground">· {t(`comparator.match.${r.match}`)}</span>}
       </td>
       <td className="px-3 py-1.5 text-xs text-muted-foreground">
         {r.status === "diff" ? (
@@ -241,11 +248,11 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
             {(r.changes?.length ?? 0) > 3 && ` ${t("comparator.inventory.more", { count: r.changes!.length - 3 })}`}
           </span>
         ) : r.suggestion ? (
-          <span className="text-primary">
+          <span className="text-primary dark:text-blue-400">
             {t("comparator.inventory.renamed", { name: r.suggestion })}{" "}
             <button
               type="button"
-              className="font-medium hover:underline"
+              className={cn("rounded-sm font-medium underline-offset-2 hover:underline", FOCUS_RING)}
               onClick={(e) => {
                 e.stopPropagation();
                 if (r.left) onPair(type.typeId, r.left.name, r.suggestion!);
@@ -261,7 +268,19 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
           "—"
         )}
       </td>
-      <td className="px-3 py-1.5 text-right whitespace-nowrap">{r.status !== "same" && <span className="text-xs text-primary">{t("comparator.inventory.compare")} →</span>}</td>
+      <td className="px-3 py-1 text-right whitespace-nowrap">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            open();
+          }}
+          aria-label={t("comparator.inventory.compareNamed", { name: r.left?.name ?? r.right?.name ?? "" })}
+          className={cn("inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-xs text-primary dark:text-blue-400 hover:bg-primary/10", FOCUS_RING, r.status === "same" && "text-muted-foreground")}
+        >
+          {t("comparator.inventory.compare")} <ArrowRight aria-hidden className="size-3.5" />
+        </button>
+      </td>
     </tr>
   );
 }

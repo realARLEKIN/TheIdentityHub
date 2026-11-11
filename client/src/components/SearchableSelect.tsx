@@ -33,8 +33,11 @@ export function SearchableSelect({
   placeholder,
   disabled,
   className,
+  "aria-label": ariaLabel,
 }: {
   id?: string;
+  /** Nom accessible quand aucun <label> n'est associé au déclencheur. */
+  "aria-label"?: string;
   value: string;
   onValueChange: (value: string) => void;
   options: SearchableSelectOption[];
@@ -61,7 +64,7 @@ export function SearchableSelect({
       }}
       disabled={disabled}
     >
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder}>
           {(v: string) => labelByValue.get(v) ?? placeholder}
         </SelectValue>
