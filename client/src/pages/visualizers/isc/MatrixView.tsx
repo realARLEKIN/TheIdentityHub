@@ -135,7 +135,9 @@ export function MatrixView({
         <table className={cn("w-full min-w-[900px] border-separate border-spacing-0 text-xs", dense && "[&_tbody_td]:py-1 [&_tbody_th]:py-1")}>
           <thead>
             <tr className="text-left">
-              <th className="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2" />
+              <th className="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2">
+                <span className="sr-only">{t("a11y.identityAttribute")}</span>
+              </th>
               <th colSpan={profiles.length} className="sticky top-0 z-10 border-b bg-card px-3 py-1.5 text-[11px] font-semibold">
                 {t("visualizer.isc.matrix.computedFrom")}
               </th>
@@ -174,7 +176,7 @@ export function MatrixView({
                         {r.origins[p.id].map((o) => (
                           <div key={o.port}>
                             <button type="button" onClick={() => onOpen(r.port, "up")} className="inline-flex items-center gap-1 text-left hover:text-primary">
-                              <KindIcon kind={o.kind} className="size-4 text-[9px]" />
+                              <KindIcon kind={o.kind} className="size-5 text-[11px]" />
                               <span className="font-mono">{o.label}</span>
                               {o.kind === "source" && <span className="text-muted-foreground">1:1</span>}
                             </button>

@@ -88,7 +88,8 @@ export function SequenceList({
                 <span className="min-w-0 flex-1 truncate">{seq.nom}</span>
                 {seq.capability && (
                   <span className="shrink-0 text-primary" title={t("apiCatalog.capabilityTooltip", { key: seq.capability.cle })}>
-                    <Sparkles className="size-3.5" />
+                    <Sparkles aria-hidden className="size-3.5" />
+                    <span className="sr-only">{t("apiCatalog.capabilityTooltip", { key: seq.capability.cle })}</span>
                   </span>
                 )}
               </button>

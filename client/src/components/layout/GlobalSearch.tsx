@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueries } from "@tanstack/react-query";
@@ -65,6 +65,21 @@ export function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+
+  // Ctrl+K (⌘K) partout, et « / » hors d'un champ de saisie : la recherche au clavier.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey)) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const allResults = useMemo<SearchResult[]>(() => {
     const results: SearchResult[] = [];
@@ -187,7 +202,7 @@ export function GlobalSearch() {
 
   return (
     <div className="relative w-80 shrink-0">
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={inputRef}
         value={query}
@@ -200,21 +215,32 @@ export function GlobalSearch() {
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={onKeyDown}
         placeholder={t("search.placeholder")}
-        className="h-8 pl-8"
+        aria-label={t("search.label")}
+        aria-keyshortcuts="Control+K"
+        role="combobox"
+        aria-expanded={open && query.trim() !== ""}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && matches.length ? `${listId}-${activeIndex}` : undefined}
+        className="h-8 pr-14 pl-8"
       />
+      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border bg-muted px-1.5 font-sans text-[11px] text-muted-foreground">
+        Ctrl K
+      </kbd>
 
       {open && query.trim() !== "" && (
         <div className="absolute top-full z-50 mt-1 w-full overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md">
           {matches.length === 0 ? (
             <p className="px-3 py-4 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>
           ) : (
-            <ul className="max-h-96 overflow-y-auto py-1">
+            <ul id={listId} role="listbox" aria-label={t("search.label")} className="max-h-96 overflow-y-auto py-1">
               {matches.map((result, index) => {
                 const Icon = result.icon ?? TYPE_ICONS[result.type];
                 return (
-                  <li key={`${result.type}-${result.id}`}>
+                  <li key={`${result.type}-${result.id}`} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}>
                     <button
                       type="button"
+                      tabIndex={-1}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => goTo(result)}
                       onMouseEnter={() => setActiveIndex(index)}
@@ -226,7 +252,7 @@ export function GlobalSearch() {
                         <EntityAvatar logo={result.logo} name={result.title} size="sm" />
                       ) : (
                         <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted">
-                          <Icon className="size-3.5 text-muted-foreground" />
+                          <Icon aria-hidden className="size-3.5 text-muted-foreground" />
                         </div>
                       )}
                       <span className="min-w-0 flex-1">

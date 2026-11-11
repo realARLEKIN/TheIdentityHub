@@ -92,7 +92,7 @@ function NewMatrixDialog({ clientId, open, onOpenChange }: { clientId: string; o
           {!envLoading && disponibles.length > 0 && (
             <div className="space-y-2">
               <label className="text-sm font-medium">{t("clientDetail.matrices.classificationLabel")}</label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("clientDetail.matrices.classificationLabel")}
                 className="w-full"
                 value={classification}
                 onValueChange={setClassification}

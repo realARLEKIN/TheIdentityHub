@@ -231,7 +231,7 @@ export function CapabilityFieldDetection({
       <div className="grid gap-2 @md:grid-cols-2">
         <div className="space-y-1">
           <Label className="text-xs">{t("apiCapabilities.detect.requestLabel")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("apiCapabilities.detect.requestLabel")}
             className="w-full"
             value={implementerId}
             onValueChange={setImplementerId}
@@ -246,7 +246,7 @@ export function CapabilityFieldDetection({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("apiCapabilities.detect.environmentLabel")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("apiCapabilities.detect.environmentLabel")}
             className="w-full"
             value={environnementId}
             onValueChange={setEnvironnementId}
@@ -318,20 +318,20 @@ export function CapabilityFieldDetection({
                   onChange={() => basculer(champ.cle)}
                 />
                 <span className="font-mono">{champ.cle}</span>
-                <Badge variant="outline" className="px-1 py-0 text-[10px]">
+                <Badge variant="outline" className="px-1 py-0 text-[11px]">
                   {t(`apiCapabilities.form.types.${champ.type}`)}
                 </Badge>
                 {/* Champ d'un élément de liste : la ligne portera PLUSIEURS valeurs. */}
                 {champ.cle.includes(LIST_MARKER) && (
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                  <Badge variant="secondary" className="px-1 py-0 text-[11px]">
                     {t("apiCapabilities.detect.listField")}
                   </Badge>
                 )}
                 {champ.presentInAll && !dejaPresent && (
-                  <span className="text-[10px] text-muted-foreground">{t("apiCapabilities.detect.inAll")}</span>
+                  <span className="text-[11px] text-muted-foreground">{t("apiCapabilities.detect.inAll")}</span>
                 )}
                 {dejaPresent && (
-                  <span className="text-[10px] text-muted-foreground">{t("apiCapabilities.detect.alreadyPresent")}</span>
+                  <span className="text-[11px] text-muted-foreground">{t("apiCapabilities.detect.alreadyPresent")}</span>
                 )}
               </label>
             );

@@ -134,7 +134,7 @@ export function ToolboxFormatPage() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="space-y-1">
                 <Label className="text-xs">{t("toolbox.format.formatLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("toolbox.format.formatLabel")}
                   className="w-full"
                   value={formatChoice}
                   onValueChange={(v) => setFormatChoice(v as FormatChoice)}
@@ -147,7 +147,7 @@ export function ToolboxFormatPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">{t("toolbox.format.indentLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("toolbox.format.indentLabel")}
                   className="w-full"
                   value={indent}
                   onValueChange={setIndent}

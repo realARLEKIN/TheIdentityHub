@@ -8,6 +8,7 @@ import { destinations, lineage, portLabel, splitPort, edgeVisible as isVisible, 
 import { KindIcon, MechBadge } from "./FlowCanvas";
 import { RuleSourceView } from "./RuleSourceView";
 import { Fold, SubFold } from "./panels";
+import { motionMs } from "@/lib/motion";
 
 /**
  * Panneau d'explication : répond en clair à la question que pose la sélection — comment un
@@ -35,7 +36,7 @@ export function ExplainPanel({
     if (!intent) return;
     const el = rootRef.current?.querySelector<HTMLDetailsElement>(`[data-answer="${intent.dir}"]`);
     if (el) el.open = true;
-    el?.scrollIntoView({ block: "start", behavior: "smooth" });
+    el?.scrollIntoView({ block: "start", behavior: motionMs(1) ? "smooth" : "auto" });
   }, [intent, selected]);
   const nodes = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
   const edges = useMemo(() => model.edges.filter((e) => isVisible(e, filters)), [model, filters]);
@@ -90,7 +91,7 @@ function Chip({ nodes, port, onPick }: { nodes: Map<string, IscModelNode>; port:
       onClick={() => onPick(port)}
       className="inline-flex max-w-full items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-left font-mono text-xs hover:border-primary"
     >
-      {n && <KindIcon kind={n.kind} className="size-4 text-[9px]" />}
+      {n && <KindIcon kind={n.kind} className="size-5 text-[11px]" />}
       <span className="truncate">{portLabel(nodes, port)}</span>
     </button>
   );

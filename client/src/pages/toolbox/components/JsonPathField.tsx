@@ -76,7 +76,7 @@ export function JsonPathField({
           <Copy />
         </Button>
         {onRemove && (
-          <Button type="button" variant="ghost" size="icon" onClick={onRemove}>
+          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={t("a11y.removeExpression")} title={t("a11y.removeExpression")}>
             <Trash2 />
           </Button>
         )}
@@ -109,7 +109,7 @@ export function JsonPathField({
             <ul className="space-y-1">
               {visible.map((match, i) => (
                 <li key={i} className="flex items-start gap-2 rounded bg-muted/40 px-2 py-1 font-mono">
-                  <Badge variant="outline" className="shrink-0 text-[9px]">
+                  <Badge variant="outline" className="shrink-0 text-[11px]">
                     {valueType(match)}
                   </Badge>
                   <span className="min-w-0 flex-1 truncate">{stringifyValue(match)}</span>

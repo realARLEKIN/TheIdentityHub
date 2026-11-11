@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import type { IscIdentityModel } from "@/lib/visualizers";
 import { edgeVisible, lineage, splitPort } from "./lineage";
@@ -93,8 +94,8 @@ export function FlowView({ model, ws, values, onClearValues }: { model: IscIdent
           {values && (
             <div className="absolute top-2 left-2 z-10 flex items-center gap-2 rounded-md border bg-card/95 px-2.5 py-1 text-xs shadow-sm">
               <span>{t("visualizer.isc.data.flowValues", { name: values.identityName })}</span>
-              <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClearValues} aria-label={t("visualizer.isc.data.hideValues")}>
-                ✕
+              <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClearValues} aria-label={t("visualizer.isc.data.hideValues")} title={t("visualizer.isc.data.hideValues")}>
+                <X aria-hidden className="size-3.5" />
               </button>
             </div>
           )}

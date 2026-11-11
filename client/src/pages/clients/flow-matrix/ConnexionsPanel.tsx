@@ -41,7 +41,7 @@ function SystemeSelect({
   className?: string;
 }) {
   return (
-    <SearchableSelect
+    <SearchableSelect aria-label={placeholder}
       value={value}
       onValueChange={onChange}
       className={className}
@@ -227,7 +227,7 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
               placeholder={t("flowMatrix.connexions.portLabel")}
               className="h-8 font-mono text-xs"
             />
-            <Button type="submit" size="icon-sm" disabled={!canAdd || createConnexion.isPending}>
+            <Button type="submit" size="icon-sm" disabled={!canAdd || createConnexion.isPending} aria-label={t("flowMatrix.connexions.new")} title={t("flowMatrix.connexions.new")}>
               <Plus />
             </Button>
           </div>
@@ -248,7 +248,7 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
                 matrixId={matrixId}
                 connexion={connexion}
                 trigger={
-                  <Button type="button" variant="ghost" size="icon-xs">
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.edit")} title={t("common.edit")}>
                     <Pencil />
                   </Button>
                 }

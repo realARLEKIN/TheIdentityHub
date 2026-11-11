@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDirtySnapshot, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -67,6 +68,10 @@ export function AdminSolutionFormPage() {
     }
   }
 
+  const formState = JSON.stringify({ nom, logo, formatUrlTenant, formatUrlApi, authMethodId, visualizer });
+  const { dirty, reset } = useDirtySnapshot(formState, !isEdit || !!solution);
+  const unsaved = useUnsavedChanges(dirty);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = { nom, logo: logo ?? undefined, formatUrlTenant, formatUrlApi, authMethodId, visualizer: visualizer === "none" ? null : visualizer };
@@ -74,10 +79,12 @@ export function AdminSolutionFormPage() {
     try {
       if (isEdit) {
         await updateSolution.mutateAsync(payload);
+        reset();
         toast.success(t("admin.solutions.form.updateSuccess"));
       } else {
         const created = await createSolution.mutateAsync(payload);
         toast.success(t("admin.solutions.form.createSuccess"));
+        unsaved.skip();
         navigate(`/admin/solutions/${created.id}`);
       }
     } catch (err) {
@@ -91,6 +98,7 @@ export function AdminSolutionFormPage() {
 
   return (
     <div className="max-w-2xl">
+      {unsaved.dialog}
       <PageHeader title={isEdit ? t("admin.solutions.form.titleEdit") : t("admin.solutions.form.titleNew")} />
 
       <Card>

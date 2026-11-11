@@ -248,7 +248,7 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
             {(r.changes?.length ?? 0) > 3 && ` ${t("comparator.inventory.more", { count: r.changes!.length - 3 })}`}
           </span>
         ) : r.suggestion ? (
-          <span className="text-primary dark:text-blue-400">
+          <span className="text-primary">
             {t("comparator.inventory.renamed", { name: r.suggestion })}{" "}
             <button
               type="button"
@@ -276,7 +276,7 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
             open();
           }}
           aria-label={t("comparator.inventory.compareNamed", { name: r.left?.name ?? r.right?.name ?? "" })}
-          className={cn("inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-xs text-primary dark:text-blue-400 hover:bg-primary/10", FOCUS_RING, r.status === "same" && "text-muted-foreground")}
+          className={cn("inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-xs text-primary hover:bg-primary/10", FOCUS_RING, r.status === "same" && "text-muted-foreground")}
         >
           {t("comparator.inventory.compare")} <ArrowRight aria-hidden className="size-3.5" />
         </button>

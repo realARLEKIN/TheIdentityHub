@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronsLeft, ChevronsRight, CircleQuestionMark, ListChevronsDownUp, ListChevronsUpDown, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, ChevronsLeft, ChevronsRight, CircleQuestionMark, ListChevronsDownUp, ListChevronsUpDown, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { IscIdentityModel } from "@/lib/visualizers";
@@ -109,7 +109,7 @@ export function Fold({
   return (
     <details open={defaultOpen} data-answer={answer} className="group/fold scroll-mt-2 border-b last:border-b-0">
       <summary className="sticky top-0 z-10 flex cursor-pointer list-none items-center gap-1.5 bg-card px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase [&::-webkit-details-marker]:hidden">
-        <span className="text-[10px] transition-transform group-open/fold:rotate-90">▸</span>
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {count !== undefined && (
           <span className={cn("rounded-full bg-muted px-1.5 font-mono text-[11px] font-medium tracking-normal normal-case", warn && "text-amber-600 dark:text-amber-400")}>{count}</span>
@@ -125,7 +125,7 @@ export function SubFold({ title, meta, defaultOpen = false, children }: { title:
   return (
     <details open={defaultOpen} className="group/sub rounded-md border">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 px-2 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden">
-        <span className="text-[10px] text-muted-foreground transition-transform group-open/sub:rotate-90">▸</span>
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/sub:rotate-90" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {meta !== undefined && <span className="shrink-0 font-normal text-muted-foreground">{meta}</span>}
       </summary>
@@ -171,7 +171,7 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
     <Popover>
       <PopoverTrigger render={<Button variant={n ? "secondary" : "outline"} size="sm" />}>
         <SlidersHorizontal /> {t("visualizer.isc.filters.button")}
-        {n > 0 && <span className="rounded-full bg-primary px-1.5 text-[10.5px] font-semibold text-primary-foreground">{n}</span>}
+        {n > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{n}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-3">
         {list(t("visualizer.isc.filters.sources"), sources)}

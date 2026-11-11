@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useDirtySnapshot, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -185,6 +186,10 @@ export function AdminAuthMethodFormPage() {
     return { mode, champs, injection: { headers: customHeaders }, health_check };
   }
 
+  const formState = JSON.stringify({ nom, mode, champs, method, path, requestHeaders, bodyType, bodyTemplate, tokenPath, expiresInPath, defaultTtlSeconds, injectionHeader, injectionValueTemplate, customHeaders, healthEnabled, healthMethod, healthPath, healthExpectedStatus });
+  const { dirty, reset } = useDirtySnapshot(formState, !isEdit || !!authMethod);
+  const unsaved = useUnsavedChanges(dirty);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = { nom, definition: buildDefinition() };
@@ -192,10 +197,12 @@ export function AdminAuthMethodFormPage() {
     try {
       if (isEdit) {
         await updateAuthMethod.mutateAsync(payload);
+        reset();
         toast.success(t("admin.authMethods.form.updateSuccess"));
       } else {
         const created = await createAuthMethod.mutateAsync(payload);
         toast.success(t("admin.authMethods.form.createSuccess"));
+        unsaved.skip();
         navigate(`/admin/auth-methods/${created.id}`);
       }
     } catch (err) {
@@ -209,6 +216,7 @@ export function AdminAuthMethodFormPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
+      {unsaved.dialog}
       <PageHeader title={isEdit ? t("admin.authMethods.form.titleEdit") : t("admin.authMethods.form.titleNew")} />
 
       <form className="space-y-6" onSubmit={onSubmit}>
@@ -276,7 +284,7 @@ export function AdminAuthMethodFormPage() {
                   />
                   <Label htmlFor={`secret-${index}`}>{t("admin.authMethods.form.secretLabel")}</Label>
                 </div>
-                <Button
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                   type="button"
                   variant="ghost"
                   size="icon"
@@ -299,7 +307,7 @@ export function AdminAuthMethodFormPage() {
               <div className="flex gap-3">
                 <div className="w-32 space-y-2">
                   <Label>{t("admin.authMethods.form.methodLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("admin.authMethods.form.methodLabel")}
                     value={method}
                     onValueChange={(v) => setMethod(v as HttpMethod)}
                     className="w-full"
@@ -342,7 +350,7 @@ export function AdminAuthMethodFormPage() {
                         onChange={(e) => updateRequestHeader(index, { value_template: e.target.value })}
                       />
                     </div>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeRequestHeader(index)}>
+                    <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon" onClick={() => removeRequestHeader(index)}>
                       <Trash2 />
                     </Button>
                   </div>
@@ -351,7 +359,7 @@ export function AdminAuthMethodFormPage() {
 
               <div className="space-y-2">
                 <Label>{t("admin.authMethods.form.bodyTypeLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("admin.authMethods.form.bodyTypeLabel")}
                   value={bodyType}
                   onValueChange={(v) => setBodyType(v as BodyType)}
                   className="w-56"
@@ -469,7 +477,7 @@ export function AdminAuthMethodFormPage() {
                         required
                       />
                     </div>
-                    <Button
+                    <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -504,7 +512,7 @@ export function AdminAuthMethodFormPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[8rem_1fr_8rem]">
                 <div className="space-y-2">
                   <Label>{t("admin.authMethods.form.healthCheck.methodLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("admin.authMethods.form.healthCheck.methodLabel")}
                     value={healthMethod}
                     onValueChange={(v) => setHealthMethod(v as "GET" | "HEAD" | "POST")}
                     className="w-full"

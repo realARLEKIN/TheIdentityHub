@@ -22,6 +22,7 @@ import {
   type Rgb,
 } from "@/lib/toolbox/branding";
 import { cn } from "@/lib/utils";
+import { InfoHint } from "@/components/InfoHint";
 
 /**
  * Générateur de charte : couleurs principales d'un logo, pipette avec loupe, suppression du fond,
@@ -706,9 +707,8 @@ export function ToolboxBrandingPage() {
               </Button>
             </div>
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground" title={t("toolbox.branding.paletteHint")}>
-                {t("toolbox.branding.paletteFiles", { count: named.length })}
-              </span>
+              <span className="text-muted-foreground">{t("toolbox.branding.paletteFiles", { count: named.length })}</span>
+              <InfoHint text={t("toolbox.branding.paletteHint")} />
               <span className="flex-1" />
               {(["css", "txt"] as const).map((k) => (
                 <Button key={k} size="sm" variant="outline" className="h-7" disabled={!named.length} onClick={() => downloadPalette(k)} title={t(`toolbox.branding.paletteHelp.${k}`)}>

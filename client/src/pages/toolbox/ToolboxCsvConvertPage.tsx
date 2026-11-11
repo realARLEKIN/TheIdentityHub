@@ -109,7 +109,7 @@ export function ToolboxCsvConvertPage() {
 
           <div className="space-y-1">
             <Label className="text-xs">{t("toolbox.format.formatLabel")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("toolbox.format.formatLabel")}
               value={formatOverride}
               onValueChange={(v) => setFormatOverride(v as ToolboxFormat | "auto")}
               className="w-48"
@@ -134,7 +134,7 @@ export function ToolboxCsvConvertPage() {
             <div className="space-y-1">
               <Label className="text-xs">{t("toolbox.csv.xmlRowNodeLabel")}</Label>
               {xmlCandidates.length > 0 ? (
-                <SearchableSelect
+                <SearchableSelect aria-label={t("toolbox.csv.xmlRowNodeLabel")}
                   value={xmlRowPath}
                   onValueChange={setXmlRowPath}
                   className="w-full"
@@ -155,7 +155,7 @@ export function ToolboxCsvConvertPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
                   <Label className="text-xs">{t("toolbox.csv.delimiterLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("toolbox.csv.delimiterLabel")}
                     className="w-full"
                     value={delimiter}
                     onValueChange={(v) => setDelimiter(v as CsvOptions["delimiter"])}

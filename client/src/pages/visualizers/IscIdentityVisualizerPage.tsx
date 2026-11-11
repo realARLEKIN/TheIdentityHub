@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, CircleDashed, Download, Info, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,7 @@ import { IdentitiesView, type FlowValues } from "./isc/IdentitiesView";
 import { Toolbar } from "./isc/Toolbar";
 import { FiltersButton, Fold, LegendButton, SubFold } from "./isc/panels";
 import { applyModelFilters } from "./isc/modelFilters";
+import { InfoHint } from "@/components/InfoHint";
 
 /**
  * Visualiseur du modèle d'identité SailPoint ISC.
@@ -100,14 +101,12 @@ export function IscIdentityVisualizerPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-2 lg:overflow-hidden">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold tracking-tight whitespace-nowrap">{t("visualizer.isc.title")}</h1>
-        <span className="text-muted-foreground" title={t("visualizer.isc.description")}>
-          <Info className="size-4" aria-label={t("visualizer.isc.description")} />
-        </span>
+        <InfoHint text={t("visualizer.isc.description")} />
         <div className="flex min-w-64 max-w-xl flex-1 items-center gap-2">
           {isLoading ? (
             <Skeleton className="h-8 w-full" />
           ) : (
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.environment")}
               className="w-full"
               value={environnementId}
               onValueChange={(id) => setParams({ env: id })}
@@ -316,7 +315,7 @@ function RulesSection({ model }: { model: IscIdentityModel }) {
           <details key={n.title} className="rounded-md border p-2 text-sm">
             <summary className="cursor-pointer">
               <span className="font-medium">{n.title}</span>
-              {l.ruleType && <Badge variant="secondary" className="ml-2 font-mono text-[10px]">{l.ruleType}</Badge>}
+              {l.ruleType && <Badge variant="secondary" className="ml-2 font-mono text-[11px]">{l.ruleType}</Badge>}
               <Badge variant="outline" className="ml-1.5">{t(`visualizer.isc.rules.origin.${l.ruleOrigin ?? "notLoaded"}`)}</Badge>
               <span className="ml-2 text-xs text-muted-foreground">
                 {t("visualizer.isc.rules.summary", { inputs: l.ruleInputs?.length ?? 0, outputs: outputs.length })}
@@ -448,7 +447,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
           </code>
         )}
         {version && (
-          <Badge variant="secondary" className="ml-1.5 font-mono text-[10px]">
+          <Badge variant="secondary" className="ml-1.5 font-mono text-[11px]">
             {version}
           </Badge>
         )}

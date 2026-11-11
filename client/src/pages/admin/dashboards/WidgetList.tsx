@@ -81,7 +81,7 @@ export function WidgetList({
               >
                 <BarChart3 className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{w.titre}</span>
-                <span className="shrink-0 text-[10px] uppercase text-muted-foreground">{t(`dashboards.types.${w.type}`)}</span>
+                <span className="shrink-0 text-[11px] uppercase text-muted-foreground">{t(`dashboards.types.${w.type}`)}</span>
               </button>
             );
             return dndEnabled ? (

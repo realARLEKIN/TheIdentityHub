@@ -28,6 +28,7 @@ import {
   NewTemplateConnexionDialog,
 } from "./TemplateEditDialogs";
 import { contenuVersApercu, indexDeConnexionApercu, nomDuSystemeApercu } from "./apercu";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 /**
  * Éditeur d'un modèle de matrice de flux.
@@ -172,6 +173,7 @@ export function FlowMatrixTemplatePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <UnsavedChangesGuard dirty={dirty} />
       <PageHeader
         title={template.nom}
         description={t("flowMatrixTemplates.editDescription")}

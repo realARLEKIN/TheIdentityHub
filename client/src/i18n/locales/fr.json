@@ -23,7 +23,10 @@
     "assistant": "Assistant",
     "visualizers": "Visualiseurs",
     "iscIdentity": "Modèle d’identité ISC",
-    "comparator": "Comparateur"
+    "comparator": "Comparateur",
+    "mainLabel": "Navigation principale",
+    "preferences": "Préférences d'affichage",
+    "skipToContent": "Aller au contenu"
   },
   "common": {
     "save": "Enregistrer",
@@ -71,7 +74,8 @@
       "apiRequest": "Requête API",
       "procedure": "Procédure",
       "toolboxTool": "Outil Toolbox"
-    }
+    },
+    "label": "Rechercher dans l'application (Ctrl+K)"
   },
   "language": {
     "label": "Langue",
@@ -588,7 +592,9 @@
       "networkError": "Erreur réseau : {{message}}",
       "headersReady": "En-têtes d'authentification prêts",
       "raw": "{{message}}"
-    }
+    },
+    "expand": "Afficher la console",
+    "collapse": "Masquer la console"
   },
   "healthCheck": {
     "globalButton": "Vérifier tout",
@@ -1265,7 +1271,9 @@
       "dateHint": "today, now ou une date, puis des décalages ± en min, h, d, w, mo, y — ex. today - 30d",
       "datePreview": "= {{date}}",
       "dateInvalid": "Formule non comprise. Exemples : today - 30d, now - 12h, 2026-01-31. En format Auto, une date comme 03/04/2026 est ambiguë : choisissez son format.",
-      "refresh": "Actualiser ce widget"
+      "refresh": "Actualiser ce widget",
+      "quantifierLabel": "Quels éléments de la liste",
+      "matchLabel": "Combinaison des critères"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",
@@ -2928,5 +2936,40 @@
     "leftEnv": "Environnement de gauche",
     "rightEnv": "Environnement de droite",
     "production": "environnement de production"
+  },
+  "a11y": {
+    "actions": "Actions",
+    "color": "Couleur",
+    "conflictDecision": "Que faire de {{name}}",
+    "dateFormat": "Format de date",
+    "editNamed": "Modifier {{name}}",
+    "environment": "Environnement",
+    "environmentFor": "Environnement pour {{name}}",
+    "identityAttribute": "Attribut d'identité",
+    "identityProfile": "Profil d'identité",
+    "itemErrors_one": "{{count}} élément illisible",
+    "itemErrors_other": "{{count}} éléments illisibles",
+    "moreInfo": "Plus d'informations",
+    "operator": "Opérateur",
+    "parentZone": "Zone parente",
+    "removeCriterion": "Retirer ce critère",
+    "removeExpression": "Retirer cette expression",
+    "removeRow": "Retirer cette ligne",
+    "removeWidget": "Retirer ce widget",
+    "solution": "Solution",
+    "stepRequest": "Requête de l'étape {{step}}",
+    "stepTarget": "Cible de l'étape {{step}}",
+    "tag": "Étiquette",
+    "targetKind": "Type de cible de l'étape {{step}}",
+    "valueSource": "Origine de {{name}}",
+    "zone": "Zone",
+    "passed": "réussi",
+    "failed": "échoué"
+  },
+  "unsaved": {
+    "title": "Quitter sans enregistrer ?",
+    "description": "Vos modifications sur cette page ne sont pas enregistrées et seront perdues.",
+    "stay": "Rester sur la page",
+    "leave": "Quitter sans enregistrer"
   }
 }

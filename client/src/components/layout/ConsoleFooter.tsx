@@ -41,9 +41,10 @@ export function ConsoleFooter() {
         <button
           type="button"
           onClick={() => setOpen(!isOpen)}
-          className="flex flex-1 items-center gap-2 text-sm font-medium outline-none"
+          aria-expanded={isOpen}
+          className="flex flex-1 items-center gap-2 rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Terminal className="size-4 text-muted-foreground" />
+          <Terminal aria-hidden className="size-4 text-muted-foreground" />
           <span>{t("console.title")}</span>
           {entries.length > 0 && (
             <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground">{entries.length}</span>
@@ -53,11 +54,19 @@ export function ConsoleFooter() {
           )}
         </button>
         {entries.length > 0 && (
-          <Button type="button" variant="ghost" size="icon-xs" onClick={clear} title={t("console.clear")}>
+          <Button type="button" variant="ghost" size="icon-xs" onClick={clear} title={t("console.clear")} aria-label={t("console.clear")}>
             <Trash2 />
           </Button>
         )}
-        <Button type="button" variant="ghost" size="icon-xs" onClick={() => setOpen(!isOpen)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => setOpen(!isOpen)}
+          aria-expanded={isOpen}
+          aria-label={t(isOpen ? "console.collapse" : "console.expand")}
+          title={t(isOpen ? "console.collapse" : "console.expand")}
+        >
           {isOpen ? <ChevronDown /> : <ChevronUp />}
         </Button>
       </div>

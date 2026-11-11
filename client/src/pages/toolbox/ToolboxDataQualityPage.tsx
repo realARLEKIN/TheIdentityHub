@@ -279,7 +279,7 @@ export function ToolboxDataQualityPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-xs">{t("toolbox.dataQuality.columnLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("toolbox.dataQuality.columnLabel")}
                     className="w-full"
                     value={column}
                     onValueChange={(v) => {
@@ -375,7 +375,7 @@ export function ToolboxDataQualityPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
                 <div className="space-y-1">
                   <Label className="text-xs">{t("toolbox.csv.delimiterLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("toolbox.csv.delimiterLabel")}
                     className="w-full"
                     value={exportDelimiter}
                     onValueChange={(v) => setExportDelimiter(v as CsvOptions["delimiter"])}

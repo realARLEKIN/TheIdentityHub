@@ -488,7 +488,8 @@ function FolderNode({
         <Folder className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="truncate">{folder.nom}</span>
         <span className="text-xs text-muted-foreground" title={t("apiCatalog.folder.totalTooltip", { count: total })}>
-          ({total})
+          <span aria-hidden>({total})</span>
+          <span className="sr-only">{t("apiCatalog.folder.totalTooltip", { count: total })}</span>
         </span>
       </button>
       <div className="flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">

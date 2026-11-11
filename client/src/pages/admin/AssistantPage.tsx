@@ -342,7 +342,7 @@ function ActivityTab() {
           {lignes.map((a) => (
             <div key={a.id} className="flex items-center gap-3 px-3 py-1.5">
               <span className="w-36 shrink-0 text-xs text-muted-foreground tabular-nums">{new Date(a.createdAt).toLocaleString()}</span>
-              <Badge variant="outline" className="w-16 justify-center font-mono text-[10px]">
+              <Badge variant="outline" className="w-16 justify-center font-mono text-[11px]">
                 {a.methode}
               </Badge>
               <code className="min-w-0 truncate text-xs">{a.route}</code>

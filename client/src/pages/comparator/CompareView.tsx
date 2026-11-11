@@ -266,6 +266,7 @@ function FieldTable({
                   {locked ? (
                     <span className="text-xs text-muted-foreground" title={t("comparator.compare.protectedHint")}>
                       {t("comparator.compare.protected")}
+                      <span className="sr-only"> — {t("comparator.compare.protectedHint")}</span>
                     </span>
                   ) : (
                     <span className="inline-flex rounded-md border" role="group" aria-label={f.path}>

@@ -87,7 +87,7 @@ export function AssistantLauncher() {
               onClick={() => ouvrir(true)}
               className="pointer-events-auto rounded-full border bg-popover px-3 py-1.5 text-sm text-popover-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-2"
             >
-              <span className="mr-1.5 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary-foreground uppercase">{t("assistant.launcher.new")}</span>
+              <span className="mr-1.5 rounded bg-primary px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary-foreground uppercase">{t("assistant.launcher.new")}</span>
               {t("assistant.launcher.callout")}
             </button>
           )}

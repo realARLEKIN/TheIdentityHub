@@ -351,7 +351,7 @@ function ExportPanel() {
                 contrôle visible se retrouvait alors désaligné de quelques pixels. */}
             <div className="flex flex-col gap-1">
               <Label>{t("admin.importExport.export.typeLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("admin.importExport.export.typeLabel")}
                 className="w-56"
                 value={typeActif}
                 onValueChange={(v) => {
@@ -689,7 +689,7 @@ function ImportPanel() {
                       </TableCell>
                       <TableCell>
                         {item.status === "conflict" ? (
-                          <SearchableSelect
+                          <SearchableSelect aria-label={t("a11y.conflictDecision", { name: item.nom ?? "" })}
                             value={decisions[key] ?? "skip"}
                             onValueChange={(v) => setDecision(key, (v || "skip") as ImportDecision)}
                             className="w-56"

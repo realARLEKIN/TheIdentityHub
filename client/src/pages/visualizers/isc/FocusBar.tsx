@@ -49,7 +49,7 @@ export function FocusBar({
         </span>
         <span className="text-xs text-muted-foreground">
           {t(mode === "hide" ? "visualizer.isc.focus.countHide" : "visualizer.isc.focus.countDim", { kept, total })}
-          <kbd className="ml-1.5 rounded border border-b-2 px-1 font-mono text-[10px]">H</kbd>
+          <kbd className="ml-1.5 rounded border border-b-2 px-1 font-mono text-[11px]">H</kbd>
         </span>
         <button
           type="button"

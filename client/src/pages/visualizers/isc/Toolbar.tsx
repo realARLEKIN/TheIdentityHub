@@ -215,7 +215,7 @@ function ResultRow({ active, onClick, hit, children }: { active: boolean; onClic
       onClick={onClick}
       className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left", active ? "bg-accent" : "hover:bg-muted")}
     >
-      <KindIcon kind={hit.kind} className="size-4 text-[9px]" />
+      <KindIcon kind={hit.kind} className="size-5 text-[11px]" />
       {children}
     </button>
   );

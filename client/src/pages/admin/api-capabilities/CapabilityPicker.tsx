@@ -50,7 +50,7 @@ export function CapabilityPicker({
     <div className="space-y-2">
       <Label>{t("apiCatalog.general.capabilityLabel")}</Label>
       <div className="flex items-center gap-1.5">
-        <SearchableSelect
+        <SearchableSelect aria-label={t("apiCatalog.general.capabilityLabel")}
           value={value ?? AUCUNE}
           onValueChange={(v) => onChange(v === AUCUNE ? null : v)}
           className="min-w-0 flex-1"

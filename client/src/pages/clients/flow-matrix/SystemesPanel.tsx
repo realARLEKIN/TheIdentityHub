@@ -206,7 +206,7 @@ export function SystemesPanel({ matrixId }: { matrixId: string }) {
               className="h-8 flex-1"
               autoFocus
             />
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.zone")}
               value={zoneId}
               onValueChange={(v) => setZoneId(v || NO_ZONE)}
               className="h-8 w-32 shrink-0"
@@ -227,7 +227,7 @@ export function SystemesPanel({ matrixId }: { matrixId: string }) {
               placeholder={t("flowMatrix.systemes.domainLabel")}
               className="h-8 font-mono text-xs"
             />
-            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createSysteme.isPending}>
+            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createSysteme.isPending} aria-label={t("flowMatrix.systemes.new")} title={t("flowMatrix.systemes.new")}>
               <Plus />
             </Button>
           </div>
@@ -245,7 +245,7 @@ export function SystemesPanel({ matrixId }: { matrixId: string }) {
                 matrixId={matrixId}
                 systeme={systeme}
                 trigger={
-                  <Button type="button" variant="ghost" size="icon-xs">
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("a11y.editNamed", { name: systeme.nom })} title={t("common.edit")}>
                     <Pencil />
                   </Button>
                 }

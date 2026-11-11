@@ -50,7 +50,7 @@ function EtapeNode({ data }: NodeProps) {
       <Handle id="out" type="source" position={Position.Bottom} className="!size-2 !border-2 !border-card !bg-muted-foreground/60" />
       <div className="flex items-center gap-2">
         <Badge variant="secondary">{d.rang}</Badge>
-        {d.method && <span className="font-mono text-[10px] text-muted-foreground">{d.method}</span>}
+        {d.method && <span className="font-mono text-[11px] text-muted-foreground">{d.method}</span>}
         <span className="min-w-0 flex-1 truncate text-sm font-medium" title={d.label}>
           {d.label}
         </span>

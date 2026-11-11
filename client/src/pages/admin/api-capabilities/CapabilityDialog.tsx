@@ -276,7 +276,7 @@ export function CapabilityDialog({
                       </div>
                       <div className="w-32 space-y-1">
                         <Label className="text-xs">{t("apiCapabilities.form.fieldTypeLabel")}</Label>
-                        <SearchableSelect
+                        <SearchableSelect aria-label={t("apiCapabilities.form.fieldTypeLabel")}
                           value={field.type}
                           onValueChange={(v) => updateField(index, { type: v as CapabilityContractField["type"] })}
                           className="w-full"
@@ -293,7 +293,7 @@ export function CapabilityDialog({
                           {t("apiCapabilities.form.fieldRequiredLabel")}
                         </Label>
                       </div>
-                      <Button
+                      <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                         type="button"
                         variant="ghost"
                         size="icon"

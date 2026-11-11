@@ -23,7 +23,10 @@
     "assistant": "Assistant",
     "visualizers": "Visualizers",
     "iscIdentity": "ISC identity model",
-    "comparator": "Comparator"
+    "comparator": "Comparator",
+    "mainLabel": "Main navigation",
+    "preferences": "Display preferences",
+    "skipToContent": "Skip to content"
   },
   "common": {
     "save": "Save",
@@ -71,7 +74,8 @@
       "apiRequest": "API request",
       "procedure": "Procedure",
       "toolboxTool": "Toolbox tool"
-    }
+    },
+    "label": "Search the app (Ctrl+K)"
   },
   "language": {
     "label": "Language",
@@ -588,7 +592,9 @@
       "networkError": "Network error: {{message}}",
       "headersReady": "Authentication headers ready",
       "raw": "{{message}}"
-    }
+    },
+    "expand": "Show the console",
+    "collapse": "Hide the console"
   },
   "healthCheck": {
     "globalButton": "Check all",
@@ -1265,7 +1271,9 @@
       "dateHint": "today, now or a date, then ± offsets in min, h, d, w, mo, y — e.g. today - 30d",
       "datePreview": "= {{date}}",
       "dateInvalid": "Formula not understood. Examples: today - 30d, now - 12h, 2026-01-31. In Auto format, a date like 03/04/2026 is ambiguous: pick its format.",
-      "refresh": "Refresh this widget"
+      "refresh": "Refresh this widget",
+      "quantifierLabel": "Which list items",
+      "matchLabel": "How criteria combine"
     },
     "widgetCount_one": "{{count}} widget",
     "widgetCount_other": "{{count}} widgets",
@@ -2928,5 +2936,40 @@
     "leftEnv": "Left environment",
     "rightEnv": "Right environment",
     "production": "production environment"
+  },
+  "a11y": {
+    "actions": "Actions",
+    "color": "Colour",
+    "conflictDecision": "What to do with {{name}}",
+    "dateFormat": "Date format",
+    "editNamed": "Edit {{name}}",
+    "environment": "Environment",
+    "environmentFor": "Environment for {{name}}",
+    "identityAttribute": "Identity attribute",
+    "identityProfile": "Identity profile",
+    "itemErrors_one": "{{count}} item could not be read",
+    "itemErrors_other": "{{count}} items could not be read",
+    "moreInfo": "More information",
+    "operator": "Operator",
+    "parentZone": "Parent zone",
+    "removeCriterion": "Remove this criterion",
+    "removeExpression": "Remove this expression",
+    "removeRow": "Remove this row",
+    "removeWidget": "Remove this widget",
+    "solution": "Solution",
+    "stepRequest": "Request for step {{step}}",
+    "stepTarget": "Target of step {{step}}",
+    "tag": "Tag",
+    "targetKind": "Kind of target for step {{step}}",
+    "valueSource": "Where {{name}} comes from",
+    "zone": "Zone",
+    "passed": "passed",
+    "failed": "failed"
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "description": "Your changes on this page have not been saved and will be lost.",
+    "stay": "Stay on the page",
+    "leave": "Leave without saving"
   }
 }

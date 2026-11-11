@@ -87,7 +87,7 @@ export function ToolboxIndexPage() {
         actions={
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{t("toolbox.index.sortLabel")}</span>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("toolbox.index.sortLabel")}
               className="w-44"
               value={sortMode}
               onValueChange={(v) => setSortMode(v as ToolboxSortMode)}

@@ -72,7 +72,16 @@ export function AppShell() {
           conteneur de défilement et garde la console collée en bas, ouverte ou repliée.
           Sans cela, une page longue fait défiler le document entier et la console sort de l'écran. */}
       <SidebarProvider className="h-svh overflow-hidden">
+        {/* Lien d'évitement : au premier Tab, saute la vingtaine de liens du menu. */}
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-2"
+        >
+          {t("nav.skipToContent")}
+        </a>
         <Sidebar collapsible="icon">
+          {/* `contents` : repères (navigation, préférences) sans toucher à la mise en page de la sidebar. */}
+          <nav aria-label={t("nav.mainLabel")} className="contents">
           <SidebarHeader className="px-3 py-3 group-data-[collapsible=icon]:px-0">
             <div className="flex w-full items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
               <AppLogo className="size-7" />
@@ -88,7 +97,7 @@ export function AppShell() {
                   {mainNav.map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        render={<Link to={item.href} />}
+                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
                         isActive={isActivePath(location.pathname, item.href)}
                         tooltip={item.label}
                         data-tour={item.tour}
@@ -109,7 +118,7 @@ export function AppShell() {
                   {apiNav.map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        render={<Link to={item.href} />}
+                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
                         isActive={isActivePath(location.pathname, item.href)}
                         tooltip={item.label}
                         data-tour={item.tour}
@@ -130,7 +139,7 @@ export function AppShell() {
                   {visualizersNav.map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        render={<Link to={item.href} />}
+                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
                         isActive={isActivePath(location.pathname, item.href)}
                         tooltip={item.label}
                         data-tour={item.tour}
@@ -151,7 +160,7 @@ export function AppShell() {
                   {adminNav.map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        render={<Link to={item.href} />}
+                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
                         isActive={isActivePath(location.pathname, item.href)}
                         tooltip={item.label}
                         data-tour={item.tour}
@@ -165,12 +174,14 @@ export function AppShell() {
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
+          </nav>
+          <section aria-label={t("nav.preferences")} className="contents">
           <SidebarFooter>
             <SidebarMenu>
               {/* Guide d'aide : au-dessus du thème, toujours à portée quel que soit l'écran. */}
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  render={<Link to={GUIDE_NAV.href} />}
+                  render={<Link to={GUIDE_NAV.href} aria-current={isActivePath(location.pathname, GUIDE_NAV.href) ? "page" : undefined} />}
                   isActive={isActivePath(location.pathname, GUIDE_NAV.href)}
                   tooltip={t(GUIDE_NAV.labelKey)}
                   data-tour={GUIDE_NAV.tour}
@@ -190,6 +201,7 @@ export function AppShell() {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarFooter>
+          </section>
         </Sidebar>
         {/* `min-w-0` est indispensable : SidebarInset est `w-full` dans un flex en ligne,
             donc sans lui il réclame 100% de la largeur EN PLUS de la sidebar et déborde.
@@ -197,6 +209,7 @@ export function AppShell() {
             (bouton d'enregistrement inatteignable) au lieu de l'adapter. */}
         <SidebarInset className="min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+            {/* <header> hors de <main> : repère « bannière » (fil d'Ariane, recherche). */}
             <SidebarTrigger />
             <Separator orientation="vertical" className="mr-1 h-4" />
             <div className="min-w-0 flex-1">
@@ -209,7 +222,7 @@ export function AppShell() {
           {/* Enveloppe positionnée : le lanceur de l'assistant s'ancre au coin bas-droit de la zone
               de contenu, au-dessus de la console — jamais recouvert par elle, ouverte ou repliée. */}
           <div className="relative flex min-h-0 flex-1 flex-col">
-          <main ref={mainRef} className="flex min-h-0 flex-1 flex-col overflow-auto p-6">
+          <main ref={mainRef} id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-auto p-6 outline-none">
             {/*
              * Transition d'entrée de page. Le `key` sur le chemin force le remontage à chaque
              * navigation — y compris entre deux fiches d'une même route (/clients/a -> /clients/b),

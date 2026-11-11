@@ -23,6 +23,7 @@ import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { resoudreCible, solutionsImplementant, type CatalogueBulk } from "@/lib/bulk/target";
 import type { ApiRequest, BulkScenario, BulkStep, BulkStepSource, BulkStepTarget } from "@/lib/types";
 import { MethodBadge } from "@/pages/admin/api-catalog/MethodBadge";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 /** Le diagramme embarque le moteur de rendu de graphe : chargé seulement quand on le déplie. */
 const ScenarioDiagram = lazy(() => import("./ScenarioDiagram").then((m) => ({ default: m.ScenarioDiagram })));
@@ -230,6 +231,7 @@ export function ScenarioEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <UnsavedChangesGuard dirty={dirty} />
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Badge variant="outline">{t("bulk.designer.badge")}</Badge>
         <span className="min-w-0 flex-1 truncate font-medium">
@@ -292,7 +294,7 @@ export function ScenarioEditor({
                           value={step.target.kind}
                           onValueChange={(v) => setTargetKind(index, v as BulkStepTarget["kind"])}
                         >
-                          <SelectTrigger className="w-36">
+                          <SelectTrigger aria-label={t("a11y.targetKind", { step: index + 1 })} className="w-36">
                             <SelectValue>{(v: string) => t(LIBELLES_CIBLE[v] ?? v)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
@@ -303,7 +305,7 @@ export function ScenarioEditor({
                         </Select>
                         {cible.method && <MethodBadge method={cible.method as ApiRequest["method"]} />}
                         <div className="min-w-48 flex-1">
-                          <SearchableSelect
+                          <SearchableSelect aria-label={t("a11y.stepTarget", { step: index + 1 })}
                             value={valeurCible}
                             onValueChange={(v) => setTargetValue(index, v)}
                             className="w-full"
@@ -318,7 +320,7 @@ export function ScenarioEditor({
                           />
                         </div>
                         {draft.steps.length > 1 && (
-                          <Button
+                          <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                             type="button"
                             variant="ghost"
                             size="icon"
@@ -342,7 +344,7 @@ export function ScenarioEditor({
                       {step.target.kind === "capability" && solutionsPossibles.length > 1 && (
                         <div className="space-y-1">
                           <Label className="text-xs">{t("bulk.designer.servedByLabel")}</Label>
-                          <SearchableSelect
+                          <SearchableSelect aria-label={t("bulk.designer.servedByLabel")}
                             value={step.target.solutionId ?? AUTO}
                             onValueChange={(v) =>
                               patchStep(index, {
@@ -377,7 +379,7 @@ export function ScenarioEditor({
                             value={step.onError}
                             onValueChange={(v) => patchStep(index, { onError: v as BulkStep["onError"] })}
                           >
-                            <SelectTrigger className="w-full">
+                            <SelectTrigger aria-label={t("bulk.designer.onErrorLabel")} className="w-full">
                               <SelectValue>{(v: string) => t(LIBELLES_ERREUR[v] ?? v)}</SelectValue>
                             </SelectTrigger>
                             <SelectContent>
@@ -416,7 +418,7 @@ export function ScenarioEditor({
                                     setSource(index, param.cle, { kind: "output", alias: alias[0] ?? "" });
                                   }}
                                 >
-                                  <SelectTrigger className="w-36">
+                                  <SelectTrigger aria-label={t("a11y.valueSource", { name: param.cle })} className="w-36">
                                     <SelectValue>{(v: string) => t(LIBELLES_SOURCE[v] ?? v)}</SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>
@@ -451,7 +453,7 @@ export function ScenarioEditor({
                                 )}
                                 {mapping?.source.kind === "output" && (
                                   <div className="min-w-40 flex-1">
-                                    <SearchableSelect
+                                    <SearchableSelect aria-label={t("a11y.valueSource", { name: param.cle })}
                                       value={mapping.source.alias}
                                       onValueChange={(v) => setSource(index, param.cle, { kind: "output", alias: v })}
                                       className="w-full"
@@ -494,7 +496,7 @@ export function ScenarioEditor({
                                 })
                               }
                             />
-                            <Button
+                            <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                               type="button"
                               variant="ghost"
                               size="icon"

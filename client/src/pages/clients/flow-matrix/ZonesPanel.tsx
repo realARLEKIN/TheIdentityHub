@@ -193,14 +193,14 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
               className="h-8"
               autoFocus
             />
-            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createZone.isPending}>
+            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createZone.isPending} aria-label={t("flowMatrix.zones.new")} title={t("flowMatrix.zones.new")}>
               <Plus />
             </Button>
           </div>
           {/* Le rattachement n'est proposé qu'à partir de la deuxième zone : avec une seule,
               il n'y a rien à imbriquer et la ligne serait du bruit. */}
           {(zones?.length ?? 0) > 0 && (
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.parentZone")}
               value={parentId}
               onValueChange={(v) => setParentId(v || RACINE)}
               className="h-8 w-full"
@@ -223,7 +223,7 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
                 zone={zone}
                 zones={zones ?? []}
                 trigger={
-                  <Button type="button" variant="ghost" size="icon-xs">
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("a11y.editNamed", { name: zone.nom })} title={t("common.edit")}>
                     <Pencil />
                   </Button>
                 }

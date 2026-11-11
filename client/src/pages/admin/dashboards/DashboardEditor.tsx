@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Play, X } from "lucide-react";
+import { Play, TriangleAlert, X } from "lucide-react";
 import {
   useCreateDashboard,
   useDeleteDashboard,
@@ -30,6 +30,7 @@ import type {
   Environnement,
   RunConfirmation,
 } from "@/lib/types";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 type DraftState = { nom: string; description: string; widgetIds: string[] };
 
@@ -182,6 +183,7 @@ export function DashboardEditor({
         </>
       }
     >
+      <UnsavedChangesGuard dirty={dirty} />
       <div className="space-y-4">
       <Textarea
         rows={2}
@@ -196,7 +198,7 @@ export function DashboardEditor({
           <Label>{t("dashboards.composer.attachedTitle")}</Label>
           {available.length > 0 && (
             <div className="w-64">
-              <SearchableSelect
+              <SearchableSelect aria-label={t("dashboards.composer.attachPlaceholder")}
                 value=""
                 onValueChange={(id) => id && setDraft({ ...draft, widgetIds: [...draft.widgetIds, id] })}
                 placeholder={t("dashboards.composer.attachPlaceholder")}
@@ -218,7 +220,7 @@ export function DashboardEditor({
                   <SortableRow key={id} id={id} groupId={GROUP}>
                     <div className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
                       <span className="min-w-0 flex-1 truncate">{w.titre}</span>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">{t(`dashboards.types.${w.type}`)}</Badge>
+                      <Badge variant="outline" className="shrink-0 text-[11px]">{t(`dashboards.types.${w.type}`)}</Badge>
                       <Button
                         type="button"
                         variant="ghost"
@@ -247,7 +249,7 @@ export function DashboardEditor({
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-56 flex-1 space-y-1">
                 <Label className="text-xs">{t("apiCatalog.runner.environmentLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("apiCatalog.runner.environmentLabel")}
                   className="w-full"
                   value={environnementId}
                   onValueChange={setEnvironnementId}
@@ -267,7 +269,13 @@ export function DashboardEditor({
                     <Badge key={source.capabilityKey} variant={source.covered ? "secondary" : "outline"}>
                       {source.capabilityKey}
                       {source.itemCount !== undefined ? ` · ${source.itemCount}` : ""}
-                      {source.itemErrors ? ` · ${source.itemErrors} ⚠` : ""}
+                      {source.itemErrors ? (
+                        <>
+                          {` · ${source.itemErrors} `}
+                          <TriangleAlert aria-hidden className="inline size-3" />
+                          <span className="sr-only">{t("a11y.itemErrors", { count: source.itemErrors })}</span>
+                        </>
+                      ) : null}
                     </Badge>
                   ))}
                 </div>

@@ -76,7 +76,9 @@ export function AdminAuthMethodsListPage() {
               <SortableTableHead cle="solutions" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.solutions")}
               </SortableTableHead>
-              <TableHead className="w-20" />
+              <TableHead className="w-20">
+                <span className="sr-only">{t("a11y.actions")}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

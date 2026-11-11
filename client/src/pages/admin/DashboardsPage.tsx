@@ -99,7 +99,7 @@ export function DashboardsPage() {
         description={t("dashboards.description")}
         actions={
           <div className="w-72">
-            <SearchableSelect
+            <SearchableSelect aria-label={t("apiCatalog.solutionPlaceholder")}
               value={solutionId}
               onValueChange={onSelectSolution}
               placeholder={t("apiCatalog.solutionPlaceholder")}
@@ -111,8 +111,19 @@ export function DashboardsPage() {
       />
 
       {!solutionId ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-center">
           <p className="text-sm text-muted-foreground">{t("dashboards.noSolutionSelected")}</p>
+          {(solutions ?? []).length > 0 && (
+            <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("a11y.solution")}>
+              {(solutions ?? []).map((s) => (
+                <li key={s.id}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => onSelectSolution(s.id)}>
+                    {s.nom}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-4">

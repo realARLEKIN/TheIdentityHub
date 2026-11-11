@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Clock, Loader2, Play } from "lucide-react";
+import { Clock, Loader2, Play, TriangleAlert } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClients } from "@/hooks/useClients";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
@@ -303,7 +303,7 @@ export function SupervisionPage() {
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border p-3">
         <div className="flex min-w-56 flex-1 flex-col gap-1">
           <Label className="text-xs">{t("supervision.client")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("supervision.client")}
             className="w-full"
             value={clientId}
             onValueChange={(id) => {
@@ -316,7 +316,7 @@ export function SupervisionPage() {
         </div>
         <div className="flex min-w-56 flex-1 flex-col gap-1">
           <Label className="text-xs">{t("supervision.environment")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("supervision.environment")}
             className="w-full"
             value={environnementId}
             disabled={!clientId}
@@ -376,7 +376,13 @@ export function SupervisionPage() {
                   <Badge key={source.capabilityKey} variant={source.covered ? "secondary" : "outline"}>
                     {source.capabilityKey}
                     {source.itemCount !== undefined ? ` · ${source.itemCount}` : ""}
-                    {source.itemErrors ? ` · ${source.itemErrors} ⚠` : ""}
+                    {source.itemErrors ? (
+                        <>
+                          {` · ${source.itemErrors} `}
+                          <TriangleAlert aria-hidden className="inline size-3" />
+                          <span className="sr-only">{t("a11y.itemErrors", { count: source.itemErrors })}</span>
+                        </>
+                      ) : null}
                   </Badge>
                 ))}
               </div>

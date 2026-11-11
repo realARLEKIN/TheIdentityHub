@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Columns3, Loader2, Lock, Network, Play, RefreshCw, Search } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleSlash, Columns3, EqualNot, History, Loader2, Lock, Network, Play, RefreshCw, Search, SquareFunction } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +35,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 export type FlowValues = { identityName: string; values: Map<string, { text: string; status?: IscDataStatus }> };
 
 const STATUSES: IscDataStatus[] = ["ok", "bad", "drift", "calc", "none"];
-const STATUS_ICON: Record<IscDataStatus, string> = { ok: "✓", bad: "≠", drift: "↯", calc: "ƒ", none: "∅" };
+// Icônes SVG (et non des caractères ✓ ≠ ↯ ƒ ∅, lus tels quels par un lecteur d'écran) ; le libellé suit toujours.
+const STATUS_ICON: Record<IscDataStatus, React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>> = { ok: CircleCheck, bad: EqualNot, drift: History, calc: SquareFunction, none: CircleSlash };
+function StatusIcon({ status }: { status: IscDataStatus }) {
+  const Icon = STATUS_ICON[status];
+  return <Icon aria-hidden className="inline size-3.5 shrink-0 align-[-2px]" />;
+}
 const STATUS_TEXT: Record<IscDataStatus, string> = {
   ok: "text-emerald-600 dark:text-emerald-400",
   bad: "text-red-600 dark:text-red-400",
@@ -81,7 +86,7 @@ function StatusBadge({ status }: { status: IscDataStatus }) {
   const { t } = useTranslation();
   return (
     <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium", STATUS_TEXT[status])}>
-      {STATUS_ICON[status]} {t(`visualizer.isc.data.status.${status}`)}
+      <StatusIcon status={status} /> {t(`visualizer.isc.data.status.${status}`)}
     </span>
   );
 }
@@ -89,8 +94,9 @@ function StatusBadge({ status }: { status: IscDataStatus }) {
 function Mech({ m }: { m: IscMechanism }) {
   const { t } = useTranslation();
   return (
-    <span className="rounded border px-1 font-mono text-[10px] leading-3.5" style={{ color: MECH_COLOR[m], borderColor: MECH_COLOR[m] }} title={t(`visualizer.isc.mech.${m}`)}>
-      {m}
+    <span className="rounded border px-1 font-mono text-[11px] leading-3.5" style={{ color: MECH_COLOR[m], borderColor: MECH_COLOR[m] }} title={t(`visualizer.isc.mech.${m}`)}>
+      <span aria-hidden>{m}</span>
+      <span className="sr-only">{t(`visualizer.isc.mech.${m}`)}</span>
     </span>
   );
 }
@@ -231,7 +237,7 @@ function OneIdentity({
     <div className="flex h-full min-h-0 flex-col gap-2 lg:flex-row">
       <section className="flex min-h-0 shrink-0 flex-col rounded-lg border bg-card max-lg:max-h-[50svh] lg:w-[250px]" aria-label={t("visualizer.isc.data.finder")}>
         <div className="space-y-1.5 border-b p-2">
-          <SearchableSelect className="w-full" value={profileId} onValueChange={setProfileId} options={profileOptions} placeholder={t("visualizer.isc.data.profile")} />
+          <SearchableSelect aria-label={t("visualizer.isc.data.profile")} className="w-full" value={profileId} onValueChange={setProfileId} options={profileOptions} placeholder={t("visualizer.isc.data.profile")} />
           <div className="relative">
             <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input id="isc-data-q" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("visualizer.isc.data.searchPlaceholder")} className="h-8 pl-7 text-sm" />
@@ -576,10 +582,21 @@ function rowGroup(r: IscAnalysisRow): RowGroup {
 function GroupRows({ label, count, span, open, onToggle, children }: { label: string; count: number; span: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <>
-      <tr className="cursor-pointer bg-muted/50 hover:bg-muted" onClick={onToggle} aria-expanded={open}>
+      <tr className="cursor-pointer bg-muted/50 hover:bg-muted" onClick={onToggle}>
         <td colSpan={span} className="px-3 py-1 text-xs font-semibold">
-          <span className={cn("mr-1 inline-block text-[10px] text-muted-foreground transition-transform", open && "rotate-90")}>▸</span>
-          {label} <span className="font-normal text-muted-foreground">· {count}</span>
+          {/* Bouton : la ligne seule n'était pas atteignable au clavier, et aria-expanded n'a de sens que sur lui. */}
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+            className="inline-flex min-h-6 items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronRight aria-hidden className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-90")} />
+            {label} <span className="font-normal text-muted-foreground">· {count}</span>
+          </button>
         </td>
       </tr>
       {open && children}
@@ -593,8 +610,19 @@ function LineageRow({ r, cols, selected, onSelect }: { r: IscAnalysisRow; cols: 
   return (
     <tr onClick={onSelect} className={cn("cursor-pointer border-b align-top hover:bg-muted/40", selected && "bg-primary/5 hover:bg-primary/5")}>
       <td className="px-3 py-2">
-        <div className="font-medium">{r.displayName ?? r.attr}</div>
-        <div className="font-mono text-[11px] text-muted-foreground">{r.attr}</div>
+        {/* Bouton : ouvrir la chaîne de valeurs au clavier (la ligne cliquable seule était réservée à la souris). */}
+        <button
+          type="button"
+          aria-pressed={selected}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect();
+          }}
+          className="rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="block font-medium">{r.displayName ?? r.attr}</span>
+          <span className="block font-mono text-[11px] text-muted-foreground">{r.attr}</span>
+        </button>
       </td>
       <td className={cn("px-3 py-2", originBad && STATUS_EDGE.bad)}>
         {r.origin ? (
@@ -753,7 +781,7 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
           issues.map((x, i) => (
             <div key={i} className="rounded-md bg-muted/60 px-2.5 py-2 text-[12.5px]">
               <b className={STATUS_TEXT[x.st]}>
-                {STATUS_ICON[x.st]} {x.title}
+                <StatusIcon status={x.st} /> {x.title}
               </b>
               <p className="mt-0.5">{x.why}</p>
               {x.diff && (
@@ -812,7 +840,7 @@ function ProfileScanView({
     <div className="flex h-full min-h-0 flex-col gap-2 lg:flex-row">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-2">
-          <SearchableSelect className="w-56" value={profileId} onValueChange={setProfileId} options={profileOptions} />
+          <SearchableSelect aria-label={t("a11y.identityProfile")} className="w-56" value={profileId} onValueChange={setProfileId} options={profileOptions} />
           <select
             id="isc-scan-sample"
             aria-label={t("visualizer.isc.data.scan.sample")}

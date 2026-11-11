@@ -244,7 +244,7 @@ export function ApiCompareSource({
         <div className={cn("grid gap-3", showImplementerPicker ? "sm:grid-cols-2" : "sm:grid-cols-1")}>
           <div className="space-y-1">
             <Label className="text-xs">{t("toolbox.compare.source.capabilityLabel")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("toolbox.compare.source.capabilityLabel")}
               className="w-full"
               value={capabilityId}
               onValueChange={setCapabilityId}
@@ -255,7 +255,7 @@ export function ApiCompareSource({
           {showImplementerPicker && (
             <div className="space-y-1">
               <Label className="text-xs">{t("toolbox.compare.source.implementerLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("toolbox.compare.source.implementerLabel")}
                 className="w-full"
                 value={implementerId}
                 onValueChange={setImplementerId}
@@ -275,7 +275,7 @@ export function ApiCompareSource({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label className="text-xs">{t("toolbox.compare.source.solutionLabel")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("toolbox.compare.source.solutionLabel")}
               className="w-full"
               value={directSolutionId}
               onValueChange={setDirectSolutionId}
@@ -285,7 +285,7 @@ export function ApiCompareSource({
           </div>
           <div className="space-y-1">
             <Label className="text-xs">{t("toolbox.compare.source.targetLabel")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("toolbox.compare.source.targetLabel")}
               className="w-full"
               value={directTargetId}
               onValueChange={setDirectTargetId}
@@ -302,7 +302,7 @@ export function ApiCompareSource({
 
       <div className="space-y-1">
         <Label className="text-xs">{t("toolbox.compare.source.environmentLabel")}</Label>
-        <SearchableSelect
+        <SearchableSelect aria-label={t("toolbox.compare.source.environmentLabel")}
           className="w-full"
           value={environnementId}
           onValueChange={setEnvironnementId}

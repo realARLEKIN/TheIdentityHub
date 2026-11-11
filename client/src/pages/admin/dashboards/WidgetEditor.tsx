@@ -209,7 +209,7 @@ export function WidgetEditor({
             placeholder={t("dashboards.widget.titlePlaceholder")}
             onChange={(e) => patch({ titre: e.target.value })}
           />
-          <Button type="button" variant="ghost" size="icon" onClick={onRemove}>
+          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={t("a11y.removeWidget")} title={t("a11y.removeWidget")}>
             <Trash2 />
           </Button>
         </div>
@@ -218,7 +218,7 @@ export function WidgetEditor({
       <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
         <div className="space-y-1">
           <Label className="text-xs">{t("dashboards.widget.type")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("dashboards.widget.type")}
             className="w-full"
             value={widget.type}
             onValueChange={(v) => onTypeChange(v as WidgetType)}
@@ -227,7 +227,7 @@ export function WidgetEditor({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("dashboards.widget.source")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("dashboards.widget.source")}
             className="w-full"
             value={widget.capabilityKey}
             onValueChange={(v) => patch({ capabilityKey: v })}
@@ -237,7 +237,7 @@ export function WidgetEditor({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("dashboards.widget.width")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("dashboards.widget.width")}
             className="w-full"
             value={String(widget.layout.w)}
             onValueChange={(v) => patch({ layout: { w: Number(v) } })}
@@ -250,7 +250,7 @@ export function WidgetEditor({
       <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
         <div className="space-y-1">
           <Label className="text-xs">{t("dashboards.widget.aggregation")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("dashboards.widget.aggregation")}
             className="w-full"
             value={aggregation.mode}
             onValueChange={(mode) =>
@@ -266,7 +266,7 @@ export function WidgetEditor({
         {(aggregation.mode === "countBy" || aggregation.mode === "ratio") && (
           <div className="space-y-1">
             <Label className="text-xs">{t("dashboards.widget.field")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("dashboards.widget.field")}
               className="w-full"
               value={aggregation.field}
               onValueChange={(field) => patchAggregation({ ...aggregation, field })}
@@ -291,7 +291,7 @@ export function WidgetEditor({
           <>
             <div className="space-y-1">
               <Label className="text-xs">{t("dashboards.widget.sumField")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("dashboards.widget.sumField")}
                 className="w-full"
                 value={aggregation.field}
                 onValueChange={(field) => patchAggregation({ ...aggregation, field })}
@@ -300,7 +300,7 @@ export function WidgetEditor({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">{t("dashboards.widget.groupBy")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("dashboards.widget.groupBy")}
                 className="w-full"
                 value={aggregation.groupBy ?? ""}
                 onValueChange={(groupBy) => patchAggregation({ ...aggregation, groupBy: groupBy || null })}
@@ -343,7 +343,7 @@ export function WidgetEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {conditions.length > 1 && (
-              <SearchableSelect
+              <SearchableSelect aria-label={t("dashboards.widget.filterTitle")}
                 className="w-28"
                 value={widget.filter?.match ?? "all"}
                 onValueChange={(m) => patch({ filter: { match: m as "all" | "any", conditions } })}
@@ -405,14 +405,14 @@ export function WidgetEditor({
               placeholder={t("dashboards.widget.filterFieldPlaceholder")}
               onValueChange={(field) => updateCondition(index, { field })}
             />
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.operator")}
               className="w-44"
               value={cond.operator}
               onValueChange={(op) => updateCondition(index, { operator: op as FilterOperator })}
               options={FILTER_OPERATORS.map((op) => ({ value: op, label: t(`dashboards.operators.${op}`) }))}
             />
             <CriterionValue cond={cond} onPatch={(p) => updateCondition(index, p)} />
-            <Button
+            <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
               type="button"
               variant="ghost"
               size="icon"
@@ -443,7 +443,7 @@ export function WidgetEditor({
           <Label className="text-xs">{t("dashboards.widget.severityField")}</Label>
           <p className="text-xs text-muted-foreground">{t("dashboards.widget.severityFieldHint")}</p>
         </div>
-        <SearchableSelect
+        <SearchableSelect aria-label={t("dashboards.widget.severityField")}
           className="w-full @md:w-64"
           value={severityField}
           onValueChange={(field) => patch({ severityField: field || null })}
@@ -520,7 +520,7 @@ function ComplianceEditor({
         <div className="space-y-2 pl-6">
           <div>
             <Label className="text-xs">{t("dashboards.compliance.direction")}</Label>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("dashboards.compliance.direction")}
               className="w-full @md:w-72"
               value={compliance.direction}
               onValueChange={(direction) =>
@@ -599,7 +599,7 @@ function CriterionValue({
   const invalide = !!cond.value.trim() && !resoudreReference(cond.value, format, new Date());
   return (
     <>
-      <SearchableSelect
+      <SearchableSelect aria-label={t("a11y.dateFormat")}
         className="w-44"
         value={format}
         onValueChange={(f) => onPatch({ dateFormat: f as DateFormat })}
@@ -685,21 +685,21 @@ function ListCriterionEditor({
     <div className="space-y-2 rounded-md border bg-muted/30 p-2">
       <div className="flex flex-wrap items-center gap-2">
         <Label className="shrink-0 text-xs">{t("dashboards.widget.listLabel")}</Label>
-        <SearchableSelect
+        <SearchableSelect aria-label={t("dashboards.widget.listLabel")}
           className="min-w-40 flex-1"
           value={group.array}
           onValueChange={(array) => array && onChange({ ...group, array })}
           placeholder={t("dashboards.widget.listPlaceholder")}
           options={options}
         />
-        <SearchableSelect
+        <SearchableSelect aria-label={t("dashboards.widget.quantifierLabel")}
           className="min-w-40 flex-1"
           value={group.quantifier}
           onValueChange={(q) => onChange({ ...group, quantifier: q as ListQuantifier })}
           options={LIST_QUANTIFIERS.map((q) => ({ value: q, label: t(`dashboards.widget.quantifiers.${q}`) }))}
         />
         {group.conditions.length > 1 && (
-          <SearchableSelect
+          <SearchableSelect aria-label={t("dashboards.widget.matchLabel")}
             className="w-28"
             value={group.match}
             onValueChange={(m) => onChange({ ...group, match: m as "all" | "any" })}
@@ -723,7 +723,7 @@ function ListCriterionEditor({
           >
             <Plus /> {t("dashboards.widget.addSubCriterion")}
           </Button>
-          <Button type="button" variant="ghost" size="icon" onClick={onRemove}>
+          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={t("a11y.removeCriterion")} title={t("a11y.removeCriterion")}>
             <Trash2 />
           </Button>
         </div>
@@ -754,14 +754,14 @@ function ListCriterionEditor({
             placeholder={t("dashboards.widget.elementFieldPlaceholder")}
             onValueChange={(field) => patchSub(index, { field })}
           />
-          <SearchableSelect
+          <SearchableSelect aria-label={t("a11y.operator")}
             className="w-44"
             value={cond.operator}
             onValueChange={(op) => patchSub(index, { operator: op as FilterOperator })}
             options={FILTER_OPERATORS.map((op) => ({ value: op, label: t(`dashboards.operators.${op}`) }))}
           />
           <CriterionValue cond={cond} onPatch={(p) => patchSub(index, p)} />
-          <Button
+          <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
             type="button"
             variant="ghost"
             size="icon"
@@ -818,13 +818,13 @@ function MappingEntriesEditor({
             placeholder={t("dashboards.widget.mappingLabel")}
             onChange={(e) => onChange(entries.map((x, i) => (i === index ? { ...x, label: e.target.value } : x)))}
           />
-          <SearchableSelect
+          <SearchableSelect aria-label={t("a11y.color")}
             className="w-36"
             value={entry.couleur ?? "neutral"}
             onValueChange={(couleur) => onChange(entries.map((x, i) => (i === index ? { ...x, couleur } : x)))}
             options={STATUS_ROLES.map((role) => ({ value: role, label: t(`dashboards.colors.${role}`) }))}
           />
-          <Button type="button" variant="ghost" size="icon" onClick={() => onChange(entries.filter((_, i) => i !== index))}>
+          <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon" onClick={() => onChange(entries.filter((_, i) => i !== index))}>
             <Trash2 />
           </Button>
         </div>

@@ -108,7 +108,7 @@ export function ProceduresPage() {
               />
             </div>
 
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.solution")}
               className="w-full"
               value={solutionId}
               onValueChange={(v) => setSolutionId(v || TOUTES)}
@@ -118,7 +118,7 @@ export function ProceduresPage() {
               ]}
             />
 
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.tag")}
               className="w-full"
               value={tag}
               onValueChange={(v) => setTag(v || TOUTES)}
@@ -154,7 +154,7 @@ export function ProceduresPage() {
                   {p.tags.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {p.tags.map((tg) => (
-                        <Badge key={tg} variant="outline" className="px-1 py-0 text-[10px]">
+                        <Badge key={tg} variant="outline" className="px-1 py-0 text-[11px]">
                           {tg}
                         </Badge>
                       ))}

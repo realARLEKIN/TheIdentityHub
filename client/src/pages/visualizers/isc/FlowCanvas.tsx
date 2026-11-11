@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { IscMechanism, IscModelNode, IscModelRow, IscDataStatus } from "@/lib/visualizers";
 import { MECH_COLOR, lineage, mainMechanism, splitPort, type Filters } from "./lineage";
 import { ATTR_W, HEADER_H, LANES, LOGIC_H, LOGIC_W, PAD, ROW_H, laneX, layout, type VisibleModel } from "./layout";
+import { motionMs } from "@/lib/motion";
 
 /** Canevas du lignage : nœuds personnalisés (une poignée par attribut), surlignage du lignage sélectionné. */
 
@@ -36,14 +37,15 @@ const KIND_STYLE: Record<IscModelNode["kind"], { letter: string; cls: string }> 
 
 export function KindIcon({ kind, className }: { kind: IscModelNode["kind"]; className?: string }) {
   const k = KIND_STYLE[kind];
-  return <span className={cn("grid size-5 shrink-0 place-items-center rounded font-mono text-[10px] font-semibold text-white", k.cls, className)}>{k.letter}</span>;
+  return <span className={cn("grid size-5 shrink-0 place-items-center rounded font-mono text-[11px] font-semibold text-white", k.cls, className)}>{k.letter}</span>;
 }
 
 export function MechBadge({ m, className }: { m: IscMechanism; className?: string }) {
   const { t } = useTranslation();
   return (
-    <span className={cn("inline-block rounded px-1 font-sans text-[10px] leading-4 font-semibold text-white", className)} style={{ background: MECH_COLOR[m] }} title={t(`visualizer.isc.mech.${m}`)}>
-      {m}
+    <span className={cn("inline-block rounded px-1 font-sans text-[11px] leading-4 font-semibold text-white", className)} style={{ background: MECH_COLOR[m] }} title={t(`visualizer.isc.mech.${m}`)}>
+      <span aria-hidden>{m}</span>
+      <span className="sr-only">{t(`visualizer.isc.mech.${m}`)}</span>
     </span>
   );
 }
@@ -119,8 +121,8 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
                 {(r.mechanisms ?? []).filter((m) => layers.has(m)).map((m) => (
                   <MechBadge key={m} m={m} />
                 ))}
-                {r.roundTrip && <span className="rounded border border-amber-600 px-0.5 font-sans text-[10px] leading-3.5 text-amber-600">↻</span>}
-                {r.unknown && <span className="font-sans text-[10px] text-amber-600">?</span>}
+                {r.roundTrip && <span className="rounded border border-amber-600 px-0.5 font-sans text-[11px] leading-3.5 text-amber-600">↻</span>}
+                {r.unknown && <span className="font-sans text-[11px] text-amber-600">?</span>}
               </span>
               {outPorts.has(p) && <Handle type="source" position={Position.Right} id={`out:${r.name}`} className="!size-2 !border-muted-foreground !bg-card" style={{ right: -9 }} />}
             </li>
@@ -155,7 +157,7 @@ const LogicNode = memo(function LogicNode({ data }: NodeProps<Node<LogicData>>) 
       <KindIcon kind={node.kind} />
       <div className="min-w-0">
         <div className="truncate text-[12.5px] leading-tight font-semibold">{node.title}</div>
-        <div className="truncate font-mono text-[10.5px] text-muted-foreground">
+        <div className="truncate font-mono text-[11px] text-muted-foreground">
           {node.kind === "rule" ? (l.ruleType ?? "rule") : l.type}
           {node.kind === "transform" && !l.named && ` · ${t("visualizer.isc.flow.inline")}`}
           {l.nested.length > 0 && ` · +${l.nested.length}`}
@@ -346,7 +348,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, anima
     if (!p) return;
     const i = attr === undefined ? -1 : (p.node.rows?.findIndex((r) => r.name === attr) ?? -1);
     const y = i < 0 ? p.y + p.h / 2 : p.y + HEADER_H + PAD + i * ROW_H;
-    rf.setCenter(p.x + (p.node.rows ? ATTR_W : LOGIC_W) / 2, y, { zoom: Math.max(rf.getZoom(), 0.9), duration: 400 });
+    rf.setCenter(p.x + (p.node.rows ? ATTR_W : LOGIC_W) / 2, y, { zoom: Math.max(rf.getZoom(), 0.9), duration: motionMs(400) });
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lignage seul (mode « masquer ») : tout tient à l'écran, on recadre après le nouveau placement.
@@ -371,7 +373,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, anima
       // horizontal au besoin (le lignage s'étend sur cinq couloirs).
       const fit = Math.min(paneWidth / (bw * 1.12), paneHeight / (bh * 1.12), 1.1);
       if (fit >= READABLE_ZOOM) {
-        rf.fitBounds({ x: minX, y: minY, width: bw, height: bh }, { padding: 0.12, duration: 400 });
+        rf.fitBounds({ x: minX, y: minY, width: bw, height: bh }, { padding: 0.12, duration: motionMs(400) });
         return;
       }
       const zoom = READABLE_ZOOM;
@@ -384,7 +386,7 @@ function Canvas({ visible, filters, selected, focus, hits, fitKey, values, anima
       const xMax = 24 - minX * zoom;
       const xMin = paneWidth - 24 - maxX * zoom;
       const x = Math.min(xMax, Math.max(xMin, paneWidth / 2 - cx * zoom));
-      rf.setViewport({ x, y, zoom }, { duration: 400 });
+      rf.setViewport({ x, y, zoom }, { duration: motionMs(400) });
     }, 30);
     return () => window.clearTimeout(id);
   }, [fitKey, placed]); // eslint-disable-line react-hooks/exhaustive-deps

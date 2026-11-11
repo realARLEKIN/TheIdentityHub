@@ -285,7 +285,7 @@ export function BulkRunner({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>{t("bulk.run.clientLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("bulk.run.clientLabel")}
                 value={clientId}
                 onValueChange={(v) => {
                   onClientChange(v);
@@ -300,7 +300,7 @@ export function BulkRunner({
             </div>
             <div className="space-y-1">
               <Label>{t("bulk.run.scenarioLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("bulk.run.scenarioLabel")}
                 value={scenarioId}
                 onValueChange={(v) => {
                   setScenarioId(v);
@@ -346,7 +346,7 @@ export function BulkRunner({
                 <Label className="text-xs">
                   {t("bulk.run.pickServingSolution", { step: choix.stepIndex + 1, key: choix.key })}
                 </Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("bulk.run.pickServingSolution", { step: choix.stepIndex + 1, key: choix.key })}
                   value={arbitrages[choix.stepIndex] ?? ""}
                   onValueChange={(v) => setArbitrages((prev) => ({ ...prev, [choix.stepIndex]: v }))}
                   className="w-full"
@@ -366,7 +366,7 @@ export function BulkRunner({
                   <Badge variant="secondary">{libelleEnvironnement(solution.environnements[0])}</Badge>
                 ) : (
                   <div className="min-w-48 flex-1">
-                    <SearchableSelect
+                    <SearchableSelect aria-label={t("a11y.environmentFor", { name: solution.nom })}
                       value={selection[solution.id] ?? ""}
                       onValueChange={(v) => setSelection((prev) => ({ ...prev, [solution.id]: v }))}
                       className="w-full"
@@ -402,7 +402,7 @@ export function BulkRunner({
                 <li key={step.index} className="rounded-md border p-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{step.index + 1}</Badge>
-                    {step.method && <span className="font-mono text-[10px] text-muted-foreground">{step.method}</span>}
+                    {step.method && <span className="font-mono text-[11px] text-muted-foreground">{step.method}</span>}
                     <span className="min-w-0 flex-1 truncate font-medium">{step.label}</span>
                     {step.solution && <Badge variant="outline">{step.solution.nom}</Badge>}
                     {step.requiresConfirmation && <Badge variant="outline">{t("bulk.run.mutating")}</Badge>}
@@ -494,7 +494,7 @@ export function BulkRunner({
                       delimiter: fichier.delimiter,
                     })}
                   </span>
-                  <Button
+                  <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -617,15 +617,22 @@ export function BulkRunner({
             <div className="flex flex-wrap items-center gap-3">
               {/* L'aperçu reste visible sans fichier, mais inactif avec sa raison : un bouton qui
                   disparaît laisse croire que la fonction n'existe pas. */}
-              <span title={peutLancer && !fichier ? t("bulk.run.previewNeedsFile") : undefined}>
+              <span className="inline-flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   disabled={!peutApercu || lancer.isPending}
                   onClick={() => executer(true)}
+                  aria-describedby={peutLancer && !fichier ? "bulk-preview-reason" : undefined}
                 >
                   <Eye /> {t("bulk.run.preview")}
                 </Button>
+                {/* Raison visible (et non une infobulle sur un bouton inactif, que ni le clavier ni le toucher n'atteignent). */}
+                {peutLancer && !fichier && (
+                  <span id="bulk-preview-reason" className="text-xs text-muted-foreground">
+                    {t("bulk.run.previewNeedsFile")}
+                  </span>
+                )}
               </span>
               <Button type="button" disabled={!peutLancer || lancer.isPending} onClick={() => executer(false)}>
                 <Play />{" "}

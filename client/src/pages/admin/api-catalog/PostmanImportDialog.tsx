@@ -342,6 +342,7 @@ export function PostmanImportDialog({
               {reused && (
                 <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-muted-foreground" title={t("apiCatalog.postmanImport.mergedTooltip")}>
                   {t("apiCatalog.postmanImport.merged")}
+                  <span className="sr-only"> — {t("apiCatalog.postmanImport.mergedTooltip")}</span>
                 </span>
               )}
             </div>
@@ -519,7 +520,7 @@ export function PostmanImportDialog({
               </div>
               <div className="space-y-1">
                 <Label>{t("apiCatalog.postmanImport.destinationLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("apiCatalog.postmanImport.destinationLabel")}
                   value={destination}
                   onValueChange={setDestination}
                   className="w-full"
@@ -598,7 +599,7 @@ const RequestRow = memo(function RequestRow({
       {API_METHODS.includes(node.method) ? (
         <MethodBadge method={node.method as ApiMethod} />
       ) : (
-        <span className="rounded border px-1 font-mono text-[10px] text-muted-foreground">{node.method}</span>
+        <span className="rounded border px-1 font-mono text-[11px] text-muted-foreground">{node.method}</span>
       )}
       <span className="min-w-24 truncate">{node.nom}</span>
       {/* Le nouveau nom cède la place en premier : le nom d'origine reste lisible. */}

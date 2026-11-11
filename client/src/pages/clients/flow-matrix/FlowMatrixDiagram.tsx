@@ -227,7 +227,7 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
       />
       <EdgeLabelRenderer>
         <div
-          className="nodrag nopan rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap shadow-sm transition-colors"
+          className="nodrag nopan rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap shadow-sm transition-colors"
           style={{
             position: "absolute",
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,

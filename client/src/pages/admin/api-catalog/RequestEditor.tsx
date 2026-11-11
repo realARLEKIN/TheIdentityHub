@@ -42,6 +42,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { CapabilityPicker } from "../api-capabilities/CapabilityPicker";
 import { MethodBadge } from "./MethodBadge";
 import { RequestRunner } from "./RequestRunner";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 const METHODS: ApiMethod[] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 const BODY_TYPES: ApiBodyType[] = ["none", "json", "form_urlencoded", "multipart"];
@@ -344,6 +345,7 @@ export function RequestEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <UnsavedChangesGuard dirty={dirty} />
       {/* En-tête d'édition */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <MethodBadge method={draft.method} />
@@ -411,7 +413,7 @@ export function RequestEditor({
               <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
                 <div className="space-y-2">
                   <Label>{t("apiCatalog.general.folderLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("apiCatalog.general.folderLabel")}
                     value={draft.folderId ?? NONE}
                     onValueChange={(v) => patch({ folderId: v === NONE ? null : v })}
                     className="w-full"
@@ -445,7 +447,7 @@ export function RequestEditor({
               <div className="grid grid-cols-[8rem_1fr] gap-4">
                 <div className="space-y-2">
                   <Label>{t("apiCatalog.general.methodLabel")}</Label>
-                  <SearchableSelect
+                  <SearchableSelect aria-label={t("apiCatalog.general.methodLabel")}
                     value={draft.method}
                     onValueChange={(v) => patch({ method: v as ApiMethod })}
                     className="w-full"
@@ -557,7 +559,7 @@ export function RequestEditor({
                   </div>
                   <div className="w-28 space-y-1">
                     <Label className="text-xs">{t("apiCatalog.params.typeLabel")}</Label>
-                    <SearchableSelect
+                    <SearchableSelect aria-label={t("apiCatalog.params.typeLabel")}
                       value={param.type}
                       onValueChange={(v) =>
                         patch({
@@ -591,7 +593,7 @@ export function RequestEditor({
                       {t("apiCatalog.params.requiredLabel")}
                     </Label>
                   </div>
-                  <Button
+                  <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -651,7 +653,7 @@ export function RequestEditor({
                         }
                       />
                     </div>
-                    <Button
+                    <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -708,7 +710,7 @@ export function RequestEditor({
                         }
                       />
                     </div>
-                    <Button
+                    <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -725,7 +727,7 @@ export function RequestEditor({
             <TabsContent value="body" className="space-y-4 pt-4">
               <div className="w-56 space-y-2">
                 <Label>{t("apiCatalog.body.typeLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("apiCatalog.body.typeLabel")}
                   value={draft.bodyType}
                   onValueChange={(v) => patch(switchBodyType(draft, v as ApiBodyType))}
                   className="w-full"
@@ -806,7 +808,7 @@ export function RequestEditor({
                           }
                         />
                       </div>
-                      <Button
+                      <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -842,7 +844,7 @@ export function RequestEditor({
             <TabsContent value="pagination" className="space-y-4 pt-4">
               <div className="w-64 space-y-2">
                 <Label>{t("apiCatalog.pagination.modeLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("apiCatalog.pagination.modeLabel")}
                   value={draft.pagination.mode}
                   onValueChange={(v) => patch({ pagination: defaultPagination(v as ApiPagination["mode"]) })}
                   className="w-full"
@@ -1003,7 +1005,7 @@ export function RequestEditor({
                             }
                           />
                         </div>
-                        <Button
+                        <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                           type="button"
                           variant="ghost"
                           size="icon"

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDirtySnapshot, useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { Loader2, TriangleAlert } from "lucide-react";
+import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { useI18nMessage } from "@/lib/i18nMessage";
 import { useSolutions } from "@/hooks/useSolutions";
 import { useCreateEnvironnement, useEnvironnement, useUpdateEnvironnement } from "@/hooks/useEnvironnements";
@@ -101,6 +102,12 @@ export function EnvironnementForm({
     onDirtyChange?.(estModifie);
   }, [estModifie, onDirtyChange]);
 
+  // En édition (page), quitter par le menu ou la recherche perdait la saisie sans prévenir :
+  // garde « modifications non enregistrées », comparée à l'environnement chargé.
+  const editState = JSON.stringify({ classification, nomTenant, actif, demoTenant, values });
+  const { dirty: editDirty, reset: resetEdit } = useDirtySnapshot(editState, isEdit && !!environnement);
+  const unsaved = useUnsavedChanges(isEdit && editDirty);
+
   const selectedSolution = useMemo(
     () => (isEdit ? environnement?.solution : solutions?.find((s) => s.id === solutionId)),
     [isEdit, environnement, solutions, solutionId]
@@ -136,6 +143,7 @@ export function EnvironnementForm({
           demoTenant,
           credentials: values,
         });
+        resetEdit();
         toast.success(t("environnementForm.updateSuccess"));
       } catch (err) {
         toast.error(err instanceof ApiError ? err.message : t("environnementForm.updateFailed"));
@@ -207,6 +215,7 @@ export function EnvironnementForm({
 
   return (
     <form className="space-y-5" onSubmit={onSubmit}>
+      {unsaved.dialog}
       <div className="space-y-2">
         <Label htmlFor="solution">{t("environnementForm.solutionLabel")}</Label>
         {isEdit ? (
@@ -337,8 +346,9 @@ export function EnvironnementForm({
               <li key={index} className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 {/* Même vert que HealthStatusBadge : il n'existe pas de jeton « success »
                     dans ce thème, la convention du projet est emerald + variante sombre. */}
-                <span aria-hidden className={step.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}>
-                  {step.ok ? "✓" : "✗"}
+                <span className={step.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                  {step.ok ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
+                  <span className="sr-only">{t(step.ok ? "a11y.passed" : "a11y.failed")}</span>
                 </span>
                 <span className="min-w-0">
                   {tMessage(step.label)}

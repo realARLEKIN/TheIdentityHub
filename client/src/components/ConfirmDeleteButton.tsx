@@ -40,7 +40,8 @@ export function ConfirmDeleteButton({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={trigger ?? <Button type="button" variant="ghost" size={size} />}>
+      {/* Icône seule par défaut : le titre du dialogue lui sert de nom accessible. */}
+      <AlertDialogTrigger render={trigger ?? <Button type="button" variant="ghost" size={size} aria-label={title} title={title} />}>
         {!trigger && <Trash2 />}
       </AlertDialogTrigger>
       <AlertDialogContent>

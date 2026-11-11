@@ -117,7 +117,7 @@ export function ApiCapabilitiesPage() {
                     <CapabilityDialog
                       capability={cap}
                       trigger={
-                        <Button type="button" variant="ghost" size="icon">
+                        <Button type="button" variant="ghost" size="icon" aria-label={t("a11y.editNamed", { name: cap.cle })} title={t("common.edit")}>
                           <Pencil />
                         </Button>
                       }

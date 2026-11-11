@@ -361,7 +361,7 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
                     <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.cle)} onChange={() => basculer(f.cle)} />
                   )}
                   <span className="font-mono">{f.cle}</span>
-                  <Badge variant="outline" className="h-4 px-1 text-[10px]">{f.type}</Badge>
+                  <Badge variant="outline" className="h-5 px-1 text-[11px]">{f.type}</Badge>
                   {f.presentInAll && <span className="text-muted-foreground">{t("assistant.actions.discoverAlways")}</span>}
                 </label>
               </li>

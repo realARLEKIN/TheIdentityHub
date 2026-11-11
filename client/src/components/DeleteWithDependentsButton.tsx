@@ -87,7 +87,8 @@ export function DeleteWithDependentsButton({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogTrigger render={trigger ?? <Button type="button" variant="ghost" size="icon" />}>
+      {/* Icône seule par défaut : le titre du dialogue (« Supprimer … ? ») lui sert de nom accessible. */}
+      <AlertDialogTrigger render={trigger ?? <Button type="button" variant="ghost" size="icon" aria-label={title} title={title} />}>
         {!trigger && <Trash2 />}
       </AlertDialogTrigger>
       <AlertDialogContent>

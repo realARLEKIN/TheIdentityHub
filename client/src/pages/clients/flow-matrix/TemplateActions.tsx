@@ -209,7 +209,7 @@ function ApplyTemplateDialog({
             <DialogDescription>{t("flowMatrixTemplates.applyTemplateDescription")}</DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={onSubmit}>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("flowMatrixTemplates.pickTemplate")}
               className="w-full"
               value={templateId}
               onValueChange={setTemplateId}

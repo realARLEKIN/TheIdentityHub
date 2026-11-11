@@ -125,7 +125,7 @@ export function CapabilityDataSource({
           <div className={cn("grid gap-3", showImplementerPicker ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
             <div className="space-y-1">
               <Label className="text-xs">{t("toolbox.dataQuality.capabilitySource.capabilityLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("toolbox.dataQuality.capabilitySource.capabilityLabel")}
                 className="w-full"
                 value={capabilityId}
                 onValueChange={setCapabilityId}
@@ -136,7 +136,7 @@ export function CapabilityDataSource({
             {showImplementerPicker && (
               <div className="space-y-1">
                 <Label className="text-xs">{t("toolbox.dataQuality.capabilitySource.implementerLabel")}</Label>
-                <SearchableSelect
+                <SearchableSelect aria-label={t("toolbox.dataQuality.capabilitySource.implementerLabel")}
                   className="w-full"
                   value={implementerId}
                   onValueChange={setImplementerId}
@@ -150,7 +150,7 @@ export function CapabilityDataSource({
             )}
             <div className="space-y-1">
               <Label className="text-xs">{t("toolbox.dataQuality.capabilitySource.environmentLabel")}</Label>
-              <SearchableSelect
+              <SearchableSelect aria-label={t("toolbox.dataQuality.capabilitySource.environmentLabel")}
                 className="w-full"
                 value={environnementId}
                 onValueChange={setEnvironnementId}

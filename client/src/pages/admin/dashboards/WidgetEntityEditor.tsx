@@ -30,6 +30,7 @@ import type {
   Widget,
   WidgetRunResult,
 } from "@/lib/types";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 /** Config vierge d'un widget (l'id local ne sert qu'à l'éditeur ; le serveur en attribue un). */
 function newWidget(capabilityKey: string): Widget {
@@ -194,6 +195,7 @@ export function WidgetEntityEditor({
         </>
       }
     >
+      <UnsavedChangesGuard dirty={dirty} />
       <div className="space-y-4">
       {capabilities.length === 0 ? (
         <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
@@ -218,7 +220,7 @@ export function WidgetEntityEditor({
           <>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-56 flex-1">
-                <SearchableSelect
+                <SearchableSelect aria-label={t("apiCatalog.runner.pickEnvironment")}
                   className="w-full"
                   value={environnementId}
                   onValueChange={setEnvironnementId}

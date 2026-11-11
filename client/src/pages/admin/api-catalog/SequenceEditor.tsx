@@ -35,6 +35,7 @@ import type {
 import { CapabilityPicker } from "../api-capabilities/CapabilityPicker";
 import { MethodBadge } from "./MethodBadge";
 import { RunConfirmDialog } from "./RunConfirmDialog";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 const ROW_STATUS = "__status";
 const ROW_ERROR = "__error";
@@ -249,6 +250,7 @@ export function SequenceEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <UnsavedChangesGuard dirty={dirty} />
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Badge variant="outline">{t("apiCatalog.sequence.badge")}</Badge>
         <span className="min-w-0 flex-1 truncate font-medium">{draft.nom.trim() || t("apiCatalog.sequence.newTitle")}</span>
@@ -310,7 +312,7 @@ export function SequenceEditor({
                       </Badge>
                       {req && <MethodBadge method={req.method} />}
                       <div className="min-w-0 flex-1">
-                        <SearchableSelect
+                        <SearchableSelect aria-label={t("a11y.stepRequest", { step: index + 1 })}
                           value={step.requestId}
                           onValueChange={(v) => patchStep(index, { requestId: v })}
                           className="w-full"
@@ -319,7 +321,7 @@ export function SequenceEditor({
                         />
                       </div>
                       {step.role === "iterate" && (
-                        <Button type="button" variant="ghost" size="icon" onClick={() => removeStep(index)}>
+                        <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon" onClick={() => removeStep(index)}>
                           <Trash2 />
                         </Button>
                       )}
@@ -388,7 +390,7 @@ export function SequenceEditor({
                 <>
                   <div className="space-y-1">
                     <Label>{t("apiCatalog.runner.environmentLabel")}</Label>
-                    <SearchableSelect
+                    <SearchableSelect aria-label={t("apiCatalog.runner.environmentLabel")}
                       value={environnementId}
                       onValueChange={setEnvironnementId}
                       className="w-full"

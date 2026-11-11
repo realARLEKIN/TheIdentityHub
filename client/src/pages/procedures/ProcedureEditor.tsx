@@ -21,6 +21,7 @@ import { ApiError } from "@/lib/api";
 import { printProcedure } from "@/lib/printDocument";
 import { cn } from "@/lib/utils";
 import type { Procedure, Solution } from "@/lib/types";
+import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 
 type Mode = "edit" | "split" | "preview";
 
@@ -120,6 +121,7 @@ export function ProcedureEditor({
     // `@container` : la largeur utile vient du panneau, pas de la fenêtre — les seuils
     // ci-dessous se mesurent donc sur ce bloc. Sans cet ancêtre, les `@…:` sont inertes.
     <div className="@container flex h-full min-h-0 flex-col gap-3">
+      <UnsavedChangesGuard dirty={dirty} />
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="min-w-0 flex-1"
@@ -164,7 +166,7 @@ export function ProcedureEditor({
       <div className="grid gap-3 @md:grid-cols-2">
         <div className="space-y-1">
           <Label className="text-xs">{t("procedures.solution")}</Label>
-          <SearchableSelect
+          <SearchableSelect aria-label={t("procedures.solution")}
             className="w-full"
             value={draft.solutionId}
             onValueChange={(id) => setDraft({ ...draft, solutionId: id })}

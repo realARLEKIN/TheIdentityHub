@@ -184,10 +184,10 @@ export function TemplateContentEditor({
             key={zone.nom}
             actions={
               <>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setZoneEditee(zone.nom)}>
+                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setZoneEditee(zone.nom)}>
                   <Pencil />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.nom)}>
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.nom)}>
                   <Trash2 />
                 </Button>
               </>
@@ -228,7 +228,7 @@ export function TemplateContentEditor({
                 placeholder={t("flowMatrix.systemes.domainLabel")}
               />
             </div>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("a11y.zone")}
               className="w-full"
               value={sysZone}
               onValueChange={setSysZone}
@@ -247,10 +247,10 @@ export function TemplateContentEditor({
             key={systeme.nom}
             actions={
               <>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setSystemeEdite(systeme.nom)}>
+                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setSystemeEdite(systeme.nom)}>
                   <Pencil />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(systeme.nom)}>
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(systeme.nom)}>
                   <Trash2 />
                 </Button>
               </>
@@ -281,14 +281,14 @@ export function TemplateContentEditor({
         canAdd={contenu.systemes.length >= 2}
         form={
           <form className="space-y-2" onSubmit={(e) => (e.preventDefault(), ajouterConnexion())}>
-            <SearchableSelect
+            <SearchableSelect aria-label={t("flowMatrix.connexions.sourceLabel")}
               className="w-full"
               value={cnxSource}
               onValueChange={setCnxSource}
               placeholder={t("flowMatrix.connexions.sourceLabel")}
               options={nomsSystemes.map((n) => ({ value: n, label: n }))}
             />
-            <SearchableSelect
+            <SearchableSelect aria-label={t("flowMatrix.connexions.destinationLabel")}
               className="w-full"
               value={cnxDest}
               onValueChange={setCnxDest}
@@ -311,10 +311,10 @@ export function TemplateContentEditor({
             key={`${connexion.source}->${connexion.destination}-${index}`}
             actions={
               <>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={() => setConnexionEditee(index)}>
+                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setConnexionEditee(index)}>
                   <Pencil />
                 </Button>
-                <Button
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                   type="button"
                   variant="ghost"
                   size="icon-xs"

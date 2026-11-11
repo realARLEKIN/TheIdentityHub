@@ -54,7 +54,9 @@ export function AdminSolutionsListPage() {
               <SortableTableHead cle="apiUrl" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.apiUrl")}
               </SortableTableHead>
-              <TableHead className="w-20" />
+              <TableHead className="w-20">
+                <span className="sr-only">{t("a11y.actions")}</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

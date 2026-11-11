@@ -15,6 +15,7 @@ import { PostmanImportDialog } from "./api-catalog/PostmanImportDialog";
 import { RequestEditor } from "./api-catalog/RequestEditor";
 import { SequenceList } from "./api-catalog/SequenceList";
 import { SequenceEditor } from "./api-catalog/SequenceEditor";
+import { Button } from "@/components/ui/button";
 
 type CatalogMode = "requests" | "sequences";
 
@@ -101,8 +102,20 @@ export function ApiCatalogPage() {
       />
 
       {!solutionId ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed">
+        // État vide actionnable : les Solutions se choisissent ici même, pas seulement dans le sélecteur en haut à droite.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-center">
           <p className="text-sm text-muted-foreground">{t("apiCatalog.noSolutionSelected")}</p>
+          {(solutions ?? []).length > 0 && (
+            <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("apiCatalog.solutionLabel")}>
+              {(solutions ?? []).map((s) => (
+                <li key={s.id}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => onSelectSolution(s.id)}>
+                    {s.nom}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-4">
