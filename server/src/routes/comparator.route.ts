@@ -31,8 +31,10 @@ comparatorRouter.get(
 comparatorRouter.post(
   "/types/install",
   asyncHandler(async (req, res) => {
-    const { solutionId, pack } = z.object({ solutionId: z.string().trim().min(1), pack: z.enum(["isc", "saviynt"]) }).parse(req.body);
-    const result = await installPack(solutionId, pack);
+    const { solutionId, pack, refresh } = z
+      .object({ solutionId: z.string().trim().min(1), pack: z.enum(["isc", "saviynt"]), refresh: z.boolean().default(false) })
+      .parse(req.body);
+    const result = await installPack(solutionId, pack, refresh);
     res.json({ ...result, types: result.types, list: await listTypes(solutionId) });
   })
 );

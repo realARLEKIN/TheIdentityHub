@@ -71,8 +71,10 @@ Supporting several customers on several identity platforms usually means jugglin
 - **Configurable per solution** (*Object types* tab): list / detail calls, match and id fields, ignored, resolved, secret and protected paths, update mode (JSON Patch, full object with writable fields, changed fields only), write status (supported / to verify / no API) and an align switch. Every call is an ordinary API catalog request.
 - **Starter packs**:
   - SailPoint ISC: sources (JSON Patch), transforms (PUT of the attributes) and workflows (writes to verify).
-  - Saviynt EIC: connections (saved through testConnection), security systems, endpoints, technical rules, and user update rules (compare only: no supported write API).
+  - Saviynt EIC, checked against Saviynt's official OpenAPI specification: connections (compare only — saving one requires its password), security systems and endpoints (create and update, only the fields the API accepts). Technical and user update rules are not included: Saviynt publishes no API for them.
   - Align is off for every type until you turn it on.
+  - **Update from pack** re-applies the latest pack settings to the calls and types it installed (your align switches are kept, calls you wrote yourself are never touched).
+- **Failures say why**: the status and the platform's own message (Saviynt `msg`, ISC `messages`), including Saviynt business errors returned with HTTP 200; a list cut to its first page, or details unreadable for some objects, is flagged as a partial read.
 
 ### Dashboards & supervision
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).

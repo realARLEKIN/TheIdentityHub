@@ -2755,7 +2755,8 @@
       "count_one": "{{shown}} objet sur {{total}}",
       "count_other": "{{shown}} objets sur {{total}}",
       "actions": "Actions",
-      "compareNamed": "Comparer {{name}}"
+      "compareNamed": "Comparer {{name}}",
+      "partialRead": "Lecture partielle"
     },
     "export": {
       "button": "Exporter en Excel",
@@ -2906,7 +2907,12 @@
         "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés."
       },
       "deleteTitle": "Supprimer le type d'objet {{name}} ?",
-      "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack."
+      "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack.",
+      "packUpdated": "Pack mis à jour : {{created}} ajoutés, {{updated}} mis à jour, retirés : {{removed}}.",
+      "updateTitle": "Mettre à jour depuis le {{pack}} ?",
+      "updateText": "Les types d'objets et appels du catalogue installés par ce pack reprennent ses derniers réglages (corrections comprises). Vos interrupteurs d'alignement sont conservés ; vos modifications de ces types sont remplacées. Les appels que vous avez écrits ne sont jamais touchés, et les types qu'une ancienne version installait sans API fonctionnelle sont retirés.",
+      "updateAction": "Mettre à jour depuis le pack",
+      "addMissingOnly": "Ajouter seulement ce qui manque"
     },
     "errors": {
       "failed": "La comparaison a échoué",
@@ -2921,13 +2927,13 @@
       "noTypes": "Cette solution n'a aucun type d'objet : installez un pack dans Types d'objets.",
       "missingCall": "L'appel {{key}} n'est pas dans le catalogue de cette solution.",
       "confirmation": "L'appel {{key}} demande une confirmation : désactivez-la dans le catalogue d'API pour l'utiliser ici.",
-      "callFailed": "L'appel {{key}} a échoué (HTTP {{status}}).",
+      "callFailed": "L'appel {{key}} a échoué ({{status}}){{detail}}.",
       "objectNotFound": "{{name}} est introuvable.",
       "alignDisabled": "L'alignement est coupé pour {{type}}.",
       "sourceMissing": "L'objet à copier est introuvable.",
       "alignRefused": "Impossible : {{reason}}",
       "confirmRequired": "Confirmez l'écriture sur {{target}}.",
-      "writeFailed": "L'écriture a échoué (HTTP {{status}}).",
+      "writeFailed": "L'écriture a échoué ({{status}}){{detail}}. Rien n'a été modifié.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme.",
       "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage."
@@ -2935,7 +2941,11 @@
     "about": "À propos du comparateur",
     "leftEnv": "Environnement de gauche",
     "rightEnv": "Environnement de droite",
-    "production": "environnement de production"
+    "production": "environnement de production",
+    "warnings": {
+      "truncated": "Seuls {{read}} objets sur {{total}} ont été lus : l'API n'a renvoyé que la première page.",
+      "detailFailed": "Le détail de {{count}} objets sur {{total}} est illisible ; ils sont comparés sur les seuls champs de la liste. Première erreur : {{reason}}"
+    }
   },
   "a11y": {
     "actions": "Actions",

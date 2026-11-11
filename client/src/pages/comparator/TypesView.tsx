@@ -28,14 +28,19 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
   const [installing, setInstalling] = useState<string | null>(null);
   const current = types.find((x) => x.id === selected) ?? types[0];
 
-  async function install(pack: "isc" | "saviynt") {
+  const [confirmPack, setConfirmPack] = useState<"isc" | "saviynt" | null>(null);
+  async function install(pack: "isc" | "saviynt", refresh = false) {
+    setConfirmPack(null);
     setInstalling(pack);
     try {
-      const r = await installComparatorPack(solutionId, pack);
+      const r = await installComparatorPack(solutionId, pack, refresh);
       const created = r.calls.filter((c) => c.outcome === "created").length;
       const failed = r.calls.filter((c) => c.outcome === "error");
       const newTypes = r.types.filter((x) => x.outcome === "created").length;
+      const updated = r.calls.filter((c) => c.outcome === "updated").length + r.types.filter((x) => x.outcome === "updated").length;
+      const removed = r.types.filter((x) => x.outcome === "removed").map((x) => x.cle);
       if (failed.length) toast.warning(t("comparator.types.installPartial", { count: failed.length, detail: failed.map((f) => f.cle).join(", ") }));
+      else if (refresh) toast.success(t("comparator.types.packUpdated", { created: created + newTypes, updated, removed: removed.length ? removed.join(", ") : "—" }));
       else toast.success(t("comparator.types.installed", { calls: created, types: newTypes }));
       await qc.invalidateQueries({ queryKey: ["comparator", "types", solutionId] });
       for (const key of ["api-capabilities", "api-folders", "api-requests", "capability-implementers"]) void qc.invalidateQueries({ queryKey: [key] });
@@ -54,7 +59,7 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
           <h2 className="text-sm font-semibold">{t("comparator.types.title", { solution: solutionName })}</h2>
           <span className="flex-1" />
           {(["isc", "saviynt"] as const).map((p) => (
-            <Button key={p} variant="outline" size="sm" className="h-7" disabled={Boolean(installing)} onClick={() => install(p)} title={t("comparator.types.packHint")}>
+            <Button key={p} variant="outline" size="sm" className="h-7" disabled={Boolean(installing)} onClick={() => (types.length ? setConfirmPack(p) : install(p))} title={t("comparator.types.packHint")}>
               {installing === p ? <Loader2 className="animate-spin" /> : <PackagePlus />} {t(`comparator.types.pack.${p}`)}
             </Button>
           ))}
@@ -114,6 +119,21 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
           )}
         </div>
       </section>
+      <AlertDialog open={Boolean(confirmPack)} onOpenChange={(o) => !o && setConfirmPack(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("comparator.types.updateTitle", { pack: confirmPack ? t(`comparator.types.pack.${confirmPack}`) : "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("comparator.types.updateText")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <Button variant="outline" onClick={() => confirmPack && install(confirmPack, false)}>
+              {t("comparator.types.addMissingOnly")}
+            </Button>
+            <AlertDialogAction onClick={() => confirmPack && install(confirmPack, true)}>{t("comparator.types.updateAction")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <SidePanel id="comparator-type" width={380} expandable={false} title={current?.label ?? t("comparator.types.edit")} railLabel={t("comparator.types.edit")}>
         {current ? <TypeForm key={current.id} type={current} onSaved={() => qc.invalidateQueries({ queryKey: ["comparator", "types", solutionId] })} /> : <p className="p-3 text-sm text-muted-foreground">{t("comparator.types.pick")}</p>}
       </SidePanel>

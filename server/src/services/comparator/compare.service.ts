@@ -7,6 +7,7 @@ import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext }
 import { getSupervisionConcurrency } from "../appSettings.service";
 import { canonicalJson, diffObjects, getAt, inventory, normalizeObject, type CompareOptions, type FieldDiff, type InventoryRow } from "./engine";
 import { compareConfig, getType, listTypes, type ComparatorTypeDto } from "./types.service";
+import { apiLevelError, describeFailure, truncatedTotal } from "./failure";
 
 /**
  * Comparaison EN DIRECT de deux environnements d'une même Solution. Les objets lus (configuration,
@@ -18,7 +19,8 @@ type Json = unknown;
 type Row = Record<string, unknown>;
 const TTL_MS = 30 * 60 * 1000;
 
-type SideObjects = { objects: Json[]; calls: number };
+type Warning = { message: string; i18n?: unknown };
+type SideObjects = { objects: Json[]; calls: number; warnings: Warning[] };
 type Cached = { at: number; types: Map<string, { left: SideObjects; right: SideObjects }> };
 const cache = new Map<string, Cached>();
 const pairKey = (l: string, r: string) => `${l}|${r}`;
@@ -44,28 +46,52 @@ async function runOrThrow(envId: string, cle: string, inputs: Row, ctx: Environn
   const outcome = await runCapability(envId, cle, inputs, ctx);
   if (!outcome.covered) throw new CompareCallError(409, `Capability ${cle} non implémentée`, msg("comparator.errors.missingCall", { key: cle }));
   if (outcome.confirmationRequired) throw new CompareCallError(409, `Confirmation requise pour ${cle}`, msg("comparator.errors.confirmation", { key: cle }));
-  if (outcome.result.status !== "ok") throw new CompareCallError(502, `Échec de ${cle}`, msg("comparator.errors.callFailed", { key: cle, status: outcome.result.httpStatus ?? "—" }));
-  return outcome.result.extracted;
+  const r = outcome.result;
+  // Échec HTTP, ou erreur métier renvoyée en 200 (Saviynt : errorCode ≠ "0") : jamais lue comme une liste vide.
+  if (r.status !== "ok" || apiLevelError(r.rawBody)) {
+    const { status, detail } = describeFailure(r);
+    throw new CompareCallError(502, `Échec de ${cle} (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.callFailed", { key: cle, status, detail: detail ? ` — ${detail}` : "" }));
+  }
+  return { extracted: r.extracted, rawBody: r.rawBody };
 }
 
 /** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
 async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
-  const list = asRows(await runOrThrow(envId, t.listCapability, {}, ctx)).map(rawOf);
+  const listed = await runOrThrow(envId, t.listCapability, {}, ctx);
+  const rows = asRows(listed.extracted);
+  const list = rows.map(rawOf);
+  const warnings: Warning[] = [];
+  const total = truncatedTotal(listed.rawBody, rows.length);
+  if (total !== null) warnings.push({ message: `${rows.length}/${total}`, i18n: msg("comparator.warnings.truncated", { read: rows.length, total }) });
   let calls = 1;
-  if (!t.detailCapability) return { objects: list, calls };
+  if (!t.detailCapability) return { objects: list, calls, warnings };
   const detailed: Json[] = new Array(list.length);
+  const failures: unknown[] = [];
   await mapBounded(list, concurrency, async (o, i) => {
-    const id = getAt(o, t.idPath);
-    const name = getAt(o, t.matchPath);
+    // Le nom/l'id viennent de l'objet brut, ou à défaut du champ que la capability en a tiré
+    // (la liste Saviynt dit CONNECTIONNAME là où le détail attend connectionname).
+    const field = (p: string) => getAt(o, p) ?? rows[i][p.split(".")[0]];
+    const id = field(t.idPath);
+    const name = field(t.matchPath);
     try {
-      const d = asRows(await runOrThrow(envId, t.detailCapability!, { id: id ?? name ?? "", name: name ?? id ?? "" }, ctx))[0];
+      const d = asRows((await runOrThrow(envId, t.detailCapability!, { id: String(id ?? name ?? ""), name: String(name ?? id ?? "") }, ctx)).extracted)[0];
       detailed[i] = d ? { ...(o as Row), ...(rawOf(d) as Row) } : o;
-    } catch {
+    } catch (err) {
+      failures.push(err);
       detailed[i] = o; // un détail illisible : l'objet reste comparable sur ce que la liste donne
     }
     calls++;
   });
-  return { objects: detailed, calls };
+  // Tous les détails en échec : c'est l'appel de détail qui est en cause, on le dit plutôt que de comparer des listes nues.
+  if (list.length > 0 && failures.length === list.length) throw failures[0];
+  if (failures.length) {
+    const first = failures[0];
+    warnings.push({
+      message: `${failures.length}/${list.length}`,
+      i18n: msg("comparator.warnings.detailFailed", { count: failures.length, total: list.length, reason: first instanceof Error ? first.message : String(first) }),
+    });
+  }
+  return { objects: detailed, calls, warnings };
 }
 
 export type InventoryType = {
@@ -77,6 +103,8 @@ export type InventoryType = {
   counts: { same: number; diff: number; onlyLeft: number; onlyRight: number };
   rows: InventoryRow[];
   error?: { message: string; i18n?: unknown };
+  /** Lecture partielle (liste tronquée, détails illisibles), côté gauche ou droit. */
+  warnings?: { side: "left" | "right"; message: string; i18n?: unknown }[];
 };
 
 export async function runInventory(
@@ -110,7 +138,8 @@ export async function runInventory(
       const rows = inventory(left.objects, right.objects, compareConfig(t), opts, pairs[t.id] ?? {});
       const counts = { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 };
       for (const r of rows) counts[r.status]++;
-      out.push({ ...base, counts, rows });
+      const warnings = [...left.warnings.map((w) => ({ side: "left" as const, ...w })), ...right.warnings.map((w) => ({ side: "right" as const, ...w }))];
+      out.push({ ...base, counts, rows, ...(warnings.length ? { warnings } : {}) });
     } catch (err) {
       out.push({
         ...base,

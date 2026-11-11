@@ -95,7 +95,7 @@ export function InventoryView({
     const st = (s: InventoryStatus) => t(`comparator.status.${s}`);
     const summary = [
       [t("comparator.export.type"), st("same"), st("diff"), st("onlyLeft"), st("onlyRight"), t("comparator.export.error")],
-      ...inventory.types.map((x) => [x.label, x.counts.same, x.counts.diff, x.counts.onlyLeft, x.counts.onlyRight, x.error ? i18n(x.error.i18n) || x.error.message : ""]),
+      ...inventory.types.map((x) => [x.label, x.counts.same, x.counts.diff, x.counts.onlyLeft, x.counts.onlyRight, x.error ? i18n(x.error.i18n) || x.error.message : (x.warnings ?? []).map((w) => `${t(`comparator.${w.side}`)}: ${i18n(w.i18n) || w.message}`).join("\n")]),
     ];
     const sheets = inventory.types.map((x) => ({
       name: x.label,
@@ -142,6 +142,11 @@ export function InventoryView({
                 ) : (
                   <>
                     <Stack counts={x.counts} />
+                    {x.warnings?.length ? (
+                      <span className="flex items-center gap-1 text-xs text-amber-800 dark:text-amber-400">
+                        <AlertTriangle aria-hidden className="size-3 shrink-0" /> {t("comparator.inventory.partialRead")}
+                      </span>
+                    ) : null}
                     <span className="flex flex-wrap gap-x-2 text-xs">
                       {ORDER.map((s) => (
                         <span key={s} className={STATUS_TEXT[s]}>
@@ -179,6 +184,18 @@ export function InventoryView({
             <Input id="cmp-inv-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("comparator.inventory.search")} aria-label={t("comparator.inventory.search")} className="h-7 w-44 pl-7 text-xs" />
           </div>
         </header>
+        {current?.warnings?.length ? (
+          <ul role="status" className="space-y-0.5 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
+            {current.warnings.map((w, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                <span>
+                  <b className={w.side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400"}>{t(`comparator.${w.side}`)}</b> · {i18n(w.i18n) || w.message}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-auto" aria-busy={running || undefined}>
           {current?.error ? (
             /* role=alert : l'échec de lecture est annoncé, pas seulement coloré. */

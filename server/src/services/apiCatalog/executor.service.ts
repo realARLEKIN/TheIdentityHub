@@ -387,7 +387,7 @@ export async function prepareApiRequest(input: {
 
 type PageOutcome =
   | { kind: "ok"; json: unknown; step: ExecutionStep; httpStatus: number }
-  | { kind: "http_error"; step: ExecutionStep; httpStatus: number }
+  | { kind: "http_error"; step: ExecutionStep; httpStatus: number; json: unknown }
   | { kind: "network_error"; step: ExecutionStep };
 
 async function fetchPage(
@@ -438,7 +438,8 @@ async function fetchPage(
         : msg("console.detail.httpExpected", { status: response.status, expected: expectedStatus }),
   };
 
-  if (!ok) return { kind: "http_error", step, httpStatus: response.status };
+  // Le corps d'une réponse en erreur est gardé : les plateformes y expliquent l'échec (Saviynt `msg`, ISC `messages`).
+  if (!ok) return { kind: "http_error", step, httpStatus: response.status, json };
   return { kind: "ok", json, step, httpStatus: response.status };
 }
 
@@ -524,10 +525,10 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
   let truncated = false;
   let lastHttpStatus: number | undefined;
 
-  const finishError = (result: Pick<ExecutionResult, "status" | "message" | "httpStatus">): ExecutionResult => ({
+  const finishError = (result: Pick<ExecutionResult, "status" | "message" | "httpStatus">, errorBody?: unknown): ExecutionResult => ({
     ...result,
     durationMs: Date.now() - started,
-    rawBody: pages.length === 1 ? pages[0] : pages,
+    rawBody: errorBody !== undefined ? errorBody : pages.length === 1 ? pages[0] : pages,
     extracted: null,
     truncated,
     steps,
@@ -544,7 +545,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
         status: "http_error",
         httpStatus: outcome.httpStatus,
         message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
-      });
+      }, outcome.json);
     }
     pages.push(outcome.json);
     const { extracted, itemCount } = extractFrom(outcome.json, prepared.extraction);
@@ -580,7 +581,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
           status: "http_error",
           httpStatus: outcome.httpStatus,
           message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
-        });
+        }, outcome.json);
       }
 
       lastHttpStatus = outcome.httpStatus;
@@ -610,7 +611,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
           status: "http_error",
           httpStatus: outcome.httpStatus,
           message: msg("apiCatalog.message.httpError", { status: outcome.httpStatus }),
-        });
+        }, outcome.json);
       }
 
       lastHttpStatus = outcome.httpStatus;

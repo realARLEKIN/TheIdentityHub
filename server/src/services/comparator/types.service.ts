@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { badRequest, notFound } from "../../lib/httpError";
 import { normalizeRequestBody } from "../apiCatalog/formUrlEncoded";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
-import { COMPARATOR_PACKS, type CatalogEntry, type TypeSeed } from "./packs";
+import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS, type CatalogEntry, type TypeSeed } from "./packs";
 import type { CompareConfig } from "./engine";
 
 /**
@@ -88,9 +88,36 @@ export async function getType(id: string): Promise<ComparatorTypeDto> {
 }
 
 /** Ajoute à la Solution un appel du catalogue s'il n'y est pas encore (capability réutilisée si elle existe). */
-async function installCall(solutionId: string, folderId: string, entry: CatalogEntry, ordre: number, implemented: Set<string>): Promise<"created" | "already"> {
+async function installCall(solutionId: string, folderId: string, entry: CatalogEntry, ordre: number, implemented: Set<string>, refresh = false): Promise<"created" | "already" | "updated"> {
   const cle = entry.capability.cle;
-  if (implemented.has(cle)) return "already";
+  if (implemented.has(cle)) {
+    if (!refresh || !folderId) return "already";
+    // Mise à jour : seule la requête que le pack a posée dans SON dossier est réécrite ; une
+    // requête de l'utilisateur qui implémente la même capability ailleurs reste intacte.
+    const own = await prisma.apiRequest.findFirst({ where: { solutionId, folderId, capability: { cle } } });
+    if (!own) return "already";
+    const r = entry.request;
+    assertTemplatesAreSafe(r);
+    assertCapabilityCoverage(JSON.stringify(entry.capability.contract), r.extraction, cle);
+    await prisma.apiRequest.update({
+      where: { id: own.id },
+      data: {
+        description: r.description,
+        method: r.method,
+        pathTemplate: r.pathTemplate,
+        headers: JSON.stringify(r.headers),
+        queryParams: JSON.stringify(r.queryParams),
+        bodyType: r.bodyType,
+        bodyTemplate: normalizeRequestBody(r.bodyType, r.bodyTemplate),
+        params: JSON.stringify(r.params),
+        pagination: JSON.stringify(r.pagination),
+        extraction: JSON.stringify(r.extraction),
+        requiresConfirmation: r.requiresConfirmation,
+        expectedStatus: r.expectedStatus ?? null,
+      },
+    });
+    return "updated";
+  }
   let capability = await prisma.apiCapability.findUnique({ where: { cle } });
   if (!capability) {
     capability = await prisma.apiCapability.create({
@@ -155,7 +182,7 @@ const seedData = (s: TypeSeed) => ({
  * d'objets absents. Un type déjà présent (même clé) est respecté : l'utilisateur a pu l'adapter.
  * L'alignement reste désactivé : il s'active type par type, une fois l'API vérifiée.
  */
-export async function installPack(solutionId: string, packKey: keyof typeof COMPARATOR_PACKS) {
+export async function installPack(solutionId: string, packKey: keyof typeof COMPARATOR_PACKS, refresh = false) {
   const pack = COMPARATOR_PACKS[packKey];
   if (!pack) throw badRequest("Pack inconnu");
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
@@ -163,28 +190,60 @@ export async function installPack(solutionId: string, packKey: keyof typeof COMP
 
   const implemented = await implementedCapabilities(solutionId);
   let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: pack.folder } });
-  const calls: { cle: string; outcome: "created" | "already" | "error"; message?: string }[] = [];
+  const calls: { cle: string; outcome: "created" | "already" | "updated" | "removed" | "error"; message?: string }[] = [];
   for (const [i, entry] of pack.catalog.entries()) {
     try {
       if (!implemented.has(entry.capability.cle) && !folder) {
         const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
         folder = await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom: pack.folder, ordre: (last?.ordre ?? -1) + 1 } });
       }
-      calls.push({ cle: entry.capability.cle, outcome: await installCall(solutionId, folder?.id ?? "", entry, i, implemented) });
+      calls.push({ cle: entry.capability.cle, outcome: await installCall(solutionId, folder?.id ?? "", entry, i, implemented, refresh) });
     } catch (err) {
       calls.push({ cle: entry.capability.cle, outcome: "error", message: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  const existing = new Set((await prisma.comparatorType.findMany({ where: { solutionId }, select: { cle: true } })).map((t) => t.cle));
-  const types: { cle: string; outcome: "created" | "already" }[] = [];
+  const existingRows = await prisma.comparatorType.findMany({ where: { solutionId } });
+  const existing = new Set(existingRows.map((t) => t.cle));
+  const types: { cle: string; outcome: "created" | "already" | "updated" | "removed" }[] = [];
   for (const [i, seed] of pack.types.entries()) {
     if (existing.has(seed.cle)) {
-      types.push({ cle: seed.cle, outcome: "already" });
+      if (!refresh) {
+        types.push({ cle: seed.cle, outcome: "already" });
+        continue;
+      }
+      // Réglages du pack réappliqués ; l'interrupteur d'alignement de l'utilisateur est conservé
+      // (sauf si le type n'a plus d'API d'écriture).
+      const row = existingRows.find((t) => t.cle === seed.cle)!;
+      await prisma.comparatorType.update({
+        where: { id: row.id },
+        data: { ...seedData(seed), writeEnabled: seed.writeStatus === "unsupported" ? false : row.writeEnabled },
+      });
+      types.push({ cle: seed.cle, outcome: "updated" });
       continue;
     }
     await prisma.comparatorType.create({ data: { solutionId, ordre: i, ...seedData(seed) } });
     types.push({ cle: seed.cle, outcome: "created" });
+  }
+
+  // Éléments qu'une ancienne version du pack installait sans API officielle derrière : retirés à la
+  // mise à jour, mais seulement s'ils sont restés tels que le pack les a posés (même appel de liste,
+  // requête dans le dossier du pack). Un type que l'utilisateur a rebranché ailleurs est gardé.
+  if (refresh) {
+    const retired = RETIRED_PACK_ITEMS[packKey] ?? { types: [], calls: [] };
+    for (const row of existingRows) {
+      if (retired.types.includes(row.cle) && retired.calls.includes(row.listCapability)) {
+        await prisma.comparatorType.delete({ where: { id: row.id } });
+        types.push({ cle: row.cle, outcome: "removed" });
+      }
+    }
+    if (folder) {
+      for (const cle of retired.calls) {
+        const own = await prisma.apiRequest.findMany({ where: { solutionId, folderId: folder.id, capability: { cle } } });
+        for (const r of own) await prisma.apiRequest.delete({ where: { id: r.id } });
+        if (own.length) calls.push({ cle, outcome: "removed" });
+      }
+    }
   }
   return { calls, types };
 }

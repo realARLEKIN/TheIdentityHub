@@ -226,25 +226,55 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
   ],
 };
 
-/* ─── Saviynt EIC ─── */
+/* ─── Saviynt EIC ───
+ * Vérifié contre la spécification OpenAPI officielle publiée par Saviynt avec son client Go
+ * (github.com/saviynt/saviynt-api-go-client, v0.9.83 : connections, securitysystems, endpoints).
+ * Points qui comptent :
+ * - getSecuritySystems est un GET (paramètres de requête), les deux autres listes des POST (corps) ;
+ * - getConnections renvoie `ConnectionList` (C majuscule) et des champs en MAJUSCULES
+ *   (CONNECTIONNAME…) ; le détail (getConnectionDetails) les renvoie en minuscules ;
+ * - aucune liste ne porte de clé technique, sauf `id` côté endpoints : les écritures désignent
+ *   l'objet par son NOM (systemname, endpointname) ;
+ * - pagination portée par le corps (max/offset) que le moteur ne déroule pas : on demande 1000
+ *   éléments, et le comparateur signale un `totalCount` supérieur à ce qui a été lu ;
+ * - une erreur métier peut revenir en HTTP 200 avec `errorCode` ≠ "0" : le comparateur la traite
+ *   comme un échec, avec le `msg` de Saviynt.
+ */
+const SAV_MAX = "1000";
 
-const savList = (cle: string, label: string, nom: string, path: string, root: string, nameField: string, description: string): CatalogEntry => ({
+const savList = (
+  cle: string,
+  label: string,
+  nom: string,
+  method: "GET" | "POST",
+  path: string,
+  root: string,
+  nameField: string,
+  sourceField: string,
+  description: string
+): CatalogEntry => ({
   capability: { cle, label, description, kind: "collection", contract: { fields: [f(nameField, "string", true), f("raw", "object")] } },
-  request: req(nom, description, "POST", path, {
-    bodyType: "json",
-    bodyTemplate: "{}",
+  request: req(nom, description, method, path, {
+    ...(method === "GET"
+      ? { queryParams: [{ cle: "max", valueTemplate: SAV_MAX }] }
+      : { bodyType: "json" as const, bodyTemplate: `{ "max": "${SAV_MAX}" }` }),
     requiresConfirmation: false,
     rootPath: root,
-    mapping: { [nameField]: nameField, raw: "." },
+    mapping: { [nameField]: sourceField, raw: "." },
   }),
 });
+
+/** Champs acceptés par createSecuritySystem / updateSecuritySystem (spécification officielle). */
+const SAV_SECURITY_SYSTEM_WRITABLE = ["accessAddWorkflow", "accessRemoveWorkflow", "addServiceAccountWorkflow", "automatedProvisioning", "connectionname", "connectionparameters", "defaultSystem", "displayName", "externalRiskConnectionJson", "firefighteridRequestAccessWorkflow", "firefighteridWorkflow", "hostname", "inherentSODReportFields", "instantprovision", "policyRule", "policyRuleServiceAccount", "port", "proposedAccountOwnersworkflow", "provisioningConnection", "provisioningTries", "provisioningcomments", "reconApplication", "removeServiceAccountWorkflow", "serviceDeskConnection", "systemname", "useopenconnector"];
+/** Champs acceptés par createEndpoint / updateEndpoint (spécification officielle). */
+const SAV_ENDPOINT_WRITABLE = ["accessquery", "accountNameRule", "accountNameValidatorRegex", "accountTypeNoPasswordChange", "allowChangePassword_sqlquery", "allowRemoveAllRoleOnRequest", "blockInflightRequest", "changePasswordAccessQuery", "connectionconfig", "createEntTaskforRemoveAcc", "createEntTaskforRemoveAccEnd", "customproperty1", "customproperty10", "customproperty10Label", "customproperty11", "customproperty11Label", "customproperty12", "customproperty12Label", "customproperty13", "customproperty13Label", "customproperty14", "customproperty14Label", "customproperty15", "customproperty15Label", "customproperty16", "customproperty16Label", "customproperty17", "customproperty17Label", "customproperty18", "customproperty18Label", "customproperty19", "customproperty19Label", "customproperty1Label", "customproperty2", "customproperty20", "customproperty20Label", "customproperty21", "customproperty21Label", "customproperty22", "customproperty22Label", "customproperty23", "customproperty23Label", "customproperty24", "customproperty24Label", "customproperty25", "customproperty25Label", "customproperty26", "customproperty26Label", "customproperty27", "customproperty27Label", "customproperty28", "customproperty28Label", "customproperty29", "customproperty29Label", "customproperty2Label", "customproperty3", "customproperty30", "customproperty30Label", "customproperty31", "customproperty31Label", "customproperty32", "customproperty32Label", "customproperty33", "customproperty33Label", "customproperty34", "customproperty34Label", "customproperty35", "customproperty35Label", "customproperty36", "customproperty36Label", "customproperty37", "customproperty37Label", "customproperty38", "customproperty38Label", "customproperty39", "customproperty39Label", "customproperty3Label", "customproperty4", "customproperty40", "customproperty40Label", "customproperty41", "customproperty41Label", "customproperty42", "customproperty42Label", "customproperty43", "customproperty43Label", "customproperty44", "customproperty44Label", "customproperty45", "customproperty45Label", "customproperty46Label", "customproperty47Label", "customproperty48Label", "customproperty49Label", "customproperty4Label", "customproperty5", "customproperty50Label", "customproperty51Label", "customproperty52Label", "customproperty53Label", "customproperty54Label", "customproperty55Label", "customproperty56Label", "customproperty57Label", "customproperty58Label", "customproperty59Label", "customproperty5Label", "customproperty6", "customproperty60Label", "customproperty6Label", "customproperty7", "customproperty7Label", "customproperty8", "customproperty8Label", "customproperty9", "customproperty9Label", "description", "disableModifyAccount", "disableNewAccountRequestIfAccountExists", "disableRemoveAccount", "displayName", "enableCopyAccess", "endpointConfig", "endpointname", "mappedEndpoints", "outofbandaction", "owner", "ownerType", "parentAccountPattern", "pluginConfigs", "primaryAccountType", "requestable", "requestableRoleType", "resourceOwner", "resourceOwnerType", "securitysystem", "serviceAccountAccessQuery", "serviceAccountNameRule", "statusConfig", "taskemailtemplates", "userAccountCorrelationRule"];
 
 export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
   key: "saviynt",
   label: "Saviynt EIC",
   folder: "Environment comparator",
   catalog: [
-    savList("sav.connections.list", "Saviynt — Connections", "Saviynt - List connections", "/ECM/api/v5/getConnections", "connectionList", "connectionname", "All connections (name, type)."),
+    savList("sav.connections.list", "Saviynt — Connections", "Saviynt - List connections", "POST", "/ECM/api/v5/getConnections", "ConnectionList", "connectionname", "CONNECTIONNAME", "All connections (name, type). The list returns upper-case fields; details come from getConnectionDetails."),
     {
       capability: {
         cle: "sav.connections.get",
@@ -261,52 +291,28 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
         mapping: { connectionname: "connectionname", raw: "." },
       }),
     },
-    write(
-      "sav.connections.save",
-      "Saviynt — Save a connection",
-      req("Saviynt - Save connection", "Creates or updates a connection through testConnection with saveconnection=Y. Fields depend on the connection type.", "POST", "/ECM/api/v5/testConnection", {
-        params: [bodyParam],
-        bodyType: "json",
-        bodyTemplate: "{body}",
-        mapping: { raw: "." },
-      })
-    ),
-    savList("sav.securitySystems.list", "Saviynt — Security systems", "Saviynt - List security systems", "/ECM/api/v5/getSecuritySystems", "securitySystemDetails", "systemname", "All security systems."),
+    savList("sav.securitySystems.list", "Saviynt — Security systems", "Saviynt - List security systems", "GET", "/ECM/api/v5/getSecuritySystems", "securitySystemDetails", "systemname", "systemname", "All security systems."),
     write(
       "sav.securitySystems.update",
       "Saviynt — Update a security system",
-      req("Saviynt - Update security system", "Updates a security system (by name).", "PUT", "/ECM/api/v5/updateSecuritySystem", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
+      req("Saviynt - Update security system", "Updates a security system, designated by systemname (displayName is required too).", "PUT", "/ECM/api/v5/updateSecuritySystem", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
     ),
     write(
       "sav.securitySystems.create",
       "Saviynt — Create a security system",
-      req("Saviynt - Create security system", "Creates a security system; its connection must exist first.", "POST", "/ECM/api/v5/createSecuritySystem", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
+      req("Saviynt - Create security system", "Creates a security system (systemname and displayName required); its connection must exist first.", "POST", "/ECM/api/v5/createSecuritySystem", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
     ),
-    savList("sav.endpoints.list", "Saviynt — Endpoints", "Saviynt - List endpoints", "/ECM/api/v5/getEndpoints", "endpoints", "endpointname", "All endpoints with their account and entitlement settings."),
+    savList("sav.endpoints.list", "Saviynt — Endpoints", "Saviynt - List endpoints", "POST", "/ECM/api/v5/getEndpoints", "endpoints", "endpointname", "endpointname", "All endpoints with their account and entitlement settings."),
     write(
       "sav.endpoints.update",
       "Saviynt — Update an endpoint",
-      req("Saviynt - Update endpoint", "Updates an endpoint (by name).", "PUT", "/ECM/api/v5/updateEndpoint", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
+      req("Saviynt - Update endpoint", "Updates an endpoint, designated by endpointname.", "PUT", "/ECM/api/v5/updateEndpoint", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
     ),
     write(
       "sav.endpoints.create",
       "Saviynt — Create an endpoint",
-      req("Saviynt - Create endpoint", "Creates an endpoint; its security system must exist first.", "POST", "/ECM/api/v5/createEndpoint", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
+      req("Saviynt - Create endpoint", "Creates an endpoint (endpointname, displayName and securitysystem required); its security system must exist first.", "POST", "/ECM/api/v5/createEndpoint", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
     ),
-    savList("sav.technicalRules.list", "Saviynt — Technical rules", "Saviynt - List technical rules", "/ECM/api/v5/getTechnicalRules", "rules", "rulename", "Technical rules — check the path against your Saviynt API reference."),
-    {
-      capability: {
-        cle: "sav.userUpdateRules.list",
-        label: "Saviynt — User update rules",
-        description: "User update rules — no officially supported REST API; check the path on your version.",
-        kind: "collection",
-        contract: { fields: [f("name", "string", true), f("raw", "object")] },
-      },
-      request: req("Saviynt - List user update rules", "Unverified path (/ECM/api/v5/rules/userUpdate); Saviynt staff stated in 2024 that this API is not supported.", "GET", "/ECM/api/v5/rules/userUpdate", {
-        requiresConfirmation: false,
-        mapping: { name: "name", raw: "." },
-      }),
-    },
   ],
   types: [
     {
@@ -316,66 +322,50 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       detailCapability: "sav.connections.get",
       matchPath: "connectionname",
       idPath: "connectionkey",
-      ignore: ["updatedate", "updateuser", "createdate", "createdby", "errorCode", "msg"],
+      // Champs en majuscules de la liste (le détail les redonne en minuscules) et champs de service de la réponse.
+      ignore: ["CONNECTIONNAME", "CONNECTIONTYPE", "CONNECTIONDESCRIPTION", "CREATEDBY", "CREATEDON", "UPDATEDBY", "UPDATEDON", "STATUS", "createdon", "createdby", "updatedby", "updatedon", "errorcode", "errorCode", "msg", "status"],
       secrets: ["connectionattributes.PASSWORD", "connectionattributes.CLIENT_SECRET", "connectionattributes.ACCESS_TOKEN"],
-      updateCapability: "sav.connections.save",
       updateMode: "changedFields",
-      alwaysInclude: ["connectiontype"],
-      writeExtras: { saveconnection: "Y" },
-      createCapability: "sav.connections.save",
-      writeStatus: "toVerify",
-      note: "Saved through testConnection (saveconnection=Y); fields depend on the connection type, and your version may expect the connection attributes as top-level fields: check one write before enabling align. Secrets come back masked and must be typed on the target.",
+      writeStatus: "unsupported",
+      note: "Compare only. Saviynt saves a connection through testConnection, which requires the PASSWORD (and connector secrets) in every call; the comparator never reads nor copies secrets, so connections are aligned by hand in Saviynt.",
     },
     {
       cle: "securitysystems",
       label: "Security systems",
       listCapability: "sav.securitySystems.list",
+      // Aucune clé technique dans la liste : le nom désigne l'objet, y compris pour les écritures.
       matchPath: "systemname",
-      idPath: "securitysystemkey",
-      ignore: ["updateDate", "updatedBy", "createdDate", "createdBy"],
+      idPath: "systemname",
+      ignore: ["createDate", "createdBy", "createdFrom", "updateDate", "updatedBy", "endpoints"],
       updateCapability: "sav.securitySystems.update",
       updateMode: "changedFields",
+      writableFields: SAV_SECURITY_SYSTEM_WRITABLE,
+      alwaysInclude: ["displayName"],
       createCapability: "sav.securitySystems.create",
       writeStatus: "toVerify",
-      note: "A security system refers to its connection by name: align the connection first.",
+      note: "updateSecuritySystem (PUT) and createSecuritySystem (POST), designated by systemname; displayName is always sent because Saviynt requires it. A security system refers to its connection by name: create the connection first. The endpoints list is ignored here (compared under Endpoints).",
     },
     {
       cle: "endpoints",
       label: "Endpoints",
       listCapability: "sav.endpoints.list",
       matchPath: "endpointname",
-      idPath: "endpointkey",
-      ignore: ["updateDate", "updatedBy", "createdDate", "createdBy"],
+      idPath: "id",
+      ignore: ["createDate", "createdBy", "createdFrom", "updateDate", "updatedBy", "connectionconfig_as_json"],
       updateCapability: "sav.endpoints.update",
       updateMode: "changedFields",
-      alwaysInclude: ["securitysystem"],
+      writableFields: SAV_ENDPOINT_WRITABLE,
+      alwaysInclude: [],
       createCapability: "sav.endpoints.create",
       writeStatus: "toVerify",
-      note: "Account and entitlement mapping JSON is compared as JSON, ignoring formatting.",
-    },
-    {
-      cle: "userupdaterules",
-      label: "User update rules",
-      listCapability: "sav.userUpdateRules.list",
-      matchPath: "name",
-      idPath: "id",
-      ignore: ["updatedate", "updateuser"],
-      updateMode: "changedFields",
-      writeStatus: "unsupported",
-      note: "No officially supported REST API (Saviynt, 2024): compare-only, and the read path is to verify on your version.",
-    },
-    {
-      cle: "technicalrules",
-      label: "Technical rules",
-      listCapability: "sav.technicalRules.list",
-      matchPath: "rulename",
-      idPath: "id",
-      ignore: ["updatedate", "updateuser"],
-      updateMode: "changedFields",
-      writeStatus: "toVerify",
-      note: "Documented in the API reference: read path to check, write calls to add once confirmed.",
+      note: "updateEndpoint (PUT) and createEndpoint (POST), designated by endpointname. The list labels custom properties \"Custom Property 1\"… while writes expect customproperty1…: those fields are compared but not copied.",
     },
   ],
+};
+
+/** Clés d'appels et de types que d'anciennes versions du pack installaient, sans API officielle derrière. */
+export const RETIRED_PACK_ITEMS: Record<string, { types: string[]; calls: string[] }> = {
+  saviynt: { types: ["userupdaterules", "technicalrules"], calls: ["sav.userUpdateRules.list", "sav.technicalRules.list", "sav.connections.save"] },
 };
 
 export const COMPARATOR_PACKS = { isc: ISC_COMPARATOR_PACK, saviynt: SAVIYNT_COMPARATOR_PACK } as const;

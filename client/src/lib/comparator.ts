@@ -52,6 +52,8 @@ export type InventoryType = {
   counts: Record<InventoryStatus, number>;
   rows: InventoryRow[];
   error?: { message: string; i18n?: { key: string; params?: Record<string, string | number> } };
+  /** Lecture partielle : liste tronquée, détails illisibles. */
+  warnings?: { side: "left" | "right"; message: string; i18n?: { key: string; params?: Record<string, string | number> } }[];
 };
 export type Inventory = {
   environments: { left: string; right: string };
@@ -116,8 +118,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const listComparatorTypes = (solutionId: string) => request<ComparatorType[]>(`/types?solutionId=${encodeURIComponent(solutionId)}`);
-export const installComparatorPack = (solutionId: string, pack: "isc" | "saviynt") =>
-  post<{ calls: { cle: string; outcome: string; message?: string }[]; types: { cle: string; outcome: string }[]; list: ComparatorType[] }>("/types/install", { solutionId, pack });
+/** `refresh` : réapplique la dernière version du pack aux appels et types qu'il a déjà installés. */
+export const installComparatorPack = (solutionId: string, pack: "isc" | "saviynt", refresh = false) =>
+  post<{ calls: { cle: string; outcome: string; message?: string }[]; types: { cle: string; outcome: string }[]; list: ComparatorType[] }>("/types/install", { solutionId, pack, refresh });
 export const updateComparatorType = (id: string, data: Partial<ComparatorType>) => request<ComparatorType>(`/types/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteComparatorType = (id: string) => request<void>(`/types/${id}`, { method: "DELETE" });
 

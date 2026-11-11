@@ -1,3 +1,4 @@
+import { apiLevelError, describeFailure } from "./failure";
 import { prisma } from "../../lib/prisma";
 import { HttpError, badRequest, notFound } from "../../lib/httpError";
 import { msg } from "../../lib/i18nMessage";
@@ -99,7 +100,10 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       if (!t.createCapability) throw new AlignError(`Pas d'appel de création pour ${t.label}`);
       if (target !== undefined) throw new AlignError(`${name} existe déjà sur la cible : utilisez une mise à jour`);
       const c = buildCreateBody(source, cfg);
-      body = { ...c.body, ...t.writeExtras };
+      // Champs lus mais refusés à l'écriture (dates, compteurs, libellés calculés) : seuls les champs
+      // déclarés modifiables partent, quand le type les déclare (Saviynt : spécification officielle).
+      const created = t.writableFields ? Object.fromEntries(Object.entries(c.body).filter(([k]) => t.writableFields!.includes(k) || t.alwaysInclude.includes(k))) : c.body;
+      body = { ...created, ...t.writeExtras };
       missingSecrets = c.missingSecrets;
       capability = t.createCapability;
       inputs = { body, name };
@@ -115,6 +119,11 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
         body = { ...buildFullObject(source, target, input.paths, t.writableFields, cfg), ...t.writeExtras };
       } else {
         const b = buildChangedFields(source, target, input.paths, cfg);
+        if (t.writableFields) {
+          const key = topKey(t.matchPath);
+          const refused = Object.keys(b).filter((k) => k !== key && !t.writableFields!.includes(k));
+          if (refused.length) throw new AlignError(`Champ non modifiable par l'API : ${refused.join(", ")}`);
+        }
         for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(target, k) ?? getAt(source, k);
         body = { ...b, ...t.writeExtras };
       }
@@ -182,9 +191,11 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
   if (outcome.confirmationRequired) throw new HttpError(428, "Confirmation requise");
   const r = outcome.result;
   invalidate(input.leftId, input.rightId, t.id);
-  if (r.status !== "ok") {
+  // Erreur HTTP, ou refus métier renvoyé en 200 (Saviynt errorCode ≠ "0") : rien n'a été écrit.
+  if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     await prisma.comparatorSnapshot.delete({ where: { id: snapshot.id } });
-    throw new HttpError(502, "L'écriture a échoué", msg("comparator.errors.writeFailed", { status: r.httpStatus ?? "—" }));
+    const { status, detail } = describeFailure(r);
+    throw new HttpError(502, `L'écriture a échoué (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.writeFailed", { status, detail: detail ? ` — ${detail}` : "" }));
   }
   return { nom: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
 }
@@ -209,16 +220,24 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   // L'objet tel qu'il est maintenant sur la cible, relu pour construire l'écriture inverse.
   const ctxList = await runCapability(env.id, t.listCapability, {}, undefined, { confirmed: true });
   const rows = ctxList.covered && !ctxList.confirmationRequired && ctxList.result.status === "ok" && Array.isArray(ctxList.result.extracted) ? (ctxList.result.extracted as Row[]) : [];
-  const current = rows.map((r) => (r.raw && typeof r.raw === "object" ? r.raw : r)).find((o) => String(getAt(o, t.idPath) ?? "") === (s.objectId ?? ""));
+  // Par l'id quand l'objet en a un, sinon par le nom (listes Saviynt sans clé technique).
+  const current = rows
+    .map((r) => (r.raw && typeof r.raw === "object" ? r.raw : r))
+    .find((o) => (s.objectId ? String(getAt(o, t.idPath) ?? "") === s.objectId : String(getAt(o, t.matchPath) ?? "") === s.objectName));
   if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
   const cfg = compareConfig(t);
   let body: Json;
   if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
   else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields, cfg), ...t.writeExtras };
-  else body = { ...buildChangedFields(before, current, applied.paths, cfg), ...t.writeExtras };
+  else {
+    const b = buildChangedFields(before, current, applied.paths, cfg);
+    for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(current, k) ?? getAt(before, k);
+    body = { ...b, ...t.writeExtras };
+  }
   const outcome = await runCapability(env.id, t.updateCapability, { id: s.objectId ?? "", name: s.objectName, body }, undefined, { confirmed: true });
-  if (!outcome.covered || outcome.confirmationRequired || outcome.result.status !== "ok") {
-    throw new HttpError(502, "L'annulation a échoué", msg("comparator.errors.writeFailed", { status: outcome.covered && !outcome.confirmationRequired ? (outcome.result.httpStatus ?? "—") : "—" }));
+  if (!outcome.covered || outcome.confirmationRequired || outcome.result.status !== "ok" || apiLevelError(outcome.result.rawBody)) {
+    const f = outcome.covered && !outcome.confirmationRequired ? describeFailure(outcome.result) : { status: "—", detail: "" };
+    throw new HttpError(502, `L'annulation a échoué (${f.status}${f.detail ? ` — ${f.detail}` : ""})`, msg("comparator.errors.writeFailed", { status: f.status, detail: f.detail ? ` — ${f.detail}` : "" }));
   }
   await prisma.comparatorSnapshot.update({ where: { id: s.id }, data: { undoneAt: new Date() } });
   return { nom: s.objectName, undone: true };
