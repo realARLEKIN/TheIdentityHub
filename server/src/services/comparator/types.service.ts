@@ -1,6 +1,7 @@
 import type { ComparatorType } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { badRequest, notFound } from "../../lib/httpError";
+import { msg } from "../../lib/i18nMessage";
 import { normalizeRequestBody } from "../apiCatalog/formUrlEncoded";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS, type CatalogEntry, type TypeSeed } from "./packs";
@@ -38,6 +39,8 @@ export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "sec
   alwaysInclude: string[];
   /** Capabilities du type que la Solution n'implémente pas encore. */
   missingCalls: string[];
+  /** Pack d'origine (d'après ses appels), null pour un type créé à la main. */
+  pack: "isc" | "saviynt" | null;
 };
 
 export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTypeDto {
@@ -52,6 +55,7 @@ export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTy
     writeExtras: parse(t.writeExtras, {} as Record<string, unknown>),
     alwaysInclude: arr(t.alwaysInclude),
     missingCalls: calls.filter((c) => !implemented.has(c)),
+    pack: packOfType(t),
   };
 }
 
@@ -187,6 +191,11 @@ export async function installPack(solutionId: string, packKey: keyof typeof COMP
   if (!pack) throw badRequest("Pack inconnu");
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
   if (!solution) throw badRequest("Solution inconnue");
+  // Le pack d'une autre plateforme n'a rien à faire ici (sources SailPoint sur une Solution Saviynt…).
+  const platform = await detectPlatform(solutionId);
+  if (platform && platform !== packKey) {
+    throw badRequest(`Ce pack ne correspond pas à la plateforme de la Solution (${platform})`, msg("comparator.errors.wrongPack", { pack: COMPARATOR_PACKS[packKey].label, platform: COMPARATOR_PACKS[platform].label }));
+  }
 
   const implemented = await implementedCapabilities(solutionId);
   let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: pack.folder } });
@@ -246,4 +255,81 @@ export async function installPack(solutionId: string, packKey: keyof typeof COMP
     }
   }
   return { calls, types };
+}
+
+/* ─── Plateforme de la Solution ─── */
+
+export type PackKey = keyof typeof COMPARATOR_PACKS;
+
+/**
+ * Plateforme d'une Solution, pour ne proposer (et n'accepter) que le pack qui lui correspond :
+ * des sources ou transforms SailPoint n'ont aucun sens sur une Solution Saviynt.
+ * Indices, par ordre de fiabilité : visualiseur rattaché, nom / URL / méthode d'authentification,
+ * puis chemins des requêtes du catalogue (hors dossier du comparateur, qu'un pack posé par erreur
+ * ne doit pas pouvoir « confirmer »). Indices contradictoires ou absents : null (les deux packs restent proposés).
+ */
+export async function detectPlatform(solutionId: string): Promise<PackKey | null> {
+  const s = await prisma.solution.findUnique({ where: { id: solutionId }, include: { authMethod: { select: { nom: true } } } });
+  if (!s) return null;
+  if (s.visualizer === "isc-identity") return "isc";
+  // Chaque indice est lu SÉPARÉMENT, du plus fiable au moins fiable : le nom de la Solution prime
+  // sur celui de sa méthode d'authentification (une méthode « ISC OAuth » réutilisée par une
+  // Solution Saviynt ne doit pas la faire passer pour SailPoint).
+  for (const text of [s.nom, `${s.formatUrlApi} ${s.formatUrlTenant}`, s.authMethod?.nom ?? ""]) {
+    const sav = /saviynt|\/ECM\b/i.test(text);
+    const isc = /sailpoint|identitynow|\bISC\b/i.test(text);
+    if (sav !== isc) return sav ? "saviynt" : "isc";
+  }
+
+  const packFolders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: Object.values(COMPARATOR_PACKS).map((p) => p.folder) } }, select: { id: true } });
+  const exclude = packFolders.map((f) => f.id);
+  const paths = await prisma.apiRequest.findMany({ where: { solutionId, NOT: { folderId: { in: exclude } } }, select: { pathTemplate: true } });
+  const savCount = paths.filter((p) => /^\/?ECM\//i.test(p.pathTemplate)).length;
+  const iscCount = paths.filter((p) => /^\/?(v3|beta|v20\d\d)\//i.test(p.pathTemplate)).length;
+  if (savCount > iscCount * 3 && savCount > 0) return "saviynt";
+  if (iscCount > savCount * 3 && iscCount > 0) return "isc";
+  return null;
+}
+
+/** Pack d'origine d'un type, d'après ses appels (`isc.*` / `sav.*`). */
+export function packOfType(t: { listCapability: string }): PackKey | null {
+  for (const [key, pack] of Object.entries(COMPARATOR_PACKS) as [PackKey, (typeof COMPARATOR_PACKS)[PackKey]][]) {
+    if (pack.catalog.some((c) => c.capability.cle === t.listCapability) || (RETIRED_PACK_ITEMS[key]?.calls ?? []).includes(t.listCapability)) return key;
+  }
+  return null;
+}
+
+/**
+ * Retire d'une Solution ce qu'un pack y a installé : ses types d'objets (tant qu'ils lisent encore
+ * par les appels du pack) et les requêtes qu'il a posées dans son dossier. Les requêtes écrites par
+ * l'utilisateur, et celles que le pack a seulement réutilisées ailleurs, ne sont jamais touchées.
+ */
+export async function uninstallPack(solutionId: string, packKey: PackKey) {
+  const pack = COMPARATOR_PACKS[packKey];
+  if (!pack) throw badRequest("Pack inconnu");
+  const callKeys = [...pack.catalog.map((c) => c.capability.cle), ...(RETIRED_PACK_ITEMS[packKey]?.calls ?? [])];
+  const typeKeys = new Set([...pack.types.map((t) => t.cle), ...(RETIRED_PACK_ITEMS[packKey]?.types ?? [])]);
+
+  const types = await prisma.comparatorType.findMany({ where: { solutionId } });
+  const removedTypes: string[] = [];
+  for (const t of types) {
+    if (typeKeys.has(t.cle) && callKeys.includes(t.listCapability)) {
+      await prisma.comparatorType.delete({ where: { id: t.id } });
+      removedTypes.push(t.cle);
+    }
+  }
+
+  const removedCalls: string[] = [];
+  const folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: pack.folder } });
+  if (folder) {
+    const own = await prisma.apiRequest.findMany({ where: { solutionId, folderId: folder.id, capability: { cle: { in: callKeys } } }, select: { id: true, nom: true } });
+    for (const r of own) {
+      await prisma.apiRequest.delete({ where: { id: r.id } });
+      removedCalls.push(r.nom);
+    }
+    // Dossier vidé (et sans sous-dossier) : retiré aussi, il n'était là que pour le pack.
+    const [left, sub] = await Promise.all([prisma.apiRequest.count({ where: { folderId: folder.id } }), prisma.apiRequestFolder.count({ where: { parentId: folder.id } })]);
+    if (left === 0 && sub === 0) await prisma.apiRequestFolder.delete({ where: { id: folder.id } });
+  }
+  return { types: removedTypes, calls: removedCalls };
 }

@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { notFound } from "../lib/httpError";
-import { getType, installPack, listTypes } from "../services/comparator/types.service";
+import { detectPlatform, getType, installPack, listTypes, uninstallPack } from "../services/comparator/types.service";
 import { objectDiff, objectNames, runInventory } from "../services/comparator/compare.service";
 import { applyAlign, listSnapshots, previewAlign, undoAlign } from "../services/comparator/align.service";
 
@@ -25,6 +25,23 @@ comparatorRouter.get(
   asyncHandler(async (req, res) => {
     const { solutionId } = z.object({ solutionId: z.string().trim().min(1) }).parse(req.query);
     res.json(await listTypes(solutionId));
+  })
+);
+
+comparatorRouter.get(
+  "/platform",
+  asyncHandler(async (req, res) => {
+    const { solutionId } = z.object({ solutionId: z.string().trim().min(1) }).parse(req.query);
+    res.json({ platform: await detectPlatform(solutionId) });
+  })
+);
+
+comparatorRouter.post(
+  "/types/uninstall",
+  asyncHandler(async (req, res) => {
+    const { solutionId, pack } = z.object({ solutionId: z.string().trim().min(1), pack: z.enum(["isc", "saviynt"]) }).parse(req.body);
+    const removed = await uninstallPack(solutionId, pack);
+    res.json({ removed, list: await listTypes(solutionId) });
   })
 );
 

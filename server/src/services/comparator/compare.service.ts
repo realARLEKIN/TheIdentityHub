@@ -6,7 +6,8 @@ import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../apiCatalog/executor.service";
 import { getSupervisionConcurrency } from "../appSettings.service";
 import { canonicalJson, diffObjects, getAt, inventory, normalizeObject, type CompareOptions, type FieldDiff, type InventoryRow } from "./engine";
-import { compareConfig, getType, listTypes, type ComparatorTypeDto } from "./types.service";
+import { compareConfig, detectPlatform, getType, listTypes, type ComparatorTypeDto } from "./types.service";
+import { COMPARATOR_PACKS } from "./packs";
 import { apiLevelError, describeFailure, truncatedTotal } from "./failure";
 
 /**
@@ -120,6 +121,9 @@ export async function runInventory(
   const pair = await envPair(leftId, rightId);
   const types = (await listTypes(pair.solutionId)).filter((t) => !typeIds?.length || typeIds.includes(t.id));
   if (!types.length) throw badRequest("Aucun type d'objet pour cette solution", msg("comparator.errors.noTypes"));
+  // Type d'une autre plateforme (pack posé par erreur) : on n'appelle pas le tenant pour rien, on le dit.
+  const platform = await detectPlatform(pair.solutionId);
+  const foreign = (t: ComparatorTypeDto) => Boolean(platform && t.pack && t.pack !== platform);
   const [lctx, rctx] = await Promise.all([loadEnvironnementExecutionContext(leftId), loadEnvironnementExecutionContext(rightId)]);
   const concurrency = await getSupervisionConcurrency();
   const previous = cache.get(pairKey(leftId, rightId));
@@ -130,6 +134,18 @@ export async function runInventory(
   const out: InventoryType[] = [];
   await mapBounded(types, Math.max(1, Math.min(3, concurrency)), async (t) => {
     const base = { typeId: t.id, cle: t.cle, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled };
+    if (foreign(t)) {
+      out.push({
+        ...base,
+        counts: { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 },
+        rows: [],
+        error: {
+          message: `${t.label} : type du pack ${COMPARATOR_PACKS[t.pack!].label}, pas de cette plateforme`,
+          i18n: msg("comparator.errors.foreignType", { type: t.label, pack: COMPARATOR_PACKS[t.pack!].label, platform: COMPARATOR_PACKS[platform!].label }),
+        },
+      });
+      return;
+    }
     try {
       const cached = reusable?.types.get(t.id);
       const [left, right] = cached ? [cached.left, cached.right] : await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);

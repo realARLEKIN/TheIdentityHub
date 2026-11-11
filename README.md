@@ -73,6 +73,7 @@ Supporting several customers on several identity platforms usually means jugglin
   - SailPoint ISC: sources (JSON Patch), transforms (PUT of the attributes) and workflows (writes to verify).
   - Saviynt EIC, checked against Saviynt's official OpenAPI specification: connections (compare only — saving one requires its password), security systems and endpoints (create and update, only the fields the API accepts). Technical and user update rules are not included: Saviynt publishes no API for them.
   - Align is off for every type until you turn it on.
+  - Only the pack matching the solution's platform is offered (detected from the solution's visualizer, name, URLs, auth method, then its catalog calls); the other one is refused. Types a wrong pack installed are flagged, skipped by the inventory, and removable in one click with the calls that pack added.
   - **Update from pack** re-applies the latest pack settings to the calls and types it installed (your align switches are kept, calls you wrote yourself are never touched).
 - **Failures say why**: the status and the platform's own message (Saviynt `msg`, ISC `messages`), including Saviynt business errors returned with HTTP 200; a list cut to its first page, or details unreadable for some objects, is flagged as a partial read.
 

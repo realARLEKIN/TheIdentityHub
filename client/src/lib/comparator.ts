@@ -30,6 +30,8 @@ export type ComparatorType = {
   writeEnabled: boolean;
   note: string | null;
   missingCalls: string[];
+  /** Pack d'origine (d'après ses appels), null pour un type créé à la main. */
+  pack: "isc" | "saviynt" | null;
 };
 
 export type CompareOptions = { ignoreFormatting: boolean; ignoreListOrder: boolean };
@@ -121,6 +123,11 @@ export const listComparatorTypes = (solutionId: string) => request<ComparatorTyp
 /** `refresh` : réapplique la dernière version du pack aux appels et types qu'il a déjà installés. */
 export const installComparatorPack = (solutionId: string, pack: "isc" | "saviynt", refresh = false) =>
   post<{ calls: { cle: string; outcome: string; message?: string }[]; types: { cle: string; outcome: string }[]; list: ComparatorType[] }>("/types/install", { solutionId, pack, refresh });
+/** Plateforme de la Solution (null : indéterminée, les deux packs restent proposés). */
+export const getComparatorPlatform = (solutionId: string) => request<{ platform: "isc" | "saviynt" | null }>(`/platform?solutionId=${encodeURIComponent(solutionId)}`);
+/** Retire les types et appels qu'un pack a installés (ceux de l'utilisateur ne sont jamais touchés). */
+export const uninstallComparatorPack = (solutionId: string, pack: "isc" | "saviynt") =>
+  post<{ removed: { types: string[]; calls: string[] }; list: ComparatorType[] }>("/types/uninstall", { solutionId, pack });
 export const updateComparatorType = (id: string, data: Partial<ComparatorType>) => request<ComparatorType>(`/types/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteComparatorType = (id: string) => request<void>(`/types/${id}`, { method: "DELETE" });
 

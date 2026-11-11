@@ -2912,7 +2912,17 @@
       "updateTitle": "Mettre à jour depuis le {{pack}} ?",
       "updateText": "Les types d'objets et appels du catalogue installés par ce pack reprennent ses derniers réglages (corrections comprises). Vos interrupteurs d'alignement sont conservés ; vos modifications de ces types sont remplacées. Les appels que vous avez écrits ne sont jamais touchés, et les types qu'une ancienne version installait sans API fonctionnelle sont retirés.",
       "updateAction": "Mettre à jour depuis le pack",
-      "addMissingOnly": "Ajouter seulement ce qui manque"
+      "addMissingOnly": "Ajouter seulement ce qui manque",
+      "foreign": "{{types}} viennent du {{pack}} : ils ne concernent pas une Solution {{platform}} et ne sont pas lus.",
+      "removeForeign": "Les retirer",
+      "removeTitle": "Retirer ce que le {{pack}} a installé ici ?",
+      "removeText": "Les types d'objets {{types}} et les appels que ce pack a ajoutés au catalogue de cette Solution sont retirés. Les appels que vous avez écrits sont conservés.",
+      "removedPack": "{{pack}} retiré : {{types}} types d'objets, {{calls}} appels du catalogue.",
+      "emptyFor": "Aucun type d'objet : installez le {{pack}}, puis ajustez chaque type.",
+      "platform": {
+        "isc": "SailPoint ISC",
+        "saviynt": "Saviynt"
+      }
     },
     "errors": {
       "failed": "La comparaison a échoué",
@@ -2936,7 +2946,9 @@
       "writeFailed": "L'écriture a échoué ({{status}}){{detail}}. Rien n'a été modifié.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme.",
-      "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage."
+      "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage.",
+      "wrongPack": "Le {{pack}} ne correspond pas à la plateforme de cette Solution ({{platform}}).",
+      "foreignType": "{{type}} vient du {{pack}} et ne concerne pas {{platform}} : retirez-le dans Types d'objets."
     },
     "about": "À propos du comparateur",
     "leftEnv": "Environnement de gauche",

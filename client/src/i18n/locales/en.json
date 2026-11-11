@@ -2912,7 +2912,17 @@
       "updateTitle": "Update from the {{pack}}?",
       "updateText": "Object types and catalog calls this pack installed are reset to its latest settings (fixes included). Your align switches are kept; your edits to these types are replaced. Calls you wrote yourself are never touched, and types an old version installed without a working API are removed.",
       "updateAction": "Update from pack",
-      "addMissingOnly": "Only add what is missing"
+      "addMissingOnly": "Only add what is missing",
+      "foreign": "{{types}} come from the {{pack}}: they don't apply to a {{platform}} solution and are not read.",
+      "removeForeign": "Remove them",
+      "removeTitle": "Remove what the {{pack}} installed here?",
+      "removeText": "The object types {{types}} and the catalog calls this pack added to this solution are removed. Calls you wrote yourself are kept.",
+      "removedPack": "{{pack}} removed: {{types}} object types, {{calls}} catalog calls.",
+      "emptyFor": "No object type yet: install the {{pack}}, then adjust each type.",
+      "platform": {
+        "isc": "SailPoint ISC",
+        "saviynt": "Saviynt"
+      }
     },
     "errors": {
       "failed": "The comparison failed",
@@ -2936,7 +2946,9 @@
       "writeFailed": "The write failed ({{status}}){{detail}}. Nothing was changed.",
       "alreadyUndone": "This change was already undone.",
       "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform.",
-      "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup."
+      "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup.",
+      "wrongPack": "The {{pack}} does not match this solution's platform ({{platform}}).",
+      "foreignType": "{{type}} comes from the {{pack}} and does not apply to {{platform}}: remove it in Object types."
     },
     "about": "About the comparator",
     "leftEnv": "Left environment",

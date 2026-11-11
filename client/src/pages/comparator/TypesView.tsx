@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, PackagePlus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
-import { deleteComparatorType, installComparatorPack, updateComparatorType, type ComparatorType, type UpdateMode, type WriteStatus } from "@/lib/comparator";
+import { deleteComparatorType, getComparatorPlatform, installComparatorPack, uninstallComparatorPack, updateComparatorType, type ComparatorType, type UpdateMode, type WriteStatus } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/lib/focusRing";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -51,19 +51,54 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
     }
   }
 
-  const missing = [...new Set(types.flatMap((x) => x.missingCalls))];
+  // Plateforme de la Solution : seul son pack est proposé ; les types d'un autre pack sont signalés.
+  const platformQ = useQuery({ queryKey: ["comparator", "platform", solutionId], queryFn: () => getComparatorPlatform(solutionId), enabled: Boolean(solutionId) });
+  const platform = platformQ.data?.platform ?? null;
+  const packs = (["isc", "saviynt"] as const).filter((p) => !platform || p === platform);
+  const foreignTypes = platform ? types.filter((x) => x.pack && x.pack !== platform) : [];
+  const foreignPack = foreignTypes[0]?.pack ?? null;
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  async function removeForeign() {
+    if (!foreignPack) return;
+    setConfirmRemove(false);
+    setRemoving(true);
+    try {
+      const r = await uninstallComparatorPack(solutionId, foreignPack);
+      toast.success(t("comparator.types.removedPack", { pack: t(`comparator.types.pack.${foreignPack}`), types: r.removed.types.length, calls: r.removed.calls.length }));
+      await qc.invalidateQueries({ queryKey: ["comparator", "types", solutionId] });
+      for (const key of ["api-capabilities", "api-folders", "api-requests", "capability-implementers"]) void qc.invalidateQueries({ queryKey: [key] });
+    } catch (err) {
+      toast.error(apiError(err, "comparator.errors.saveFailed"));
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  const missing = [...new Set(types.filter((x) => !foreignTypes.includes(x)).flatMap((x) => x.missingCalls))];
   return (
     <div className="flex h-full min-h-[480px] flex-col gap-2 lg:flex-row">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <header className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
           <h2 className="text-sm font-semibold">{t("comparator.types.title", { solution: solutionName })}</h2>
           <span className="flex-1" />
-          {(["isc", "saviynt"] as const).map((p) => (
+          {packs.map((p) => (
             <Button key={p} variant="outline" size="sm" className="h-7" disabled={Boolean(installing)} onClick={() => (types.length ? setConfirmPack(p) : install(p))} title={t("comparator.types.packHint")}>
               {installing === p ? <Loader2 className="animate-spin" /> : <PackagePlus />} {t(`comparator.types.pack.${p}`)}
             </Button>
           ))}
         </header>
+        {foreignTypes.length > 0 && foreignPack && platform && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
+            <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span className="min-w-0 flex-1">
+              {t("comparator.types.foreign", { types: foreignTypes.map((x) => x.label).join(", "), pack: t(`comparator.types.pack.${foreignPack}`), platform: t(`comparator.types.platform.${platform}`) })}
+            </span>
+            <Button variant="outline" size="sm" className="h-7" disabled={removing} onClick={() => setConfirmRemove(true)}>
+              {removing ? <Loader2 className="animate-spin" /> : <Trash2 />} {t("comparator.types.removeForeign")}
+            </Button>
+          </div>
+        )}
         {missing.length > 0 && (
           <p className="flex items-start gap-1.5 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
             <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" /> {t("comparator.types.missingCalls", { calls: missing.join(", ") })}
@@ -77,7 +112,7 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> {apiError(error, "comparator.errors.typesFailed")}
             </p>
           ) : !types.length ? (
-            <p className="p-6 text-sm text-muted-foreground">{t("comparator.types.empty")}</p>
+            <p className="p-6 text-sm text-muted-foreground">{platform ? t("comparator.types.emptyFor", { pack: t(`comparator.types.pack.${platform}`) }) : t("comparator.types.empty")}</p>
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted text-xs tracking-wide text-foreground/75 uppercase">
@@ -110,7 +145,11 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
                     <td className="px-3 py-1.5 font-mono text-xs">{x.matchPath}</td>
                     <td className="px-3 py-1.5 text-xs text-foreground/70">{x.ignore.length + x.resolve.length}</td>
                     <td className="px-3 py-1.5">
-                      <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
+                      {foreignTypes.includes(x) && x.pack ? (
+                        <span className="rounded border border-amber-600 px-1 text-[11px] font-semibold whitespace-nowrap text-amber-800 dark:text-amber-400">{t(`comparator.types.pack.${x.pack}`)}</span>
+                      ) : (
+                        <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -119,6 +158,20 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
           )}
         </div>
       </section>
+      <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("comparator.types.removeTitle", { pack: foreignPack ? t(`comparator.types.pack.${foreignPack}`) : "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("comparator.types.removeText", { types: foreignTypes.map((x) => x.label).join(", ") })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={removeForeign}>
+              {t("comparator.types.removeForeign")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={Boolean(confirmPack)} onOpenChange={(o) => !o && setConfirmPack(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
