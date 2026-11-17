@@ -31,6 +31,13 @@ import { InfoHint } from "@/components/InfoHint";
  * installation des manquants, résultat du dernier chargement). Les vues Flux et Matrice
  * arrivent avec les lots suivants.
  */
+/**
+ * Mémoire de la page le temps de la session : dernier environnement ouvert et onglet de chacun.
+ * Revenir par le menu retrouve la vue quittée (modèle déjà chargé côté serveur, dernier balayage
+ * d'Identités) ; un rechargement de l'application repart de zéro.
+ */
+const pageMemory: { env?: string; tabs: Record<string, string> } = { tabs: {} };
+
 export function IscIdentityVisualizerPage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("nav.visualizers") }, { label: t("nav.iscIdentity") }]);
@@ -50,19 +57,29 @@ export function IscIdentityVisualizerPage() {
     setQuery("");
   }, [environnementId, select, setQuery]);
 
-  // Un seul environnement : choisi d'office.
+  // Un seul environnement : choisi d'office. Sinon, retour par le menu : le dernier environnement ouvert.
   useEffect(() => {
-    if (!environnementId && envs?.length === 1) setParams({ env: envs[0].id }, { replace: true });
+    if (environnementId || !envs) return;
+    const back = pageMemory.env && envs.some((e) => e.id === pageMemory.env) ? pageMemory.env : envs.length === 1 ? envs[0].id : null;
+    if (back) setParams({ env: back }, { replace: true });
   }, [envs, environnementId, setParams]);
+  useEffect(() => {
+    if (environnementId) pageMemory.env = environnementId;
+  }, [environnementId]);
 
   // « Afficher sur le flux » : valeurs d'une identité posées sur le canevas (oubliées au changement d'environnement).
   const [flowValues, setFlowValues] = useState<FlowValues | null>(null);
   useEffect(() => setFlowValues(null), [environnementId]);
 
   const requiredMissing = env?.readiness ? env.readiness.requiredReady < env.readiness.required : false;
-  const [tab, setTab] = useState<string>("calls");
+  const [tab, setTabState] = useState<string>("calls");
+  const setTab = (v: string) => {
+    setTabState(v);
+    if (environnementId) pageMemory.tabs[environnementId] = v;
+  };
   useEffect(() => {
-    if (env) setTab(requiredMissing || params.get("tab") === "calls" ? "calls" : "flow");
+    // Onglet retrouvé au retour sur la page (balayage d'Identités compris), sauf appels manquants.
+    if (env) setTabState(requiredMissing || params.get("tab") === "calls" ? "calls" : (pageMemory.tabs[env.id] ?? "flow"));
   }, [env?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*

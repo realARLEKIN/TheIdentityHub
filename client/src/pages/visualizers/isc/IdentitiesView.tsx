@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, CircleCheck, CircleSlash, Columns3, EqualNot, History, Loader2, Lock, Network, Play, RefreshCw, Search, SquareFunction } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCw, Search, SquareFunction } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ import type {
   IscIdentityAnalysis,
   IscIdentityModel,
   IscMechanism,
-  IscProfileScan,
   IscReason,
   IscScanCell,
   IscTargetCell,
@@ -22,6 +21,8 @@ import { cn } from "@/lib/utils";
 import { MECH_COLOR } from "./lineage";
 import { Fold, SidePanel, SubFold } from "./panels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DriftExportDialog } from "./DriftExportDialog";
+import { readScanMemory, readTargetFilter, writeScanMemory, writeTargetFilter, type TargetFilter } from "./scanMemory";
 
 /**
  * Onglet « Identités » : les valeurs RÉELLES d'identités d'un profil, le long du lignage du
@@ -124,9 +125,15 @@ export function IdentitiesView({
   onShowOnFlow: (v: FlowValues) => void;
 }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"one" | "scan">("one");
-  const [profileId, setProfileId] = useState(model.profiles[0]?.id ?? "");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mode, setModeState] = useState<"one" | "scan">(() => readScanMemory(environnementId).mode ?? "one");
+  const setMode = (m: "one" | "scan") => {
+    setModeState(m);
+    writeScanMemory(environnementId, { mode: m });
+  };
+  const remembered = readScanMemory(environnementId);
+  const [profileId, setProfileId] = useState(() => (remembered.profileId && model.profiles.some((p) => p.id === remembered.profileId) ? remembered.profileId : (model.profiles[0]?.id ?? "")));
+  const [selectedId, setSelectedId] = useState<string | null>(remembered.selectedId ?? null);
+  useEffect(() => writeScanMemory(environnementId, { profileId, selectedId }), [environnementId, profileId, selectedId]);
   useEffect(() => {
     if (!model.profiles.some((p) => p.id === profileId)) setProfileId(model.profiles[0]?.id ?? "");
   }, [model, profileId]);
@@ -335,6 +342,8 @@ function OneIdentity({
           <p className="p-4 text-sm text-destructive">{apiError(analysis.error, "visualizer.isc.data.errors.analysisFailed")}</p>
         ) : analysis.data ? (
           <IdentityPanel
+            environnementId={environnementId}
+            profileId={profileId}
             a={analysis.data}
             authoritative={authoritative}
             refreshing={analysis.isFetching}
@@ -370,6 +379,8 @@ function toFlowValues(a: IscIdentityAnalysis): FlowValues {
 }
 
 function IdentityPanel({
+  environnementId,
+  profileId,
   a,
   authoritative,
   refreshing,
@@ -378,6 +389,8 @@ function IdentityPanel({
   onRow,
   onShowOnFlow,
 }: {
+  environnementId: string;
+  profileId: string;
   a: IscIdentityAnalysis;
   authoritative: string | null;
   refreshing: boolean;
@@ -389,6 +402,7 @@ function IdentityPanel({
   const { t } = useTranslation();
   const [filter, setFilter] = useState<IscDataStatus | null>(null);
   const [tab, setTab] = useState<"lineage" | "raw">("lineage");
+  const [exporting, setExporting] = useState(false);
   const [attrQ, setAttrQ] = useState("");
   const [hiddenCols, setHiddenCols] = useState<string[]>([]);
   const [grouped, setGrouped] = useState(true);
@@ -432,6 +446,20 @@ function IdentityPanel({
             <Button variant="outline" size="sm" className="h-7" onClick={onShowOnFlow}>
               <Network /> {t("visualizer.isc.data.showOnFlow")}
             </Button>
+            <Button variant="outline" size="sm" className="h-7" onClick={() => setExporting(true)}>
+              <Download /> {t("visualizer.isc.data.export.button")}
+            </Button>
+            {exporting && (
+              <DriftExportDialog
+                open
+                onOpenChange={setExporting}
+                environnementId={environnementId}
+                target={{ kind: "identity", identityId: id.id, identityName: id.name, profileId: profileId || undefined, profileName: id.profileName ?? "" }}
+                sources={null}
+                sourceNames={null}
+                includeIdentity
+              />
+            )}
             <Button variant="outline" size="icon-sm" onClick={onReload} disabled={refreshing} title={t("visualizer.isc.data.reload")} aria-label={t("visualizer.isc.data.reload")}>
               {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             </Button>
@@ -820,17 +848,47 @@ function ProfileScanView({
   const { t } = useTranslation();
   const apiError = useApiErrorMessage();
   const scan = useScanIscProfile();
-  const [sample, setSample] = useState(200);
-  const [result, setResult] = useState<{ profileId: string; scan: IscProfileScan } | null>(null);
-  const [cell, setCell] = useState<IscScanCell | null>(null);
+  // Dernier balayage gardé en mémoire (par environnement) : un détour par un autre menu ne l'efface plus.
+  const mem = readScanMemory(environnementId);
+  const [sample, setSample] = useState(mem.sample ?? 200);
+  const [result, setResult] = useState(mem.result ?? null);
+  const [cellKey, setCellKey] = useState(mem.cell ?? null);
+  const [onlyIssues, setOnlyIssues] = useState(mem.onlyIssues ?? false);
+  useEffect(() => writeScanMemory(environnementId, { sample, result, cell: cellKey, onlyIssues }), [environnementId, sample, result, cellKey, onlyIssues]);
   const shown = result?.profileId === profileId ? result.scan : null;
-  const [onlyIssues, setOnlyIssues] = useState(false);
-  const scanRows = shown ? (onlyIssues ? shown.rows.filter((r) => r.cells.some((c) => c.counts.bad + c.counts.drift > 0)) : shown.rows) : [];
+
+  // Filtre « sources cibles » (issue #2) : colonnes affichées, et contenu de l'export.
+  const [targetFilter, setTargetFilterState] = useState(() => readTargetFilter(environnementId));
+  const setTargetFilter = (f: TargetFilter) => {
+    setTargetFilterState(f);
+    writeTargetFilter(environnementId, f);
+  };
+  const sourcesInScan = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; issues: number }>();
+    for (const r of shown?.rows ?? [])
+      for (const c of r.cells)
+        if (c.sourceId) {
+          if (!m.has(c.sourceId)) m.set(c.sourceId, { id: c.sourceId, name: c.sourceName ?? c.sourceId, issues: 0 });
+          m.get(c.sourceId)!.issues += c.counts.bad + c.counts.drift;
+        }
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [shown]);
+  const identityIssues = (shown?.rows ?? []).reduce((n, r) => n + r.cells.filter((c) => !c.sourceId).reduce((k, c) => k + c.counts.bad + c.counts.drift, 0), 0);
+  const visibleCell = (c: IscScanCell) => (c.sourceId ? !targetFilter.hiddenSources.includes(c.sourceId) : !targetFilter.hideIdentity);
+  const shownSources = sourcesInScan.filter((x) => !targetFilter.hiddenSources.includes(x.id));
+  const filtered = targetFilter.hideIdentity || shownSources.length < sourcesInScan.length;
+  const rowsWithCells = (shown?.rows ?? []).map((r) => ({ ...r, cells: r.cells.filter(visibleCell) })).filter((r) => r.cells.length);
+  const scanRows = onlyIssues ? rowsWithCells.filter((r) => r.cells.some((c) => c.counts.bad + c.counts.drift > 0)) : rowsWithCells;
+  const hiddenRows = (shown?.rows.length ?? 0) - scanRows.length;
+  const cell = cellKey ? (shown?.rows.flatMap((r) => r.cells).find((c) => c.attr === cellKey.attr && c.column === cellKey.column) ?? null) : null;
+
+  const [exporting, setExporting] = useState<null | "scan" | "cell">(null);
+  const profileName = profileOptions.find((o) => o.value === profileId)?.label ?? profileId;
 
   async function run() {
-    setCell(null);
+    setCellKey(null);
     try {
-      setResult({ profileId, scan: await scan.mutateAsync({ environnementId, profileId, sample }) });
+      setResult({ profileId, scan: await scan.mutateAsync({ environnementId, profileId, sample }), at: Date.now() });
     } catch {
       /* affiché ci-dessous */
     }
@@ -864,16 +922,62 @@ function ProfileScanView({
             </label>
           )}
           {shown && (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button variant="outline" size="sm" className={cn("h-8 rounded-full", filtered && "border-primary bg-primary/10 text-primary")} />
+                }
+              >
+                <Filter aria-hidden />
+                {t("visualizer.isc.data.scan.targets", { shown: shownSources.length + (targetFilter.hideIdentity ? 0 : 1), total: sourcesInScan.length + 1 })}
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 p-2">
+                <div className="flex items-center justify-between px-1.5 pb-1.5 text-xs text-muted-foreground">
+                  <span>{t("visualizer.isc.data.scan.targetsTitle")}</span>
+                  <button type="button" className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setTargetFilter({ hiddenSources: [], hideIdentity: false })}>
+                    {t("visualizer.isc.data.scan.targetsAll")}
+                  </button>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
+                  <input type="checkbox" className="size-4 accent-primary" checked={!targetFilter.hideIdentity} onChange={(e) => setTargetFilter({ ...targetFilter, hideIdentity: !e.target.checked })} />
+                  <span className="flex-1">{t("visualizer.isc.data.identityVsOrigin")}</span>
+                  <IssueCount n={identityIssues} />
+                </label>
+                <div className="my-1 h-px bg-border" />
+                {sourcesInScan.map((x) => (
+                  <label key={x.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      checked={!targetFilter.hiddenSources.includes(x.id)}
+                      onChange={(e) => setTargetFilter({ ...targetFilter, hiddenSources: e.target.checked ? targetFilter.hiddenSources.filter((h) => h !== x.id) : [...targetFilter.hiddenSources, x.id] })}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                    <IssueCount n={x.issues} />
+                  </label>
+                ))}
+                <p className="px-1.5 pt-1.5 text-xs text-muted-foreground">{t("visualizer.isc.data.scan.targetsHint")}</p>
+              </PopoverContent>
+            </Popover>
+          )}
+          <span className="flex-1" />
+          {shown && result && (
             <span className="text-xs text-muted-foreground">
-              {t("visualizer.isc.data.scan.stamp", { identities: shown.scanned, accounts: shown.accounts, seconds: (shown.durationMs / 1000).toFixed(1) })}
+              {t("visualizer.isc.data.scan.stamp", { identities: shown.scanned, accounts: shown.accounts, seconds: (shown.durationMs / 1000).toFixed(1) })} ·{" "}
+              {t("visualizer.isc.data.scan.at", { time: new Date(result.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}
             </span>
           )}
+          {shown && (
+            <Button variant="outline" size="sm" onClick={() => setExporting("scan")}>
+              <Download /> {t("visualizer.isc.data.export.button")}
+            </Button>
+          )}
         </div>
-        {scan.error && <p className="p-3 text-sm text-destructive">{apiError(scan.error, "visualizer.isc.data.errors.scanFailed")}</p>}
+        {scan.error && <p role="alert" className="p-3 text-sm text-destructive">{apiError(scan.error, "visualizer.isc.data.errors.scanFailed")}</p>}
         {!shown ? (
           <p className="p-6 text-sm text-muted-foreground">{scan.isPending ? t("visualizer.isc.data.scan.running") : t("visualizer.isc.data.scan.hint")}</p>
         ) : (
-          <div className="min-h-0 flex-1 divide-y overflow-auto">
+          <div className="min-h-0 flex-1 divide-y overflow-auto" aria-busy={scan.isPending || undefined}>
             {scanRows.map((r) => (
               <div key={r.attr} className="grid gap-2 px-3 py-2.5 md:grid-cols-[180px_minmax(0,1fr)]">
                 <div>
@@ -882,15 +986,16 @@ function ProfileScanView({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {r.cells.map((c) => (
-                    <ScanCellView key={c.column} c={c} active={cell?.column === c.column && cell.attr === c.attr} onClick={() => setCell(c)} />
+                    <ScanCellView key={c.column} c={c} active={cell?.column === c.column && cell.attr === c.attr} onClick={() => setCellKey({ attr: c.attr, column: c.column })} />
                   ))}
                 </div>
               </div>
             ))}
+            {hiddenRows > 0 && <p className="px-3 py-2 text-xs text-muted-foreground">{t("visualizer.isc.data.scan.hiddenRows", { count: hiddenRows })}</p>}
           </div>
         )}
         <p className="flex shrink-0 items-center gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground">
-          <Lock className="size-3.5" /> {t("visualizer.isc.data.scan.privacy")}
+          <Lock aria-hidden className="size-3.5" /> {t("visualizer.isc.data.scan.privacy")}
         </p>
       </section>
 
@@ -903,23 +1008,55 @@ function ProfileScanView({
       >
         {!cell ? (
           <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.cellHint")}</p>
-        ) : cell.issues.length ? (
-          <ul className="p-1.5">
-            {cell.issues.map((x) => (
-              <li key={x.id}>
-                <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
-                  <span className="truncate">{x.name}</span>
-                  <StatusBadge status={x.status} />
-                </button>
-              </li>
-            ))}
-          </ul>
         ) : (
-          <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.noIssue")}</p>
+          <>
+            {cell.issues.length ? (
+              <ul className="p-1.5">
+                {cell.issues.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                      <span className="truncate">{x.name}</span>
+                      <StatusBadge status={x.status} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.noIssue")}</p>
+            )}
+            <div className="border-t p-2">
+              <Button variant="outline" size="sm" className="w-full" onClick={() => setExporting("cell")}>
+                <Download /> {t("visualizer.isc.data.export.cellButton")}
+              </Button>
+            </div>
+          </>
         )}
       </SidePanel>
+
+      {exporting && (
+        <DriftExportDialog
+          open
+          onOpenChange={(o) => !o && setExporting(null)}
+          environnementId={environnementId}
+          target={{
+            kind: "scan",
+            profileId,
+            profileName,
+            sample,
+            cell: exporting === "cell" && cell ? { attr: cell.attr, column: cell.column, label: cell.column === "identity" ? t("visualizer.isc.data.identityVsOrigin") : cell.label } : null,
+          }}
+          sources={targetFilter.hiddenSources.length ? shownSources.map((x) => x.id) : null}
+          sourceNames={targetFilter.hiddenSources.length ? shownSources.map((x) => x.name) : null}
+          includeIdentity={!targetFilter.hideIdentity}
+        />
+      )}
     </div>
   );
+}
+
+function IssueCount({ n }: { n: number }) {
+  const { t } = useTranslation();
+  return <span className={cn("shrink-0 text-xs", n ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground")}>{n ? t("visualizer.isc.data.scan.issuesShort", { count: n }) : t("visualizer.isc.data.scan.noIssueShort")}</span>;
 }
 
 function ScanCellView({ c, active, onClick }: { c: IscScanCell; active: boolean; onClick: () => void }) {

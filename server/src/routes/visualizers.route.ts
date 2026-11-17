@@ -5,7 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
-import { analyzeOne, scanProfile, searchIdentities, SCAN_MAX } from "../services/visualizers/isc/identityData.service";
+import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX } from "../services/visualizers/isc/identityData.service";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -132,6 +132,32 @@ visualizersRouter.get(
   asyncHandler(async (req, res) => {
     const { environnementId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
     res.json(await analyzeOne(environnementId, req.params.id, profileId));
+  })
+);
+
+/**
+ * Export des écarts (issue #2) : `identityId` pour une identité, sinon le balayage du profil
+ * (`sample`), éventuellement limité à une cellule. Les valeurs sont relues pour le fichier.
+ */
+visualizersRouter.post(
+  "/isc/identities/export",
+  asyncHandler(async (req, res) => {
+    const body = envSchema
+      .extend({
+        profileId: z.string().trim().min(1).optional(),
+        identityId: z.string().trim().min(1).optional(),
+        sample: z.coerce.number().int().min(1).max(SCAN_MAX).default(200),
+        scope: z.enum(["drifts", "all"]).default("drifts"),
+        includeValues: z.boolean().default(true),
+        includeIdentity: z.boolean().default(true),
+        sources: z.array(z.string().trim().min(1)).max(500).nullable().default(null),
+        cell: z.object({ attr: z.string().min(1), column: z.string().min(1) }).nullable().default(null),
+      })
+      .refine((b) => b.identityId || b.profileId, { message: "profileId ou identityId requis" })
+      .parse(req.body);
+    const filter = { scope: body.scope, includeValues: body.includeValues, includeIdentity: body.includeIdentity, sources: body.sources, cell: body.cell };
+    const target = body.identityId ? { identityId: body.identityId, profileId: body.profileId } : { profileId: body.profileId!, sample: body.sample };
+    res.json(await exportDrifts(body.environnementId, target, filter));
   })
 );
 

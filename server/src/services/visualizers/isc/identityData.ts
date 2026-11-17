@@ -478,6 +478,9 @@ export type ScanCell = {
   attr: string;
   column: string;
   label: string;
+  /** Source cible de la colonne (null : identité comparée à son origine). */
+  sourceId: string | null;
+  sourceName: string | null;
   mechanisms: Mechanism[];
   counts: Record<DataStatus, number>;
   /** Identités en écart (Mismatch ou Drift) — noms seulement, jamais de valeurs. */
@@ -495,14 +498,14 @@ export function aggregateScan(analyses: IdentityAnalysis[], accountsCount: numbe
     for (const r of an.rows) {
       if (!rows.has(r.attr)) rows.set(r.attr, { attr: r.attr, displayName: r.displayName, cells: new Map() });
       const row = rows.get(r.attr)!;
-      const add = (column: string, label: string, mechanisms: Mechanism[], st: DataStatus) => {
-        if (!row.cells.has(column)) row.cells.set(column, { attr: r.attr, column, label, mechanisms, counts: empty(), issues: [] });
+      const add = (column: string, label: string, mechanisms: Mechanism[], st: DataStatus, source: { id: string; name: string } | null) => {
+        if (!row.cells.has(column)) row.cells.set(column, { attr: r.attr, column, label, sourceId: source?.id ?? null, sourceName: source?.name ?? null, mechanisms, counts: empty(), issues: [] });
         const c = row.cells.get(column)!;
         c.counts[st]++;
         if ((st === "bad" || st === "drift") && c.issues.length < ISSUES_MAX) c.issues.push({ id: an.identity.id, name: an.identity.name, status: st });
       };
-      add("identity", "identity", [], r.identity.status);
-      for (const t of r.targets) add(t.port, `${t.sourceName}.${t.attribute}`, t.mechanisms, t.status);
+      add("identity", "identity", [], r.identity.status, null);
+      for (const t of r.targets) add(t.port, `${t.sourceName}.${t.attribute}`, t.mechanisms, t.status, { id: t.sourceId, name: t.sourceName });
     }
   }
   return {
@@ -510,4 +513,109 @@ export function aggregateScan(analyses: IdentityAnalysis[], accountsCount: numbe
     accounts: accountsCount,
     rows: [...rows.values()].map((r) => ({ attr: r.attr, displayName: r.displayName, cells: [...r.cells.values()] })),
   };
+}
+
+/* ─── Export des écarts (issue #2) ─── */
+
+/** Filtres communs à l'écran et à l'export : sources cibles, colonne « identité », cellule. */
+export type DriftFilter = {
+  /** Écarts seulement (Mismatch, Drift) ou tout ce qui a été comparé. */
+  scope: "drifts" | "all";
+  /** Sources cibles retenues ; null = toutes. */
+  sources: string[] | null;
+  /** Garder la comparaison identité ↔ origine. */
+  includeIdentity: boolean;
+  /** Une seule cellule du balayage (attribut × colonne). */
+  cell?: { attr: string; column: string } | null;
+  /** Valeurs d'attributs dans le fichier (sinon noms, attributs, cibles et statuts seulement). */
+  includeValues: boolean;
+};
+
+/** Une ligne du fichier : une identité × un attribut × (son origine | une cible). Format stable, documenté. */
+export type DriftRow = {
+  identityId: string;
+  identityName: string;
+  employeeNumber?: string;
+  email?: string;
+  lifecycleState?: string;
+  profileName?: string;
+  attr: string;
+  displayName?: string;
+  originSource?: string;
+  originAttribute?: string;
+  originValue?: unknown;
+  transform?: string;
+  identityValue?: unknown;
+  /** null : ligne « identité comparée à son origine ». */
+  target: { sourceId: string; sourceName: string; attribute: string } | null;
+  mechanisms: Mechanism[];
+  account?: string;
+  targetValue?: unknown;
+  expected?: unknown;
+  status: DataStatus;
+  reason?: Reason;
+};
+
+export const EXPORT_ROWS_MAX = 100_000;
+
+const keepColumn = (f: DriftFilter, attr: string, column: string, sourceId: string | null) =>
+  (sourceId === null ? f.includeIdentity : !f.sources || f.sources.includes(sourceId)) && (!f.cell || (f.cell.attr === attr && f.cell.column === column));
+const keepStatus = (f: DriftFilter, st: DataStatus) => f.scope === "all" || st === "bad" || st === "drift";
+
+/**
+ * Lignes d'export, à partir des analyses d'identités. Sans `includeValues`, aucune valeur
+ * d'attribut, ni numéro d'employé, ni e-mail, ni motif (dont les paramètres portent des valeurs).
+ */
+export function driftRows(analyses: IdentityAnalysis[], f: DriftFilter, max = EXPORT_ROWS_MAX): { rows: DriftRow[]; truncated: boolean } {
+  const rows: DriftRow[] = [];
+  const v = (x: unknown) => (f.includeValues ? x : undefined);
+  for (const an of analyses) {
+    const id = an.identity;
+    const accountOf = (sourceId: string) => an.accounts.find((a) => a.sourceId === sourceId)?.name;
+    const base = {
+      identityId: id.id,
+      identityName: id.name,
+      employeeNumber: f.includeValues ? id.employeeNumber : undefined,
+      email: f.includeValues ? id.email : undefined,
+      lifecycleState: id.lifecycleState,
+      profileName: id.profileName,
+    };
+    for (const r of an.rows) {
+      const common = {
+        ...base,
+        attr: r.attr,
+        displayName: r.displayName,
+        originSource: r.origin?.sourceName,
+        originAttribute: r.origin?.attribute,
+        originValue: v(r.origin?.value),
+        transform: r.transform ? r.transform.name ?? r.transform.type : undefined,
+        identityValue: v(r.identity.value),
+      };
+      if (keepColumn(f, r.attr, "identity", null) && keepStatus(f, r.identity.status)) {
+        if (rows.length >= max) return { rows, truncated: true };
+        rows.push({ ...common, target: null, mechanisms: [], expected: v(r.identity.expected), status: r.identity.status, reason: f.includeValues ? r.identity.reason : undefined });
+      }
+      for (const t of r.targets) {
+        if (!keepColumn(f, r.attr, t.port, t.sourceId) || !keepStatus(f, t.status)) continue;
+        if (rows.length >= max) return { rows, truncated: true };
+        rows.push({
+          ...common,
+          target: { sourceId: t.sourceId, sourceName: t.sourceName, attribute: t.attribute },
+          mechanisms: t.mechanisms,
+          account: accountOf(t.sourceId),
+          targetValue: v(t.value),
+          expected: v(t.expected),
+          status: t.status,
+          reason: f.includeValues ? t.reason : undefined,
+        });
+      }
+    }
+  }
+  return { rows, truncated: false };
+}
+
+/** Taux par attribut × colonne pour le fichier (feuilles Synthèse et Par cible), filtres appliqués, sans noms. */
+export function driftSummary(analyses: IdentityAnalysis[], f: DriftFilter): (Omit<ScanCell, "issues"> & { displayName?: string })[] {
+  const scan = aggregateScan(analyses, 0);
+  return scan.rows.flatMap((r) => r.cells.filter((c) => keepColumn(f, c.attr, c.column, c.sourceId)).map(({ issues: _issues, ...c }) => ({ ...c, displayName: r.displayName })));
 }

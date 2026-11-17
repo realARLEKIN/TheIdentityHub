@@ -150,6 +150,9 @@ export type IscScanCell = {
   attr: string;
   column: string;
   label: string;
+  /** Source cible de la colonne (null : identité comparée à son origine). */
+  sourceId: string | null;
+  sourceName: string | null;
   mechanisms: IscMechanism[];
   counts: Record<IscDataStatus, number>;
   issues: { id: string; name: string; status: "bad" | "drift" }[];
@@ -172,3 +175,43 @@ export const getIscIdentityAnalysis = (environnementId: string, identityId: stri
   );
 export const scanIscProfile = (p: { environnementId: string; profileId: string; sample: number }) =>
   request<IscProfileScan>("/isc/identities/scan", { method: "POST", body: JSON.stringify(p) });
+
+/* ─── Export des écarts (issue #2) ─── */
+
+export type IscDriftFilter = {
+  scope: "drifts" | "all";
+  includeValues: boolean;
+  includeIdentity: boolean;
+  /** Sources cibles retenues ; null = toutes. */
+  sources: string[] | null;
+  cell?: { attr: string; column: string } | null;
+};
+export type IscDriftRow = {
+  identityId: string;
+  identityName: string;
+  employeeNumber?: string;
+  email?: string;
+  lifecycleState?: string;
+  profileName?: string;
+  attr: string;
+  displayName?: string;
+  originSource?: string;
+  originAttribute?: string;
+  originValue?: unknown;
+  transform?: string;
+  identityValue?: unknown;
+  target: { sourceId: string; sourceName: string; attribute: string } | null;
+  mechanisms: IscMechanism[];
+  account?: string;
+  targetValue?: unknown;
+  expected?: unknown;
+  status: IscDataStatus;
+  reason?: IscReason;
+};
+export type IscDriftExport = {
+  meta: { identities: number; accounts: number; sampleTruncated: boolean; rowsTruncated: boolean; rowsMax: number; durationMs: number; generatedAt: string; profileName: string | null };
+  rows: IscDriftRow[];
+  summary: (Omit<IscScanCell, "issues"> & { displayName?: string })[];
+};
+export const exportIscDrifts = (p: { environnementId: string; profileId?: string; identityId?: string; sample?: number } & IscDriftFilter) =>
+  request<IscDriftExport>("/isc/identities/export", { method: "POST", body: JSON.stringify(p) });

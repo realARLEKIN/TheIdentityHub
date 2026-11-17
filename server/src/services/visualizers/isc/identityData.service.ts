@@ -8,7 +8,11 @@ import { lastLoad } from "./load.service";
 import {
   aggregateScan,
   analyzeIdentity,
+  driftRows,
+  driftSummary,
+  EXPORT_ROWS_MAX,
   prepareProfile,
+  type DriftFilter,
   type AccountDoc,
   type IdentityAnalysis,
   type IdentityDoc,
@@ -175,9 +179,8 @@ export async function analyzeOne(environnementId: string, identityId: string, pr
   return analyzeIdentity(prep, identity, accounts);
 }
 
-/** Balayage d'un profil : les N premières identités, leurs comptes par lots, puis les taux. */
-export async function scanProfile(environnementId: string, profileId: string, sample: number): Promise<ProfileScan & { durationMs: number; truncated: boolean }> {
-  const started = Date.now();
+/** Les N premières identités d'un profil, leurs comptes par lots, et leur analyse (rien n'est gardé). */
+async function readSample(environnementId: string, profileId: string, sample: number) {
   const ctx = await loadEnvironnementExecutionContext(environnementId);
   const prep = preparedFor(environnementId, profileId);
   const wanted = Math.min(Math.max(sample, 1), SCAN_MAX);
@@ -205,5 +208,45 @@ export async function scanProfile(environnementId: string, profileId: string, sa
   });
 
   const analyses = identities.map((d) => analyzeIdentity(prep, d, byIdentity.get(d.id) ?? []));
-  return { ...aggregateScan(analyses, accountsCount), durationMs: Date.now() - started, truncated: identities.length >= wanted };
+  return { analyses, accountsCount, truncated: identities.length >= wanted };
+}
+
+/** Balayage d'un profil : les N premières identités, leurs comptes par lots, puis les taux. */
+export async function scanProfile(environnementId: string, profileId: string, sample: number): Promise<ProfileScan & { durationMs: number; truncated: boolean }> {
+  const started = Date.now();
+  const { analyses, accountsCount, truncated } = await readSample(environnementId, profileId, sample);
+  return { ...aggregateScan(analyses, accountsCount), durationMs: Date.now() - started, truncated };
+}
+
+/**
+ * Export des écarts (issue #2) : d'une identité, ou d'un balayage de profil (au besoin d'une seule
+ * cellule). Les valeurs sont RELUES sur le tenant pour ce fichier et rendues aussitôt : rien n'est
+ * gardé côté serveur, et l'écran du balayage continue de ne montrer que des comptes et des noms.
+ */
+export async function exportDrifts(
+  environnementId: string,
+  target: { identityId: string; profileId?: string } | { profileId: string; sample: number },
+  filter: DriftFilter
+) {
+  const started = Date.now();
+  const read =
+    "identityId" in target
+      ? { analyses: [await analyzeOne(environnementId, target.identityId, target.profileId)], accountsCount: -1, truncated: false }
+      : await readSample(environnementId, target.profileId, target.sample);
+  const accounts = read.accountsCount >= 0 ? read.accountsCount : read.analyses[0].accounts.length;
+  const { rows, truncated: rowsTruncated } = driftRows(read.analyses, filter);
+  return {
+    meta: {
+      identities: read.analyses.length,
+      accounts,
+      sampleTruncated: read.truncated,
+      rowsTruncated,
+      rowsMax: EXPORT_ROWS_MAX,
+      durationMs: Date.now() - started,
+      generatedAt: new Date().toISOString(),
+      profileName: read.analyses[0]?.identity.profileName ?? null,
+    },
+    rows,
+    summary: driftSummary(read.analyses, filter),
+  };
 }
