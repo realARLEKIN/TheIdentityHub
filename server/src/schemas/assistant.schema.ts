@@ -20,7 +20,14 @@ export const updateAssistantSettingsSchema = z.object({
   accesWeb: z.boolean().optional(),
   domainesWeb: z.string().max(5_000).optional(),
   // Fournisseur OpenAI (issue #1).
-  fournisseur: z.enum(["claude", "openai"]).optional(),
+  fournisseur: z.enum(["claude", "openai", "codex"]).optional(),
+  codexModele: z
+    .string()
+    .trim()
+    .max(100)
+    .regex(/^[A-Za-z0-9._:\-]*$/, "Nom de modèle invalide")
+    .optional(),
+  cheminCodex: z.string().trim().max(1000).optional(),
   openaiModele: z
     .string()
     .trim()

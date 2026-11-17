@@ -2039,11 +2039,21 @@
         "timeout": "OpenAI n'a pas répondu à temps.",
         "failed": "L'appel à OpenAI a échoué.",
         "failedHint": "Vérifiez le modèle et l'URL de base de l'API dans"
+      },
+      "codex": {
+        "cli_not_found": "Le CLI Codex est introuvable sur ce poste.",
+        "cli_not_foundHint": "Installez-le avec « npm install -g @openai/codex », ou indiquez son chemin dans",
+        "not_logged_in": "Le CLI Codex n'est pas connecté à un compte ChatGPT.",
+        "not_logged_inHint": "Lancez « codex login » dans un terminal, choisissez Sign in with ChatGPT, puis vérifiez à nouveau dans",
+        "rate_limited": "La limite d'usage Codex de l'abonnement ChatGPT est atteinte. Réessayez plus tard.",
+        "rate_limitedHint": "Les limites dépendent de l'offre ChatGPT ; vous pouvez changer de fournisseur dans",
+        "timeout": "Le CLI Codex n'a pas répondu à temps.",
+        "failed": "L'appel au CLI Codex a échoué."
       }
     },
     "admin": {
       "title": "Assistant",
-      "description": "Un assistant de configuration propulsé par Claude ou OpenAI, nourri de votre configuration, de vos fiches et de vos activités.",
+      "description": "Un assistant de configuration propulsé par Claude ou ChatGPT / OpenAI, nourri de votre configuration, de vos fiches et de vos activités.",
       "tabConnection": "Connexion et réglages",
       "tabKnowledge": "Base de connaissances",
       "tabActivity": "Journal d’activité",
@@ -2087,12 +2097,14 @@
       "deletions": "Suppressions",
       "deletionsHint": "Désactivé par défaut. L'assistant peut proposer de supprimer des objets avec leurs dépendances (une solution avec ses environnements, requêtes, dashboards…). La carte liste tout ce qui sera supprimé, détaché ou laissé orphelin, et une suppression attend toujours votre clic — même en mode automatique.",
       "provider": "Fournisseur du modèle",
-      "providerDescription": "Choisissez d'où viennent les réponses de l'assistant. Tout le reste — contexte, connaissances, actions, journal — fonctionne de la même façon avec les deux.",
+      "providerDescription": "Choisissez d'où viennent les réponses de l'assistant. Tout le reste — contexte, connaissances, actions, journal — fonctionne de la même façon avec chacun.",
       "providers": {
         "claude": "Claude (CLI Claude Code)",
         "claudeHint": "Utilise le compte Claude connecté sur ce poste (abonnement Pro / Max). Aucune clé d'API.",
         "openai": "OpenAI (clé d'API)",
-        "openaiHint": "Utilise une clé d'API OpenAI — personnelle, de projet ou d'organisation — ou un point d'accès compatible OpenAI. Facturé à l'usage sur ce compte."
+        "openaiHint": "Utilise une clé d'API OpenAI, facturée à l'usage — pour une clé d'organisation, Azure OpenAI ou une passerelle d'entreprise.",
+        "codex": "ChatGPT (connexion CLI Codex)",
+        "codexHint": "Utilise le compte ChatGPT (Plus, Pro, Team…) connecté au CLI Codex d'OpenAI sur ce poste. Aucune clé d'API, aucun coût supplémentaire."
       },
       "openai": {
         "setupStep1": "Créez une clé d'API sur platform.openai.com (API keys) — une clé de projet ayant accès au modèle voulu.",
@@ -2123,6 +2135,22 @@
         "apiResponses": "Responses (recommandée)",
         "apiChat": "Chat Completions",
         "apiHint": "Responses permet la recherche web (limitée aux domaines autorisés). Chat Completions sert aux points d'accès compatibles qui n'ont qu'elle — sans recherche web."
+      },
+      "codex": {
+        "setupStep1": "Installez le CLI Codex d'OpenAI (nécessite Node.js) :",
+        "setupStep2": "Connectez-vous et choisissez « Sign in with ChatGPT » — une fenêtre de navigateur s'ouvre :",
+        "setupStep3": "Cliquez sur « Vérifier à nouveau », puis posez une question à l'assistant.",
+        "setupNote": "Chaque message consomme l'usage Codex inclus dans l'abonnement ChatGPT (limites selon l'offre). Codex est verrouillé ici : bac à sable en lecture seule, dossier de travail vide, ni shell, ni fichiers, ni autre outil, aucun de vos réglages Codex ; avec l'accès web, il peut chercher sur le web — les domaines autorisés lui sont donnés en consigne, Codex ne les impose pas.",
+        "installed": "CLI Codex installé ({{version}})",
+        "missing": "CLI Codex introuvable",
+        "chatgptLogin": "Connecté avec un compte ChatGPT",
+        "apiKeyLogin": "Connecté avec une clé d'API — facturée à l'usage, hors abonnement ChatGPT : lancez « codex login » et choisissez Sign in with ChatGPT",
+        "notLoggedIn": "Non connecté : lancez « codex login » et choisissez Sign in with ChatGPT",
+        "model": "Modèle",
+        "modelPlaceholder": "Modèle par défaut de Codex",
+        "modelHint": "Vide : le modèle par défaut du CLI pour votre offre. Sinon un nom de modèle accepté par Codex (comme « codex -m … »).",
+        "path": "Chemin du CLI Codex",
+        "pathHint": "Vide : « codex » est cherché dans le PATH. Sinon le chemin complet de l'exécutable (codex.cmd sous Windows)."
       }
     },
     "knowledge": {

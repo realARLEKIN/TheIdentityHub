@@ -16,7 +16,10 @@ export type AssistantSettings = {
   accesWeb: boolean;
   domainesWeb: string;
   /** Fournisseur du modèle (issue #1). */
-  fournisseur: "claude" | "openai";
+  fournisseur: "claude" | "openai" | "codex";
+  /** ChatGPT via le CLI Codex (connexion par compte ChatGPT). */
+  codexModele: string;
+  cheminCodex: string;
   openaiModele: string;
   openaiUrl: string;
   openaiApi: "responses" | "chat";
@@ -26,7 +29,7 @@ export type AssistantSettings = {
 };
 
 export type AssistantStatus = {
-  provider?: "claude" | "openai";
+  provider?: "claude" | "openai" | "codex";
   /** OpenAI : clé enregistrée, modèles disponibles pour cette clé, modèle choisi disponible. */
   cleDefinie?: boolean;
   modeles?: string[];

@@ -2039,11 +2039,21 @@
         "timeout": "OpenAI did not answer in time.",
         "failed": "The OpenAI call failed.",
         "failedHint": "Check the model and the API base URL in"
+      },
+      "codex": {
+        "cli_not_found": "The Codex CLI cannot be found on this computer.",
+        "cli_not_foundHint": "Install it with “npm install -g @openai/codex”, or set its path in",
+        "not_logged_in": "The Codex CLI is not signed in to a ChatGPT account.",
+        "not_logged_inHint": "Run “codex login” in a terminal, choose Sign in with ChatGPT, then check again in",
+        "rate_limited": "The ChatGPT plan's Codex usage limit has been reached. Try again later.",
+        "rate_limitedHint": "Limits depend on the ChatGPT plan; you can switch provider in",
+        "timeout": "The Codex CLI did not answer in time.",
+        "failed": "The Codex CLI call failed."
       }
     },
     "admin": {
       "title": "Assistant",
-      "description": "A configuration assistant powered by Claude or OpenAI, fed with your configuration, your notes and your activity.",
+      "description": "A configuration assistant powered by Claude or ChatGPT / OpenAI, fed with your configuration, your notes and your activity.",
       "tabConnection": "Connection & settings",
       "tabKnowledge": "Knowledge base",
       "tabActivity": "Activity log",
@@ -2087,12 +2097,14 @@
       "deletions": "Deletions",
       "deletionsHint": "Off by default. The assistant can propose to delete objects together with their dependencies (a solution with its environments, requests, dashboards…). The card lists everything that will be deleted, unlinked or left pointing to a missing object, and a deletion always waits for your click — even in automatic mode.",
       "provider": "Model provider",
-      "providerDescription": "Choose where the assistant's answers come from. Everything else — context, knowledge, actions, journal — works the same with both.",
+      "providerDescription": "Choose where the assistant's answers come from. Everything else — context, knowledge, actions, journal — works the same with each.",
       "providers": {
         "claude": "Claude (Claude Code CLI)",
         "claudeHint": "Uses the Claude account signed in on this computer (Pro / Max subscription). No API key.",
         "openai": "OpenAI (API key)",
-        "openaiHint": "Uses an OpenAI API key — personal, project or organization — or an OpenAI-compatible endpoint. Billed per use on that account."
+        "openaiHint": "Uses an OpenAI API key, billed per use — needed for organization-wide keys, Azure OpenAI or a company gateway.",
+        "codex": "ChatGPT (Codex CLI sign-in)",
+        "codexHint": "Uses the ChatGPT account (Plus, Pro, Team…) signed in to OpenAI's Codex CLI on this computer. No API key, no extra cost."
       },
       "openai": {
         "setupStep1": "Create an API key on platform.openai.com (API keys) — a project key with access to the model you want.",
@@ -2123,6 +2135,22 @@
         "apiResponses": "Responses (recommended)",
         "apiChat": "Chat Completions",
         "apiHint": "Responses supports web search (limited to the allowed domains). Chat Completions is for compatible endpoints that only offer it — no web search then."
+      },
+      "codex": {
+        "setupStep1": "Install OpenAI's Codex CLI (requires Node.js):",
+        "setupStep2": "Sign in and choose “Sign in with ChatGPT” — a browser window opens:",
+        "setupStep3": "Click “Check again”, then ask the assistant a question.",
+        "setupNote": "Each message uses the Codex allowance included in the ChatGPT plan (limits depend on the plan). Codex is locked down here: read-only sandbox, empty working folder, no shell, file or other tool, none of your Codex settings; with web access on, it may search the web — the allowed domains are given to it as an instruction, Codex does not enforce them.",
+        "installed": "Codex CLI installed ({{version}})",
+        "missing": "Codex CLI not found",
+        "chatgptLogin": "Signed in with a ChatGPT account",
+        "apiKeyLogin": "Signed in with an API key — billed per use, not the ChatGPT plan: run “codex login” and choose Sign in with ChatGPT",
+        "notLoggedIn": "Not signed in: run “codex login” and choose Sign in with ChatGPT",
+        "model": "Model",
+        "modelPlaceholder": "Codex default",
+        "modelHint": "Empty: the CLI's default model for your plan. Otherwise a model name Codex accepts (as in “codex -m …”).",
+        "path": "Codex CLI path",
+        "pathHint": "Empty: “codex” is looked up in the PATH. Otherwise the full path to the executable (codex.cmd on Windows)."
       }
     },
     "knowledge": {

@@ -297,6 +297,8 @@ L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un blo
     const outils =
       reglages.fournisseur === "openai"
         ? `Tu disposes de la recherche web${domaines.length ? `, limitée à : ${domaines.join(", ")}` : ""}.`
+        : reglages.fournisseur === "codex"
+          ? `Tu disposes de la recherche web${domaines.length ? `. Ne consulte QUE ces domaines : ${domaines.join(", ")}` : ""}.`
         : `Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}.`;
     sections.push(`## Documentation en ligne
 ${outils} Utilise-les pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) avant de proposer une configuration, en particulier quand l'utilisateur évoque un changement récent. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);

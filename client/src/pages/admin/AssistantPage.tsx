@@ -68,7 +68,7 @@ function ConnectionCard() {
   const { data: status, isFetching, refetch } = useAssistantStatus();
   const provider = settings?.fournisseur ?? "claude";
 
-  async function choose(fournisseur: "claude" | "openai") {
+  async function choose(fournisseur: "claude" | "openai" | "codex") {
     if (fournisseur === provider) return;
     try {
       await update.mutateAsync({ fournisseur });
@@ -88,8 +88,8 @@ function ConnectionCard() {
         {/* Fournisseur du modèle (issue #1) : CLI Claude (abonnement) ou API OpenAI (clé). */}
         <fieldset>
           <legend className="sr-only">{t("assistant.admin.provider")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["claude", "openai"] as const).map((p) => (
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(["claude", "codex", "openai"] as const).map((p) => (
               <label
                 key={p}
                 className={cn(
@@ -111,6 +111,8 @@ function ConnectionCard() {
           <Skeleton className="h-16 w-full" />
         ) : provider === "openai" ? (
           <OpenAISection settings={settings} status={status} />
+        ) : provider === "codex" ? (
+          <CodexSection settings={settings} status={status} />
         ) : (
           <div className="space-y-2">
             <StatusLine ok={status.installe} label={status.installe ? t("assistant.admin.cliInstalled", { version: status.version ?? "?" }) : t("assistant.admin.cliMissing")} />
@@ -133,7 +135,21 @@ function ConnectionCard() {
           <RefreshCw className={isFetching ? "animate-spin" : undefined} /> {t("assistant.admin.recheck")}
         </Button>
 
-        {provider === "claude" ? (
+        {provider === "codex" ? (
+          <div className="space-y-2 rounded-md bg-muted/50 p-3">
+            <p className="font-medium">{t("assistant.admin.setupTitle")}</p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+              <li>
+                {t("assistant.admin.codex.setupStep1")} <code className="rounded bg-muted px-1">npm install -g @openai/codex</code>
+              </li>
+              <li>
+                {t("assistant.admin.codex.setupStep2")} <code className="rounded bg-muted px-1">codex login</code>
+              </li>
+              <li>{t("assistant.admin.codex.setupStep3")}</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">{t("assistant.admin.codex.setupNote")}</p>
+          </div>
+        ) : provider === "claude" ? (
           <div className="space-y-2 rounded-md bg-muted/50 p-3">
             <p className="font-medium">{t("assistant.admin.setupTitle")}</p>
             <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
@@ -160,6 +176,63 @@ function ConnectionCard() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** ChatGPT via le CLI Codex : statut d'installation et de connexion, modèle, chemin du CLI. */
+function CodexSection({ settings, status }: { settings: AssistantSettings; status: AssistantStatus }) {
+  const { t } = useTranslation();
+  const update = useUpdateAssistantSettings();
+  const { refetch } = useAssistantStatus();
+  const [modele, setModele] = useState(settings.codexModele);
+  const [chemin, setChemin] = useState(settings.cheminCodex);
+  useEffect(() => {
+    setModele(settings.codexModele);
+    setChemin(settings.cheminCodex);
+  }, [settings.codexModele, settings.cheminCodex]);
+  async function save(data: Parameters<typeof update.mutateAsync>[0], recheck = false) {
+    try {
+      await update.mutateAsync(data);
+      if (recheck) await refetch();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("assistant.admin.saveFailed"));
+    }
+  }
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <StatusLine ok={status.installe} label={status.installe ? t("assistant.admin.codex.installed", { version: status.version ?? "?" }) : t("assistant.admin.codex.missing")} />
+        {status.installe && (
+          <StatusLine
+            ok={status.connecte && status.methode !== "api_key"}
+            label={
+              !status.connecte
+                ? t("assistant.admin.codex.notLoggedIn")
+                : status.methode === "api_key"
+                  ? t("assistant.admin.codex.apiKeyLogin")
+                  : t("assistant.admin.codex.chatgptLogin")
+            }
+          />
+        )}
+        {status.erreur && !status.installe && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.erreur}</pre>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="as-codex-model">{t("assistant.admin.codex.model")}</Label>
+          <Input id="as-codex-model" value={modele} placeholder={t("assistant.admin.codex.modelPlaceholder")} onChange={(e) => setModele(e.target.value)} onBlur={() => modele !== settings.codexModele && void save({ codexModele: modele })} aria-describedby="as-codex-model-hint" />
+          <p id="as-codex-model-hint" className="text-xs text-muted-foreground">
+            {t("assistant.admin.codex.modelHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="as-codex-path">{t("assistant.admin.codex.path")}</Label>
+          <Input id="as-codex-path" value={chemin} placeholder="codex" onChange={(e) => setChemin(e.target.value)} onBlur={() => chemin !== settings.cheminCodex && void save({ cheminCodex: chemin }, true)} aria-describedby="as-codex-path-hint" />
+          <p id="as-codex-path-hint" className="text-xs text-muted-foreground">
+            {t("assistant.admin.codex.pathHint")}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -394,7 +467,7 @@ function SettingsCard() {
         )}
         <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.journalActif} onChange={(v) => save({ journalActif: v })} />
 
-        {settings.fournisseur !== "openai" && (
+        {settings.fournisseur === "claude" && (
         <>
         <div className="space-y-1.5">
           <Label htmlFor="as-modele">{t("assistant.admin.model")}</Label>

@@ -436,12 +436,12 @@ export function AssistantErrorBox({ code, message, onNavigate }: { code: Assista
   const { t } = useTranslation();
   // Messages propres au fournisseur (issue #1) : une clé OpenAI refusée n'est pas un CLI Claude déconnecté.
   const { data: settings } = useAssistantSettings();
-  const prefix = settings?.fournisseur === "openai" ? "assistant.errors.openai" : "assistant.errors";
+  const prefix = settings?.fournisseur === "openai" ? "assistant.errors.openai" : settings?.fournisseur === "codex" ? "assistant.errors.codex" : "assistant.errors";
   if (code === "aborted") return null;
   return (
     <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
       <p className="font-medium text-destructive">{t(`${prefix}.${code}`, { defaultValue: t(`assistant.errors.${code}`, { defaultValue: t("assistant.errors.failed") }) })}</p>
-      {(code === "cli_not_found" || code === "not_logged_in" || (settings?.fournisseur === "openai" && code === "failed")) && (
+      {(code === "cli_not_found" || code === "not_logged_in" || (settings?.fournisseur === "codex" && code === "rate_limited") || (settings?.fournisseur === "openai" && code === "failed")) && (
         <p className="text-muted-foreground">
           {t(`${prefix}.${code}Hint`, { defaultValue: t(`assistant.errors.${code}Hint`, { defaultValue: "" }) })}{" "}
           <Link to="/admin/assistant" className="text-primary underline-offset-4 hover:underline" onClick={onNavigate}>

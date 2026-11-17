@@ -17,6 +17,7 @@ import {
 } from "../services/assistant/assistantSettings.service";
 import { ClaudeCliError, parseDomains, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
 import { statutOpenAI, streamOpenAI } from "../services/assistant/openai.service";
+import { statutCodex, streamCodex } from "../services/assistant/codexCli.service";
 import { decryptValues, encryptValues } from "../services/crypto";
 import { construirePromptSysteme } from "../services/assistant/context.service";
 import { ajouterChampsDecouverts } from "../services/assistant/discovery.service";
@@ -100,6 +101,10 @@ assistantRouter.get(
         modeles: s.modeles,
         modeleDisponible: !reglages.openaiModele || !s.modeles.length || s.modeles.includes(reglages.openaiModele),
       });
+      return;
+    }
+    if (reglages.fournisseur === "codex") {
+      res.json({ provider: "codex", ...(await statutCodex(reglages.cheminCodex)) });
       return;
     }
     res.json({ provider: "claude", ...(await statutClaude(reglages.cheminCli)) });
@@ -213,7 +218,9 @@ assistantRouter.post(
                 // Chat Completions n'a pas d'outil de recherche web : la réponse s'en passe.
                 web: reglages.openaiApi === "chat" ? null : commun.web,
               })
-            : await streamClaude({ ...commun, cheminCli: reglages.cheminCli, modele: reglages.modele });
+            : reglages.fournisseur === "codex"
+              ? await streamCodex({ ...commun, cheminCli: reglages.cheminCodex, modele: reglages.codexModele })
+              : await streamClaude({ ...commun, cheminCli: reglages.cheminCli, modele: reglages.modele });
         let message = await prisma.assistantMessage.create({
           data: { conversationId: conversation.id, role: "assistant", contenu: texte || "(réponse vide)" },
         });

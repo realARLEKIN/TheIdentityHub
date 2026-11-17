@@ -43,7 +43,7 @@ export function dossierAssistant(): string {
  * Environnement transmis au CLI : celui du serveur, MOINS ses propres secrets. Le CLI n'a aucun
  * outil pour les lire, mais il n'a pas non plus de raison de les recevoir.
  */
-function environnementEnfant(): NodeJS.ProcessEnv {
+export function environnementEnfant(): NodeJS.ProcessEnv {
   const e = { ...process.env };
   for (const cle of ["MASTER_KEY", "ACCESS_TOKEN", "DATABASE_URL"]) delete e[cle];
   return e;
@@ -58,8 +58,8 @@ function citer(arg: string): string {
  * Lance l'exécutable. Sous Windows, une installation par npm fournit `claude.cmd`, que Node
  * refuse de lancer sans passer par `cmd.exe` ; l'installeur natif fournit `claude.exe`.
  */
-function lancer(executable: string, args: string[]): ChildProcess {
-  const options = { cwd: dossierAssistant(), env: environnementEnfant(), windowsHide: true };
+export function lancer(executable: string, args: string[], cwd: string = dossierAssistant()): ChildProcess {
+  const options = { cwd, env: environnementEnfant(), windowsHide: true };
   if (process.platform === "win32" && !/\.exe$/i.test(executable)) {
     const ligne = [executable, ...args].map(citer).join(" ");
     return spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"${ligne}"`], {

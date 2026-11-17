@@ -497,6 +497,11 @@ model AssistantSettings {
   openaiApi            String   @default("responses") @map("openai_api")
   // Clé d'API chiffrée (AES-256-GCM, clé maître de l'application), jamais renvoyée au navigateur.
   openaiCle            String?  @map("openai_cle")
+  // Fournisseur "codex" : CLI Codex d'OpenAI connecté avec un compte ChatGPT (abonnement, sans clé).
+  // Modèle transmis au CLI (`-m`). Vide = modèle par défaut du CLI.
+  codexModele          String   @default("") @map("codex_modele")
+  // Chemin de l'exécutable `codex`. Vide = résolu par le PATH.
+  cheminCodex          String   @default("") @map("chemin_codex")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("assistant_settings")
