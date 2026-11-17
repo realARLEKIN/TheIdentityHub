@@ -1,10 +1,11 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { HttpError } from "../../../lib/httpError";
 import { mapBounded } from "../../../lib/concurrency";
 import { msg } from "../../../lib/i18nMessage";
 import { runCapability } from "../../apiCatalog/capabilityResolver.service";
 import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../../apiCatalog/executor.service";
 import { getSupervisionConcurrency } from "../../appSettings.service";
-import { lastLoad } from "./load.service";
+import { lastLoad, type CapabilityStatus } from "./load.service";
 import {
   aggregateScan,
   analyzeIdentity,
@@ -41,14 +42,58 @@ const asRows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : []);
 /** Valeur placée entre guillemets dans une requête ou un filtre ISC. */
 const quoted = (v: string) => `"${v.replace(/["\\]/g, "")}"`;
 
+/*
+ * Trace des appels (issue #3) : chaque appel au tenant fait par une requête de l'onglet Identités
+ * est compté ici, par capability, puis renvoyé avec la réponse pour que la console du client le
+ * journalise comme le chargement du modèle. AsyncLocalStorage : pas de traceur à passer de
+ * fonction en fonction, et deux requêtes simultanées ne mélangent pas leurs traces.
+ * Ni valeurs ni filtres dans la trace : des clés, des comptes, des durées, des statuts.
+ */
+const traceStore = new AsyncLocalStorage<Map<string, CapabilityStatus>>();
+
+function record(cle: string, patch: { ok: boolean; count?: number; durationMs: number; implementedBy?: string; message?: CapabilityStatus["message"]; status?: CapabilityStatus["status"] }) {
+  const trace = traceStore.getStore();
+  if (!trace) return;
+  const cur = trace.get(cle) ?? { cle, status: "ok" as const, count: 0, calls: 0, durationMs: 0 };
+  cur.calls++;
+  cur.count += patch.count ?? 0;
+  cur.durationMs += patch.durationMs;
+  if (patch.implementedBy) cur.implementedBy = patch.implementedBy;
+  if (!patch.ok) {
+    cur.status = patch.status ?? "error";
+    cur.message = patch.message;
+  }
+  trace.set(cle, cur);
+}
+
+/** Exécute `fn` en traçant ses appels au tenant ; la trace accompagne le résultat. */
+export async function withTrace<T>(fn: () => Promise<T>): Promise<{ value: T; trace: CapabilityStatus[] }> {
+  const trace = new Map<string, CapabilityStatus>();
+  const value = await traceStore.run(trace, fn);
+  return { value, trace: [...trace.values()] };
+}
+
 async function run(environnementId: string, cle: string, inputs: Row, ctx: EnvironnementExecutionContext): Promise<unknown> {
+  const started = Date.now();
   const outcome = await runCapability(environnementId, cle, inputs, ctx);
-  if (!outcome.covered) throw new HttpError(409, `Capability ${cle} non implémentée`, msg("visualizer.isc.data.errors.missingCall", { key: cle }));
-  if (outcome.confirmationRequired) throw new HttpError(409, `Confirmation requise pour ${cle}`, msg("visualizer.isc.data.errors.confirmation", { key: cle }));
+  const durationMs = Date.now() - started;
+  if (!outcome.covered) {
+    const m = msg("visualizer.isc.data.errors.missingCall", { key: cle });
+    record(cle, { ok: false, status: "missing", durationMs, message: m });
+    throw new HttpError(409, `Capability ${cle} non implémentée`, m);
+  }
+  if (outcome.confirmationRequired) {
+    const m = msg("visualizer.isc.data.errors.confirmation", { key: cle });
+    record(cle, { ok: false, status: "confirmation", durationMs, implementedBy: outcome.request.nom, message: m });
+    throw new HttpError(409, `Confirmation requise pour ${cle}`, m);
+  }
   const r = outcome.result;
   if (r.status !== "ok") {
-    throw new HttpError(502, `Échec de ${cle}`, msg("visualizer.isc.data.errors.callFailed", { key: cle, status: r.httpStatus ?? "—" }));
+    const m = msg("visualizer.isc.data.errors.callFailed", { key: cle, status: r.httpStatus ?? "—" });
+    record(cle, { ok: false, durationMs, implementedBy: outcome.request.nom, message: m });
+    throw new HttpError(502, `Échec de ${cle}`, m);
   }
+  record(cle, { ok: true, count: Array.isArray(r.extracted) ? r.extracted.length : r.extracted ? 1 : 0, durationMs, implementedBy: outcome.request.nom });
   return r.extracted;
 }
 

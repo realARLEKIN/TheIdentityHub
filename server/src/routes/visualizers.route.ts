@@ -5,7 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
-import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX } from "../services/visualizers/isc/identityData.service";
+import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, withTrace } from "../services/visualizers/isc/identityData.service";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -123,7 +123,9 @@ visualizersRouter.get(
   "/isc/identities",
   asyncHandler(async (req, res) => {
     const { environnementId, profileId, q, offset, limit } = searchSchema.parse(req.query);
-    res.json(await searchIdentities(environnementId, profileId, q, offset, limit));
+    // `trace` : appels faits au tenant, journalisés dans la console du client (issue #3).
+    const { value, trace } = await withTrace(() => searchIdentities(environnementId, profileId, q, offset, limit));
+    res.json({ ...value, trace });
   })
 );
 
@@ -131,7 +133,8 @@ visualizersRouter.get(
   "/isc/identities/:id",
   asyncHandler(async (req, res) => {
     const { environnementId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
-    res.json(await analyzeOne(environnementId, req.params.id, profileId));
+    const { value, trace } = await withTrace(() => analyzeOne(environnementId, req.params.id, profileId));
+    res.json({ ...value, trace });
   })
 );
 
@@ -157,7 +160,8 @@ visualizersRouter.post(
       .parse(req.body);
     const filter = { scope: body.scope, includeValues: body.includeValues, includeIdentity: body.includeIdentity, sources: body.sources, cell: body.cell };
     const target = body.identityId ? { identityId: body.identityId, profileId: body.profileId } : { profileId: body.profileId!, sample: body.sample };
-    res.json(await exportDrifts(body.environnementId, target, filter));
+    const { value, trace } = await withTrace(() => exportDrifts(body.environnementId, target, filter));
+    res.json({ ...value, trace });
   })
 );
 
@@ -167,6 +171,7 @@ visualizersRouter.post(
     const { environnementId, profileId, sample } = envSchema
       .extend({ profileId: z.string().trim().min(1), sample: z.coerce.number().int().min(1).max(SCAN_MAX).default(200) })
       .parse(req.body);
-    res.json(await scanProfile(environnementId, profileId, sample));
+    const { value, trace } = await withTrace(() => scanProfile(environnementId, profileId, sample));
+    res.json({ ...value, trace });
   })
 );

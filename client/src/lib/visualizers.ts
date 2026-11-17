@@ -140,6 +140,8 @@ export type IscAnalysisRow = {
   targets: IscTargetCell[];
 };
 export type IscIdentityAnalysis = {
+  /** Appels faits au tenant pour cette réponse (journalisés dans la console). */
+  trace?: IscCapabilityStatus[];
   identity: { id: string; name: string; email?: string; employeeNumber?: string; lifecycleState?: string; profileId?: string; profileName?: string; modified?: string };
   rows: IscAnalysisRow[];
   accounts: { id: string; name: string; sourceId: string; sourceName: string; disabled: boolean; attributes: Record<string, unknown>; used: string[] }[];
@@ -158,6 +160,7 @@ export type IscScanCell = {
   issues: { id: string; name: string; status: "bad" | "drift" }[];
 };
 export type IscProfileScan = {
+  trace?: IscCapabilityStatus[];
   scanned: number;
   accounts: number;
   durationMs: number;
@@ -166,7 +169,7 @@ export type IscProfileScan = {
 };
 
 export const searchIscIdentities = (p: { environnementId: string; profileId: string; q: string; offset: number; limit?: number }) =>
-  request<{ items: IscIdentitySummary[]; hasMore: boolean }>(
+  request<{ items: IscIdentitySummary[]; hasMore: boolean; trace?: IscCapabilityStatus[] }>(
     `/isc/identities?${new URLSearchParams({ environnementId: p.environnementId, profileId: p.profileId, q: p.q, offset: String(p.offset), limit: String(p.limit ?? 25) })}`
   );
 export const getIscIdentityAnalysis = (environnementId: string, identityId: string, profileId?: string) =>
@@ -209,6 +212,7 @@ export type IscDriftRow = {
   reason?: IscReason;
 };
 export type IscDriftExport = {
+  trace?: IscCapabilityStatus[];
   meta: { identities: number; accounts: number; sampleTruncated: boolean; rowsTruncated: boolean; rowsMax: number; durationMs: number; generatedAt: string; profileName: string | null };
   rows: IscDriftRow[];
   summary: (Omit<IscScanCell, "issues"> & { displayName?: string })[];

@@ -143,18 +143,30 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
   const hidden = new Set(value.hiddenNodes);
   const toggleNode = (id: string) => onChange({ ...value, hiddenNodes: hidden.has(id) ? value.hiddenNodes.filter((x) => x !== id) : [...value.hiddenNodes, id] });
   const showAll = (ids: string[]) => onChange({ ...value, hiddenNodes: value.hiddenNodes.filter((x) => !ids.includes(x)) });
+  // « Aucune » (issue #4) : tout décocher d'un clic, pour n'en recocher ensuite qu'une ou deux.
+  const hideAll = (ids: string[]) => onChange({ ...value, hiddenNodes: [...new Set([...value.hiddenNodes, ...ids])] });
   const flag = (k: "onlyChecks" | "hideUnmapped" | "hideNeverProvisioned" | "collapseLogic") => (
     <label className="flex items-center gap-2 py-0.5 text-sm">
       <input type="checkbox" className="accent-primary" checked={value[k]} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />
       {t(`visualizer.isc.filters.${k}`)}
     </label>
   );
-  const list = (title: string, nodes: typeof sources) => (
+  const linkBtn = "rounded-sm text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
+  const list = (title: string, nodes: typeof sources) => {
+    const ids = nodes.map((x) => x.id);
+    const shown = ids.filter((id) => !hidden.has(id)).length;
+    return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
-        <button type="button" className="text-xs text-primary hover:underline" onClick={() => showAll(nodes.map((x) => x.id))}>
+      <div className="mb-1 flex items-center gap-2">
+        <span className="flex-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          {title} <span className="font-normal tracking-normal normal-case">· {t("visualizer.isc.filters.shown", { shown, total: ids.length })}</span>
+        </span>
+        <button type="button" className={linkBtn} disabled={shown === ids.length} onClick={() => showAll(ids)} aria-label={t("visualizer.isc.filters.allOf", { list: title })}>
           {t("visualizer.isc.filters.all")}
+        </button>
+        <span aria-hidden className="text-xs text-muted-foreground">·</span>
+        <button type="button" className={linkBtn} disabled={shown === 0} onClick={() => hideAll(ids)} aria-label={t("visualizer.isc.filters.noneOf", { list: title })}>
+          {t("visualizer.isc.filters.none")}
         </button>
       </div>
       <div className="max-h-40 overflow-auto">
@@ -166,7 +178,8 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
         ))}
       </div>
     </div>
-  );
+    );
+  };
   return (
     <Popover>
       <PopoverTrigger render={<Button variant={n ? "secondary" : "outline"} size="sm" />}>

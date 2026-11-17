@@ -9,6 +9,7 @@ import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { exportIscDrifts, type IscDriftFilter } from "@/lib/visualizers";
 import { downloadFile, driftCsv, driftFileName, driftWorkbook, type DriftFileContext } from "@/lib/iscDriftFile";
 import { cn } from "@/lib/utils";
+import { useIscCallLog } from "./iscConsole";
 
 /** Ce qu'on exporte : une identité, ou le balayage d'un profil (au besoin une seule cellule). */
 export type DriftExportTarget =
@@ -45,6 +46,7 @@ export function DriftExportDialog({
   const [format, setFormat] = useState<"xlsx" | "csv">("xlsx");
   const [includeValues, setIncludeValues] = useState(true);
   const [busy, setBusy] = useState(false);
+  const { logCalls, logFailure } = useIscCallLog(environnementId);
 
   const scopeLabel =
     target.kind === "identity"
@@ -81,11 +83,14 @@ export function DriftExportDialog({
       if (format === "xlsx") downloadFile(driftFileName(ctx, "xlsx", extra), driftWorkbook(t, data, ctx), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       else downloadFile(driftFileName(ctx, "csv", extra), driftCsv(t, data, filter), "text/csv;charset=utf-8");
       const n = data.rows.length;
+      logCalls(t("visualizer.isc.console.export", { scope: scopeLabel }), data.trace, t("visualizer.isc.console.exportDone", { count: n, scope: scopeLabel }));
       if (data.meta.rowsTruncated) toast.warning(t("visualizer.isc.data.export.doneTruncated", { count: n, max: data.meta.rowsMax }));
       else toast.success(n ? t("visualizer.isc.data.export.done", { count: n }) : t("visualizer.isc.data.export.doneEmpty"));
       onOpenChange(false);
     } catch (err) {
-      toast.error(apiError(err, "visualizer.isc.data.export.failed"));
+      const m = apiError(err, "visualizer.isc.data.export.failed");
+      logFailure(t("visualizer.isc.console.export", { scope: scopeLabel }), m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }

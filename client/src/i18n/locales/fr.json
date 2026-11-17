@@ -2761,7 +2761,38 @@
         "hideNeverProvisioned": "Masquer les attributs jamais provisionnés",
         "collapseLogic": "Dessiner transforms et règles comme de simples liens",
         "reset": "Réinitialiser les filtres",
-        "remembered": "Mémorisés pour cet environnement"
+        "remembered": "Mémorisés pour cet environnement",
+        "none": "Aucune",
+        "shown": "{{shown}} sur {{total}}",
+        "allOf": "Afficher toutes les {{list}}",
+        "noneOf": "N'afficher aucune des {{list}}"
+      },
+      "console": {
+        "load": "Chargement du modèle",
+        "loadDone": "Modèle chargé : {{count}} appels en {{seconds}} s",
+        "search": "Recherche d'identités « {{q}} »",
+        "analysis": "Lignage de {{name}}",
+        "analysisOf": "Lignage d'une identité",
+        "scan": "Balayage du profil {{profile}} ({{count}} premières)",
+        "scanDone": "Balayage de {{profile}} terminé : {{identities}} identités, {{accounts}} comptes en {{seconds}} s",
+        "export": "Export des écarts ({{scope}})",
+        "exportDone_one": "Export des écarts ({{scope}}) : {{count}} ligne",
+        "exportDone_other": "Export des écarts ({{scope}}) : {{count}} lignes",
+        "done_one": "{{what}} : {{count}} appel",
+        "done_other": "{{what}} : {{count}} appels",
+        "failed_one": "{{count}} appel en échec",
+        "failed_other": "{{count}} appels en échec",
+        "calls_one": "{{count}} appel",
+        "calls_other": "{{count}} appels",
+        "truncated": "tronqué",
+        "status": {
+          "ok": "ok",
+          "partial": "partiel",
+          "missing": "appel absent du catalogue",
+          "error": "échec",
+          "confirmation": "confirmation requise",
+          "notRun": "non exécuté"
+        }
       }
     }
   },

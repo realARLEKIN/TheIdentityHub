@@ -23,6 +23,7 @@ import { Toolbar } from "./isc/Toolbar";
 import { FiltersButton, Fold, LegendButton, SubFold } from "./isc/panels";
 import { applyModelFilters } from "./isc/modelFilters";
 import { InfoHint } from "@/components/InfoHint";
+import { useIscCallLog } from "./isc/iscConsole";
 
 /**
  * Visualiseur du modèle d'identité SailPoint ISC.
@@ -48,6 +49,7 @@ export function IscIdentityVisualizerPage() {
   const env = envs?.find((e) => e.id === environnementId);
   const { data: last } = useIscLastLoad(environnementId || undefined);
   const load = useLoadIscModel();
+  const { logCalls, logFailure } = useIscCallLog(environnementId);
   const apiError = useApiErrorMessage();
   // Filtres, sélection et recherche partagés par le flux et la matrice ; remis à zéro au changement d'environnement.
   const ws = useWorkspace(environnementId);
@@ -100,11 +102,15 @@ export function IscIdentityVisualizerPage() {
     if (!environnementId) return;
     try {
       const r = await load.mutateAsync(environnementId);
+      // Console (issue #3) : une entrée par appel du chargement, puis le résumé.
+      logCalls(t("visualizer.isc.console.load"), r.statuses, t("visualizer.isc.console.loadDone", { count: r.statuses.reduce((n, s) => n + s.calls, 0), seconds: (r.durationMs / 1000).toFixed(1) }));
       const ko = r.statuses.filter((s) => s.status === "error" || s.status === "partial" || s.status === "missing").length;
       if (ko) toast.warning(t("visualizer.isc.load.doneWithIssues", { count: ko }));
       else toast.success(t("visualizer.isc.load.done"));
     } catch (err) {
-      toast.error(apiError(err, "visualizer.isc.load.failed"));
+      const m = apiError(err, "visualizer.isc.load.failed");
+      logFailure(t("visualizer.isc.console.load"), m);
+      toast.error(m);
     }
   }
 

@@ -22,6 +22,7 @@ import { MECH_COLOR } from "./lineage";
 import { Fold, SidePanel, SubFold } from "./panels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DriftExportDialog } from "./DriftExportDialog";
+import { logOnce, useIscCallLog } from "./iscConsole";
 import { readScanMemory, readTargetFilter, writeScanMemory, writeTargetFilter, type TargetFilter } from "./scanMemory";
 
 /**
@@ -235,6 +236,21 @@ function OneIdentity({
   const lifecycles = [...new Set(all.map((it) => it.lifecycleState).filter(Boolean))] as string[];
   const items = all.filter((it) => (!review || !counted || (it.issues ?? 0) > 0) && (!lifecycle || it.lifecycleState === lifecycle));
   const analysis = useIscIdentityAnalysis(environnementId, selectedId, profileId);
+  // Console (issue #3) : appels de la recherche et de l'analyse, une fois par réponse.
+  const { logCalls, logFailure } = useIscCallLog(environnementId);
+  const apiErr = useApiErrorMessage();
+  useEffect(() => {
+    if (search.data) logOnce(`search:${environnementId}:${profileId}:${q}`, search.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.search", { q: q || "*" }), search.data!.trace));
+  }, [search.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (search.error) logOnce(`search-err:${environnementId}:${q}`, search.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.search", { q: q || "*" }), apiErr(search.error, "visualizer.isc.data.errors.searchFailed")));
+  }, [search.errorUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (analysis.data) logOnce(`analysis:${environnementId}:${selectedId}`, analysis.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.analysis", { name: analysis.data!.identity.name }), analysis.data!.trace));
+  }, [analysis.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (analysis.error) logOnce(`analysis-err:${environnementId}:${selectedId}`, analysis.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.analysisOf"), apiErr(analysis.error, "visualizer.isc.data.errors.analysisFailed")));
+  }, [analysis.errorUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const [row, setRow] = useState<string | null>(null);
   useEffect(() => setRow(null), [selectedId]);
   const current = analysis.data?.rows.find((r) => r.attr === row) ?? analysis.data?.rows.find((r) => r.identity.status === "bad" || r.targets.some((x) => x.status === "bad" || x.status === "drift")) ?? analysis.data?.rows[0];
@@ -885,12 +901,16 @@ function ProfileScanView({
   const [exporting, setExporting] = useState<null | "scan" | "cell">(null);
   const profileName = profileOptions.find((o) => o.value === profileId)?.label ?? profileId;
 
+  const { logCalls, logFailure } = useIscCallLog(environnementId);
   async function run() {
     setCellKey(null);
+    const what = t("visualizer.isc.console.scan", { profile: profileName, count: sample });
     try {
-      setResult({ profileId, scan: await scan.mutateAsync({ environnementId, profileId, sample }), at: Date.now() });
-    } catch {
-      /* affiché ci-dessous */
+      const r = await scan.mutateAsync({ environnementId, profileId, sample });
+      setResult({ profileId, scan: r, at: Date.now() });
+      logCalls(what, r.trace, t("visualizer.isc.console.scanDone", { profile: profileName, identities: r.scanned, accounts: r.accounts, seconds: (r.durationMs / 1000).toFixed(1) }));
+    } catch (err) {
+      logFailure(what, apiError(err, "visualizer.isc.data.errors.scanFailed"));
     }
   }
 
@@ -934,9 +954,20 @@ function ProfileScanView({
               <PopoverContent align="start" className="w-72 p-2">
                 <div className="flex items-center justify-between px-1.5 pb-1.5 text-xs text-muted-foreground">
                   <span>{t("visualizer.isc.data.scan.targetsTitle")}</span>
-                  <button type="button" className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" onClick={() => setTargetFilter({ hiddenSources: [], hideIdentity: false })}>
-                    {t("visualizer.isc.data.scan.targetsAll")}
-                  </button>
+                  <span className="flex items-center gap-1.5">
+                    <button type="button" className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40" disabled={!filtered} onClick={() => setTargetFilter({ hiddenSources: [], hideIdentity: false })}>
+                      {t("visualizer.isc.data.scan.targetsAll")}
+                    </button>
+                    <span aria-hidden>·</span>
+                    <button
+                      type="button"
+                      className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                      disabled={targetFilter.hideIdentity && shownSources.length === 0}
+                      onClick={() => setTargetFilter({ hiddenSources: sourcesInScan.map((x) => x.id), hideIdentity: true })}
+                    >
+                      {t("visualizer.isc.filters.none")}
+                    </button>
+                  </span>
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">
                   <input type="checkbox" className="size-4 accent-primary" checked={!targetFilter.hideIdentity} onChange={(e) => setTargetFilter({ ...targetFilter, hideIdentity: !e.target.checked })} />

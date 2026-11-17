@@ -2761,7 +2761,38 @@
         "hideNeverProvisioned": "Hide attributes never provisioned",
         "collapseLogic": "Draw transforms and rules as links only",
         "reset": "Reset the filters",
-        "remembered": "Remembered for this environment"
+        "remembered": "Remembered for this environment",
+        "none": "None",
+        "shown": "{{shown}} of {{total}}",
+        "allOf": "Show all {{list}}",
+        "noneOf": "Show none of the {{list}}"
+      },
+      "console": {
+        "load": "Model load",
+        "loadDone": "Model loaded: {{count}} calls in {{seconds}} s",
+        "search": "Identity search “{{q}}”",
+        "analysis": "Lineage of {{name}}",
+        "analysisOf": "Identity lineage",
+        "scan": "Profile scan {{profile}} (first {{count}})",
+        "scanDone": "Scan of {{profile}} done: {{identities}} identities, {{accounts}} accounts in {{seconds}} s",
+        "export": "Drift export ({{scope}})",
+        "exportDone_one": "Drift export ({{scope}}): {{count}} row",
+        "exportDone_other": "Drift export ({{scope}}): {{count}} rows",
+        "done_one": "{{what}}: {{count}} call",
+        "done_other": "{{what}}: {{count}} calls",
+        "failed_one": "{{count}} call failed",
+        "failed_other": "{{count}} calls failed",
+        "calls_one": "{{count}} call",
+        "calls_other": "{{count}} calls",
+        "truncated": "truncated",
+        "status": {
+          "ok": "ok",
+          "partial": "partial",
+          "missing": "call missing in the catalog",
+          "error": "failed",
+          "confirmation": "needs confirmation",
+          "notRun": "not run"
+        }
       }
     }
   },
