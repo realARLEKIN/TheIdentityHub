@@ -484,6 +484,19 @@ model AssistantSettings {
   accesWeb             Boolean  @default(true) @map("acces_web")
   // Domaines que WebFetch peut lire, un par ligne. Vide = tout domaine.
   domainesWeb          String   @default("developer.sailpoint.com\ndocumentation.sailpoint.com\ndocs.saviynt.com\nlearn.microsoft.com") @map("domaines_web")
+  // Fournisseur du modèle (issue #1) : "claude" (CLI Claude Code, abonnement Claude) ou "openai"
+  // (API OpenAI ou compatible, clé d'API).
+  fournisseur          String   @default("claude")
+  // Modèle OpenAI (ex. un nom renvoyé par /v1/models). Vide = à choisir.
+  openaiModele         String   @default("") @map("openai_modele")
+  // URL de base de l'API. Vide = https://api.openai.com/v1 ; sinon Azure OpenAI, passerelle
+  // d'entreprise ou point d'accès compatible.
+  openaiUrl            String   @default("") @map("openai_url")
+  // "responses" (API Responses d'OpenAI, recherche web possible) ou "chat" (Chat Completions,
+  // pour les points d'accès compatibles qui n'ont que celle-ci).
+  openaiApi            String   @default("responses") @map("openai_api")
+  // Clé d'API chiffrée (AES-256-GCM, clé maître de l'application), jamais renvoyée au navigateur.
+  openaiCle            String?  @map("openai_cle")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("assistant_settings")

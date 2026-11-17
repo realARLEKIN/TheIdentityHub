@@ -25,17 +25,9 @@ import { env } from "../../config/env";
  *    conversation est conservée par l'application, qui la rejoue à chaque tour.
  */
 
-export type ClaudeErrorCode = "cli_not_found" | "not_logged_in" | "rate_limited" | "timeout" | "aborted" | "failed";
-
-export class ClaudeCliError extends Error {
-  constructor(
-    public code: ClaudeErrorCode,
-    message: string
-  ) {
-    super(message);
-    this.name = "ClaudeCliError";
-  }
-}
+// Erreur et tours communs aux fournisseurs (CLI Claude, API OpenAI) : module sans dépendance.
+export { ClaudeCliError, type ClaudeErrorCode, type ClaudeTurn } from "./providerTypes";
+import { ClaudeCliError, type ClaudeErrorCode, type ClaudeTurn } from "./providerTypes";
 
 /** Une réponse longue reste possible ; un CLI bloqué ne doit pas retenir le serveur indéfiniment. */
 const DELAI_MAX_MS = 5 * 60_000;
@@ -147,7 +139,6 @@ export async function statutClaude(cheminCli: string): Promise<ClaudeStatus> {
   }
 }
 
-export type ClaudeTurn = { role: "user" | "assistant"; contenu: string };
 
 /**
  * Le CLI est appelé sans état : l'historique de la conversation est rejoué dans le message.

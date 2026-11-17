@@ -15,10 +15,22 @@ export type AssistantSettings = {
   consignes: string;
   accesWeb: boolean;
   domainesWeb: string;
+  /** Fournisseur du modèle (issue #1). */
+  fournisseur: "claude" | "openai";
+  openaiModele: string;
+  openaiUrl: string;
+  openaiApi: "responses" | "chat";
+  /** La clé OpenAI n'est jamais renvoyée : seulement si elle est enregistrée. */
+  openaiCleDefinie: boolean;
   updatedAt: string;
 };
 
 export type AssistantStatus = {
+  provider?: "claude" | "openai";
+  /** OpenAI : clé enregistrée, modèles disponibles pour cette clé, modèle choisi disponible. */
+  cleDefinie?: boolean;
+  modeles?: string[];
+  modeleDisponible?: boolean;
   installe: boolean;
   version: string | null;
   connecte: boolean;
@@ -59,7 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getAssistantSettings = () => request<AssistantSettings>("/settings");
-export const updateAssistantSettings = (data: Partial<Omit<AssistantSettings, "id" | "updatedAt">>) =>
+export const updateAssistantSettings = (data: Partial<Omit<AssistantSettings, "id" | "updatedAt" | "openaiCleDefinie">> & { openaiCle?: string | null }) =>
   request<AssistantSettings>("/settings", { method: "PUT", body: JSON.stringify(data) });
 export const getAssistantStatus = () => request<AssistantStatus>("/status");
 

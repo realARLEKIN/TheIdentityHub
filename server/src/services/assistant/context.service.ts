@@ -290,10 +290,16 @@ L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un blo
 - Une découverte appliquée ajoute d'office au contrat les nouveaux champs de premier niveau ; les sous-champs (\`objet.cle\`) restent à cocher dans la carte.`);
   }
 
-  if (reglages.accesWeb) {
+  // OpenAI en Chat Completions : pas d'outil de recherche web, la section est omise (issue #1).
+  const webDisponible = reglages.accesWeb && !(reglages.fournisseur === "openai" && reglages.openaiApi === "chat");
+  if (webDisponible) {
     const domaines = reglages.domainesWeb.split(/\s+/).filter(Boolean);
+    const outils =
+      reglages.fournisseur === "openai"
+        ? `Tu disposes de la recherche web${domaines.length ? `, limitée à : ${domaines.join(", ")}` : ""}.`
+        : `Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}.`;
     sections.push(`## Documentation en ligne
-Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}. Utilise-les pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) avant de proposer une configuration, en particulier quand l'utilisateur évoque un changement récent. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
+${outils} Utilise-les pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) avant de proposer une configuration, en particulier quand l'utilisateur évoque un changement récent. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
   }
 
   if (reglages.journalActif) {

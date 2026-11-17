@@ -19,6 +19,23 @@ export const updateAssistantSettingsSchema = z.object({
   consignes: z.string().max(20_000).optional(),
   accesWeb: z.boolean().optional(),
   domainesWeb: z.string().max(5_000).optional(),
+  // Fournisseur OpenAI (issue #1).
+  fournisseur: z.enum(["claude", "openai"]).optional(),
+  openaiModele: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[A-Za-z0-9._:/\-]*$/, "Nom de modèle invalide")
+    .optional(),
+  openaiUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((u) => u === "" || /^https?:\/\/[^\s]+$/i.test(u), "URL invalide")
+    .optional(),
+  openaiApi: z.enum(["responses", "chat"]).optional(),
+  // Nouvelle clé (chiffrée avant enregistrement) ; null = l'effacer ; absente = inchangée.
+  openaiCle: z.string().trim().min(1).max(500).nullable().optional(),
 });
 
 /** Contexte de l'écran ouvert, envoyé par le client avec chaque message. */

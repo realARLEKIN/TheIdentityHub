@@ -16,6 +16,8 @@ import {
   lireReglagesAssistant,
 } from "../services/assistant/assistantSettings.service";
 import { ClaudeCliError, parseDomains, statutClaude, streamClaude } from "../services/assistant/claudeCli.service";
+import { statutOpenAI, streamOpenAI } from "../services/assistant/openai.service";
+import { decryptValues, encryptValues } from "../services/crypto";
 import { construirePromptSysteme } from "../services/assistant/context.service";
 import { ajouterChampsDecouverts } from "../services/assistant/discovery.service";
 import { appliquerAutomatiquement } from "../services/assistant/autoApply.service";
@@ -44,21 +46,38 @@ async function exigerActif() {
 
 // ─── Réglages et statut ──────────────────────────────────────────────────────────────────
 
+/** Réglages tels que le navigateur les voit : la clé OpenAI n'en sort jamais, seulement sa présence. */
+function reglagesPublics(row: Awaited<ReturnType<typeof lireReglagesAssistant>>) {
+  const { openaiCle, ...rest } = row;
+  return { ...rest, openaiCleDefinie: Boolean(openaiCle) };
+}
+
+/** Clé OpenAI en clair, pour le seul appel à l'API. */
+function cleOpenAI(row: { openaiCle: string | null }): string {
+  if (!row.openaiCle) return "";
+  try {
+    return decryptValues(row.openaiCle).cle ?? "";
+  } catch {
+    return ""; // clé maître changée : la clé est à ressaisir
+  }
+}
+
 assistantRouter.get(
   "/settings",
   asyncHandler(async (_req, res) => {
-    res.json(await lireReglagesAssistant());
+    res.json(reglagesPublics(await lireReglagesAssistant()));
   })
 );
 
 assistantRouter.put(
   "/settings",
   asyncHandler(async (req, res) => {
-    const data = updateAssistantSettingsSchema.parse(req.body);
+    const { openaiCle, ...data } = updateAssistantSettingsSchema.parse(req.body);
     await lireReglagesAssistant();
-    const row = await prisma.assistantSettings.update({ where: { id: ASSISTANT_SETTINGS_ID }, data });
+    const cle = openaiCle === undefined ? {} : { openaiCle: openaiCle === null ? null : encryptValues({ cle: openaiCle }) };
+    const row = await prisma.assistantSettings.update({ where: { id: ASSISTANT_SETTINGS_ID }, data: { ...data, ...cle } });
     invaliderReglagesAssistant();
-    res.json(row);
+    res.json(reglagesPublics(row));
   })
 );
 
@@ -67,7 +86,23 @@ assistantRouter.get(
   "/status",
   asyncHandler(async (_req, res) => {
     const reglages = await lireReglagesAssistant();
-    res.json(await statutClaude(reglages.cheminCli));
+    if (reglages.fournisseur === "openai") {
+      const s = await statutOpenAI(reglages.openaiUrl, cleOpenAI(reglages));
+      // Même forme que le statut du CLI Claude, plus le détail propre à OpenAI.
+      res.json({
+        provider: "openai",
+        installe: s.joignable,
+        version: null,
+        connecte: s.connecte,
+        methode: "api_key",
+        erreur: s.erreur,
+        cleDefinie: Boolean(reglages.openaiCle),
+        modeles: s.modeles,
+        modeleDisponible: !reglages.openaiModele || !s.modeles.length || s.modeles.includes(reglages.openaiModele),
+      });
+      return;
+    }
+    res.json({ provider: "claude", ...(await statutClaude(reglages.cheminCli)) });
   })
 );
 
@@ -158,16 +193,27 @@ assistantRouter.post(
       });
 
       try {
-        const texte = await streamClaude({
-          cheminCli: reglages.cheminCli,
-          modele: reglages.modele,
+        const commun = {
           systemPrompt,
           tours,
           signal: abandon.signal,
           web: reglages.accesWeb ? { domains: parseDomains(reglages.domainesWeb) } : null,
-          onTool: (tool) => ecrire({ type: "tool", ...tool }),
-          onDelta: (t) => ecrire({ type: "delta", text: t }),
-        });
+          onTool: (tool: { name: string; detail: string }) => ecrire({ type: "tool", ...tool }),
+          onDelta: (t: string) => ecrire({ type: "delta", text: t }),
+        };
+        // Fournisseur choisi dans Administration → Assistant (issue #1).
+        const texte =
+          reglages.fournisseur === "openai"
+            ? await streamOpenAI({
+                ...commun,
+                url: reglages.openaiUrl,
+                cle: cleOpenAI(reglages),
+                modele: reglages.openaiModele,
+                api: reglages.openaiApi === "chat" ? "chat" : "responses",
+                // Chat Completions n'a pas d'outil de recherche web : la réponse s'en passe.
+                web: reglages.openaiApi === "chat" ? null : commun.web,
+              })
+            : await streamClaude({ ...commun, cheminCli: reglages.cheminCli, modele: reglages.modele });
         let message = await prisma.assistantMessage.create({
           data: { conversationId: conversation.id, role: "assistant", contenu: texte || "(réponse vide)" },
         });

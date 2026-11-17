@@ -26,7 +26,8 @@ import {
   useUpdateKnowledge,
 } from "@/hooks/useAssistant";
 import { ApiError } from "@/lib/api";
-import type { AssistantKnowledge, AssistantSettings } from "@/lib/assistant";
+import type { AssistantKnowledge, AssistantSettings, AssistantStatus } from "@/lib/assistant";
+import { cn } from "@/lib/utils";
 
 /**
  * Administration de l'assistant : connexion au CLI Claude, réglages, base de connaissances
@@ -62,17 +63,54 @@ export function AssistantPage() {
 
 function ConnectionCard() {
   const { t } = useTranslation();
+  const { data: settings } = useAssistantSettings();
+  const update = useUpdateAssistantSettings();
   const { data: status, isFetching, refetch } = useAssistantStatus();
+  const provider = settings?.fournisseur ?? "claude";
+
+  async function choose(fournisseur: "claude" | "openai") {
+    if (fournisseur === provider) return;
+    try {
+      await update.mutateAsync({ fournisseur });
+      await refetch();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("assistant.admin.saveFailed"));
+    }
+  }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("assistant.admin.connectionTitle")}</CardTitle>
-        <CardDescription>{t("assistant.admin.connectionDescription")}</CardDescription>
+        <CardDescription>{t("assistant.admin.providerDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        {!status ? (
+        {/* Fournisseur du modèle (issue #1) : CLI Claude (abonnement) ou API OpenAI (clé). */}
+        <fieldset>
+          <legend className="sr-only">{t("assistant.admin.provider")}</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["claude", "openai"] as const).map((p) => (
+              <label
+                key={p}
+                className={cn(
+                  "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                  provider === p ? "border-primary ring-1 ring-primary" : "hover:bg-muted/50"
+                )}
+              >
+                <input type="radio" name="as-provider" className="mt-0.5 accent-primary" checked={provider === p} disabled={!settings || update.isPending} onChange={() => choose(p)} />
+                <span>
+                  <span className="font-medium">{t(`assistant.admin.providers.${p}`)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(`assistant.admin.providers.${p}Hint`)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {!status || !settings ? (
           <Skeleton className="h-16 w-full" />
+        ) : provider === "openai" ? (
+          <OpenAISection settings={settings} status={status} />
         ) : (
           <div className="space-y-2">
             <StatusLine ok={status.installe} label={status.installe ? t("assistant.admin.cliInstalled", { version: status.version ?? "?" }) : t("assistant.admin.cliMissing")} />
@@ -95,21 +133,172 @@ function ConnectionCard() {
           <RefreshCw className={isFetching ? "animate-spin" : undefined} /> {t("assistant.admin.recheck")}
         </Button>
 
-        <div className="space-y-2 rounded-md bg-muted/50 p-3">
-          <p className="font-medium">{t("assistant.admin.setupTitle")}</p>
-          <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
-            <li>
-              {t("assistant.admin.setupStep1")} <code className="rounded bg-muted px-1">npm install -g @anthropic-ai/claude-code</code>
-            </li>
-            <li>
-              {t("assistant.admin.setupStep2")} <code className="rounded bg-muted px-1">claude auth login</code>
-            </li>
-            <li>{t("assistant.admin.setupStep3")}</li>
-          </ol>
-          <p className="text-xs text-muted-foreground">{t("assistant.admin.setupNote")}</p>
-        </div>
+        {provider === "claude" ? (
+          <div className="space-y-2 rounded-md bg-muted/50 p-3">
+            <p className="font-medium">{t("assistant.admin.setupTitle")}</p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+              <li>
+                {t("assistant.admin.setupStep1")} <code className="rounded bg-muted px-1">npm install -g @anthropic-ai/claude-code</code>
+              </li>
+              <li>
+                {t("assistant.admin.setupStep2")} <code className="rounded bg-muted px-1">claude auth login</code>
+              </li>
+              <li>{t("assistant.admin.setupStep3")}</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">{t("assistant.admin.setupNote")}</p>
+          </div>
+        ) : (
+          <div className="space-y-2 rounded-md bg-muted/50 p-3">
+            <p className="font-medium">{t("assistant.admin.setupTitle")}</p>
+            <ol className="list-decimal space-y-1.5 pl-5 text-muted-foreground">
+              <li>{t("assistant.admin.openai.setupStep1")}</li>
+              <li>{t("assistant.admin.openai.setupStep2")}</li>
+              <li>{t("assistant.admin.openai.setupStep3")}</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">{t("assistant.admin.openai.setupNote")}</p>
+          </div>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Réglages du fournisseur OpenAI : clé (jamais réaffichée), URL, style d'API, modèle. */
+function OpenAISection({ settings, status }: { settings: AssistantSettings; status: AssistantStatus }) {
+  const { t } = useTranslation();
+  const update = useUpdateAssistantSettings();
+  const { refetch } = useAssistantStatus();
+  const [cle, setCle] = useState("");
+  const [url, setUrl] = useState(settings.openaiUrl);
+  const [modele, setModele] = useState(settings.openaiModele);
+  useEffect(() => {
+    setUrl(settings.openaiUrl);
+    setModele(settings.openaiModele);
+  }, [settings.openaiUrl, settings.openaiModele]);
+
+  async function save(data: Parameters<typeof update.mutateAsync>[0], recheck = false) {
+    try {
+      await update.mutateAsync(data);
+      if (recheck) await refetch();
+      return true;
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("assistant.admin.saveFailed"));
+      return false;
+    }
+  }
+
+  const modeles = status.modeles ?? [];
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <StatusLine ok={Boolean(status.cleDefinie)} label={status.cleDefinie ? t("assistant.admin.openai.keySaved") : t("assistant.admin.openai.keyMissing")} />
+        {status.cleDefinie && (
+          <StatusLine
+            ok={status.connecte}
+            label={status.connecte ? t("assistant.admin.openai.keyAccepted", { count: modeles.length }) : t("assistant.admin.openai.keyRejected")}
+          />
+        )}
+        {status.connecte && settings.openaiModele && (
+          <StatusLine
+            ok={status.modeleDisponible !== false}
+            label={status.modeleDisponible !== false ? t("assistant.admin.openai.modelOk", { model: settings.openaiModele }) : t("assistant.admin.openai.modelMissing", { model: settings.openaiModele })}
+          />
+        )}
+        {status.connecte && !settings.openaiModele && <StatusLine ok={false} label={t("assistant.admin.openai.modelNone")} />}
+        {status.erreur && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.erreur}</pre>}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="as-openai-key">{t("assistant.admin.openai.key")}</Label>
+        <div className="flex gap-2">
+          <Input
+            id="as-openai-key"
+            type="password"
+            autoComplete="off"
+            value={cle}
+            placeholder={settings.openaiCleDefinie ? t("assistant.admin.openai.keyReplacePlaceholder") : "sk-…"}
+            onChange={(e) => setCle(e.target.value)}
+            aria-describedby="as-openai-key-hint"
+          />
+          <Button
+            variant="outline"
+            disabled={!cle.trim() || update.isPending}
+            onClick={async () => {
+              if (await save({ openaiCle: cle.trim() }, true)) {
+                setCle("");
+                toast.success(t("assistant.admin.openai.keyStored"));
+              }
+            }}
+          >
+            {t("common.save")}
+          </Button>
+          {settings.openaiCleDefinie && (
+            <ConfirmDeleteButton
+              title={t("assistant.admin.openai.keyRemoveTitle")}
+              description={t("assistant.admin.openai.keyRemoveText")}
+              onConfirm={() => void save({ openaiCle: null }, true)}
+            />
+          )}
+        </div>
+        <p id="as-openai-key-hint" className="text-xs text-muted-foreground">
+          {t("assistant.admin.openai.keyHint")}
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="as-openai-model">{t("assistant.admin.openai.model")}</Label>
+        <Input
+          id="as-openai-model"
+          list="as-openai-models"
+          value={modele}
+          placeholder={modeles.length ? t("assistant.admin.openai.modelPick") : t("assistant.admin.openai.modelType")}
+          onChange={(e) => setModele(e.target.value)}
+          onBlur={() => modele !== settings.openaiModele && void save({ openaiModele: modele }, true)}
+          aria-describedby="as-openai-model-hint"
+        />
+        <datalist id="as-openai-models">
+          {modeles.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+        <p id="as-openai-model-hint" className="text-xs text-muted-foreground">
+          {t("assistant.admin.openai.modelHint")}
+        </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="as-openai-url">{t("assistant.admin.openai.url")}</Label>
+          <Input
+            id="as-openai-url"
+            value={url}
+            placeholder="https://api.openai.com/v1"
+            onChange={(e) => setUrl(e.target.value)}
+            onBlur={() => url !== settings.openaiUrl && void save({ openaiUrl: url }, true)}
+            aria-describedby="as-openai-url-hint"
+          />
+          <p id="as-openai-url-hint" className="text-xs text-muted-foreground">
+            {t("assistant.admin.openai.urlHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="as-openai-api">{t("assistant.admin.openai.api")}</Label>
+          <select
+            id="as-openai-api"
+            className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+            value={settings.openaiApi}
+            onChange={(e) => void save({ openaiApi: e.target.value as "responses" | "chat" })}
+            aria-describedby="as-openai-api-hint"
+          >
+            <option value="responses">{t("assistant.admin.openai.apiResponses")}</option>
+            <option value="chat">{t("assistant.admin.openai.apiChat")}</option>
+          </select>
+          <p id="as-openai-api-hint" className="text-xs text-muted-foreground">
+            {t("assistant.admin.openai.apiHint")}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -205,6 +394,8 @@ function SettingsCard() {
         )}
         <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.journalActif} onChange={(v) => save({ journalActif: v })} />
 
+        {settings.fournisseur !== "openai" && (
+        <>
         <div className="space-y-1.5">
           <Label htmlFor="as-modele">{t("assistant.admin.model")}</Label>
           <Input
@@ -228,6 +419,8 @@ function SettingsCard() {
           />
           <p className="text-xs text-muted-foreground">{t("assistant.admin.cliPathHint")}</p>
         </div>
+        </>
+        )}
 
         <div className="space-y-1.5">
           <Label htmlFor="as-consignes">{t("assistant.admin.instructions")}</Label>
