@@ -24,14 +24,18 @@ import { compareConfig, getType, type ComparatorTypeDto } from "./types.service"
 
 /**
  * Alignement : copier vers l'autre environnement des champs choisis (mise à jour) ou un objet
- * absent (création), par les appels d'écriture du catalogue.
+ * absent (création), ou y supprimer un objet que la source n'a pas (suppression), par les appels
+ * d'écriture du catalogue.
  *
  * Garde-fous :
  *   - seulement les types dont l'écriture est ACTIVÉE (désactivée à l'installation) ;
  *   - aperçu de la requête exacte avant l'envoi ; confirmation exigée pour un environnement de
  *     production ou une requête soumise à confirmation ;
  *   - jamais de secret écrit ni montré ; champs protégés par l'API refusés ;
- *   - l'objet cible est sauvegardé AVANT l'écriture, pour pouvoir annuler une mise à jour.
+ *   - une suppression demande TOUJOURS une confirmation ;
+ *   - l'objet cible est sauvegardé AVANT l'écriture, pour pouvoir annuler : une mise à jour se
+ *     défait par la même écriture, une suppression en recréant l'objet, une création en supprimant
+ *     l'objet créé (quand le type a les appels pour le faire).
  */
 
 type Json = unknown;
@@ -41,9 +45,9 @@ export type AlignInput = {
   leftId: string;
   rightId: string;
   typeId: string;
-  /** Sens de la copie : de gauche vers droite, ou l'inverse. */
+  /** Sens de la copie : de gauche vers droite, ou l'inverse. Suppression : `toRight` supprime à droite. */
   direction: "toRight" | "toLeft";
-  action: "update" | "create";
+  action: "update" | "create" | "delete";
   left: string | null;
   right: string | null;
   /** Champs à copier (mise à jour) : chemins du diff. */
@@ -87,16 +91,24 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   const { lo, ro } = await rawPair(input.leftId, input.rightId, t, input.left, input.right);
   const source = toRight ? lo : ro;
   const target = toRight ? ro : lo;
-  if (source === undefined) throw badRequest("Objet source introuvable", msg("comparator.errors.sourceMissing"));
+  if (input.action !== "delete" && source === undefined) throw badRequest("Objet source introuvable", msg("comparator.errors.sourceMissing"));
   const cfg = compareConfig(t);
-  const name = String(getAt(source, t.matchPath) ?? "");
+  const name = String(getAt(source ?? target, t.matchPath) ?? "");
 
   let capability: string;
   let inputs: Row;
   let body: Json;
   let missingSecrets: string[] = [];
   try {
-    if (input.action === "create") {
+    if (input.action === "delete") {
+      // Objet présent sur la cible seulement : on le retire pour que la cible ressemble à la source.
+      if (!t.deleteCapability) throw new AlignError(`Pas d'appel de suppression pour ${t.label}`);
+      if (target === undefined) throw new AlignError(`Objet introuvable sur la cible`);
+      if (source !== undefined) throw new AlignError(`${name} existe des deux côtés : utilisez une mise à jour`);
+      body = null;
+      capability = t.deleteCapability;
+      inputs = { id: String(getAt(target, t.idPath) ?? ""), name };
+    } else if (input.action === "create") {
       if (!t.createCapability) throw new AlignError(`Pas d'appel de création pour ${t.label}`);
       if (target !== undefined) throw new AlignError(`${name} existe déjà sur la cible : utilisez une mise à jour`);
       const c = buildCreateBody(source, cfg);
@@ -152,11 +164,11 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     plan: {
       target: { environnementId: targetEnv.id, label: toRight ? pair.labels.right : pair.labels.left, production },
       objectName: name,
-      objectId: input.action === "update" ? String(inputs.id) : null,
+      objectId: input.action === "create" ? null : String(inputs.id),
       method: prepared.method,
       url: prepared.url,
       body,
-      requiresConfirmation: production || prepared.requiresConfirmation,
+      requiresConfirmation: input.action === "delete" || production || prepared.requiresConfirmation,
       missingSecrets,
     },
   };
@@ -200,51 +212,88 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
   return { nom: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
 }
 
+/** L'objet tel qu'il est maintenant sur l'environnement : par l'id quand il en a un, sinon par le nom. */
+async function currentObject(environnementId: string, t: ComparatorTypeDto, objectId: string | null, objectName: string): Promise<Json | undefined> {
+  const ctxList = await runCapability(environnementId, t.listCapability, {}, undefined, { confirmed: true });
+  const rows = ctxList.covered && !ctxList.confirmationRequired && ctxList.result.status === "ok" && Array.isArray(ctxList.result.extracted) ? (ctxList.result.extracted as Row[]) : [];
+  return rows
+    .map((r) => (r.raw && typeof r.raw === "object" ? r.raw : r))
+    .find((o) => (objectId ? String(getAt(o, t.idPath) ?? "") === objectId : String(getAt(o, t.matchPath) ?? "") === objectName));
+}
+
+/** Ce qui permet de défaire une écriture : la sauvegarde, et l'appel inverse sur le type. */
+function undoable(s: { action: string; before: string | null; undoneAt: Date | null }, t: { updateCapability: string | null; createCapability: string | null; deleteCapability: string | null } | undefined): boolean {
+  if (s.undoneAt || !t) return false;
+  if (s.action === "update") return Boolean(s.before && t.updateCapability);
+  if (s.action === "delete") return Boolean(s.before && t.createCapability);
+  if (s.action === "create") return Boolean(t.deleteCapability);
+  return false;
+}
+
 /**
- * Annule une mise à jour : les champs écrits reprennent leur valeur d'avant, par le même appel.
- * Une création ne s'annule pas ici (aucun appel de suppression) : l'objet se retire dans la plateforme.
+ * Annule une écriture :
+ *   - mise à jour : les champs écrits reprennent leur valeur d'avant, par le même appel ;
+ *   - suppression : l'objet sauvegardé est recréé (sans ses secrets, à ressaisir) ;
+ *   - création : l'objet créé est supprimé, quand le type a un appel de suppression.
  */
 export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const s = await prisma.comparatorSnapshot.findUnique({ where: { id: snapshotId } });
   if (!s) throw notFound("Sauvegarde");
   if (s.undoneAt) throw new HttpError(409, "Déjà annulé", msg("comparator.errors.alreadyUndone"));
-  if (s.action !== "update" || !s.before) throw new HttpError(409, "Une création ne s'annule pas ici", msg("comparator.errors.cannotUndoCreate"));
   const t = await getType(s.typeId);
+  if (!undoable(s, t)) throw new HttpError(409, "Cette écriture ne s'annule pas ici", msg("comparator.errors.cannotUndoCreate"));
   const env = await prisma.environnement.findUnique({ where: { id: s.environnementId } });
   if (!env) throw notFound("Environnement");
-  if (isProduction(env.classification) && !confirmed) throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: env.nomTenant }));
-  const applied = JSON.parse(s.applied) as { paths: string[] };
-  const before = JSON.parse(s.before) as Json;
-  if (!t.updateCapability) throw new HttpError(409, "Pas d'appel de mise à jour");
-
-  // L'objet tel qu'il est maintenant sur la cible, relu pour construire l'écriture inverse.
-  const ctxList = await runCapability(env.id, t.listCapability, {}, undefined, { confirmed: true });
-  const rows = ctxList.covered && !ctxList.confirmationRequired && ctxList.result.status === "ok" && Array.isArray(ctxList.result.extracted) ? (ctxList.result.extracted as Row[]) : [];
-  // Par l'id quand l'objet en a un, sinon par le nom (listes Saviynt sans clé technique).
-  const current = rows
-    .map((r) => (r.raw && typeof r.raw === "object" ? r.raw : r))
-    .find((o) => (s.objectId ? String(getAt(o, t.idPath) ?? "") === s.objectId : String(getAt(o, t.matchPath) ?? "") === s.objectName));
-  if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
+  // Défaire une création supprime un objet : confirmation exigée partout, comme une suppression.
+  if ((isProduction(env.classification) || s.action === "create") && !confirmed) throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: env.nomTenant }));
   const cfg = compareConfig(t);
-  let body: Json;
-  if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
-  else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields, cfg), ...t.writeExtras };
-  else {
-    const b = buildChangedFields(before, current, applied.paths, cfg);
-    for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(current, k) ?? getAt(before, k);
-    body = { ...b, ...t.writeExtras };
+  let capability: string;
+  let inputs: Row;
+
+  if (s.action === "delete") {
+    const before = JSON.parse(s.before!) as Json;
+    if ((await currentObject(env.id, t, null, s.objectName)) !== undefined) throw new HttpError(409, "L'objet existe de nouveau", msg("comparator.errors.alignRefused", { reason: `${s.objectName} exists again on the target` }));
+    const c = buildCreateBody(before, cfg);
+    const created = t.writableFields ? Object.fromEntries(Object.entries(c.body).filter(([k]) => t.writableFields!.includes(k) || t.alwaysInclude.includes(k))) : c.body;
+    capability = t.createCapability!;
+    inputs = { body: { ...created, ...t.writeExtras }, name: s.objectName };
+  } else if (s.action === "create") {
+    // L'objet créé n'a pas d'id connu au moment de l'écriture : on le retrouve par son nom.
+    const current = await currentObject(env.id, t, null, s.objectName);
+    if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
+    capability = t.deleteCapability!;
+    inputs = { id: String(getAt(current, t.idPath) ?? ""), name: s.objectName };
+  } else {
+    const applied = JSON.parse(s.applied) as { paths: string[] };
+    const before = JSON.parse(s.before!) as Json;
+    // L'objet tel qu'il est maintenant sur la cible, relu pour construire l'écriture inverse.
+    const current = await currentObject(env.id, t, s.objectId, s.objectName);
+    if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
+    let body: Json;
+    if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
+    else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields, cfg), ...t.writeExtras };
+    else {
+      const b = buildChangedFields(before, current, applied.paths, cfg);
+      for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(current, k) ?? getAt(before, k);
+      body = { ...b, ...t.writeExtras };
+    }
+    capability = t.updateCapability!;
+    inputs = { id: s.objectId ?? "", name: s.objectName, body };
   }
-  const outcome = await runCapability(env.id, t.updateCapability, { id: s.objectId ?? "", name: s.objectName, body }, undefined, { confirmed: true });
+
+  const outcome = await runCapability(env.id, capability, inputs, undefined, { confirmed: true });
   if (!outcome.covered || outcome.confirmationRequired || outcome.result.status !== "ok" || apiLevelError(outcome.result.rawBody)) {
     const f = outcome.covered && !outcome.confirmationRequired ? describeFailure(outcome.result) : { status: "—", detail: "" };
     throw new HttpError(502, `L'annulation a échoué (${f.status}${f.detail ? ` — ${f.detail}` : ""})`, msg("comparator.errors.writeFailed", { status: f.status, detail: f.detail ? ` — ${f.detail}` : "" }));
   }
   await prisma.comparatorSnapshot.update({ where: { id: s.id }, data: { undoneAt: new Date() } });
-  return { nom: s.objectName, undone: true };
+  return { nom: s.objectName, undone: true, action: s.action };
 }
 
 export async function listSnapshots(environnementIds: string[]) {
   const rows = await prisma.comparatorSnapshot.findMany({ where: { environnementId: { in: environnementIds } }, orderBy: { createdAt: "desc" }, take: 50 });
+  const types = await prisma.comparatorType.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.typeId))] } }, select: { id: true, updateCapability: true, createCapability: true, deleteCapability: true } });
+  const byId = new Map(types.map((t) => [t.id, t]));
   return rows.map((r) => ({
     id: r.id,
     environnementId: r.environnementId,
@@ -254,6 +303,6 @@ export async function listSnapshots(environnementIds: string[]) {
     paths: (JSON.parse(r.applied) as { paths: string[] }).paths,
     createdAt: r.createdAt,
     undoneAt: r.undoneAt,
-    canUndo: r.action === "update" && Boolean(r.before) && !r.undoneAt,
+    canUndo: undoable(r, byId.get(r.typeId)),
   }));
 }

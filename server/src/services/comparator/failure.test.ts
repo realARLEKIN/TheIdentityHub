@@ -32,4 +32,7 @@ test("truncatedTotal flags a first page only", () => {
   assert.equal(truncatedTotal({ totalCount: 1200, displayCount: 1000 }, 1000), 1200);
   assert.equal(truncatedTotal({ totalCount: 3 }, 3), null);
   assert.equal(truncatedTotal({}, 3), null);
+  // Règles Saviynt : { data, page: { limit, count, total } }
+  assert.equal(truncatedTotal({ data: [], page: { limit: 100, count: 100, total: 204 } }, 100), 204);
+  assert.equal(truncatedTotal({ data: [], page: { limit: 1000, count: 84, total: 84 } }, 84), null);
 });

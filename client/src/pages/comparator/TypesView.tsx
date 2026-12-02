@@ -214,6 +214,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
     updateMode: type.updateMode,
     writableFields: (type.writableFields ?? []).join("\n"),
     createCapability: type.createCapability ?? "",
+    deleteCapability: type.deleteCapability ?? "",
     writeExtras: JSON.stringify(type.writeExtras),
     alwaysInclude: type.alwaysInclude.join("\n"),
     writeStatus: type.writeStatus,
@@ -254,6 +255,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
         updateMode: f.updateMode,
         writableFields: lines(f.writableFields).length ? lines(f.writableFields) : null,
         createCapability: f.createCapability || null,
+        deleteCapability: f.deleteCapability || null,
         writeExtras: extras,
         alwaysInclude: lines(f.alwaysInclude),
         writeStatus: f.writeStatus,
@@ -280,7 +282,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
     }
   }
 
-  const text = (k: "label" | "listCapability" | "detailCapability" | "matchPath" | "idPath" | "listKey" | "updateCapability" | "createCapability", mono = true) => (
+  const text = (k: "label" | "listCapability" | "detailCapability" | "matchPath" | "idPath" | "listKey" | "updateCapability" | "createCapability" | "deleteCapability", mono = true) => (
     <Row htmlFor={`ct-${k}`} label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
       <Input id={`ct-${k}`} aria-describedby={t(`comparator.types.h.${k}`, { defaultValue: "" }) ? `ct-${k}-hint` : undefined} value={f[k]} onChange={(e) => set(k, e.target.value)} className={cn("h-7 text-xs", mono && "font-mono")} />
     </Row>
@@ -333,6 +335,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
         {area("alwaysInclude")}
         {area("writeExtras")}
         {text("createCapability")}
+        {text("deleteCapability")}
         <Row htmlFor="ct-note" label={t("comparator.types.f.note")}>
           <Textarea id="ct-note" rows={3} value={f.note} onChange={(e) => set("note", e.target.value)} className="min-h-0 text-xs [field-sizing:fixed]" />
         </Row>

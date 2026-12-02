@@ -596,6 +596,8 @@ model ComparatorType {
   // JSON : string[] | null — champs de premier niveau acceptés par une mise à jour « objet complet ».
   writableFields   String?  @map("writable_fields")
   createCapability String?  @map("create_capability")
+  // Suppression sur la cible d'un objet absent de la source (paramètres `id`, `name`).
+  deleteCapability String?  @map("delete_capability")
   // JSON : objet ajouté à chaque corps d'écriture (ex. Saviynt : { "saveconnection": "Y" }).
   writeExtras      String   @default("{}") @map("write_extras")
   // JSON : string[] — champs toujours envoyés avec une mise à jour « champs modifiés » (ex. le type de connexion).
@@ -620,9 +622,9 @@ model ComparatorSnapshot {
   typeLabel       String   @map("type_label")
   objectId        String?  @map("object_id")
   objectName      String   @map("object_name")
-  // create | update
+  // create | update | delete
   action          String
-  // JSON : objet avant l'écriture (null pour une création).
+  // JSON : objet avant l'écriture (null pour une création ; l'objet supprimé pour une suppression).
   before          String?
   // JSON : chemins écrits et corps envoyé (sans secret).
   applied         String

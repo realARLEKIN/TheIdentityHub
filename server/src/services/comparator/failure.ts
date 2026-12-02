@@ -53,9 +53,11 @@ export function describeFailure(r: Result): { status: string; detail: string } {
   return { status: "error", detail: typeof m === "string" ? clip(m) : r.message?.key ?? "" };
 }
 
-/** Lu plus que listé : `totalCount` (Saviynt) supérieur au nombre d'éléments reçus. */
+/** Lu plus que listé : `totalCount` ou `page.total` (Saviynt) supérieur au nombre d'éléments reçus. */
 export function truncatedTotal(body: unknown, received: number): number | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const total = Number((body as Record<string, unknown>).totalCount ?? (body as Record<string, unknown>).totalcount);
+  const b = body as Record<string, unknown>;
+  const page = b.page && typeof b.page === "object" && !Array.isArray(b.page) ? (b.page as Record<string, unknown>) : {};
+  const total = Number(b.totalCount ?? b.totalcount ?? page.total);
   return Number.isFinite(total) && total > received ? total : null;
 }

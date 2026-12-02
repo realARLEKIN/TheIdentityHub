@@ -71,6 +71,7 @@ const typeFields = {
   updateMode: z.enum(["jsonPatch", "fullObject", "changedFields"]),
   writableFields: strList.nullable(),
   createCapability: z.string().trim().min(1).nullable(),
+  deleteCapability: z.string().trim().min(1).nullable(),
   writeExtras: z.record(z.string(), z.unknown()),
   alwaysInclude: strList,
   writeStatus: z.enum(["supported", "toVerify", "unsupported"]),
@@ -178,7 +179,7 @@ comparatorRouter.post(
 const alignSchema = pair.extend({
   typeId: z.string().trim().min(1),
   direction: z.enum(["toRight", "toLeft"]),
-  action: z.enum(["update", "create"]),
+  action: z.enum(["update", "create", "delete"]),
   left: z.string().nullable(),
   right: z.string().nullable(),
   paths: z.array(z.string()).max(500).default([]),

@@ -3035,7 +3035,23 @@
       "undoText_one": "The field changed is written back with its previous value.",
       "undoText_other": "The {{count}} fields changed are written back with their previous values.",
       "undoTextProduction_one": "This is a production environment. The field changed is written back with its previous value.",
-      "undoTextProduction_other": "This is a production environment. The {{count}} fields changed are written back with their previous values."
+      "undoTextProduction_other": "This is a production environment. The {{count}} fields changed are written back with their previous values.",
+      "oneSideAction": "What to do with this object",
+      "createOn": "Create on {{target}}",
+      "deleteFrom": "Delete from {{target}}",
+      "deleteHint": "{{name}} exists only on {{target}}: delete it there so {{target}} matches {{source}}.",
+      "deleteWarning": "{{name}} will be deleted from {{target}}. It is saved first: Undo below recreates it (secrets excepted).",
+      "deleteWarningProduction": "Production target. {{name}} will be deleted from {{target}}. It is saved first: Undo below recreates it (secrets excepted).",
+      "applyDelete": "Delete from {{target}}",
+      "confirmDeleteTitle": "Delete {{name}} from {{target}}?",
+      "confirmDeleteText": "{{method}} on {{name}}. The object is removed from the environment directly.",
+      "confirmDeleteAction": "Delete",
+      "deleted": "{{name}} deleted from {{target}}",
+      "deletedNoUndo": "deleted — recreate it in the platform",
+      "deletedAction": "deleted",
+      "productionNote": "This is a production environment.",
+      "undoTextCreate": "{{name}} is deleted from the environment, as it did not exist before.",
+      "undoTextDelete": "{{name}} is created again from the copy saved before the deletion (secrets have to be set again)."
     },
     "types": {
       "title": "Object types · {{solution}}",
@@ -3086,7 +3102,8 @@
         "updateMode": "Update mode",
         "writeStatus": "What the API allows",
         "writeEnabled": "Allow aligning this type",
-        "note": "Note"
+        "note": "Note",
+        "deleteCapability": "Delete call"
       },
       "h": {
         "listCapability": "Capability returning every object, with the full object in raw.",
@@ -3144,7 +3161,7 @@
       "confirmRequired": "Confirm the write to {{target}}.",
       "writeFailed": "The write failed ({{status}}){{detail}}. Nothing was changed.",
       "alreadyUndone": "This change was already undone.",
-      "cannotUndoCreate": "A creation cannot be undone here: remove the object in the platform.",
+      "cannotUndoCreate": "This change cannot be undone here: the type has no call to reverse it.",
       "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup.",
       "wrongPack": "The {{pack}} does not match this solution's platform ({{platform}}).",
       "foreignType": "{{type}} comes from the {{pack}} and does not apply to {{platform}}: remove it in Object types."

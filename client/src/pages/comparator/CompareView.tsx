@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Plus, RefreshCw, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -295,10 +295,18 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const type = diff.type;
-  const create = input.action === "create";
-  // Création : l'objet présent d'un seul côté est copié vers l'autre.
-  const createInput: AlignInput = create ? { ...input, direction: diff.left ? "toRight" : "toLeft", paths: [] } : input;
-  useEffect(() => setPlan(null), [input.paths.join("|"), input.direction, input.action]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Objet présent d'un seul côté : le créer de l'autre côté, ou le supprimer de son côté.
+  const oneSided = input.action !== "update";
+  const [oneSideAction, setOneSideAction] = useState<"create" | "delete">(type.canCreate || !type.canDelete ? "create" : "delete");
+  const create = oneSided && oneSideAction === "create";
+  const del = oneSided && oneSideAction === "delete";
+  // Création : copie vers le côté vide. Suppression : `toRight` supprime à droite (là où est l'objet).
+  const createInput: AlignInput = create
+    ? { ...input, action: "create", direction: diff.left ? "toRight" : "toLeft", paths: [] }
+    : del
+      ? { ...input, action: "delete", direction: diff.right ? "toRight" : "toLeft", paths: [] }
+      : input;
+  useEffect(() => setPlan(null), [input.paths.join("|"), input.direction, input.action, oneSideAction]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (type.writeStatus === "unsupported" || !type.writeEnabled) {
     return (
@@ -324,7 +332,7 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
     setBusy(true);
     try {
       const r = await applyAlign({ ...createInput, confirmed: true });
-      toast.success(t(create ? "comparator.align.created" : "comparator.align.updated", { name: r.nom, target: r.target.label }));
+      toast.success(t(create ? "comparator.align.created" : del ? "comparator.align.deleted" : "comparator.align.updated", { name: r.nom, target: r.target.label }));
       if (r.missingSecrets.length) toast.warning(t("comparator.align.secretsToSet", { fields: r.missingSecrets.join(", ") }));
       setPlan(null);
       onDone();
@@ -338,15 +346,34 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
 
   const targetLabel = createInput.direction === "toRight" ? rightLabel : leftLabel;
   const count = input.paths.length;
+  const objectName = (diff.left ?? diff.right)?.name;
+  const canAct = create ? type.canCreate : del ? type.canDelete : count > 0;
   return (
     <div className="space-y-2 p-3 text-sm">
       <div className="flex items-center gap-2">
         <WriteBadge status={type.writeStatus} enabled={type.writeEnabled} />
         <span className="text-xs text-muted-foreground">{t(`comparator.updateModes.${type.updateMode}`)}</span>
       </div>
-      {create ? (
+      {oneSided && type.canDelete && (
+        <span className="inline-flex w-full overflow-hidden rounded-md border" role="group" aria-label={t("comparator.align.oneSideAction")}>
+          {(["create", "delete"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              aria-pressed={oneSideAction === a}
+              onClick={() => setOneSideAction(a)}
+              className={cn("min-h-7 flex-1 px-2 py-0.5 text-xs", FOCUS_RING, a === "delete" && "border-l", oneSideAction === a ? (a === "delete" ? "bg-destructive font-medium text-white" : "bg-primary font-medium text-primary-foreground") : "bg-card text-muted-foreground hover:bg-muted")}
+            >
+              {t(a === "create" ? "comparator.align.createOn" : "comparator.align.deleteFrom", { target: a === "create" ? (diff.left ? rightLabel : leftLabel) : diff.right ? rightLabel : leftLabel })}
+            </button>
+          ))}
+        </span>
+      )}
+      {del ? (
+        <p className="text-xs">{t("comparator.align.deleteHint", { name: objectName, target: targetLabel, source: diff.right ? leftLabel : rightLabel })}</p>
+      ) : create ? (
         type.canCreate ? (
-          <p className="text-xs">{t("comparator.align.createHint", { name: (diff.left ?? diff.right)?.name, target: targetLabel })}</p>
+          <p className="text-xs">{t("comparator.align.createHint", { name: objectName, target: targetLabel })}</p>
         ) : (
           <p className="text-xs text-muted-foreground">{t("comparator.align.noCreate")}</p>
         )
@@ -355,22 +382,24 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
           {count ? t("comparator.align.picked", { count, target: targetLabel }) : t("comparator.align.pickHint")}
         </p>
       )}
-      {(create ? type.canCreate : count > 0) && (
+      {canAct && (
         <Button variant="outline" size="sm" onClick={preview} disabled={busy}>
-          {busy && !plan ? <Loader2 className="animate-spin" /> : create ? <Plus /> : null} {t("comparator.align.preview")}
+          {busy && !plan ? <Loader2 className="animate-spin" /> : create ? <Plus /> : del ? <Trash2 /> : null} {t("comparator.align.preview")}
         </Button>
       )}
       {plan && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">{t("comparator.align.requestTo", { target: plan.target.label })}</p>
-          <pre tabIndex={0} aria-label={t("comparator.align.requestTo", { target: plan.target.label })} className={cn("max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all", FOCUS_RING)}>{`${plan.method} ${plan.url}\n\n${JSON.stringify(plan.body, null, 2)}`}</pre>
+          <pre tabIndex={0} aria-label={t("comparator.align.requestTo", { target: plan.target.label })} className={cn("max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all", FOCUS_RING)}>{plan.body === null ? `${plan.method} ${plan.url}` : `${plan.method} ${plan.url}\n\n${JSON.stringify(plan.body, null, 2)}`}</pre>
           {plan.missingSecrets.length > 0 && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">{t("comparator.align.secretsNotCopied", { fields: plan.missingSecrets.join(", ") })}</p>}
-          <p className={cn("rounded-md border p-2 text-xs", plan.target.production ? "border-red-500/50 bg-red-500/10" : "border-emerald-500/40 bg-emerald-500/10")}>
-            {t(plan.target.production ? "comparator.align.productionWarning" : "comparator.align.savedFirst")}
+          <p className={cn("rounded-md border p-2 text-xs", plan.target.production || del ? "border-red-500/50 bg-red-500/10" : "border-emerald-500/40 bg-emerald-500/10")}>
+            {del
+              ? t(plan.target.production ? "comparator.align.deleteWarningProduction" : "comparator.align.deleteWarning", { name: plan.objectName, target: plan.target.label })
+              : t(plan.target.production ? "comparator.align.productionWarning" : "comparator.align.savedFirst")}
           </p>
-          <Button size="sm" variant={plan.target.production ? "destructive" : "default"} className="w-full" disabled={busy} onClick={() => (plan.requiresConfirmation || plan.target.production ? setConfirm(true) : apply())}>
-            {busy ? <Loader2 className="animate-spin" /> : null}
-            {t(create ? "comparator.align.applyCreate" : "comparator.align.apply", { count, target: plan.target.label })}
+          <Button size="sm" variant={plan.target.production || del ? "destructive" : "default"} className="w-full" disabled={busy} onClick={() => (plan.requiresConfirmation || plan.target.production ? setConfirm(true) : apply())}>
+            {busy ? <Loader2 className="animate-spin" /> : del ? <Trash2 /> : null}
+            {t(create ? "comparator.align.applyCreate" : del ? "comparator.align.applyDelete" : "comparator.align.apply", { count, target: plan.target.label })}
           </Button>
         </div>
       )}
@@ -378,13 +407,13 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("comparator.align.confirmTitle", { target: plan?.target.label })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("comparator.align.confirmText", { name: plan?.objectName, method: plan?.method })}</AlertDialogDescription>
+            <AlertDialogTitle>{t(del ? "comparator.align.confirmDeleteTitle" : "comparator.align.confirmTitle", { target: plan?.target.label, name: plan?.objectName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t(del ? "comparator.align.confirmDeleteText" : "comparator.align.confirmText", { name: plan?.objectName, method: plan?.method })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant={plan?.target.production ? "destructive" : "default"} onClick={apply}>
-              {t("comparator.align.confirmAction")}
+            <AlertDialogAction variant={plan?.target.production || del ? "destructive" : "default"} onClick={apply}>
+              {t(del ? "comparator.align.confirmDeleteAction" : "comparator.align.confirmAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -430,11 +459,11 @@ function RecentChanges({ envs, onUndone }: { envs: { id: string; label: string; 
                   {undoing === s.id ? <Loader2 className="animate-spin" /> : <Undo2 />} {t("comparator.align.undo")}
                 </Button>
               ) : (
-                <span className="text-muted-foreground">{s.undoneAt ? t("comparator.align.wasUndone") : s.action === "create" ? t("comparator.align.createdNoUndo") : ""}</span>
+                <span className="text-muted-foreground">{s.undoneAt ? t("comparator.align.wasUndone") : s.action === "create" ? t("comparator.align.createdNoUndo") : s.action === "delete" ? t("comparator.align.deletedNoUndo") : ""}</span>
               )}
             </div>
             <div className="text-muted-foreground">
-              {new Date(s.createdAt).toLocaleString()} · {s.action === "create" ? t("comparator.align.createdAction") : t("comparator.align.fields", { count: s.paths.length })}
+              {new Date(s.createdAt).toLocaleString()} · {s.action === "create" ? t("comparator.align.createdAction") : s.action === "delete" ? t("comparator.align.deletedAction") : t("comparator.align.fields", { count: s.paths.length })}
             </div>
           </li>
         ))}
@@ -443,11 +472,15 @@ function RecentChanges({ envs, onUndone }: { envs: { id: string; label: string; 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("comparator.align.undoTitle", { name: asking?.objectName, target: askingEnv?.label ?? "" })}</AlertDialogTitle>
-            <AlertDialogDescription>{t(askingEnv?.production ? "comparator.align.undoTextProduction" : "comparator.align.undoText", { count: asking?.paths.length ?? 0 })}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {asking?.action === "create" || asking?.action === "delete"
+                ? `${askingEnv?.production ? `${t("comparator.align.productionNote")} ` : ""}${t(asking.action === "create" ? "comparator.align.undoTextCreate" : "comparator.align.undoTextDelete", { name: asking.objectName })}`
+                : t(askingEnv?.production ? "comparator.align.undoTextProduction" : "comparator.align.undoText", { count: asking?.paths.length ?? 0 })}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant={askingEnv?.production ? "destructive" : "default"} onClick={() => asking && undo(asking.id)}>
+            <AlertDialogAction variant={askingEnv?.production || asking?.action === "create" ? "destructive" : "default"} onClick={() => asking && undo(asking.id)}>
               {t("comparator.align.undo")}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -203,7 +203,7 @@ export async function objectNames(leftId: string, rightId: string, typeId: strin
 }
 
 export type ObjectDiff = {
-  type: { id: string; label: string; writeStatus: string; writeEnabled: boolean; updateMode: string; canCreate: boolean; canUpdate: boolean; protectedPaths: string[]; note: string | null };
+  type: { id: string; label: string; writeStatus: string; writeEnabled: boolean; updateMode: string; canCreate: boolean; canUpdate: boolean; canDelete: boolean; protectedPaths: string[]; note: string | null };
   left: { id: string; name: string } | null;
   right: { id: string; name: string } | null;
   fields: FieldDiff[];
@@ -238,6 +238,7 @@ export async function objectDiff(leftId: string, rightId: string, typeId: string
       updateMode: t.updateMode,
       canCreate: Boolean(t.createCapability),
       canUpdate: Boolean(t.updateCapability),
+      canDelete: Boolean(t.deleteCapability),
       protectedPaths: t.protectedPaths,
       note: t.note,
     },

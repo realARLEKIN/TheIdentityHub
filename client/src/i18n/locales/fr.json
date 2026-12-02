@@ -3035,7 +3035,23 @@
       "undoText_one": "Le champ modifié est réécrit avec sa valeur précédente.",
       "undoText_other": "Les {{count}} champs modifiés sont réécrits avec leurs valeurs précédentes.",
       "undoTextProduction_one": "C'est un environnement de production. Le champ modifié est réécrit avec sa valeur précédente.",
-      "undoTextProduction_other": "C'est un environnement de production. Les {{count}} champs modifiés sont réécrits avec leurs valeurs précédentes."
+      "undoTextProduction_other": "C'est un environnement de production. Les {{count}} champs modifiés sont réécrits avec leurs valeurs précédentes.",
+      "oneSideAction": "Que faire de cet objet",
+      "createOn": "Créer sur {{target}}",
+      "deleteFrom": "Supprimer de {{target}}",
+      "deleteHint": "{{name}} n'existe que sur {{target}} : supprimez-le pour que {{target}} corresponde à {{source}}.",
+      "deleteWarning": "{{name}} sera supprimé de {{target}}. Il est sauvegardé avant : Annuler ci-dessous le recrée (hors secrets).",
+      "deleteWarningProduction": "Cible de production. {{name}} sera supprimé de {{target}}. Il est sauvegardé avant : Annuler ci-dessous le recrée (hors secrets).",
+      "applyDelete": "Supprimer de {{target}}",
+      "confirmDeleteTitle": "Supprimer {{name}} de {{target}} ?",
+      "confirmDeleteText": "{{method}} sur {{name}}. L'objet est retiré directement de l'environnement.",
+      "confirmDeleteAction": "Supprimer",
+      "deleted": "{{name}} supprimé de {{target}}",
+      "deletedNoUndo": "supprimé — à recréer dans la plateforme",
+      "deletedAction": "suppression",
+      "productionNote": "C'est un environnement de production.",
+      "undoTextCreate": "{{name}} est supprimé de l'environnement, puisqu'il n'existait pas avant.",
+      "undoTextDelete": "{{name}} est recréé à partir de la copie sauvegardée avant la suppression (les secrets sont à ressaisir)."
     },
     "types": {
       "title": "Types d'objets · {{solution}}",
@@ -3086,7 +3102,8 @@
         "updateMode": "Mode de mise à jour",
         "writeStatus": "Ce que permet l'API",
         "writeEnabled": "Autoriser l'alignement de ce type",
-        "note": "Note"
+        "note": "Note",
+        "deleteCapability": "Appel de suppression"
       },
       "h": {
         "listCapability": "Capability qui renvoie tous les objets, l'objet complet dans raw.",
@@ -3144,7 +3161,7 @@
       "confirmRequired": "Confirmez l'écriture sur {{target}}.",
       "writeFailed": "L'écriture a échoué ({{status}}){{detail}}. Rien n'a été modifié.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
-      "cannotUndoCreate": "Une création ne s'annule pas ici : retirez l'objet dans la plateforme.",
+      "cannotUndoCreate": "Cette modification ne s'annule pas ici : le type n'a pas d'appel pour la défaire.",
       "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage.",
       "wrongPack": "Le {{pack}} ne correspond pas à la plateforme de cette Solution ({{platform}}).",
       "foreignType": "{{type}} vient du {{pack}} et ne concerne pas {{platform}} : retirez-le dans Types d'objets."

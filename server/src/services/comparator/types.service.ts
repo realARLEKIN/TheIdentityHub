@@ -44,7 +44,7 @@ export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "sec
 };
 
 export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTypeDto {
-  const calls = [t.listCapability, t.detailCapability, t.updateCapability, t.createCapability].filter((x): x is string => Boolean(x));
+  const calls = [t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability].filter((x): x is string => Boolean(x));
   return {
     ...t,
     ignore: arr(t.ignore),
@@ -175,6 +175,7 @@ const seedData = (s: TypeSeed) => ({
   updateMode: s.updateMode,
   writableFields: s.writableFields ? JSON.stringify(s.writableFields) : null,
   createCapability: s.createCapability ?? null,
+  deleteCapability: s.deleteCapability ?? null,
   writeExtras: JSON.stringify(s.writeExtras ?? {}),
   alwaysInclude: JSON.stringify(s.alwaysInclude ?? []),
   writeStatus: s.writeStatus,

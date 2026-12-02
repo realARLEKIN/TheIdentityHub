@@ -8,7 +8,7 @@ import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
  * Statut d'écriture, d'après la documentation des éditeurs au moment de l'écrire :
  *   - `supported` : l'API le documente (ISC sources, transforms) ;
  *   - `toVerify`  : à confirmer sur votre version avant d'activer l'alignement ;
- *   - `unsupported` : pas d'API d'écriture connue (Saviynt, règles de mise à jour d'utilisateur).
+ *   - `unsupported` : pas d'API d'écriture connue (connexions Saviynt : le secret est exigé).
  * L'alignement est toujours DÉSACTIVÉ à l'installation : l'administrateur l'active type par type.
  */
 
@@ -33,6 +33,8 @@ export type TypeSeed = {
   updateMode: "jsonPatch" | "fullObject" | "changedFields";
   writableFields?: string[];
   createCapability?: string;
+  /** Suppression sur la cible d'un objet absent de la source (paramètres `id`, `name`). */
+  deleteCapability?: string;
   writeExtras?: Record<string, unknown>;
   alwaysInclude?: string[];
   writeStatus: "supported" | "toVerify" | "unsupported";
@@ -269,6 +271,46 @@ const SAV_SECURITY_SYSTEM_WRITABLE = ["accessAddWorkflow", "accessRemoveWorkflow
 /** Champs acceptés par createEndpoint / updateEndpoint (spécification officielle). */
 const SAV_ENDPOINT_WRITABLE = ["accessquery", "accountNameRule", "accountNameValidatorRegex", "accountTypeNoPasswordChange", "allowChangePassword_sqlquery", "allowRemoveAllRoleOnRequest", "blockInflightRequest", "changePasswordAccessQuery", "connectionconfig", "createEntTaskforRemoveAcc", "createEntTaskforRemoveAccEnd", "customproperty1", "customproperty10", "customproperty10Label", "customproperty11", "customproperty11Label", "customproperty12", "customproperty12Label", "customproperty13", "customproperty13Label", "customproperty14", "customproperty14Label", "customproperty15", "customproperty15Label", "customproperty16", "customproperty16Label", "customproperty17", "customproperty17Label", "customproperty18", "customproperty18Label", "customproperty19", "customproperty19Label", "customproperty1Label", "customproperty2", "customproperty20", "customproperty20Label", "customproperty21", "customproperty21Label", "customproperty22", "customproperty22Label", "customproperty23", "customproperty23Label", "customproperty24", "customproperty24Label", "customproperty25", "customproperty25Label", "customproperty26", "customproperty26Label", "customproperty27", "customproperty27Label", "customproperty28", "customproperty28Label", "customproperty29", "customproperty29Label", "customproperty2Label", "customproperty3", "customproperty30", "customproperty30Label", "customproperty31", "customproperty31Label", "customproperty32", "customproperty32Label", "customproperty33", "customproperty33Label", "customproperty34", "customproperty34Label", "customproperty35", "customproperty35Label", "customproperty36", "customproperty36Label", "customproperty37", "customproperty37Label", "customproperty38", "customproperty38Label", "customproperty39", "customproperty39Label", "customproperty3Label", "customproperty4", "customproperty40", "customproperty40Label", "customproperty41", "customproperty41Label", "customproperty42", "customproperty42Label", "customproperty43", "customproperty43Label", "customproperty44", "customproperty44Label", "customproperty45", "customproperty45Label", "customproperty46Label", "customproperty47Label", "customproperty48Label", "customproperty49Label", "customproperty4Label", "customproperty5", "customproperty50Label", "customproperty51Label", "customproperty52Label", "customproperty53Label", "customproperty54Label", "customproperty55Label", "customproperty56Label", "customproperty57Label", "customproperty58Label", "customproperty59Label", "customproperty5Label", "customproperty6", "customproperty60Label", "customproperty6Label", "customproperty7", "customproperty7Label", "customproperty8", "customproperty8Label", "customproperty9", "customproperty9Label", "description", "disableModifyAccount", "disableNewAccountRequestIfAccountExists", "disableRemoveAccount", "displayName", "enableCopyAccess", "endpointConfig", "endpointname", "mappedEndpoints", "outofbandaction", "owner", "ownerType", "parentAccountPattern", "pluginConfigs", "primaryAccountType", "requestable", "requestableRoleType", "resourceOwner", "resourceOwnerType", "securitysystem", "serviceAccountAccessQuery", "serviceAccountNameRule", "statusConfig", "taskemailtemplates", "userAccountCorrelationRule"];
 
+/* Règles (dossier « Policies » de la référence Postman de Saviynt, v23.11+ pour les règles
+ * techniques, v24.5+ pour les règles de mise à jour d'utilisateur) :
+ * - GET    /rules/{technical|userUpdate}         → { data: [...], page: { limit, offset, count, total } }
+ * - POST   même chemin, corps = la règle          → { msg: "Rule Inserted Successfully" }
+ * - PUT    même chemin, corps = la règle complète → { msg: "Rule Updated Successfully" }
+ * - DELETE même chemin ?id={ruleId}               → seule une règle INACTIVE se supprime (ROLE_ADMIN).
+ * La liste est paginée par `limit` (100 par défaut) avec un `offset` dont la documentation ne dit
+ * pas s'il compte des éléments ou des pages : on demande 1000 règles d'un coup, et le comparateur
+ * signale un `page.total` supérieur à ce qui a été lu. */
+const savRules = (kind: "technical" | "userUpdate", key: string, label: string): CatalogEntry[] => {
+  const path = `/ECM/api/v5/rules/${kind}`;
+  const what = kind === "technical" ? "technical rule" : "user update rule";
+  return [
+    {
+      capability: { cle: `sav.${key}.list`, label: `Saviynt — ${label}`, description: `All ${what}s, with conditions, actions and owners.`, kind: "collection", contract: { fields: [f("ruleName", "string", true), f("raw", "object")] } },
+      request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, up to ${SAV_MAX}).`, "GET", path, {
+        queryParams: [{ cle: "limit", valueTemplate: SAV_MAX }],
+        requiresConfirmation: false,
+        rootPath: "data",
+        mapping: { ruleName: "ruleName", raw: "." },
+      }),
+    },
+    write(`sav.${key}.create`, `Saviynt — Create a ${what}`, req(`Saviynt - Create ${what}`, `Creates a ${what} (ruleName, conditions and actions required).`, "POST", path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })),
+    write(`sav.${key}.update`, `Saviynt — Update a ${what}`, req(`Saviynt - Update ${what}`, `Replaces a ${what}: the whole rule is sent, designated by ruleId and ruleName.`, "PUT", path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })),
+    write(
+      `sav.${key}.delete`,
+      `Saviynt — Delete a ${what}`,
+      // Exemple de la documentation pour les règles de mise à jour : `/rules/userupdate?id=` (minuscules).
+      req(`Saviynt - Delete ${what}`, `Deletes an INACTIVE ${what}, by ruleId (ROLE_ADMIN required).`, "DELETE", kind === "technical" ? path : "/ECM/api/v5/rules/userupdate", {
+        params: [idParam],
+        queryParams: [{ cle: "id", valueTemplate: "{id}" }],
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+  ];
+};
+const SAV_TECHNICAL_RULE_WRITABLE = ["ruleId", "ruleName", "ruleType", "ruleDescription", "detective", "birthright", "removeBirthrightAccess", "status", "conditions", "actions", "owners"];
+const SAV_USER_UPDATE_RULE_WRITABLE = ["ruleId", "ruleName", "ruleType", "ruleDescription", "invokeByDetective", "triggerEvent", "status", "conditions", "actions", "owners"];
+
 export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
   key: "saviynt",
   label: "Saviynt EIC",
@@ -313,6 +355,8 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       "Saviynt — Create an endpoint",
       req("Saviynt - Create endpoint", "Creates an endpoint (endpointname, displayName and securitysystem required); its security system must exist first.", "POST", "/ECM/api/v5/createEndpoint", { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
     ),
+    ...savRules("technical", "rules.technical", "Technical rules"),
+    ...savRules("userUpdate", "rules.userUpdate", "User update rules"),
   ],
   types: [
     {
@@ -360,12 +404,49 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       writeStatus: "toVerify",
       note: "updateEndpoint (PUT) and createEndpoint (POST), designated by endpointname. The list labels custom properties \"Custom Property 1\"… while writes expect customproperty1…: those fields are compared but not copied.",
     },
+    {
+      cle: "technicalrules",
+      label: "Technical rules",
+      listCapability: "sav.rules.technical.list",
+      matchPath: "ruleName",
+      idPath: "ruleId",
+      ignore: [],
+      updateCapability: "sav.rules.technical.update",
+      updateMode: "fullObject",
+      writableFields: SAV_TECHNICAL_RULE_WRITABLE,
+      protectedPaths: ["ruleName"],
+      createCapability: "sav.rules.technical.create",
+      deleteCapability: "sav.rules.technical.delete",
+      writeStatus: "toVerify",
+      note: "GET / POST / PUT / DELETE /rules/technical (Saviynt v23.11+). An update sends the whole rule with the target's ruleId. Conditions and actions name endpoints and entitlements: they must exist on the target. Saviynt only deletes an INACTIVE rule: set its status to INACTIVE first.",
+    },
+    {
+      cle: "userupdaterules",
+      label: "User update rules",
+      listCapability: "sav.rules.userUpdate.list",
+      matchPath: "ruleName",
+      idPath: "ruleId",
+      ignore: [],
+      updateCapability: "sav.rules.userUpdate.update",
+      updateMode: "fullObject",
+      writableFields: SAV_USER_UPDATE_RULE_WRITABLE,
+      protectedPaths: ["ruleName"],
+      createCapability: "sav.rules.userUpdate.create",
+      deleteCapability: "sav.rules.userUpdate.delete",
+      writeStatus: "toVerify",
+      note: "GET / POST / PUT / DELETE /rules/userUpdate (Saviynt v24.5+). An update sends the whole rule with the target's ruleId. Actions name roles and endpoints: they must exist on the target. Saviynt only deletes an INACTIVE rule: set its status to INACTIVE first.",
+    },
   ],
 };
 
-/** Clés d'appels et de types que d'anciennes versions du pack installaient, sans API officielle derrière. */
+/**
+ * Clés d'appels et de types que d'anciennes versions du pack installaient, sans API officielle derrière.
+ * Les règles (technicalrules, userupdaterules) y figuraient avant que la référence Postman de Saviynt
+ * ne les documente : les types reviennent sous les mêmes clés (réécrits à la mise à jour du pack),
+ * leurs appels sous de nouvelles clés (`sav.rules.*`), le contrat des anciennes étant différent.
+ */
 export const RETIRED_PACK_ITEMS: Record<string, { types: string[]; calls: string[] }> = {
-  saviynt: { types: ["userupdaterules", "technicalrules"], calls: ["sav.userUpdateRules.list", "sav.technicalRules.list", "sav.connections.save"] },
+  saviynt: { types: [], calls: ["sav.userUpdateRules.list", "sav.technicalRules.list", "sav.connections.save"] },
 };
 
 export const COMPARATOR_PACKS = { isc: ISC_COMPARATOR_PACK, saviynt: SAVIYNT_COMPARATOR_PACK } as const;

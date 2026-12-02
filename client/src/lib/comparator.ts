@@ -24,6 +24,8 @@ export type ComparatorType = {
   updateMode: UpdateMode;
   writableFields: string[] | null;
   createCapability: string | null;
+  /** Suppression sur la cible d'un objet absent de la source. */
+  deleteCapability: string | null;
   writeExtras: Record<string, unknown>;
   alwaysInclude: string[];
   writeStatus: WriteStatus;
@@ -67,7 +69,7 @@ export type Inventory = {
 
 export type FieldDiff = { path: string; left: unknown; right: unknown; kind: "changed" | "onlyLeft" | "onlyRight" };
 export type ObjectDiff = {
-  type: { id: string; label: string; writeStatus: WriteStatus; writeEnabled: boolean; updateMode: UpdateMode; canCreate: boolean; canUpdate: boolean; protectedPaths: string[]; note: string | null };
+  type: { id: string; label: string; writeStatus: WriteStatus; writeEnabled: boolean; updateMode: UpdateMode; canCreate: boolean; canUpdate: boolean; canDelete: boolean; protectedPaths: string[]; note: string | null };
   left: ObjectRef | null;
   right: ObjectRef | null;
   fields: FieldDiff[];
@@ -80,8 +82,9 @@ export type AlignInput = {
   leftId: string;
   rightId: string;
   typeId: string;
+  /** Suppression : `toRight` supprime l'objet à droite, `toLeft` à gauche. */
   direction: "toRight" | "toLeft";
-  action: "update" | "create";
+  action: "update" | "create" | "delete";
   left: string | null;
   right: string | null;
   paths: string[];
@@ -101,7 +104,7 @@ export type Snapshot = {
   environnementId: string;
   typeLabel: string;
   objectName: string;
-  action: "update" | "create";
+  action: "update" | "create" | "delete";
   paths: string[];
   createdAt: string;
   undoneAt: string | null;
