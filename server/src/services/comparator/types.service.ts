@@ -160,6 +160,9 @@ export async function installCall(solutionId: string, folderId: string, entry: C
   return "created";
 }
 
+/** Alignement présélectionné à l'installation : le type a un appel de mise à jour et une API d'écriture. */
+export const alignByDefault = (s: Pick<TypeSeed, "writeStatus" | "updateCapability">) => s.writeStatus !== "unsupported" && Boolean(s.updateCapability);
+
 const seedData = (s: TypeSeed) => ({
   cle: s.cle,
   label: s.label,
@@ -233,7 +236,7 @@ export async function installPack(solutionId: string, packKey: keyof typeof COMP
       types.push({ cle: seed.cle, outcome: "updated" });
       continue;
     }
-    await prisma.comparatorType.create({ data: { solutionId, ordre: i, ...seedData(seed) } });
+    await prisma.comparatorType.create({ data: { solutionId, ordre: i, ...seedData(seed), writeEnabled: alignByDefault(seed) } });
     types.push({ cle: seed.cle, outcome: "created" });
   }
 

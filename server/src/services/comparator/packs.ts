@@ -9,7 +9,9 @@ import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
  *   - `supported` : l'API le documente (ISC sources, transforms) ;
  *   - `toVerify`  : à confirmer sur votre version avant d'activer l'alignement ;
  *   - `unsupported` : pas d'API d'écriture connue (connexions Saviynt : le secret est exigé).
- * L'alignement est toujours DÉSACTIVÉ à l'installation : l'administrateur l'active type par type.
+ * À l'installation, l'alignement est PRÉSÉLECTIONNÉ pour les types qui ont un appel de mise à jour
+ * (hors `unsupported`) ; l'administrateur peut le couper type par type. Une mise à jour du pack
+ * garde le choix fait sur chaque type.
  */
 
 export type CatalogEntry = {
@@ -150,9 +152,36 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       })
     ),
     write(
+      "isc.sources.delete",
+      "ISC — Delete a source",
+      req("ISC - Delete source", "Deletes a source and everything attached to it (accounts, entitlements). Asynchronous: ISC answers 202 with a task.", "DELETE", "/v3/sources/{id}", {
+        params: [idParam],
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+    write(
+      "isc.transforms.delete",
+      "ISC — Delete a transform",
+      req("ISC - Delete transform", "Deletes a transform; ISC refuses while an identity profile or another transform still uses it.", "DELETE", "/v3/transforms/{id}", {
+        params: [idParam],
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+    write(
+      "isc.workflows.delete",
+      "ISC — Delete a workflow",
+      req("ISC - Delete workflow", "Deletes a workflow (beta API); ISC refuses an enabled workflow: disable it first.", "DELETE", "/beta/workflows/{id}", {
+        params: [idParam],
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+    write(
       "isc.workflows.update",
       "ISC — Update a workflow",
-      req("ISC - Update workflow", "Replaces a workflow definition — to verify against the current SailPoint documentation before enabling align.", "PUT", "/beta/workflows/{id}", {
+      req("ISC - Update workflow", "Replaces a workflow definition — to verify against the current SailPoint documentation.", "PUT", "/beta/workflows/{id}", {
         params: [idParam, bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -162,7 +191,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.workflows.create",
       "ISC — Create a workflow",
-      req("ISC - Create workflow", "Creates a workflow — to verify before enabling align.", "POST", "/beta/workflows", {
+      req("ISC - Create workflow", "Creates a workflow — to verify against the current SailPoint documentation.", "POST", "/beta/workflows", {
         params: [bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -191,8 +220,9 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       updateCapability: "isc.sources.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.sources.create",
+      deleteCapability: "isc.sources.delete",
       writeStatus: "supported",
-      note: "PATCH /v3/sources/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied.",
+      note: "PATCH /v3/sources/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied. DELETE /v3/sources/{id} removes the source with its accounts and entitlements (asynchronous).",
     },
     {
       cle: "transforms",
@@ -207,8 +237,9 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       writableFields: ["name", "type", "attributes"],
       protectedPaths: ["name", "type"],
       createCapability: "isc.transforms.create",
+      deleteCapability: "isc.transforms.delete",
       writeStatus: "supported",
-      note: "PUT /v3/transforms/{id}: only the attributes can change; name and type are fixed.",
+      note: "PUT /v3/transforms/{id}: only the attributes can change; name and type are fixed. DELETE /v3/transforms/{id} is refused while an identity profile or another transform uses it.",
     },
     {
       cle: "workflows",
@@ -222,8 +253,9 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       updateMode: "fullObject",
       writableFields: ["name", "description", "definition", "enabled", "trigger", "owner"],
       createCapability: "isc.workflows.create",
+      deleteCapability: "isc.workflows.delete",
       writeStatus: "toVerify",
-      note: "Write calls to confirm in the SailPoint documentation before enabling align. Enabled / disabled state is compared like any field.",
+      note: "Write calls to confirm against the SailPoint documentation (align is preselected: turn it off here if in doubt). Enabled / disabled state is compared like any field. A workflow must be disabled before ISC deletes it.",
     },
   ],
 };

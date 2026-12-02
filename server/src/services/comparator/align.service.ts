@@ -28,7 +28,8 @@ import { compareConfig, getType, type ComparatorTypeDto } from "./types.service"
  * d'écriture du catalogue.
  *
  * Garde-fous :
- *   - seulement les types dont l'écriture est ACTIVÉE (désactivée à l'installation) ;
+ *   - seulement les types dont l'écriture est ACTIVÉE (présélectionnée à l'installation quand le
+ *     type a un appel de mise à jour, coupable type par type) ;
  *   - aperçu de la requête exacte avant l'envoi ; confirmation exigée pour un environnement de
  *     production ou une requête soumise à confirmation ;
  *   - jamais de secret écrit ni montré ; champs protégés par l'API refusés ;

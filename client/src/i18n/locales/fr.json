@@ -3250,8 +3250,8 @@
       "shared_other": "{{count}} appels utilisés par plusieurs fonctionnalités, ajoutés une seule fois dans « Shared calls ».",
       "visualizer_one": "Modèle d'identité : {{count}} appel dans « {{folder}} ».",
       "visualizer_other": "Modèle d'identité : {{count}} appels dans « {{folder}} ».",
-      "comparator_one": "Comparateur d'environnements : {{count}} appel dans « {{folder}} » et {{types}} types d'objets (alignement coupé).",
-      "comparator_other": "Comparateur d'environnements : {{count}} appels dans « {{folder}} » et {{types}} types d'objets (alignement coupé).",
+      "comparator_one": "Comparateur d'environnements : {{count}} appel dans « {{folder}} » et {{types}} types d'objets (alignement présélectionné quand un appel de mise à jour existe).",
+      "comparator_other": "Comparateur d'environnements : {{count}} appels dans « {{folder}} » et {{types}} types d'objets (alignement présélectionné quand un appel de mise à jour existe).",
       "merge": "Les appels en double laissés par des installations séparées sont fusionnés : l'appel utilisé est gardé, les copies inutilisées posées par un pack sont retirées (jamais vos propres appels, ni un appel cité par une séquence, une opération en masse ou une procédure)."
     },
     "result": {

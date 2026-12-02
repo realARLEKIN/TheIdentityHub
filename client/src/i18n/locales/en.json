@@ -3250,8 +3250,8 @@
       "shared_other": "{{count}} calls used by several features, added once in “Shared calls”.",
       "visualizer_one": "Identity model: {{count}} call in “{{folder}}”.",
       "visualizer_other": "Identity model: {{count}} calls in “{{folder}}”.",
-      "comparator_one": "Environment comparator: {{count}} call in “{{folder}}” and {{types}} object types (align off).",
-      "comparator_other": "Environment comparator: {{count}} calls in “{{folder}}” and {{types}} object types (align off).",
+      "comparator_one": "Environment comparator: {{count}} call in “{{folder}}” and {{types}} object types (align preselected where an update call exists).",
+      "comparator_other": "Environment comparator: {{count}} calls in “{{folder}}” and {{types}} object types (align preselected where an update call exists).",
       "merge": "Duplicate calls left by separate installs are merged: the call in use is kept, unused copies placed by a pack are removed (never your own calls, nor one a sequence, bulk operation or procedure refers to)."
     },
     "result": {

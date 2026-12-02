@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS } from "./packs";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
+import { alignByDefault } from "./types.service";
 
 for (const pack of Object.values(COMPARATOR_PACKS)) {
   test(`${pack.key} pack: every call is valid and every type's call is in the pack`, () => {
@@ -20,6 +21,23 @@ for (const pack of Object.values(COMPARATOR_PACKS)) {
     }
   });
 }
+
+test("ISC: delete calls for sources, transforms and workflows, always confirmed", () => {
+  const cat = new Map(COMPARATOR_PACKS.isc.catalog.map((c) => [c.capability.cle, c.request]));
+  for (const [cle, path] of [["isc.sources.delete", "/v3/sources/{id}"], ["isc.transforms.delete", "/v3/transforms/{id}"], ["isc.workflows.delete", "/beta/workflows/{id}"]] as const) {
+    const r = cat.get(cle)!;
+    assert.equal(r.method, "DELETE");
+    assert.equal(r.pathTemplate, path);
+    assert.equal(r.requiresConfirmation, true);
+  }
+  for (const t of COMPARATOR_PACKS.isc.types) assert.ok(t.deleteCapability, `${t.cle} has a delete call`);
+});
+
+test("align is preselected for every type with an update call, never for compare-only ones", () => {
+  const all = [...COMPARATOR_PACKS.isc.types, ...COMPARATOR_PACKS.saviynt.types];
+  const on = all.filter(alignByDefault).map((t) => t.cle).sort();
+  assert.deepEqual(on, ["endpoints", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows"]);
+});
 
 test("Saviynt rules: documented paths, methods and delete by ruleId", () => {
   const cat = new Map(COMPARATOR_PACKS.saviynt.catalog.map((c) => [c.capability.cle, c.request]));
