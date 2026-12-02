@@ -4,7 +4,7 @@ import { msg } from "../../lib/i18nMessage";
 import { installStarterPack } from "../visualizers/isc/catalog.service";
 import { COMPARATOR_PACKS } from "../comparator/packs";
 import { detectPlatform, implementedCapabilities, installCall, installPack } from "../comparator/types.service";
-import { KITS, packFolders, SHARED_FOLDER, sharedKeys, type Kit, type KitKey } from "./definitions";
+import { KITS, LEGACY_ISC_PATH, packFolders, SHARED_FOLDER, sharedKeys, type Kit, type KitKey } from "./definitions";
 
 /**
  * Installation d'un kit de plateforme en une séquence :
@@ -104,6 +104,10 @@ export type KitSolutionStatus = {
   missingTypes: number;
   /** Requêtes en double posées par les packs et que rien ne cite (fusionnables). */
   duplicates: number;
+  /** Requêtes des packs encore sur d'anciens chemins (ISC /v3, /beta, /v2024…) : « Mettre à jour » les réécrit. */
+  legacyPackCalls: number;
+  /** Requêtes de l'utilisateur, hors dossiers des packs, sur d'anciens chemins : à revoir à la main. */
+  legacyOwnCalls: number;
 };
 
 export async function kitStatus() {
@@ -124,6 +128,8 @@ export async function kitStatus() {
           seen.add(r.capability!.cle);
         }
         const types = await prisma.comparatorType.findMany({ where: { solutionId: s.id }, select: { cle: true } });
+        const legacy = kit.key === "isc" ? (await prisma.apiRequest.findMany({ where: { solutionId: s.id }, select: { pathTemplate: true, folderId: true } })).filter((r) => LEGACY_ISC_PATH.test(r.pathTemplate)) : [];
+        const inPack = (r: { folderId: string | null }) => folders.some((f) => f.id === r.folderId);
         solutions.push({
           id: s.id,
           nom: s.nom,
@@ -131,6 +137,8 @@ export async function kitStatus() {
           totalCalls: keys.length,
           missingTypes: typeKeys.filter((k) => !types.some((t) => t.cle === k)).length,
           duplicates,
+          legacyPackCalls: legacy.filter(inPack).length,
+          legacyOwnCalls: legacy.filter((r) => !inPack(r)).length,
         });
       }
       return {
@@ -180,6 +188,10 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   }
   const solutionId = solution.id;
 
+  // Empreinte des requêtes de la Solution, sans leurs dates ni leur place (les déplacements sont comptés par la fusion) : en mise à jour, seules celles que le kit
+  // change vraiment (ici ou dans l'installation d'une fonctionnalité) sont comptées comme réécrites.
+  const prints = async () => new Map((await prisma.apiRequest.findMany({ where: { solutionId } })).map(({ createdAt: _c, updatedAt: _u, folderId: _f, ordre: _o, ...r }) => [r.id, JSON.stringify(r)]));
+  const before = opts.refresh ? await prints() : new Map<string, string>();
   // 3. Doublons laissés par des installations séparées.
   const merged = await mergeDuplicates(solutionId, kit);
 
@@ -218,6 +230,25 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
       });
     }
   }
+  // 6. Mise à jour : les appels que les packs ont posés (dossiers des fonctionnalités et appels
+  // partagés) reprennent la définition actuelle du pack — chemins de l'Identity Security API, en-têtes,
+  // pagination. Les requêtes de l'utilisateur hors de ces dossiers ne sont jamais réécrites.
+  let refreshed = 0;
+  if (opts.refresh) {
+    const implemented = await implementedCapabilities(solutionId);
+    const entries = [...new Map(kit.features.flatMap((f) => f.catalog).map((c) => [c.capability.cle, c])).values()];
+    const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: packFolders(kit) } }, select: { id: true } });
+    for (const folder of folders) {
+      for (const [i, e] of entries.entries()) {
+        try {
+          await installCall(solutionId, folder.id, e, i, implemented, true);
+        } catch {
+          /* contrat incompatible d'une capability modifiée à la main : la requête reste telle quelle */
+        }
+      }
+    }
+    for (const [id, print] of await prints()) if (before.has(id) && before.get(id) !== print) refreshed++;
+  }
   // Le comparateur, en mise à jour, a pu réécrire ses propres appels : nouvelle passe de fusion.
   const after = await mergeDuplicates(solutionId, kit);
 
@@ -227,6 +258,7 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
     authMethod,
     shared: sharedResult,
     features,
+    refreshed,
     merged: { removed: [...merged.removed, ...after.removed], moved: [...merged.moved, ...after.moved], kept: [...new Set([...merged.kept, ...after.kept])] },
   };
 }

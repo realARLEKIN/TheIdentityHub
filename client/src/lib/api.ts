@@ -717,7 +717,7 @@ export const bulkRunFileUrl = (runId: string, fichier: "results" | "failures") =
 
 // Kits de plateforme : Solution prête à l'emploi (authentification, appels, packs) en une action.
 export type KitKey = "isc" | "saviynt";
-export type KitSolutionStatus = { id: string; nom: string; missingCalls: number; totalCalls: number; missingTypes: number; duplicates: number };
+export type KitSolutionStatus = { id: string; nom: string; missingCalls: number; totalCalls: number; missingTypes: number; duplicates: number; legacyPackCalls: number; legacyOwnCalls: number };
 export type PlatformKit = {
   key: KitKey;
   label: string;
@@ -737,6 +737,7 @@ export type KitInstallResult = {
   authMethod: { id: string; nom: string; created: boolean } | null;
   shared: { cle: string; outcome: string; message?: string }[];
   features: { key: "visualizer" | "comparator"; created: number; already: number; updated: number; errors: string[]; types?: { created: number; updated: number } }[];
+  refreshed: number;
   merged: { removed: string[]; moved: string[]; kept: string[] };
 };
 export const listPlatformKits = () => request<PlatformKit[]>("/kits");

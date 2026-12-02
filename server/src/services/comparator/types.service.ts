@@ -290,7 +290,8 @@ export async function detectPlatform(solutionId: string): Promise<PackKey | null
   const exclude = packFolders.map((f) => f.id);
   const paths = await prisma.apiRequest.findMany({ where: { solutionId, NOT: { folderId: { in: exclude } } }, select: { pathTemplate: true } });
   const savCount = paths.filter((p) => /^\/?ECM\//i.test(p.pathTemplate)).length;
-  const iscCount = paths.filter((p) => /^\/?(v3|beta|v20\d\d)\//i.test(p.pathTemplate)).length;
+  // ISC : anciens chemins versionnés en tête (/v3, /beta, /v2024…) ou Identity Security API (/sources/v1…).
+  const iscCount = paths.filter((p) => /^\/?(v3|beta|v20\d\d)\//i.test(p.pathTemplate) || /^\/?(?!api\/)[a-z][a-z-]*\/v\d+(\/|$|\?)/i.test(p.pathTemplate)).length;
   if (savCount > iscCount * 3 && savCount > 0) return "saviynt";
   if (iscCount > savCount * 3 && iscCount > 0) return "isc";
   return null;

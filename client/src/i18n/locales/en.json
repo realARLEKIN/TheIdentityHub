@@ -3252,7 +3252,9 @@
       "visualizer_other": "Identity model: {{count}} calls in “{{folder}}”.",
       "comparator_one": "Environment comparator: {{count}} call in “{{folder}}” and {{types}} object types (align preselected where an update call exists).",
       "comparator_other": "Environment comparator: {{count}} calls in “{{folder}}” and {{types}} object types (align preselected where an update call exists).",
-      "merge": "Duplicate calls left by separate installs are merged: the call in use is kept, unused copies placed by a pack are removed (never your own calls, nor one a sequence, bulk operation or procedure refers to)."
+      "merge": "Duplicate calls left by separate installs are merged: the call in use is kept, unused copies placed by a pack are removed (never your own calls, nor one a sequence, bulk operation or procedure refers to).",
+      "legacy_one": "{{count}} call placed by the packs is moved to the Identity Security API path (/sources/v1…).",
+      "legacy_other": "{{count}} calls placed by the packs are moved to the Identity Security API paths (/sources/v1…)."
     },
     "result": {
       "created": "{{name}} is ready.",
@@ -3266,11 +3268,17 @@
       "merged": "Duplicates merged: {{removed}} removed, {{moved}} moved to “Shared calls”",
       "kept": "Duplicates kept (your own or referenced): {{names}}",
       "errors": "Some calls could not be installed:",
-      "next": "Next: add an environment for a customer (tenant name and credentials), then open the visualizer or the comparator."
+      "next": "Next: add an environment for a customer (tenant name and credentials), then open the visualizer or the comparator.",
+      "refreshed_one": "{{count}} pack call rewritten to the current definition",
+      "refreshed_other": "{{count}} pack calls rewritten to the current definition"
     },
     "next": {
       "catalog": "Open the API catalog",
       "environment": "Add an environment"
-    }
+    },
+    "legacyPack_one": "{{count}} call on an old API path",
+    "legacyPack_other": "{{count}} calls on old API paths",
+    "legacyOwn_one": "{{count}} call of your own still uses an old SailPoint path (/v3, /beta, /v2024…): SailPoint now names them /<resource>/v1. Update it in the API catalog.",
+    "legacyOwn_other": "{{count}} calls of your own still use old SailPoint paths (/v3, /beta, /v2024…): SailPoint now names them /<resource>/v1. Update them in the API catalog."
   }
 }

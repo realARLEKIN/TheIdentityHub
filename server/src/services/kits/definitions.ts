@@ -49,7 +49,7 @@ export const KITS: Record<KitKey, Kit> = {
         token_request: { method: "POST", path: "/oauth/token", headers: [], body_type: "form_urlencoded", body_template: "grant_type=client_credentials&client_id={client_id}&client_secret={client_secret}" },
         token_extraction: { token_path: "access_token", expires_in_path: "expires_in", default_ttl_seconds: 600 },
         injection: bearer,
-        health_check: { path: "/v3/sources?limit=1", method: "GET" },
+        health_check: { path: "/sources/v1?limit=1", method: "GET" },
       },
     },
     features: [
@@ -100,3 +100,6 @@ export function usedElsewhere(feature: KitFeature["key"]): Set<string> {
 export function otherFeatureFolders(feature: KitFeature["key"]): string[] {
   return [...new Set(Object.values(KITS).flatMap((k) => k.features.filter((f) => f.key !== feature).map((f) => f.folder)))];
 }
+
+/** Anciens chemins versionnés en tête de SailPoint ISC, remplacés par l'Identity Security API (`/sources/v1`…). */
+export const LEGACY_ISC_PATH = /^\/?(v3|beta|v20\d\d)\//i;

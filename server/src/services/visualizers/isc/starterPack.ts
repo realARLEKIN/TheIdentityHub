@@ -99,7 +99,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "tenant",
     required: true,
     usage: { fr: "Sources et leur type, source autoritaire", en: "Sources and their type, authoritative flag" },
-    request: req("ISC - List sources", "All sources of the tenant (paginated).", "GET", "/v3/sources", {
+    request: req("ISC - List sources", "All sources of the tenant (paginated).", "GET", "/sources/v1", {
       pagination: paged,
       mapping: { id: "id", name: "name", type: "type", connectorName: "connectorName", authoritative: "authoritative", raw: "." },
     }),
@@ -115,7 +115,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "perSource",
     required: true,
     usage: { fr: "Attributs de compte de chaque source (contrôle de dérive)", en: "Account attributes of every source (drift check)" },
-    request: req("ISC - Source schemas", "Schemas of a source; the account schema lists its attributes.", "GET", "/v3/sources/{sourceId}/schemas", {
+    request: req("ISC - Source schemas", "Schemas of a source; the account schema lists its attributes.", "GET", "/sources/v1/{sourceId}/schemas", {
       params: [sourceIdParam],
       mapping: { id: "id", name: "name", nativeObjectType: "nativeObjectType", raw: "." },
     }),
@@ -133,7 +133,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "tenant",
     required: true,
     usage: { fr: "Profils d'identité et correspondances d'attributs", en: "Identity profiles and attribute mappings" },
-    request: req("ISC - List identity profiles", "Identity profiles, including identityAttributeConfig.attributeTransforms.", "GET", "/v3/identity-profiles", {
+    request: req("ISC - List identity profiles", "Identity profiles, including identityAttributeConfig.attributeTransforms.", "GET", "/identity-profiles/v1", {
       pagination: paged,
       mapping: {
         id: "id",
@@ -160,11 +160,10 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     usage: { fr: "Catalogue des attributs d'identité", en: "Identity attribute catalog" },
     request: req(
       "ISC - List identity attributes",
-      "Dated API version; switch the path to /beta/identity-attributes if your tenant prefers beta.",
+      "Identity attribute catalog (Identity Security API, /identity-attributes/v1).",
       "GET",
-      "/v2024/identity-attributes",
+      "/identity-attributes/v1",
       {
-        headers: [...json, { nom: "X-SailPoint-Experimental", valueTemplate: "true" }],
         mapping: {
           name: "name",
           displayName: "displayName",
@@ -189,7 +188,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "tenant",
     required: true,
     usage: { fr: "Définitions des transforms, résolues par nom ou id", en: "Transform definitions, resolved by name or id" },
-    request: req("ISC - List transforms", "All transforms (paginated).", "GET", "/v3/transforms", {
+    request: req("ISC - List transforms", "All transforms (paginated).", "GET", "/transforms/v1", {
       pagination: paged,
       mapping: { id: "id", name: "name", type: "type", internal: "internal", raw: "." },
     }),
@@ -205,7 +204,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "perSource",
     required: true,
     usage: { fr: "Profils Create / Update / Enable / Disable… de chaque source", en: "Create / Update / Enable / Disable… profiles of every source" },
-    request: req("ISC - Source provisioning policies", "Provisioning policies of a source.", "GET", "/v3/sources/{sourceId}/provisioning-policies", {
+    request: req("ISC - Source provisioning policies", "Provisioning policies of a source.", "GET", "/sources/v1/{sourceId}/provisioning-policies", {
       params: [sourceIdParam],
       mapping: { name: "name", usageType: "usageType", raw: "." },
     }),
@@ -221,7 +220,8 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "perSource",
     required: true,
     usage: { fr: "Synchronisation attribut d'identité → attribut de compte", en: "Identity → account attribute sync" },
-    request: req("ISC - Source attribute sync config", "Attribute sync configuration of a source (all attributes, enabled or not).", "GET", "/beta/sources/{sourceId}/attribute-sync-config", {
+    request: req("ISC - Source attribute sync config", "Attribute sync configuration of a source (all attributes, enabled or not). Experimental in the Identity Security API: sent with X-SailPoint-Experimental.", "GET", "/sources/v1/{sourceId}/attribute-sync-config", {
+      headers: [...json, { nom: "X-SailPoint-Experimental", valueTemplate: "true" }],
       params: [sourceIdParam],
       mapping: { sourceId: "source.id", sourceName: "source.name", attributes: "attributes", raw: "." },
     }),
@@ -237,7 +237,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "tenant",
     required: false,
     usage: { fr: "Règles de connecteur et leur code source", en: "Connector rules with their source code" },
-    request: req("ISC - List connector rules", "Connector rules (BeanShell source in sourceCode.script).", "GET", "/beta/connector-rules", {
+    request: req("ISC - List connector rules", "Connector rules (BeanShell source in sourceCode.script).", "GET", "/connector-rules/v1", {
       mapping: { id: "id", name: "name", type: "type", raw: "." },
     }),
   },
@@ -256,7 +256,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
       "ISC - Start rules export",
       "SP-Config export of RULE objects. Only reads the tenant, so it never asks for confirmation.",
       "POST",
-      "/beta/sp-config/export",
+      "/sp-config/v1/export",
       {
         bodyType: "json",
         bodyTemplate: JSON.stringify({ description: "Identity Hub - identity visualizer", includeTypes: ["RULE"] }, null, 2),
@@ -276,7 +276,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "job",
     required: false,
     usage: { fr: "Suivi de l'export, jusqu'à COMPLETE", en: "Polled until the export is COMPLETE" },
-    request: req("ISC - Rules export status", "Status of the SP-Config export job.", "GET", "/beta/sp-config/export/{jobId}", {
+    request: req("ISC - Rules export status", "Status of the SP-Config export job.", "GET", "/sp-config/v1/export/{jobId}", {
       params: [jobIdParam],
       mapping: { jobId: "jobId", status: "status", raw: "." },
     }),
@@ -292,7 +292,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "job",
     required: false,
     usage: { fr: "Règles cloud et leur code source", en: "Cloud rules with their source code" },
-    request: req("ISC - Rules export download", "Objects of the completed SP-Config export.", "GET", "/beta/sp-config/export/{jobId}/download", {
+    request: req("ISC - Rules export download", "Objects of the completed SP-Config export.", "GET", "/sp-config/v1/export/{jobId}/download", {
       params: [jobIdParam],
       mapping: { objects: "objects", raw: "." },
     }),
@@ -327,7 +327,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
       "ISC - Search identities",
       "Search API on the identities index. The visualizer builds the query (profile + text). Read-only despite the POST.",
       "POST",
-      "/v3/search",
+      "/search/v1",
       {
         params: [queryParam, limitParam, offsetParam],
         queryParams: [
@@ -377,7 +377,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     scope: "onDemand",
     required: false,
     usage: { fr: "Onglet Identités : comptes source et cible d'une identité, avec leurs attributs", en: "Identities tab: source and target accounts of an identity, with their attributes" },
-    request: req("ISC - List accounts", "Accounts matching a filter, with their attributes (paginated).", "GET", "/v3/accounts", {
+    request: req("ISC - List accounts", "Accounts matching a filter, with their attributes (paginated).", "GET", "/accounts/v1", {
       params: [filtersParam],
       queryParams: [{ cle: "filters", valueTemplate: "{filters}" }],
       pagination: paged,

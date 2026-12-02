@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS } from "./packs";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { alignByDefault } from "./types.service";
+import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
+import { LEGACY_ISC_PATH } from "../kits/definitions";
 
 for (const pack of Object.values(COMPARATOR_PACKS)) {
   test(`${pack.key} pack: every call is valid and every type's call is in the pack`, () => {
@@ -24,7 +26,7 @@ for (const pack of Object.values(COMPARATOR_PACKS)) {
 
 test("ISC: delete calls for sources, transforms and workflows, always confirmed", () => {
   const cat = new Map(COMPARATOR_PACKS.isc.catalog.map((c) => [c.capability.cle, c.request]));
-  for (const [cle, path] of [["isc.sources.delete", "/v3/sources/{id}"], ["isc.transforms.delete", "/v3/transforms/{id}"], ["isc.workflows.delete", "/beta/workflows/{id}"]] as const) {
+  for (const [cle, path] of [["isc.sources.delete", "/sources/v1/{id}"], ["isc.transforms.delete", "/transforms/v1/{id}"], ["isc.workflows.delete", "/workflows/v1/{id}"]] as const) {
     const r = cat.get(cle)!;
     assert.equal(r.method, "DELETE");
     assert.equal(r.pathTemplate, path);
@@ -61,5 +63,13 @@ test("Saviynt rules: documented paths, methods and delete by ruleId", () => {
     assert.equal(t.idPath, "ruleId");
     assert.equal(t.matchPath, "ruleName");
     assert.ok(t.writableFields?.includes("ruleId"), "an update must carry the target's ruleId");
+  }
+});
+
+test("ISC: every pack and starter call uses the Identity Security API paths (/<resource>/v1)", () => {
+  const paths = [...COMPARATOR_PACKS.isc.catalog, ...ISC_STARTER_PACK].map((c) => c.request.pathTemplate);
+  for (const p of paths) {
+    assert.ok(!LEGACY_ISC_PATH.test(p), `${p} is an old versioned path`);
+    assert.match(p, /^\/[a-z-]+\/v1(\/|$)/, p);
   }
 });

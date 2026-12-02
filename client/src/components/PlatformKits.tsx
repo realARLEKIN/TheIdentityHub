@@ -17,7 +17,7 @@ export const KITS_QUERY = ["platform-kits"] as const;
 function kitState(kit: PlatformKit): "none" | "partial" | "ready" {
   const s = kit.solutions[0];
   if (!s) return "none";
-  return s.missingCalls || s.missingTypes || s.duplicates ? "partial" : "ready";
+  return s.missingCalls || s.missingTypes || s.duplicates || s.legacyPackCalls ? "partial" : "ready";
 }
 
 /**
@@ -61,8 +61,10 @@ export function PlatformKitCards() {
                     {t("kits.solution", { name: s.nom })}
                     {s.missingCalls > 0 && ` · ${t("kits.missingCalls", { count: s.missingCalls })}`}
                     {s.duplicates > 0 && ` · ${t("kits.duplicates", { count: s.duplicates })}`}
+                    {s.legacyPackCalls > 0 && ` · ${t("kits.legacyPack", { count: s.legacyPackCalls })}`}
                   </p>
                 )}
+                {s && s.legacyOwnCalls > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{t("kits.legacyOwn", { count: s.legacyOwnCalls })}</p>}
                 <div className="mt-auto pt-1">
                   <Button size="sm" variant={state === "none" ? "default" : "outline"} onClick={() => setOpen(kit)}>
                     {state === "none" ? <PackagePlus /> : <RefreshCw />}
@@ -169,6 +171,7 @@ function KitPlan({ kit, existing }: { kit: PlatformKit; existing: PlatformKit["s
       {kit.features.map((f) => (
         <li key={f.key}>{t(`kits.plan.${f.key}`, { count: f.calls, folder: f.folder, types: kit.comparatorTypes })}</li>
       ))}
+      {existing && existing.legacyPackCalls > 0 && <li>{t("kits.plan.legacy", { count: existing.legacyPackCalls })}</li>}
       <li>{t("kits.plan.merge")}</li>
     </ol>
   );
@@ -192,6 +195,7 @@ function KitResult({ result }: { result: KitInstallResult }) {
             {f.types && ` · ${t("kits.result.types", { created: f.types.created, updated: f.types.updated })}`}
           </li>
         ))}
+        {result.refreshed > 0 && <li>{t("kits.result.refreshed", { count: result.refreshed })}</li>}
         {(result.merged.removed.length > 0 || result.merged.moved.length > 0) && <li>{t("kits.result.merged", { removed: result.merged.removed.length, moved: result.merged.moved.length })}</li>}
         {result.merged.kept.length > 0 && <li>{t("kits.result.kept", { names: result.merged.kept.join(", ") })}</li>}
       </ul>

@@ -3252,7 +3252,9 @@
       "visualizer_other": "Modèle d'identité : {{count}} appels dans « {{folder}} ».",
       "comparator_one": "Comparateur d'environnements : {{count}} appel dans « {{folder}} » et {{types}} types d'objets (alignement présélectionné quand un appel de mise à jour existe).",
       "comparator_other": "Comparateur d'environnements : {{count}} appels dans « {{folder}} » et {{types}} types d'objets (alignement présélectionné quand un appel de mise à jour existe).",
-      "merge": "Les appels en double laissés par des installations séparées sont fusionnés : l'appel utilisé est gardé, les copies inutilisées posées par un pack sont retirées (jamais vos propres appels, ni un appel cité par une séquence, une opération en masse ou une procédure)."
+      "merge": "Les appels en double laissés par des installations séparées sont fusionnés : l'appel utilisé est gardé, les copies inutilisées posées par un pack sont retirées (jamais vos propres appels, ni un appel cité par une séquence, une opération en masse ou une procédure).",
+      "legacy_one": "{{count}} appel posé par les packs passe au chemin de l’Identity Security API (/sources/v1…).",
+      "legacy_other": "{{count}} appels posés par les packs passent aux chemins de l’Identity Security API (/sources/v1…)."
     },
     "result": {
       "created": "{{name}} est prête.",
@@ -3266,11 +3268,17 @@
       "merged": "Doublons fusionnés : {{removed}} retirés, {{moved}} déplacés dans « Shared calls »",
       "kept": "Doublons conservés (les vôtres ou cités ailleurs) : {{names}}",
       "errors": "Certains appels n'ont pas pu être installés :",
-      "next": "Ensuite : ajoutez un environnement pour un client (nom du tenant et identifiants), puis ouvrez le visualiseur ou le comparateur."
+      "next": "Ensuite : ajoutez un environnement pour un client (nom du tenant et identifiants), puis ouvrez le visualiseur ou le comparateur.",
+      "refreshed_one": "{{count}} appel du pack réécrit selon la définition actuelle",
+      "refreshed_other": "{{count}} appels du pack réécrits selon la définition actuelle"
     },
     "next": {
       "catalog": "Ouvrir le catalogue d'API",
       "environment": "Ajouter un environnement"
-    }
+    },
+    "legacyPack_one": "{{count}} appel sur un ancien chemin d’API",
+    "legacyPack_other": "{{count}} appels sur d’anciens chemins d’API",
+    "legacyOwn_one": "{{count}} de vos appels utilise encore un ancien chemin SailPoint (/v3, /beta, /v2024…) : SailPoint les nomme désormais /<ressource>/v1. Mettez-le à jour dans le catalogue d’API.",
+    "legacyOwn_other": "{{count}} de vos appels utilisent encore d’anciens chemins SailPoint (/v3, /beta, /v2024…) : SailPoint les nomme désormais /<ressource>/v1. Mettez-les à jour dans le catalogue d’API."
   }
 }

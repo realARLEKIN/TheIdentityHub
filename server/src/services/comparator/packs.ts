@@ -106,14 +106,15 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
         kind: "collection",
         contract: { fields: [f("id", "string", true), f("name", "string", true), f("raw", "object")] },
       },
-      request: req("ISC - List workflows", "All workflows (beta API; switch to a dated version if your tenant prefers).", "GET", "/beta/workflows", {
+      request: req("ISC - List workflows", "All workflows (paginated, 250 per page).", "GET", "/workflows/v1", {
+        pagination: paged,
         mapping: { id: "id", name: "name", raw: "." },
       }),
     },
     write(
       "isc.sources.patch",
       "ISC — Patch a source",
-      req("ISC - Patch source", "JSON Patch on a source (comparator align). Protected fields (type, connector, authoritative…) are refused by ISC.", "PATCH", "/v3/sources/{id}", {
+      req("ISC - Patch source", "JSON Patch on a source (comparator align). Protected fields (type, connector, authoritative…) are refused by ISC.", "PATCH", "/sources/v1/{id}", {
         headers: [...json, { nom: "Content-Type", valueTemplate: "application/json-patch+json" }],
         params: [idParam, bodyParam],
         bodyType: "json",
@@ -124,7 +125,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.sources.create",
       "ISC — Create a source",
-      req("ISC - Create source", "Creates a source (comparator align). Secrets must be set afterwards on the target.", "POST", "/v3/sources", {
+      req("ISC - Create source", "Creates a source (comparator align). Secrets must be set afterwards on the target.", "POST", "/sources/v1", {
         params: [bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -134,7 +135,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.transforms.update",
       "ISC — Update a transform",
-      req("ISC - Update transform", "Replaces a transform; only its attributes can change (name and type are fixed).", "PUT", "/v3/transforms/{id}", {
+      req("ISC - Update transform", "Replaces a transform; only its attributes can change (name and type are fixed).", "PUT", "/transforms/v1/{id}", {
         params: [idParam, bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -144,7 +145,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.transforms.create",
       "ISC — Create a transform",
-      req("ISC - Create transform", "Creates a transform (comparator align).", "POST", "/v3/transforms", {
+      req("ISC - Create transform", "Creates a transform (comparator align).", "POST", "/transforms/v1", {
         params: [bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -154,7 +155,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.sources.delete",
       "ISC — Delete a source",
-      req("ISC - Delete source", "Deletes a source and everything attached to it (accounts, entitlements). Asynchronous: ISC answers 202 with a task.", "DELETE", "/v3/sources/{id}", {
+      req("ISC - Delete source", "Deletes a source and everything attached to it (accounts, entitlements). Asynchronous: ISC answers 202 with a task.", "DELETE", "/sources/v1/{id}", {
         params: [idParam],
         requiresConfirmation: true,
         mapping: { raw: "." },
@@ -163,7 +164,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.transforms.delete",
       "ISC — Delete a transform",
-      req("ISC - Delete transform", "Deletes a transform; ISC refuses while an identity profile or another transform still uses it.", "DELETE", "/v3/transforms/{id}", {
+      req("ISC - Delete transform", "Deletes a transform; ISC refuses while an identity profile or another transform still uses it.", "DELETE", "/transforms/v1/{id}", {
         params: [idParam],
         requiresConfirmation: true,
         mapping: { raw: "." },
@@ -172,7 +173,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.workflows.delete",
       "ISC — Delete a workflow",
-      req("ISC - Delete workflow", "Deletes a workflow (beta API); ISC refuses an enabled workflow: disable it first.", "DELETE", "/beta/workflows/{id}", {
+      req("ISC - Delete workflow", "Deletes a workflow; ISC refuses an enabled workflow: disable it first.", "DELETE", "/workflows/v1/{id}", {
         params: [idParam],
         requiresConfirmation: true,
         mapping: { raw: "." },
@@ -181,7 +182,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.workflows.update",
       "ISC — Update a workflow",
-      req("ISC - Update workflow", "Replaces a workflow definition — to verify against the current SailPoint documentation.", "PUT", "/beta/workflows/{id}", {
+      req("ISC - Update workflow", "Replaces a workflow definition — to verify against the current SailPoint documentation.", "PUT", "/workflows/v1/{id}", {
         params: [idParam, bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -191,7 +192,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     write(
       "isc.workflows.create",
       "ISC — Create a workflow",
-      req("ISC - Create workflow", "Creates a workflow — to verify against the current SailPoint documentation.", "POST", "/beta/workflows", {
+      req("ISC - Create workflow", "Creates a workflow — to verify against the current SailPoint documentation.", "POST", "/workflows/v1", {
         params: [bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -222,7 +223,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       createCapability: "isc.sources.create",
       deleteCapability: "isc.sources.delete",
       writeStatus: "supported",
-      note: "PATCH /v3/sources/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied. DELETE /v3/sources/{id} removes the source with its accounts and entitlements (asynchronous).",
+      note: "PATCH /sources/v1/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied. DELETE /sources/v1/{id} removes the source with its accounts and entitlements (asynchronous).",
     },
     {
       cle: "transforms",
@@ -239,7 +240,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       createCapability: "isc.transforms.create",
       deleteCapability: "isc.transforms.delete",
       writeStatus: "supported",
-      note: "PUT /v3/transforms/{id}: only the attributes can change; name and type are fixed. DELETE /v3/transforms/{id} is refused while an identity profile or another transform uses it.",
+      note: "PUT /transforms/v1/{id}: only the attributes can change; name and type are fixed. DELETE /transforms/v1/{id} is refused while an identity profile or another transform uses it.",
     },
     {
       cle: "workflows",
