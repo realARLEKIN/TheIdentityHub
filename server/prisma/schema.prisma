@@ -598,6 +598,9 @@ model ComparatorType {
   createCapability String?  @map("create_capability")
   // Suppression sur la cible d'un objet absent de la source (paramètres `id`, `name`).
   deleteCapability String?  @map("delete_capability")
+  // JSON : { listCapability, param, matchPath, idPath, label } | null — objets rangés sous un parent
+  // (ex. états de cycle de vie sous un profil d'identité) : la liste est lue parent par parent.
+  parent           String?
   // JSON : objet ajouté à chaque corps d'écriture (ex. Saviynt : { "saveconnection": "Y" }).
   writeExtras      String   @default("{}") @map("write_extras")
   // JSON : string[] — champs toujours envoyés avec une mise à jour « champs modifiés » (ex. le type de connexion).

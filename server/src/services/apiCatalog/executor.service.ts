@@ -625,7 +625,9 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
       }
 
       const next = getByPath(outcome.json, prepared.pagination.nextPath);
-      url = typeof next === "string" && next.trim() ? next : undefined;
+      const token = typeof next === "string" && next.trim() ? next : undefined;
+      const { nextParam } = prepared.pagination;
+      url = token && nextParam ? appendQuery(prepared.url, [[nextParam, token]]) : token;
     }
   }
 

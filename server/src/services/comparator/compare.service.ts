@@ -6,7 +6,7 @@ import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../apiCatalog/executor.service";
 import { getSupervisionConcurrency } from "../appSettings.service";
 import { canonicalJson, diffObjects, getAt, inventory, normalizeObject, type CompareOptions, type FieldDiff, type InventoryRow } from "./engine";
-import { compareConfig, detectPlatform, getType, listTypes, type ComparatorTypeDto } from "./types.service";
+import { compareConfig, detectPlatform, getType, listTypes, MATCH_KEY, PARENT_KEY, type ComparatorTypeDto, type ParentSpec } from "./types.service";
 import { COMPARATOR_PACKS } from "./packs";
 import { apiLevelError, describeFailure, truncatedTotal } from "./failure";
 
@@ -56,15 +56,47 @@ async function runOrThrow(envId: string, cle: string, inputs: Row, ctx: Environn
   return { extracted: r.extracted, rawBody: r.rawBody };
 }
 
+/** Parents d'un type rangé sous un parent : { id, name } de chacun, sur l'environnement. */
+export async function listParents(envId: string, p: ParentSpec, ctx?: EnvironnementExecutionContext): Promise<{ id: string; name: string }[]> {
+  const c = ctx ?? (await loadEnvironnementExecutionContext(envId));
+  return asRows((await runOrThrow(envId, p.listCapability, {}, c)).extracted)
+    .map(rawOf)
+    .map((o) => ({ id: String(getAt(o, p.idPath) ?? ""), name: String(getAt(o, p.matchPath) ?? getAt(o, p.idPath) ?? "") }))
+    .filter((x) => x.id);
+}
+
+/** Marque un objet de son parent : `__parent` { id, name } et `__match` « parent › nom ». */
+export const underParent = (o: Json, t: ComparatorTypeDto, parent: { id: string; name: string }): Json => ({
+  ...(o as Row),
+  [PARENT_KEY]: parent,
+  [MATCH_KEY]: `${parent.name} › ${String(getAt(o, t.matchPath) ?? getAt(o, t.idPath) ?? "")}`,
+});
+
+/** Liste du type : d'un appel, ou parent par parent quand le type est rangé sous un parent. */
+async function listRows(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number) {
+  if (!t.parent) {
+    const listed = await runOrThrow(envId, t.listCapability, {}, ctx);
+    const rows = asRows(listed.extracted);
+    return { rows, list: rows.map(rawOf), calls: 1, truncated: truncatedTotal(listed.rawBody, rows.length) };
+  }
+  const p = t.parent;
+  const parents = await listParents(envId, p, ctx);
+  const rows: Row[] = [];
+  const list: Json[] = [];
+  await mapBounded(parents, concurrency, async (parent) => {
+    const r = asRows((await runOrThrow(envId, t.listCapability, { [p.param]: parent.id }, ctx)).extracted);
+    rows.push(...r);
+    list.push(...r.map((x) => underParent(rawOf(x), t, parent)));
+  });
+  return { rows, list, calls: 1 + parents.length, truncated: null };
+}
+
 /** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
 async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
-  const listed = await runOrThrow(envId, t.listCapability, {}, ctx);
-  const rows = asRows(listed.extracted);
-  const list = rows.map(rawOf);
+  const { rows, list, calls: listCalls, truncated: total } = await listRows(envId, t, ctx, concurrency);
   const warnings: Warning[] = [];
-  const total = truncatedTotal(listed.rawBody, rows.length);
   if (total !== null) warnings.push({ message: `${rows.length}/${total}`, i18n: msg("comparator.warnings.truncated", { read: rows.length, total }) });
-  let calls = 1;
+  let calls = listCalls;
   if (!t.detailCapability) return { objects: list, calls, warnings };
   const detailed: Json[] = new Array(list.length);
   const failures: unknown[] = [];
@@ -75,7 +107,8 @@ async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: Environnem
     const id = field(t.idPath);
     const name = field(t.matchPath);
     try {
-      const d = asRows((await runOrThrow(envId, t.detailCapability!, { id: String(id ?? name ?? ""), name: String(name ?? id ?? "") }, ctx)).extracted)[0];
+      const parentId = t.parent ? { [t.parent.param]: String(getAt(o, `${PARENT_KEY}.id`) ?? "") } : {};
+      const d = asRows((await runOrThrow(envId, t.detailCapability!, { id: String(id ?? name ?? ""), name: String(name ?? id ?? ""), ...parentId }, ctx)).extracted)[0];
       detailed[i] = d ? { ...(o as Row), ...(rawOf(d) as Row) } : o;
     } catch (err) {
       failures.push(err);
@@ -190,15 +223,17 @@ export function invalidate(leftId: string, rightId: string, typeId: string) {
   cache.get(pairKey(leftId, rightId))?.types.delete(typeId);
 }
 
+/** Nom affiché et apparié : « parent › nom » sous un parent, sinon le nom. */
+const shownName = (o: Json, t: ComparatorTypeDto) => String(getAt(o, compareConfig(t).matchPath) ?? getAt(o, t.idPath) ?? "");
 const find = (objs: Json[], t: ComparatorTypeDto, ref: string) =>
-  objs.find((o) => String(getAt(o, t.idPath) ?? "") === ref) ?? objs.find((o) => String(getAt(o, t.matchPath) ?? "") === ref);
+  objs.find((o) => String(getAt(o, t.idPath) ?? "") === ref) ?? objs.find((o) => shownName(o, t) === ref);
 
 export async function objectNames(leftId: string, rightId: string, typeId: string) {
   await envPair(leftId, rightId);
   const t = await getType(typeId);
   const { left, right } = await typeObjects(leftId, rightId, t);
   const names = (objs: Json[]) =>
-    objs.map((o) => ({ id: String(getAt(o, t.idPath) ?? getAt(o, t.matchPath) ?? ""), name: String(getAt(o, t.matchPath) ?? getAt(o, t.idPath) ?? "") })).sort((a, b) => a.name.localeCompare(b.name));
+    objs.map((o) => ({ id: String(getAt(o, t.idPath) ?? getAt(o, t.matchPath) ?? ""), name: shownName(o, t) })).sort((a, b) => a.name.localeCompare(b.name));
   return { left: names(left.objects), right: names(right.objects) };
 }
 
@@ -228,7 +263,7 @@ export async function objectDiff(leftId: string, rightId: string, typeId: string
   const nr = ro !== undefined ? normalizeObject(ro, opts.showIgnored ? loose : cfg) : {};
   const fields = diffObjects(nl, nr, opts, cfg.listKey);
   const all = lo !== undefined && ro !== undefined ? diffObjects(normalizeObject(lo, loose), normalizeObject(ro, loose), opts, cfg.listKey).length : 0;
-  const ref = (o: Json | undefined) => (o === undefined ? null : { id: String(getAt(o, t.idPath) ?? ""), name: String(getAt(o, t.matchPath) ?? "") });
+  const ref = (o: Json | undefined) => (o === undefined ? null : { id: String(getAt(o, t.idPath) ?? ""), name: shownName(o, t) });
   return {
     type: {
       id: t.id,

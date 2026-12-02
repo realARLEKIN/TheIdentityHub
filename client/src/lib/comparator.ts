@@ -26,6 +26,8 @@ export type ComparatorType = {
   createCapability: string | null;
   /** Suppression sur la cible d'un objet absent de la source. */
   deleteCapability: string | null;
+  /** Objets lus parent par parent (ex. états de cycle de vie sous un profil d'identité). */
+  parent: { listCapability: string; param: string; matchPath: string; idPath: string; label: string } | null;
   writeExtras: Record<string, unknown>;
   alwaysInclude: string[];
   writeStatus: WriteStatus;

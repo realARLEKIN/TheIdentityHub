@@ -404,7 +404,7 @@ export type ApiPagination =
       pageSize: number;
       startOffset: number;
     }
-  | { mode: "next_link"; nextPath: string };
+  | { mode: "next_link"; nextPath: string; nextParam?: string };
 
 export type ApiExtraction = { rootPath: string; mapping: Record<string, string> };
 

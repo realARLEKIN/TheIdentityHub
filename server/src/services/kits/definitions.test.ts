@@ -12,7 +12,7 @@ test("kit auth methods and solutions are valid", () => {
 });
 
 test("shared calls: only the ISC lists read by both the visualizer and the comparator", () => {
-  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.sources.list", "isc.transforms.list"]);
+  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.identityAttributes.list", "isc.identityProfiles.list", "isc.sources.list", "isc.transforms.list"]);
   assert.deepEqual(sharedKeys(KITS.saviynt), []);
   assert.ok(usedElsewhere("comparator").has("isc.sources.list"));
   assert.ok(!usedElsewhere("comparator").has("isc.workflows.list"));

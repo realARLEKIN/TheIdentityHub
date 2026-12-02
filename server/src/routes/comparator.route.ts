@@ -72,6 +72,9 @@ const typeFields = {
   writableFields: strList.nullable(),
   createCapability: z.string().trim().min(1).nullable(),
   deleteCapability: z.string().trim().min(1).nullable(),
+  parent: z
+    .object({ listCapability: z.string().trim().min(1), param: z.string().trim().min(1), matchPath: z.string().trim().min(1), idPath: z.string().trim().min(1), label: z.string().trim().min(1).max(120) })
+    .nullable(),
   writeExtras: z.record(z.string(), z.unknown()),
   alwaysInclude: strList,
   writeStatus: z.enum(["supported", "toVerify", "unsupported"]),
@@ -84,9 +87,10 @@ const createTypeSchema = z.object({ solutionId: z.string().trim().min(1), cle: z
 
 const toRow = (d: z.infer<typeof updateTypeSchema>): Prisma.ComparatorTypeUncheckedUpdateInput => {
   const json = (v: unknown) => (v === undefined ? undefined : v === null ? null : JSON.stringify(v));
-  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, ...rest } = d;
+  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, parent, ...rest } = d;
   return {
     ...rest,
+    parent: json(parent),
     ignore: json(ignore) ?? undefined,
     resolve: json(resolve) ?? undefined,
     secrets: json(secrets) ?? undefined,

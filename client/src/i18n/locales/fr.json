@@ -792,7 +792,10 @@
       "startOffsetLabel": "Offset de départ",
       "nextPathLabel": "Chemin du lien suivant",
       "nextPathPlaceholder": "links.next",
-      "capHint": "Plafond de sécurité fixe : 1000 éléments. Au-delà, le résultat est signalé comme tronqué."
+      "capHint": "Plafond de sécurité fixe : 1000 éléments. Au-delà, le résultat est signalé comme tronqué.",
+      "nextParamLabel": "Paramètre du jeton (facultatif)",
+      "nextParamPlaceholder": "next",
+      "nextParamHint": "Quand la réponse donne un jeton plutôt qu’une URL, nommez le paramètre de requête qui le renvoie à l’appel suivant."
     },
     "extraction": {
       "rootPathLabel": "Chemin racine",
@@ -3108,7 +3111,8 @@
         "writeStatus": "Ce que permet l'API",
         "writeEnabled": "Autoriser l'alignement de ce type",
         "note": "Note",
-        "deleteCapability": "Appel de suppression"
+        "deleteCapability": "Appel de suppression",
+        "parent": "Parent (facultatif, JSON)"
       },
       "h": {
         "listCapability": "Capability qui renvoie tous les objets, l'objet complet dans raw.",
@@ -3125,7 +3129,8 @@
         "writeExtras": "ex. {\"saveconnection\": \"Y\"}",
         "updateMode": "Comment le corps de la mise à jour est construit.",
         "writeStatus": "D'après la documentation de l'éditeur ; « pas d'API » coupe l'alignement.",
-        "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés."
+        "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés.",
+        "parent": "Objets rangés sous un parent (ex. états de cycle de vie sous un profil d’identité) : {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. Les parents sont listés d’abord, puis les objets de chacun, avec l’id du parent dans « param » ; les objets sont appariés sur « parent › nom ». Laisser vide sinon."
       },
       "deleteTitle": "Supprimer le type d'objet {{name}} ?",
       "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack.",

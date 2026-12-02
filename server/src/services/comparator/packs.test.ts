@@ -15,7 +15,7 @@ for (const pack of Object.values(COMPARATOR_PACKS)) {
       assertCapabilityCoverage(JSON.stringify(c.capability.contract), c.request.extraction, c.capability.cle);
     }
     for (const t of pack.types) {
-      for (const cap of [t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability]) {
+      for (const cap of [t.parent?.listCapability, t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability]) {
         if (cap) assert.ok(keys.includes(cap), `${t.cle}: ${cap} missing from the pack`);
       }
       // Un appel retiré ne doit plus servir à un type du pack.
@@ -38,7 +38,10 @@ test("ISC: delete calls for sources, transforms and workflows, always confirmed"
 test("align is preselected for every type with an update call, never for compare-only ones", () => {
   const all = [...COMPARATOR_PACKS.isc.types, ...COMPARATOR_PACKS.saviynt.types];
   const on = all.filter(alignByDefault).map((t) => t.cle).sort();
-  assert.deepEqual(on, ["endpoints", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows"]);
+  assert.deepEqual(on, [
+    "accessprofiles", "customforms", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
+    "lifecyclestates", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
+  ]);
 });
 
 test("Saviynt rules: documented paths, methods and delete by ruleId", () => {
@@ -71,5 +74,45 @@ test("ISC: every pack and starter call uses the Identity Security API paths (/<r
   for (const p of paths) {
     assert.ok(!LEGACY_ISC_PATH.test(p), `${p} is an old versioned path`);
     assert.match(p, /^\/[a-z-]+\/v1(\/|$)/, p);
+  }
+});
+
+test("ISC: identity profiles, lifecycle states, identity attributes, governance groups, forms, access profiles, launchers and roles", () => {
+  const cat = new Map(COMPARATOR_PACKS.isc.catalog.map((c) => [c.capability.cle, c.request]));
+  const expected: [string, string, string][] = [
+    ["isc.identityAttributes.list", "GET", "/identity-attributes/v1"],
+    ["isc.identityAttributes.update", "PUT", "/identity-attributes/v1/{id}"],
+    ["isc.identityProfiles.list", "GET", "/identity-profiles/v1"],
+    ["isc.identityProfiles.patch", "PATCH", "/identity-profiles/v1/{id}"],
+    ["isc.lifecycleStates.list", "GET", "/identity-profiles/v1/{identityProfileId}/lifecycle-states"],
+    ["isc.lifecycleStates.patch", "PATCH", "/identity-profiles/v1/{identityProfileId}/lifecycle-states/{id}"],
+    ["isc.lifecycleStates.create", "POST", "/identity-profiles/v1/{identityProfileId}/lifecycle-states"],
+    ["isc.lifecycleStates.delete", "DELETE", "/identity-profiles/v1/{identityProfileId}/lifecycle-states/{id}"],
+    ["isc.governanceGroups.patch", "PATCH", "/workgroups/v1/{id}"],
+    ["isc.forms.patch", "PATCH", "/form-definitions/v1/{id}"],
+    ["isc.accessProfiles.patch", "PATCH", "/access-profiles/v1/{id}"],
+    ["isc.launchers.update", "PUT", "/launchers/v1/{id}"],
+    ["isc.roles.patch", "PATCH", "/roles/v1/{id}"],
+    ["isc.roles.delete", "DELETE", "/roles/v1/{id}"],
+  ];
+  for (const [cle, method, path] of expected) {
+    const r = cat.get(cle);
+    assert.ok(r, cle);
+    assert.equal(r.method, method, cle);
+    assert.equal(r.pathTemplate, path, cle);
+  }
+  // Pages : ISC plafonne les rôles à 50 et les launchers à 100, avec un jeton `next`.
+  assert.equal((cat.get("isc.roles.list")!.pagination as { pageSize: number }).pageSize, 50);
+  assert.deepEqual(cat.get("isc.launchers.list")!.pagination, { mode: "next_link", nextPath: "next", nextParam: "next" });
+  assert.equal(cat.get("isc.forms.list")!.extraction.rootPath, "results");
+  // Chaque appel de lecture n'existe qu'une fois : le comparateur reprend les listes du modèle d'identité.
+  const keys = COMPARATOR_PACKS.isc.catalog.map((c) => c.capability.cle);
+  assert.equal(new Set(keys).size, keys.length);
+  const paths = COMPARATOR_PACKS.isc.catalog.filter((c) => c.request.method === "GET").map((c) => c.request.pathTemplate);
+  assert.equal(new Set(paths).size, paths.length, "no two list calls on the same path");
+  const lc = COMPARATOR_PACKS.isc.types.find((t) => t.cle === "lifecyclestates")!;
+  assert.equal(lc.parent?.listCapability, "isc.identityProfiles.list");
+  for (const cle of [lc.listCapability, lc.updateCapability, lc.createCapability, lc.deleteCapability]) {
+    assert.ok(cat.get(cle!)!.params.some((p) => p.cle === "identityProfileId"), `${cle} takes the identity profile id`);
   }
 });

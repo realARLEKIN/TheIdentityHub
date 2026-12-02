@@ -30,7 +30,17 @@ const parse = <T>(raw: string | null | undefined, fallback: T): T => {
   }
 };
 
-export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude"> & {
+/**
+ * Objets rangés sous un parent (ex. états de cycle de vie sous un profil d'identité) : les parents
+ * sont listés, puis les objets de chacun (paramètre `param` = id du parent). Un objet porte alors
+ * `__parent` { id, name } et `__match` « parent › nom », sur lequel il est apparié.
+ */
+export type ParentSpec = { listCapability: string; param: string; matchPath: string; idPath: string; label: string };
+export const PARENT_KEY = "__parent";
+export const MATCH_KEY = "__match";
+
+export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude" | "parent"> & {
+  parent: ParentSpec | null;
   ignore: string[];
   resolve: { id: string; name: string }[];
   secrets: string[];
@@ -45,9 +55,11 @@ export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "sec
 };
 
 export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTypeDto {
-  const calls = [t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability].filter((x): x is string => Boolean(x));
+  const parent = parse<ParentSpec | null>(t.parent, null);
+  const calls = [parent?.listCapability, t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability].filter((x): x is string => Boolean(x));
   return {
     ...t,
+    parent,
     ignore: arr(t.ignore),
     resolve: parse(t.resolve, [] as { id: string; name: string }[]),
     secrets: arr(t.secrets),
@@ -61,9 +73,10 @@ export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTy
 }
 
 export const compareConfig = (t: ComparatorTypeDto): CompareConfig => ({
-  matchPath: t.matchPath,
+  // Sous un parent, deux objets de même nom vivent sous des parents différents : apparier sur « parent › nom ».
+  matchPath: t.parent ? MATCH_KEY : t.matchPath,
   idPath: t.idPath,
-  ignore: t.ignore,
+  ignore: t.parent ? [...t.ignore, PARENT_KEY, MATCH_KEY] : t.ignore,
   resolve: t.resolve,
   secrets: t.secrets,
   listKey: t.listKey,
@@ -180,6 +193,7 @@ const seedData = (s: TypeSeed) => ({
   writableFields: s.writableFields ? JSON.stringify(s.writableFields) : null,
   createCapability: s.createCapability ?? null,
   deleteCapability: s.deleteCapability ?? null,
+  parent: s.parent ? JSON.stringify(s.parent) : null,
   writeExtras: JSON.stringify(s.writeExtras ?? {}),
   alwaysInclude: JSON.stringify(s.alwaysInclude ?? []),
   writeStatus: s.writeStatus,

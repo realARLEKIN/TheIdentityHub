@@ -907,8 +907,16 @@ export function RequestEditor({
                     className="font-mono"
                     value={draft.pagination.nextPath}
                     placeholder={t("apiCatalog.pagination.nextPathPlaceholder")}
-                    onChange={(e) => patch({ pagination: { mode: "next_link", nextPath: e.target.value } })}
+                    onChange={(e) => patch({ pagination: { ...draft.pagination, mode: "next_link", nextPath: e.target.value } })}
                   />
+                  <Label>{t("apiCatalog.pagination.nextParamLabel")}</Label>
+                  <Input
+                    className="font-mono"
+                    value={draft.pagination.nextParam ?? ""}
+                    placeholder={t("apiCatalog.pagination.nextParamPlaceholder")}
+                    onChange={(e) => patch({ pagination: { ...(draft.pagination as Extract<ApiPagination, { mode: "next_link" }>), nextParam: e.target.value.trim() || undefined } })}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("apiCatalog.pagination.nextParamHint")}</p>
                 </div>
               )}
 

@@ -18,7 +18,6 @@ const LEGACY: Record<string, string> = {
   "sp-config": "/beta/sp-config",
   search: "/v3/search",
   accounts: "/v3/accounts",
-  workflows: "/beta/workflows",
 };
 function legacyPath(p: string): string {
   const m = p.match(/^\/([a-z-]+)\/v1(\/.*)?$/);
@@ -28,10 +27,107 @@ function legacyPath(p: string): string {
   return `${LEGACY[m[1]]}${rest}`;
 }
 const raw = (rows: Record<string, unknown>[]) => rows.map((r) => (r.raw as object) ?? r);
+
+/*
+ * Ressources du comparateur, en lecture ET écriture, en mémoire : rôles, access profiles, governance
+ * groups, formulaires, launchers, états de cycle de vie. `FAKE_ISC_VARIANT=b` sert un second tenant
+ * légèrement différent, pour comparer deux faux tenants (lancer chacun sur son port).
+ */
+type Obj = Record<string, unknown>;
+const B = process.env.FAKE_ISC_VARIANT === "b";
+const owner = { type: "IDENTITY", id: B ? "id-admin-b" : "id-admin", name: "admin" };
+let seq = 0;
+const store: Record<string, Obj[]> = {
+  roles: Array.from({ length: 60 }, (_, i) => ({ id: `role-${i}`, name: `Role ${String(i).padStart(2, "0")}`, description: B && i === 3 ? "Changed on B" : `Role number ${i}`, owner, enabled: true, created: "2026-01-01" })).filter((r) => !(B && r.name === "Role 59")),
+  "access-profiles": [
+    { id: B ? "ap-b1" : "ap-1", name: "AD Users", description: B ? "Basic AD access (B)" : "Basic AD access", owner, source: { type: "SOURCE", id: B ? "src-b" : "src-a", name: "Active Directory" }, entitlements: [{ type: "ENTITLEMENT", id: B ? "e-b" : "e-a", name: "Domain Users" }], enabled: true, requestable: true },
+  ],
+  workgroups: [{ id: "wg-1", name: "IAM Admins", description: "Governance group", owner, memberCount: B ? 4 : 2, connectionCount: 0 }],
+  "form-definitions": [{ id: "form-1", name: "Onboarding form", description: "Collects data", owner, formElements: [{ key: "a", elementType: "TEXT" }], usedBy: [] }],
+  workflows: [{ id: "wf-0", name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
+  launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: `wf-${i}` }, config: "{}" })),
+};
+const lifecycle: Record<string, Obj[]> = {
+  "ip-emp": [
+    { id: "ls-1", name: "Active", technicalName: "active", enabled: true, identityCount: 10, accessProfileIds: [] },
+    ...(B ? [] : [{ id: "ls-2", name: "Inactive", technicalName: "inactive", enabled: true, identityCount: 1, accessProfileIds: [], description: "Leavers" }]),
+  ],
+};
+function applyPatch(o: Obj, ops: { op: string; path: string; value?: unknown }[]) {
+  for (const op of ops) {
+    const keys = op.path.split("/").slice(1);
+    let cur: Obj = o;
+    for (const k of keys.slice(0, -1)) cur = (cur[k] ??= {}) as Obj;
+    const last = keys[keys.length - 1];
+    if (op.op === "remove") delete cur[last];
+    else cur[last] = op.value;
+  }
+}
+async function bodyOf(req: http.IncomingMessage): Promise<unknown> {
+  let b = "";
+  for await (const c of req) b += c;
+  return b ? JSON.parse(b) : null;
+}
+/** Collection et objet : GET (pages), POST, PATCH (JSON Patch), PUT, DELETE. Renvoie false si le chemin n'est pas une ressource connue. */
+async function resource(req: http.IncomingMessage, u: URL, send: (code: number, obj: unknown) => void): Promise<boolean> {
+  let m = u.pathname.match(/^\/identity-profiles\/v1\/([^/]+)\/lifecycle-states(?:\/([^/]+))?$/);
+  let list: Obj[] | undefined;
+  let id: string | undefined;
+  let name = "";
+  if (m) {
+    list = lifecycle[m[1]] ??= [];
+    id = m[2];
+    name = "lifecycle-states";
+  } else if ((m = u.pathname.match(/^\/(roles|access-profiles|workgroups|form-definitions|launchers|workflows)\/v1(?:\/([^/]+))?$/))) {
+    list = store[m[1]];
+    id = m[2];
+    name = m[1];
+  }
+  if (!list) return false;
+  const method = req.method ?? "GET";
+  if (!id && method === "GET") {
+    if (name === "launchers") {
+      const lim = Math.min(+(u.searchParams.get("limit") || 10), 100), off = +(u.searchParams.get("next") || 0);
+      const items = list.slice(off, off + lim);
+      send(200, { items, ...(off + lim < list.length ? { next: String(off + lim) } : {}) });
+      return true;
+    }
+    const max = name === "roles" ? 50 : 250;
+    const off = +(u.searchParams.get("offset") || 0), lim = Math.min(+(u.searchParams.get("limit") || max), max);
+    const page = list.slice(off, off + lim);
+    send(200, name === "form-definitions" ? { count: list.length, results: page } : page);
+    return true;
+  }
+  if (!id && method === "POST") {
+    const o = { ...((await bodyOf(req)) as Obj), id: `new-${++seq}` };
+    list.push(o);
+    send(201, o);
+    return true;
+  }
+  const i = list.findIndex((o) => o.id === id);
+  if (i < 0) {
+    send(404, { error: `${name}/${id}` });
+    return true;
+  }
+  if (method === "GET") send(200, list[i]);
+  else if (method === "PATCH") {
+    applyPatch(list[i], (await bodyOf(req)) as { op: string; path: string; value?: unknown }[]);
+    send(200, list[i]);
+  } else if (method === "PUT") {
+    list[i] = { ...((await bodyOf(req)) as Obj), id };
+    send(200, list[i]);
+  } else if (method === "DELETE") {
+    list.splice(i, 1);
+    send(name === "lifecycle-states" ? 202 : 204, {});
+  }
+  return true;
+}
 const sources = raw(ACME.sources);
 let polls = 0;
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
   const u = new URL(req.url!, "http://x");
+  const reply = (code: number, obj: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(code === 204 ? undefined : JSON.stringify(obj)); };
+  if (await resource(req, u, reply)) return;
   // Chemins de l'« Identity Security API » (`/sources/v1`, `/sp-config/v1/export`…) ramenés aux
   // anciens (`/v3/sources`, `/beta/sp-config/export`…) : le faux tenant sert les deux.
   u.pathname = legacyPath(u.pathname);
@@ -63,4 +159,4 @@ http.createServer((req, res) => {
     return send(200, { source: { id: m[1], name: m[1], type: "SOURCE" }, attributes: c?.attributes ?? [] });
   }
   send(404, { error: u.pathname });
-}).listen(Number(process.env.FAKE_ISC_PORT ?? 4010), () => console.log("fake ISC (ACME fixture) on 4010"));
+}).listen(Number(process.env.FAKE_ISC_PORT ?? 4010), () => console.log(`fake ISC (ACME fixture${B ? ", variant B" : ""}) on ${process.env.FAKE_ISC_PORT ?? 4010}`));

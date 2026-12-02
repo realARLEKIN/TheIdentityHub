@@ -19,8 +19,8 @@ import {
   secretPaths,
   topKey,
 } from "./engine";
-import { envPair, invalidate, rawPair } from "./compare.service";
-import { compareConfig, getType, type ComparatorTypeDto } from "./types.service";
+import { envPair, invalidate, listParents, rawPair, underParent } from "./compare.service";
+import { compareConfig, getType, MATCH_KEY, PARENT_KEY, type ComparatorTypeDto } from "./types.service";
 
 /**
  * Alignement : copier vers l'autre environnement des champs choisis (mise à jour) ou un objet
@@ -81,7 +81,13 @@ function assertCopyable(paths: string[], t: ComparatorTypeDto, source: Json) {
   }
 }
 
-async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: ComparatorTypeDto; capability: string; inputs: Row; before: Json | null }> {
+type ParentRef = { id: string; name: string };
+const parentOf = (o: Json): ParentRef | null => {
+  const p = getAt(o, PARENT_KEY) as ParentRef | undefined;
+  return p && typeof p === "object" && p.id ? { id: String(p.id), name: String(p.name ?? "") } : null;
+};
+
+async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: ComparatorTypeDto; capability: string; inputs: Row; before: Json | null; parent: ParentRef | null }> {
   const pair = await envPair(input.leftId, input.rightId);
   const t = await getType(input.typeId);
   if (t.writeStatus === "unsupported" || !t.writeEnabled) {
@@ -94,7 +100,20 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   const target = toRight ? ro : lo;
   if (input.action !== "delete" && source === undefined) throw badRequest("Objet source introuvable", msg("comparator.errors.sourceMissing"));
   const cfg = compareConfig(t);
-  const name = String(getAt(source ?? target, t.matchPath) ?? "");
+  // Nom affiché (« parent › nom » sous un parent) ; les appels reçoivent le nom propre de l'objet.
+  const name = String(getAt(source ?? target, cfg.matchPath) ?? "");
+  const ownName = String(getAt(source ?? target, t.matchPath) ?? "");
+  // Sous un parent : l'id du parent CÔTÉ CIBLE, celui de l'objet cible, ou pour une création le parent de même nom.
+  let parent: ParentRef | null = null;
+  if (t.parent) {
+    parent = target !== undefined ? parentOf(target) : null;
+    if (!parent && input.action === "create") {
+      const wanted = parentOf(source)?.name ?? "";
+      parent = (await listParents(targetEnv.id, t.parent)).find((p) => p.name === wanted) ?? null;
+      if (!parent) throw badRequest(`${t.parent.label} absent de la cible : ${wanted}`, msg("comparator.errors.alignRefused", { reason: `${t.parent.label} “${wanted}” does not exist on the target: create it first` }));
+    }
+  }
+  const parentInputs: Row = t.parent && parent ? { [t.parent.param]: parent.id } : {};
 
   let capability: string;
   let inputs: Row;
@@ -108,7 +127,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       if (source !== undefined) throw new AlignError(`${name} existe des deux côtés : utilisez une mise à jour`);
       body = null;
       capability = t.deleteCapability;
-      inputs = { id: String(getAt(target, t.idPath) ?? ""), name };
+      inputs = { id: String(getAt(target, t.idPath) ?? ""), name: ownName, ...parentInputs };
     } else if (input.action === "create") {
       if (!t.createCapability) throw new AlignError(`Pas d'appel de création pour ${t.label}`);
       if (target !== undefined) throw new AlignError(`${name} existe déjà sur la cible : utilisez une mise à jour`);
@@ -119,7 +138,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       body = { ...created, ...t.writeExtras };
       missingSecrets = c.missingSecrets;
       capability = t.createCapability;
-      inputs = { body, name };
+      inputs = { body, name: ownName, ...parentInputs };
     } else {
       if (!t.updateCapability) throw new AlignError(`Pas d'appel de mise à jour pour ${t.label}`);
       if (target === undefined) throw new AlignError(`${name} n'existe pas sur la cible : utilisez une création`);
@@ -141,12 +160,14 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
         body = { ...b, ...t.writeExtras };
       }
       capability = t.updateCapability;
-      inputs = { id: String(getAt(target, t.idPath) ?? ""), name: String(getAt(target, t.matchPath) ?? name), body };
+      inputs = { id: String(getAt(target, t.idPath) ?? ""), name: String(getAt(target, t.matchPath) ?? ownName), body, ...parentInputs };
     }
   } catch (err) {
     if (err instanceof AlignError) throw badRequest(err.message, msg("comparator.errors.alignRefused", { reason: err.message }));
     throw err;
   }
+  // Marques internes (`__parent`, `__match`) : jamais envoyées au tenant.
+  if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
 
   const request = await resolveCapability(pair.solutionId, capability);
   if (!request) throw new HttpError(409, `Capability ${capability} non implémentée`, msg("comparator.errors.missingCall", { key: capability }));
@@ -162,6 +183,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     capability,
     inputs,
     before: target ?? null,
+    parent,
     plan: {
       target: { environnementId: targetEnv.id, label: toRight ? pair.labels.right : pair.labels.left, production },
       objectName: name,
@@ -183,7 +205,7 @@ export async function previewAlign(input: AlignInput): Promise<AlignPlan> {
 const withoutSecrets = (o: Json, t: ComparatorTypeDto): Json => normalizeObject(o, { ...compareConfig(t), ignore: [], resolve: [], idPath: "__none__" });
 
 export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
-  const { plan: p, t, capability, inputs, before } = await plan(input);
+  const { plan: p, t, capability, inputs, before, parent } = await plan(input);
   if (p.requiresConfirmation && !input.confirmed) {
     throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: p.target.label }));
   }
@@ -196,7 +218,7 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
       objectName: p.objectName,
       action: input.action,
       before: before === null ? null : JSON.stringify(withoutSecrets(before, t)),
-      applied: JSON.stringify({ paths: input.paths, direction: input.direction, body: p.body }),
+      applied: JSON.stringify({ paths: input.paths, direction: input.direction, body: p.body, ...(parent ? { parent } : {}) }),
     },
   });
   const outcome = await runCapability(p.target.environnementId, capability, inputs, undefined, { confirmed: true });
@@ -213,13 +235,16 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
   return { nom: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
 }
 
-/** L'objet tel qu'il est maintenant sur l'environnement : par l'id quand il en a un, sinon par le nom. */
-async function currentObject(environnementId: string, t: ComparatorTypeDto, objectId: string | null, objectName: string): Promise<Json | undefined> {
-  const ctxList = await runCapability(environnementId, t.listCapability, {}, undefined, { confirmed: true });
+/** L'objet tel qu'il est maintenant sur l'environnement : par l'id quand il en a un, sinon par le nom (sous son parent, s'il en a un). */
+async function currentObject(environnementId: string, t: ComparatorTypeDto, objectId: string | null, objectName: string, parent: ParentRef | null): Promise<Json | undefined> {
+  const inputs = t.parent && parent ? { [t.parent.param]: parent.id } : {};
+  const ctxList = await runCapability(environnementId, t.listCapability, inputs, undefined, { confirmed: true });
   const rows = ctxList.covered && !ctxList.confirmationRequired && ctxList.result.status === "ok" && Array.isArray(ctxList.result.extracted) ? (ctxList.result.extracted as Row[]) : [];
+  const cfg = compareConfig(t);
   return rows
     .map((r) => (r.raw && typeof r.raw === "object" ? r.raw : r))
-    .find((o) => (objectId ? String(getAt(o, t.idPath) ?? "") === objectId : String(getAt(o, t.matchPath) ?? "") === objectName));
+    .map((o) => (t.parent && parent ? underParent(o, t, parent) : o))
+    .find((o) => (objectId ? String(getAt(o, t.idPath) ?? "") === objectId : String(getAt(o, cfg.matchPath) ?? "") === objectName));
 }
 
 /** Ce qui permet de défaire une écriture : la sauvegarde, et l'appel inverse sur le type. */
@@ -250,25 +275,30 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const cfg = compareConfig(t);
   let capability: string;
   let inputs: Row;
+  // Sous un parent : celui de l'objet écrit, gardé avec l'écriture.
+  const parent = (JSON.parse(s.applied) as { parent?: ParentRef }).parent ?? null;
+  if (t.parent && !parent) throw new HttpError(409, "Parent inconnu", msg("comparator.errors.cannotUndoCreate"));
+  const parentInputs: Row = t.parent && parent ? { [t.parent.param]: parent.id } : {};
+  const ownName = (o: Json | undefined) => String((o !== undefined ? getAt(o, t.matchPath) : undefined) ?? s.objectName);
 
   if (s.action === "delete") {
     const before = JSON.parse(s.before!) as Json;
-    if ((await currentObject(env.id, t, null, s.objectName)) !== undefined) throw new HttpError(409, "L'objet existe de nouveau", msg("comparator.errors.alignRefused", { reason: `${s.objectName} exists again on the target` }));
+    if ((await currentObject(env.id, t, null, s.objectName, parent)) !== undefined) throw new HttpError(409, "L'objet existe de nouveau", msg("comparator.errors.alignRefused", { reason: `${s.objectName} exists again on the target` }));
     const c = buildCreateBody(before, cfg);
     const created = t.writableFields ? Object.fromEntries(Object.entries(c.body).filter(([k]) => t.writableFields!.includes(k) || t.alwaysInclude.includes(k))) : c.body;
     capability = t.createCapability!;
-    inputs = { body: { ...created, ...t.writeExtras }, name: s.objectName };
+    inputs = { body: { ...created, ...t.writeExtras }, name: ownName(before), ...parentInputs };
   } else if (s.action === "create") {
     // L'objet créé n'a pas d'id connu au moment de l'écriture : on le retrouve par son nom.
-    const current = await currentObject(env.id, t, null, s.objectName);
+    const current = await currentObject(env.id, t, null, s.objectName, parent);
     if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
     capability = t.deleteCapability!;
-    inputs = { id: String(getAt(current, t.idPath) ?? ""), name: s.objectName };
+    inputs = { id: String(getAt(current, t.idPath) ?? ""), name: ownName(current), ...parentInputs };
   } else {
     const applied = JSON.parse(s.applied) as { paths: string[] };
     const before = JSON.parse(s.before!) as Json;
     // L'objet tel qu'il est maintenant sur la cible, relu pour construire l'écriture inverse.
-    const current = await currentObject(env.id, t, s.objectId, s.objectName);
+    const current = await currentObject(env.id, t, s.objectId, s.objectName, parent);
     if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
     let body: Json;
     if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
@@ -278,8 +308,9 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
       for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(current, k) ?? getAt(before, k);
       body = { ...b, ...t.writeExtras };
     }
+    if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
     capability = t.updateCapability!;
-    inputs = { id: s.objectId ?? "", name: s.objectName, body };
+    inputs = { id: s.objectId ?? "", name: ownName(current), body, ...parentInputs };
   }
 
   const outcome = await runCapability(env.id, capability, inputs, undefined, { confirmed: true });

@@ -165,6 +165,9 @@ export const paginationSchema = z.discriminatedUnion("mode", [
     mode: z.literal("next_link"),
     // Chemin pointillé vers l'URL de la page suivante dans la réponse (ex: "links.next")
     nextPath: z.string().trim().min(1),
+    // Facultatif : la réponse donne un jeton (pas une URL), renvoyé dans ce paramètre de requête
+    // à l'appel suivant (ex. SailPoint launchers : `next`).
+    nextParam: z.string().trim().min(1).optional(),
   }),
 ]);
 

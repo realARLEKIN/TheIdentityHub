@@ -792,7 +792,10 @@
       "startOffsetLabel": "Start offset",
       "nextPathLabel": "Next link path",
       "nextPathPlaceholder": "links.next",
-      "capHint": "Hard safety cap: 1000 items. Beyond that, the result is flagged as truncated."
+      "capHint": "Hard safety cap: 1000 items. Beyond that, the result is flagged as truncated.",
+      "nextParamLabel": "Token parameter (optional)",
+      "nextParamPlaceholder": "next",
+      "nextParamHint": "When the response gives a token rather than a URL, name the query parameter that sends it back on the next call."
     },
     "extraction": {
       "rootPathLabel": "Root path",
@@ -3108,7 +3111,8 @@
         "writeStatus": "What the API allows",
         "writeEnabled": "Allow aligning this type",
         "note": "Note",
-        "deleteCapability": "Delete call"
+        "deleteCapability": "Delete call",
+        "parent": "Parent (optional, JSON)"
       },
       "h": {
         "listCapability": "Capability returning every object, with the full object in raw.",
@@ -3125,7 +3129,8 @@
         "writeExtras": "e.g. {\"saveconnection\": \"Y\"}",
         "updateMode": "How the update body is built.",
         "writeStatus": "From the vendor documentation; unsupported turns align off.",
-        "writeEnabled": "Off by default: turn it on once the calls are verified."
+        "writeEnabled": "Off by default: turn it on once the calls are verified.",
+        "parent": "Objects that live under a parent (e.g. lifecycle states under an identity profile): {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. The parents are listed first, then each one’s objects, with the parent id in “param”; objects are matched as “parent › name”. Leave empty otherwise."
       },
       "deleteTitle": "Delete the {{name}} object type?",
       "deleteText": "It is removed from the comparator for this solution. The API catalog calls it uses are kept, and the type can be installed again from its pack.",

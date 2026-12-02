@@ -37,6 +37,8 @@ export type TypeSeed = {
   createCapability?: string;
   /** Suppression sur la cible d'un objet absent de la source (paramètres `id`, `name`). */
   deleteCapability?: string;
+  /** Objets lus parent par parent (voir ParentSpec) ; les appels du type reçoivent l'id du parent dans `param`. */
+  parent?: { listCapability: string; param: string; matchPath: string; idPath: string; label: string };
   writeExtras?: Record<string, unknown>;
   alwaysInclude?: string[];
   writeStatus: "supported" | "toVerify" | "unsupported";
@@ -88,6 +90,172 @@ const fromVisualizer = (cle: string): CatalogEntry => {
   const e = ISC_STARTER_PACK.find((x) => x.capability.cle === cle)!;
   return { capability: e.capability, request: e.request };
 };
+
+
+/* ─── SailPoint ISC : ressources de l'Identity Security API ───
+ * Vérifiées contre la spécification officielle (github.com/sailpoint-oss/api-specs,
+ * idn/sailpoint-api.yaml, chemins `/<ressource>/v1`). Une ressource = sa liste et ses écritures :
+ * POST (création), PATCH en JSON Patch ou PUT (objet complet), DELETE.
+ */
+const pagedBy = (pageSize: number) => ({ ...paged, pageSize });
+const jsonPatch = [...json, { nom: "Content-Type", valueTemplate: "application/json-patch+json" }];
+
+type IscResource = {
+  /** Préfixe des clés de capability, ex. `isc.roles`. */
+  key: string;
+  /** Libellés : « Role » → « ISC — Roles », « ISC — Update a role »… */
+  one: string;
+  many: string;
+  /** Chemin de la collection, ex. `/roles/v1` ; l'objet est `${path}/{id}`. */
+  path: string;
+  /** Paramètre de chemin du parent, pour une ressource rangée sous un parent. */
+  parentParam?: { cle: string; label: string };
+  list?: { pagination?: CatalogEntry["request"]["pagination"]; rootPath?: string; queryParams?: CatalogEntry["request"]["queryParams"]; description: string };
+  update: { method: "PATCH" | "PUT"; headers?: CatalogEntry["request"]["headers"]; description: string };
+  create: string;
+  remove: string;
+};
+
+/** Liste, mise à jour, création et suppression d'une ressource ISC (liste omise quand elle vient d'un autre pack). */
+function iscResource(r: IscResource): CatalogEntry[] {
+  const parent = r.parentParam ? [{ ...r.parentParam, type: "string" as const, required: true }] : [];
+  const out: CatalogEntry[] = [];
+  if (r.list) {
+    out.push({
+      capability: {
+        cle: `${r.key}.list`,
+        label: `ISC — ${r.many}`,
+        description: r.list.description,
+        kind: "collection",
+        contract: { fields: [f("id", "string", true), f("name", "string", true), f("raw", "object")] },
+      },
+      request: req(`ISC - List ${r.many.toLowerCase()}`, r.list.description, "GET", r.path, {
+        pagination: r.list.pagination ?? paged,
+        queryParams: r.list.queryParams ?? [],
+        params: parent,
+        rootPath: r.list.rootPath ?? "",
+        mapping: { id: "id", name: "name", raw: "." },
+      }),
+    });
+  }
+  const lower = r.one.toLowerCase();
+  out.push(
+    write(
+      `${r.key}.${r.update.method === "PATCH" ? "patch" : "update"}`,
+      `ISC — ${r.update.method === "PATCH" ? "Patch" : "Update"} a ${lower}`,
+      req(`ISC - ${r.update.method === "PATCH" ? "Patch" : "Update"} ${lower}`, r.update.description, r.update.method, `${r.path}/{id}`, {
+        headers: r.update.headers ?? (r.update.method === "PATCH" ? jsonPatch : json),
+        params: [...parent, idParam, bodyParam],
+        bodyType: "json",
+        bodyTemplate: "{body}",
+        mapping: { raw: "." },
+      })
+    ),
+    write(
+      `${r.key}.create`,
+      `ISC — Create a ${lower}`,
+      req(`ISC - Create ${lower}`, r.create, "POST", r.path, { params: [...parent, bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } })
+    ),
+    write(
+      `${r.key}.delete`,
+      `ISC — Delete a ${lower}`,
+      req(`ISC - Delete ${lower}`, r.remove, "DELETE", `${r.path}/{id}`, { params: [...parent, idParam], requiresConfirmation: true, mapping: { raw: "." } })
+    )
+  );
+  return out;
+}
+
+/** Références d'un objet à un autre ({ type, id, name }) : comparées par nom, l'id étant propre à chaque tenant. */
+const byName = [{ id: "**.id", name: "**.name" }];
+const ownerRef = [{ id: "owner.id", name: "owner.name" }];
+
+const ISC_RESOURCES: CatalogEntry[] = [
+  ...iscResource({
+    key: "isc.identityAttributes",
+    one: "Identity attribute",
+    many: "Identity attributes",
+    path: "/identity-attributes/v1",
+    update: { method: "PUT", description: "Replaces an identity attribute, designated by its name (PUT /identity-attributes/v1/{name})." },
+    create: "Creates an identity attribute (comparator align).",
+    remove: "Deletes an identity attribute by name; ISC refuses while it is `system` or `standard`.",
+  }),
+  ...iscResource({
+    key: "isc.identityProfiles",
+    one: "Identity profile",
+    many: "Identity profiles",
+    path: "/identity-profiles/v1",
+    update: { method: "PATCH", description: "JSON Patch on an identity profile. id, created, modified, identityCount and identityRefreshRequired are read-only; the authoritative source and the attribute configuration cannot change in the same call." },
+    create: "Creates an identity profile (comparator align). Its authoritative source is designated by its id on the target.",
+    remove: "Deletes an identity profile. Asynchronous: ISC answers 202 with a reference to the delete task.",
+  }),
+  ...iscResource({
+    key: "isc.lifecycleStates",
+    one: "Lifecycle state",
+    many: "Lifecycle states",
+    path: "/identity-profiles/v1/{identityProfileId}/lifecycle-states",
+    parentParam: { cle: "identityProfileId", label: "Identity profile id" },
+    list: { description: "Lifecycle states of one identity profile (paginated, 250 per page)." },
+    update: { method: "PATCH", description: "JSON Patch on a lifecycle state of an identity profile." },
+    create: "Creates a lifecycle state under an identity profile (comparator align).",
+    remove: "Deletes a lifecycle state of an identity profile. Asynchronous: ISC answers 202.",
+  }),
+  ...iscResource({
+    key: "isc.governanceGroups",
+    one: "Governance group",
+    many: "Governance groups",
+    path: "/workgroups/v1",
+    list: { description: "Governance groups (workgroups), paginated, 250 per page. Members are not part of the object." },
+    update: { method: "PATCH", description: "JSON Patch on a governance group: name, description and owner can change." },
+    create: "Creates a governance group (comparator align), without its members.",
+    remove: "Deletes a governance group.",
+  }),
+  ...iscResource({
+    key: "isc.accessProfiles",
+    one: "Access profile",
+    many: "Access profiles",
+    path: "/access-profiles/v1",
+    list: { description: "Access profiles, paginated, 250 per page." },
+    update: { method: "PATCH", description: "JSON Patch on an access profile. Changing its source requires its entitlements in the same call." },
+    create: "Creates an access profile (comparator align). Owner, source and entitlements are designated by their ids on the target.",
+    remove: "Deletes an access profile; ISC refuses (400) while an application, a lifecycle state or a role uses it.",
+  }),
+  ...iscResource({
+    key: "isc.roles",
+    one: "Role",
+    many: "Roles",
+    path: "/roles/v1",
+    list: { pagination: pagedBy(50), description: "Roles, paginated, 50 per page (the most ISC returns at once)." },
+    update: { method: "PATCH", description: "JSON Patch on a role." },
+    create: "Creates a role (comparator align). Owner, access profiles and entitlements are designated by their ids on the target.",
+    remove: "Deletes a role.",
+  }),
+  ...iscResource({
+    key: "isc.forms",
+    one: "Custom form",
+    many: "Custom forms",
+    path: "/form-definitions/v1",
+    list: { rootPath: "results", description: "Custom form definitions, paginated, 250 per page." },
+    // Corps JSON Patch, mais la spécification déclare application/json pour cette ressource.
+    update: { method: "PATCH", headers: json, description: "JSON Patch on a form definition (sent as application/json, as SailPoint documents it)." },
+    create: "Creates a form definition (comparator align).",
+    remove: "Deletes a form definition.",
+  }),
+  ...iscResource({
+    key: "isc.launchers",
+    one: "Launcher",
+    many: "Launchers",
+    path: "/launchers/v1",
+    list: {
+      pagination: { mode: "next_link" as const, nextPath: "next", nextParam: "next" },
+      queryParams: [{ cle: "limit", valueTemplate: "100" }],
+      rootPath: "items",
+      description: "Launchers, 100 per page (the most ISC returns at once), following the `next` marker.",
+    },
+    update: { method: "PUT", description: "Replaces a launcher (name, description, type, disabled, reference, config)." },
+    create: "Creates a launcher (comparator align). Its reference designates a workflow by its id on the target.",
+    remove: "Deletes a launcher.",
+  }),
+];
 
 /* ─── SailPoint ISC ─── */
 
@@ -199,6 +367,10 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
         mapping: { raw: "." },
       })
     ),
+    // Listes partagées avec le modèle d'identité : la même requête sert les deux fonctionnalités.
+    fromVisualizer("isc.identityProfiles.list"),
+    fromVisualizer("isc.identityAttributes.list"),
+    ...ISC_RESOURCES,
   ],
   types: [
     {
@@ -257,6 +429,135 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       deleteCapability: "isc.workflows.delete",
       writeStatus: "toVerify",
       note: "Write calls to confirm against the SailPoint documentation (align is preselected: turn it off here if in doubt). Enabled / disabled state is compared like any field. A workflow must be disabled before ISC deletes it.",
+    },
+    {
+      cle: "identityattributes",
+      label: "Identity attributes",
+      listCapability: "isc.identityAttributes.list",
+      matchPath: "name",
+      idPath: "name",
+      ignore: [],
+      protectedPaths: ["name"],
+      updateCapability: "isc.identityAttributes.update",
+      updateMode: "fullObject",
+      writableFields: ["name", "displayName", "standard", "type", "multi", "searchable", "system", "sources"],
+      createCapability: "isc.identityAttributes.create",
+      deleteCapability: "isc.identityAttributes.delete",
+      writeStatus: "supported",
+      note: "PUT /identity-attributes/v1/{name}: designated by its name, which cannot change. DELETE is refused by ISC while the attribute is system or standard.",
+    },
+    {
+      cle: "identityprofiles",
+      label: "Identity profiles",
+      listCapability: "isc.identityProfiles.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified", "identityCount", "identityRefreshRequired", "hasTimeBasedAttr", "identityExceptionReportReference"],
+      resolve: [...ownerRef, { id: "authoritativeSource.id", name: "authoritativeSource.name" }, { id: "**.sourceId", name: "**.sourceName" }, ...byName],
+      protectedPaths: ["owner", "authoritativeSource"],
+      updateCapability: "isc.identityProfiles.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.identityProfiles.create",
+      deleteCapability: "isc.identityProfiles.delete",
+      writeStatus: "supported",
+      note: "PATCH /identity-profiles/v1/{id} with JSON Patch; attribute mappings (identityAttributeConfig) align like any field. Owner and authoritative source point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ.",
+    },
+    {
+      cle: "lifecyclestates",
+      label: "Lifecycle states",
+      listCapability: "isc.lifecycleStates.list",
+      parent: { listCapability: "isc.identityProfiles.list", param: "identityProfileId", matchPath: "name", idPath: "id", label: "Identity profile" },
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified", "identityCount"],
+      protectedPaths: ["accessProfileIds", "accountActions"],
+      updateCapability: "isc.lifecycleStates.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.lifecycleStates.create",
+      deleteCapability: "isc.lifecycleStates.delete",
+      writeStatus: "supported",
+      note: "Read identity profile by identity profile and matched as « profile › state ». A creation goes under the target's identity profile of the same name. accessProfileIds and accountActions (source ids) hold ids of each tenant: compared as they are, set by hand.",
+    },
+    {
+      cle: "governancegroups",
+      label: "Governance groups",
+      listCapability: "isc.governanceGroups.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified", "memberCount", "connectionCount"],
+      resolve: ownerRef,
+      protectedPaths: ["owner"],
+      updateCapability: "isc.governanceGroups.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.governanceGroups.create",
+      deleteCapability: "isc.governanceGroups.delete",
+      writeStatus: "supported",
+      note: "PATCH /workgroups/v1/{id}: name and description align; the owner is compared by name and set by hand. Members are not compared.",
+    },
+    {
+      cle: "accessprofiles",
+      label: "Access profiles",
+      listCapability: "isc.accessProfiles.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified"],
+      resolve: [...ownerRef, { id: "source.id", name: "source.name" }, ...byName],
+      protectedPaths: ["owner", "additionalOwners", "source", "entitlements", "segments"],
+      updateCapability: "isc.accessProfiles.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.accessProfiles.create",
+      deleteCapability: "isc.accessProfiles.delete",
+      writeStatus: "supported",
+      note: "PATCH /access-profiles/v1/{id}. Owner, source, entitlements and segments point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ. ISC refuses to delete an access profile in use.",
+    },
+    {
+      cle: "roles",
+      label: "Roles",
+      listCapability: "isc.roles.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified"],
+      resolve: [...ownerRef, ...byName],
+      protectedPaths: ["owner", "additionalOwners", "accessProfiles", "entitlements", "segments", "membership", "dimensionRefs"],
+      updateCapability: "isc.roles.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.roles.create",
+      deleteCapability: "isc.roles.delete",
+      writeStatus: "supported",
+      note: "PATCH /roles/v1/{id}. Owner, access profiles, entitlements, membership and segments point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ.",
+    },
+    {
+      cle: "customforms",
+      label: "Custom forms",
+      listCapability: "isc.forms.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified", "usedBy"],
+      resolve: [...ownerRef, ...byName],
+      protectedPaths: ["owner"],
+      updateCapability: "isc.forms.patch",
+      updateMode: "jsonPatch",
+      createCapability: "isc.forms.create",
+      deleteCapability: "isc.forms.delete",
+      writeStatus: "supported",
+      note: "PATCH /form-definitions/v1/{id} with JSON Patch. The owner is compared by name and set by hand; usedBy (workflows using the form) is ignored.",
+    },
+    {
+      cle: "launchers",
+      label: "Launchers",
+      listCapability: "isc.launchers.list",
+      matchPath: "name",
+      idPath: "id",
+      ignore: ["created", "modified"],
+      resolve: ownerRef,
+      protectedPaths: ["reference"],
+      updateCapability: "isc.launchers.update",
+      updateMode: "fullObject",
+      writableFields: ["name", "description", "type", "disabled", "reference", "config"],
+      createCapability: "isc.launchers.create",
+      deleteCapability: "isc.launchers.delete",
+      writeStatus: "supported",
+      note: "PUT /launchers/v1/{id}. The reference designates a workflow by its id on each tenant: kept as it is on the target, set by hand. A creation copies it by id.",
     },
   ],
 };
