@@ -6,6 +6,7 @@ import { normalizeRequestBody } from "../apiCatalog/formUrlEncoded";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS, type CatalogEntry, type TypeSeed } from "./packs";
 import type { CompareConfig } from "./engine";
+import { otherFeatureFolders, SHARED_FOLDER, usedElsewhere } from "../kits/definitions";
 
 /**
  * Types d'objets du comparateur : installation d'un starter pack (appels du catalogue + types),
@@ -69,7 +70,7 @@ export const compareConfig = (t: ComparatorTypeDto): CompareConfig => ({
 });
 
 /** Capabilities implémentées par la Solution (requête ou séquence). */
-async function implementedCapabilities(solutionId: string): Promise<Set<string>> {
+export async function implementedCapabilities(solutionId: string): Promise<Set<string>> {
   const [requests, sequences] = await Promise.all([
     prisma.apiRequest.findMany({ where: { solutionId, capabilityId: { not: null } }, select: { capability: { select: { cle: true } } } }),
     prisma.apiSequence.findMany({ where: { solutionId, capabilityId: { not: null } }, select: { capability: { select: { cle: true } } } }),
@@ -92,7 +93,7 @@ export async function getType(id: string): Promise<ComparatorTypeDto> {
 }
 
 /** Ajoute à la Solution un appel du catalogue s'il n'y est pas encore (capability réutilisée si elle existe). */
-async function installCall(solutionId: string, folderId: string, entry: CatalogEntry, ordre: number, implemented: Set<string>, refresh = false): Promise<"created" | "already" | "updated"> {
+export async function installCall(solutionId: string, folderId: string, entry: CatalogEntry, ordre: number, implemented: Set<string>, refresh = false): Promise<"created" | "already" | "updated"> {
   const cle = entry.capability.cle;
   if (implemented.has(cle)) {
     if (!refresh || !folderId) return "already";
@@ -282,7 +283,7 @@ export async function detectPlatform(solutionId: string): Promise<PackKey | null
     if (sav !== isc) return sav ? "saviynt" : "isc";
   }
 
-  const packFolders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: Object.values(COMPARATOR_PACKS).map((p) => p.folder) } }, select: { id: true } });
+  const packFolders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: [...Object.values(COMPARATOR_PACKS).map((p) => p.folder), SHARED_FOLDER] } }, select: { id: true } });
   const exclude = packFolders.map((f) => f.id);
   const paths = await prisma.apiRequest.findMany({ where: { solutionId, NOT: { folderId: { in: exclude } } }, select: { pathTemplate: true } });
   const savCount = paths.filter((p) => /^\/?ECM\//i.test(p.pathTemplate)).length;
@@ -323,8 +324,26 @@ export async function uninstallPack(solutionId: string, packKey: PackKey) {
   const removedCalls: string[] = [];
   const folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: pack.folder } });
   if (folder) {
-    const own = await prisma.apiRequest.findMany({ where: { solutionId, folderId: folder.id, capability: { cle: { in: callKeys } } }, select: { id: true, nom: true } });
+    const own = await prisma.apiRequest.findMany({ where: { solutionId, folderId: folder.id, capability: { cle: { in: callKeys } } }, select: { id: true, nom: true, capability: { select: { cle: true } } } });
+    // Un appel que le pack a posé mais qu'une autre fonctionnalité utilise aussi (ISC : liste des
+    // sources et des transforms, lue par le visualiseur) n'est pas supprimé : il passe dans le
+    // dossier des appels partagés, pour ne pas casser cette autre fonctionnalité.
+    // Seulement si cette autre fonctionnalité est en place sur la Solution (visualiseur rattaché ou
+    // son dossier présent) : un pack posé sur la mauvaise plateforme est retiré en entier.
+    const solution = await prisma.solution.findUnique({ where: { id: solutionId }, select: { visualizer: true } });
+    const otherFolders = await prisma.apiRequestFolder.count({ where: { solutionId, parentId: null, nom: { in: otherFeatureFolders("comparator") } } });
+    const shared = solution?.visualizer || otherFolders > 0 ? usedElsewhere("comparator") : new Set<string>();
+    let sharedFolder: { id: string } | null = null;
     for (const r of own) {
+      if (r.capability && shared.has(r.capability.cle)) {
+        sharedFolder ??= await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: SHARED_FOLDER } });
+        if (!sharedFolder) {
+          const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
+          sharedFolder = await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom: SHARED_FOLDER, ordre: (last?.ordre ?? -1) + 1 } });
+        }
+        await prisma.apiRequest.update({ where: { id: r.id }, data: { folderId: sharedFolder.id } });
+        continue;
+      }
       await prisma.apiRequest.delete({ where: { id: r.id } });
       removedCalls.push(r.nom);
     }

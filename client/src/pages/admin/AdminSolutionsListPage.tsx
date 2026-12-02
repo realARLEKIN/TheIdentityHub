@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
+import { PackagePlus, Plus } from "lucide-react";
+import { PlatformKitCards } from "@/components/PlatformKits";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useDeleteSolution, useSolutions } from "@/hooks/useSolutions";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,6 +21,7 @@ export function AdminSolutionsListPage() {
   useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.solutions") }]);
   const { data: solutions, isLoading } = useSolutions();
   const deleteSolution = useDeleteSolution();
+  const [kits, setKits] = useState(false);
 
   const { lignes, sort, trier } = useTableSort(solutions ?? [], {
     nom: (s) => s.nom,
@@ -32,11 +36,25 @@ export function AdminSolutionsListPage() {
         title={t("admin.solutions.list.title")}
         description={t("admin.solutions.list.description")}
         actions={
-          <Button render={<Link to="/admin/solutions/new" />}>
-            <Plus /> {t("admin.solutions.list.newSolution")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setKits(true)}>
+              <PackagePlus /> {t("kits.title")}
+            </Button>
+            <Button render={<Link to="/admin/solutions/new" />}>
+              <Plus /> {t("admin.solutions.list.newSolution")}
+            </Button>
+          </div>
         }
       />
+      <Dialog open={kits} onOpenChange={setKits}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("kits.title")}</DialogTitle>
+            <DialogDescription>{t("kits.hint")}</DialogDescription>
+          </DialogHeader>
+          <PlatformKitCards />
+        </DialogContent>
+      </Dialog>
 
       <div className="rounded-lg border">
         <Table>

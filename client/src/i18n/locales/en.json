@@ -1835,11 +1835,16 @@
   },
   "welcome": {
     "title": "Welcome to Identity Hub",
-    "subtitle": "Two quick settings before you start.",
+    "subtitle": "A few quick settings before you start.",
     "language": "Language",
     "theme": "Theme",
     "changeLater": "You can change the language and theme at any time, at the bottom of the sidebar.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "platforms": "Platforms you work with (optional)",
+    "platformsHint": "Each one is set up with its authentication method, solution and API calls. You can do it later from the home page.",
+    "preparing": "Setting up…",
+    "platformReady": "{{name}} is ready",
+    "platformFailed": "{{name}} could not be set up: try again from the home page."
   },
   "bulk": {
     "title": "Bulk operations",
@@ -3209,5 +3214,63 @@
     "description": "Your changes on this page have not been saved and will be lost.",
     "stay": "Stay on the page",
     "leave": "Leave without saving"
+  },
+  "kits": {
+    "title": "Platform kits",
+    "hint": "Set up a platform in one step: authentication method, solution, and every API call the visualizer and the comparator use, in their folders. Your customers' environments are then added as usual.",
+    "state": {
+      "none": "Not set up",
+      "partial": "To complete",
+      "ready": "Ready"
+    },
+    "summary": "{{calls}} API calls · {{features}}",
+    "features": {
+      "visualizer": "Identity model",
+      "comparator": "Environment comparator"
+    },
+    "solution": "Solution: {{name}}",
+    "missingCalls_one": "{{count}} call missing",
+    "missingCalls_other": "{{count}} calls missing",
+    "duplicates_one": "{{count}} duplicate call",
+    "duplicates_other": "{{count}} duplicate calls",
+    "setUp": "Set up",
+    "update": "Update",
+    "failed": "The kit could not be installed.",
+    "dialog": {
+      "title": "Set up {{kit}}",
+      "updateTitle": "Update {{kit}}",
+      "description": "Everything already there is kept: only what is missing is added. Nothing tenant-side is read or written.",
+      "pickSolution": "Solution to update"
+    },
+    "plan": {
+      "auth": "Authentication method “{{name}}” (fields: {{fields}}), reused if it already exists.",
+      "solution": "Solution “{{name}}”, API URL:",
+      "reuse": "Solution “{{name}}” is completed (pack settings re-applied, your align switches kept).",
+      "shared_one": "{{count}} call used by several features, added once in “Shared calls”.",
+      "shared_other": "{{count}} calls used by several features, added once in “Shared calls”.",
+      "visualizer_one": "Identity model: {{count}} call in “{{folder}}”.",
+      "visualizer_other": "Identity model: {{count}} calls in “{{folder}}”.",
+      "comparator_one": "Environment comparator: {{count}} call in “{{folder}}” and {{types}} object types (align off).",
+      "comparator_other": "Environment comparator: {{count}} calls in “{{folder}}” and {{types}} object types (align off).",
+      "merge": "Duplicate calls left by separate installs are merged: the call in use is kept, unused copies placed by a pack are removed (never your own calls, nor one a sequence, bulk operation or procedure refers to)."
+    },
+    "result": {
+      "created": "{{name}} is ready.",
+      "updated": "{{name}} is up to date.",
+      "authCreated": "Authentication method created: {{name}}",
+      "authReused": "Authentication method reused: {{name}}",
+      "shared_one": "{{count}} shared call added",
+      "shared_other": "{{count}} shared calls added",
+      "calls": "{{created}} added, {{updated}} updated, {{already}} already there",
+      "types": "object types: {{created}} added, {{updated}} updated",
+      "merged": "Duplicates merged: {{removed}} removed, {{moved}} moved to “Shared calls”",
+      "kept": "Duplicates kept (your own or referenced): {{names}}",
+      "errors": "Some calls could not be installed:",
+      "next": "Next: add an environment for a customer (tenant name and credentials), then open the visualizer or the comparator."
+    },
+    "next": {
+      "catalog": "Open the API catalog",
+      "environment": "Add an environment"
+    }
   }
 }

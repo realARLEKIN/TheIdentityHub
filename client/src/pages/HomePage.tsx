@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTour } from "@/components/tour/TourProvider";
+import { PlatformKitCards } from "@/components/PlatformKits";
 import { useGuide } from "@/hooks/useGuide";
 import { SHORTCUT_GROUPS, useHomeShortcuts } from "@/hooks/useHomeShortcuts";
 import { getHomeSummary, type HomeSummary } from "@/lib/api";
@@ -142,6 +143,14 @@ export function HomePage() {
             </Link>
           ))}
         </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="home-kits">
+        <div>
+          <h2 id="home-kits" className="text-sm font-medium text-muted-foreground">{t("kits.title")}</h2>
+          <p className="text-xs text-muted-foreground">{t("kits.hint")}</p>
+        </div>
+        <PlatformKitCards />
       </section>
 
       <section className="space-y-3">

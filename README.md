@@ -28,6 +28,8 @@ Supporting several customers on several identity platforms usually means jugglin
 ### Platforms: solutions & authentication methods
 - **Authentication methods** described declaratively: token exchange (OAuth2-style or JSON login), Basic, or custom headers — secrets never shown back in clear.
 - **Solutions** (platform types) with URL templates (`{tenant}`, `{demo}`).
+- **Platform kits** (SailPoint ISC, Saviynt EIC): one action sets a platform up — its authentication method (ISC OAuth client credentials, Saviynt login), its solution, and every API call the identity model and the comparator use, in their catalog folders, with the comparator's object types. Offered on the first-launch screen (optional), on the home page and on the Solutions page. Re-running a kit only adds what is missing (and, on an existing solution, re-applies pack settings while keeping your align switches); customers' environments are still added as usual.
+- **Shared calls, no duplicates**: calls used by several features (ISC lists of sources and transforms) are installed once in a *Shared calls* folder. A kit run also merges duplicates left by separate pack installs: the call in use is kept, unused copies a pack placed are removed — never your own calls, nor one a sequence, bulk operation or procedure refers to. Removing the comparator pack keeps the calls the visualizer still needs.
 
 ### API catalog — a built-in "mini Postman"
 - Requests organised in nested folders (drag-and-drop), with parameters, body, pagination and **field extraction** — including lists of objects (`conditions[].attribute`).

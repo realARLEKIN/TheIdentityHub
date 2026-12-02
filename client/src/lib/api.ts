@@ -714,3 +714,31 @@ export const bulkRunEventsUrl = (runId: string) => `/api/bulk-operations/runs/${
 /** Téléchargement du résultat complet, ou des seules lignes en échec (fichier de reprise). */
 export const bulkRunFileUrl = (runId: string, fichier: "results" | "failures") =>
   `/api/bulk-operations/runs/${runId}/${fichier}.csv`;
+
+// Kits de plateforme : Solution prête à l'emploi (authentification, appels, packs) en une action.
+export type KitKey = "isc" | "saviynt";
+export type KitSolutionStatus = { id: string; nom: string; missingCalls: number; totalCalls: number; missingTypes: number; duplicates: number };
+export type PlatformKit = {
+  key: KitKey;
+  label: string;
+  solutionName: string;
+  authMethodName: string;
+  authFields: string[];
+  urlApi: string;
+  features: { key: "visualizer" | "comparator"; folder: string; calls: number }[];
+  sharedCalls: number;
+  totalCalls: number;
+  comparatorTypes: number;
+  solutions: KitSolutionStatus[];
+};
+export type KitInstallResult = {
+  kit: KitKey;
+  solution: { id: string; nom: string; created: boolean };
+  authMethod: { id: string; nom: string; created: boolean } | null;
+  shared: { cle: string; outcome: string; message?: string }[];
+  features: { key: "visualizer" | "comparator"; created: number; already: number; updated: number; errors: string[]; types?: { created: number; updated: number } }[];
+  merged: { removed: string[]; moved: string[]; kept: string[] };
+};
+export const listPlatformKits = () => request<PlatformKit[]>("/kits");
+export const installPlatformKit = (key: KitKey, body: { solutionId?: string; refresh?: boolean } = {}) =>
+  request<KitInstallResult>(`/kits/${key}/install`, { method: "POST", body: JSON.stringify(body) });

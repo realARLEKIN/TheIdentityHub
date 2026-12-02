@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
-import { ArrowRight, Check, Info, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowRight, Check, Info, Loader2, Monitor, Moon, Sun } from "lucide-react";
+import { toast } from "sonner";
+import { installPlatformKit, type KitKey } from "@/lib/api";
 import { AppLogo } from "@/components/AppLogo";
 import { FlagIcon, type FlagCode } from "@/components/FlagIcon";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,12 @@ import { cn } from "@/lib/utils";
 const LANGUES: { code: FlagCode; nom: string }[] = [
   { code: "fr", nom: "Français" },
   { code: "en", nom: "English" },
+];
+
+// Noms de plateformes : propres, non traduits (la liste complète des kits vit sur le serveur).
+const KITS_WELCOME: { key: KitKey; nom: string }[] = [
+  { key: "isc", nom: "SailPoint ISC" },
+  { key: "saviynt", nom: "Saviynt EIC" },
 ];
 
 const THEMES = [
@@ -68,17 +76,39 @@ export function WelcomePage() {
   // `theme` n'est connu qu'après montage (localStorage) : éviter une coche qui saute.
   const [monte, setMonte] = useState(false);
   useEffect(() => setMonte(true), []);
+  // Plateformes à préparer d'emblée (kits) : facultatif, rien n'est coché par défaut.
+  const [plateformes, setPlateformes] = useState<Set<KitKey>>(new Set());
+  const [prepare, setPrepare] = useState(false);
+  const basculer = (k: KitKey) =>
+    setPlateformes((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
 
   if (dejaFaite) return <Navigate to="/" replace />;
 
   const langue = i18n.resolvedLanguage?.startsWith("fr") ? "fr" : "en";
   const themeChoisi = monte ? (theme ?? "system") : null;
 
-  function continuer() {
+  async function continuer() {
     // Le thème « système » par défaut n'est écrit par next-themes qu'au premier choix :
     // on le fige pour que le poste garde exactement ce qui était coché.
     setTheme(themeChoisi ?? "system");
     i18n.changeLanguage(langue);
+    if (plateformes.size) {
+      setPrepare(true);
+      for (const k of plateformes) {
+        try {
+          const r = await installPlatformKit(k);
+          toast.success(t("welcome.platformReady", { name: r.solution.nom }));
+        } catch {
+          // L'accueil propose les kits de nouveau : un échec ici ne bloque pas le premier lancement.
+          toast.error(t("welcome.platformFailed", { name: KITS_WELCOME.find((x) => x.key === k)?.nom }));
+        }
+      }
+    }
     marquerBienvenueFaite();
     navigate("/", { replace: true });
   }
@@ -122,13 +152,50 @@ export function WelcomePage() {
           </div>
         </section>
 
+        <section className="space-y-2" aria-labelledby="bienvenue-plateformes">
+          <h2 id="bienvenue-plateformes" className="text-sm font-medium">
+            {t("welcome.platforms")}
+          </h2>
+          <p className="text-xs text-muted-foreground">{t("welcome.platformsHint")}</p>
+          <div className="flex gap-3">
+            {KITS_WELCOME.map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                role="checkbox"
+                aria-checked={plateformes.has(k.key)}
+                onClick={() => basculer(k.key)}
+                className={cn(
+                  "relative flex flex-1 items-center justify-center rounded-lg border bg-card px-3 py-3 text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
+                  plateformes.has(k.key) && "border-primary ring-1 ring-primary"
+                )}
+              >
+                {plateformes.has(k.key) && (
+                  <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-3" />
+                  </span>
+                )}
+                {k.nom}
+              </button>
+            ))}
+          </div>
+        </section>
+
         <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
           <Info className="mt-px size-4 shrink-0" />
           {t("welcome.changeLater")}
         </p>
 
-        <Button type="button" size="lg" className="w-full" onClick={continuer} autoFocus>
-          {t("welcome.continue")} <ArrowRight />
+        <Button type="button" size="lg" className="w-full" onClick={continuer} disabled={prepare} autoFocus>
+          {prepare ? (
+            <>
+              <Loader2 className="animate-spin" /> {t("welcome.preparing")}
+            </>
+          ) : (
+            <>
+              {t("welcome.continue")} <ArrowRight />
+            </>
+          )}
         </Button>
       </div>
     </div>

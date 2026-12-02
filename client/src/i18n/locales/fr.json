@@ -1835,11 +1835,16 @@
   },
   "welcome": {
     "title": "Bienvenue dans Identity Hub",
-    "subtitle": "Deux réglages rapides avant de commencer.",
+    "subtitle": "Quelques réglages rapides avant de commencer.",
     "language": "Langue",
     "theme": "Thème",
     "changeLater": "Vous pourrez modifier la langue et le thème à tout moment, en bas de la barre latérale.",
-    "continue": "Continuer"
+    "continue": "Continuer",
+    "platforms": "Plateformes avec lesquelles vous travaillez (facultatif)",
+    "platformsHint": "Chacune est préparée avec sa méthode d'authentification, sa Solution et ses appels d'API. Vous pourrez le faire plus tard depuis l'accueil.",
+    "preparing": "Préparation…",
+    "platformReady": "{{name}} est prête",
+    "platformFailed": "{{name}} n'a pas pu être préparée : réessayez depuis l'accueil."
   },
   "bulk": {
     "title": "Opérations en masse",
@@ -3209,5 +3214,63 @@
     "description": "Vos modifications sur cette page ne sont pas enregistrées et seront perdues.",
     "stay": "Rester sur la page",
     "leave": "Quitter sans enregistrer"
+  },
+  "kits": {
+    "title": "Kits de plateforme",
+    "hint": "Préparez une plateforme en une étape : méthode d'authentification, Solution, et tous les appels d'API qu'utilisent le visualiseur et le comparateur, rangés dans leurs dossiers. Les environnements de vos clients s'ajoutent ensuite comme d'habitude.",
+    "state": {
+      "none": "Non installé",
+      "partial": "À compléter",
+      "ready": "Prêt"
+    },
+    "summary": "{{calls}} appels d'API · {{features}}",
+    "features": {
+      "visualizer": "Modèle d'identité",
+      "comparator": "Comparateur d'environnements"
+    },
+    "solution": "Solution : {{name}}",
+    "missingCalls_one": "{{count}} appel manquant",
+    "missingCalls_other": "{{count}} appels manquants",
+    "duplicates_one": "{{count}} appel en double",
+    "duplicates_other": "{{count}} appels en double",
+    "setUp": "Installer",
+    "update": "Mettre à jour",
+    "failed": "Le kit n'a pas pu être installé.",
+    "dialog": {
+      "title": "Installer {{kit}}",
+      "updateTitle": "Mettre à jour {{kit}}",
+      "description": "Tout ce qui existe déjà est conservé : seul ce qui manque est ajouté. Rien n'est lu ni écrit sur un tenant.",
+      "pickSolution": "Solution à mettre à jour"
+    },
+    "plan": {
+      "auth": "Méthode d'authentification « {{name}} » (champs : {{fields}}), réutilisée si elle existe déjà.",
+      "solution": "Solution « {{name}} », URL d'API :",
+      "reuse": "La Solution « {{name}} » est complétée (réglages des packs réappliqués, vos interrupteurs d'alignement conservés).",
+      "shared_one": "{{count}} appel utilisé par plusieurs fonctionnalités, ajouté une seule fois dans « Shared calls ».",
+      "shared_other": "{{count}} appels utilisés par plusieurs fonctionnalités, ajoutés une seule fois dans « Shared calls ».",
+      "visualizer_one": "Modèle d'identité : {{count}} appel dans « {{folder}} ».",
+      "visualizer_other": "Modèle d'identité : {{count}} appels dans « {{folder}} ».",
+      "comparator_one": "Comparateur d'environnements : {{count}} appel dans « {{folder}} » et {{types}} types d'objets (alignement coupé).",
+      "comparator_other": "Comparateur d'environnements : {{count}} appels dans « {{folder}} » et {{types}} types d'objets (alignement coupé).",
+      "merge": "Les appels en double laissés par des installations séparées sont fusionnés : l'appel utilisé est gardé, les copies inutilisées posées par un pack sont retirées (jamais vos propres appels, ni un appel cité par une séquence, une opération en masse ou une procédure)."
+    },
+    "result": {
+      "created": "{{name}} est prête.",
+      "updated": "{{name}} est à jour.",
+      "authCreated": "Méthode d'authentification créée : {{name}}",
+      "authReused": "Méthode d'authentification réutilisée : {{name}}",
+      "shared_one": "{{count}} appel partagé ajouté",
+      "shared_other": "{{count}} appels partagés ajoutés",
+      "calls": "{{created}} ajoutés, {{updated}} mis à jour, {{already}} déjà présents",
+      "types": "types d'objets : {{created}} ajoutés, {{updated}} mis à jour",
+      "merged": "Doublons fusionnés : {{removed}} retirés, {{moved}} déplacés dans « Shared calls »",
+      "kept": "Doublons conservés (les vôtres ou cités ailleurs) : {{names}}",
+      "errors": "Certains appels n'ont pas pu être installés :",
+      "next": "Ensuite : ajoutez un environnement pour un client (nom du tenant et identifiants), puis ouvrez le visualiseur ou le comparateur."
+    },
+    "next": {
+      "catalog": "Ouvrir le catalogue d'API",
+      "environment": "Ajouter un environnement"
+    }
   }
 }
