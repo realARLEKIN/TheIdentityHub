@@ -36,21 +36,35 @@ const raw = (rows: Record<string, unknown>[]) => rows.map((r) => (r.raw as objec
 type Obj = Record<string, unknown>;
 const B = process.env.FAKE_ISC_VARIANT === "b";
 const owner = { type: "IDENTITY", id: B ? "id-admin-b" : "id-admin", name: "admin" };
+const v = (id: string) => (B ? `${id}-b` : id);
+const identities: Obj[] = [{ id: owner.id, name: "admin" }, { id: v("id-jane"), name: "jane" }];
+// Deux entitlements de même nom sur deux sources : départagés par la source.
+const entitlements: Obj[] = [
+  { id: v("e-ad"), name: "Domain Users", source: { type: "SOURCE", id: v("ad"), name: "Active Directory" } },
+  { id: v("e-entra"), name: "Domain Users", source: { type: "SOURCE", id: v("entra"), name: "Microsoft Entra ID" } },
+];
+const adUsers = { type: "ACCESS_PROFILE", id: v("ap-1"), name: "AD Users" };
 let seq = 0;
 const store: Record<string, Obj[]> = {
-  roles: Array.from({ length: 60 }, (_, i) => ({ id: `role-${i}`, name: `Role ${String(i).padStart(2, "0")}`, description: B && i === 3 ? "Changed on B" : `Role number ${i}`, owner, enabled: true, created: "2026-01-01" })).filter((r) => !(B && r.name === "Role 59")),
+  roles: [
+    ...Array.from({ length: 60 }, (_, i) => ({ id: `role-${i}`, name: `Role ${String(i).padStart(2, "0")}`, description: B && i === 3 ? "Changed on B" : `Role number ${i}`, owner, enabled: true, created: "2026-01-01" })).filter((r) => !(B && r.name === "Role 59")),
+    // Références : access profile et entitlement (ids propres à chaque tenant) ; sur B, autre propriétaire.
+    { id: v("role-ref"), name: "AD access", owner: B ? { type: "IDENTITY", id: v("id-jane"), name: "jane" } : owner, accessProfiles: [adUsers], entitlements: B ? [] : [{ type: "ENTITLEMENT", id: "e-entra", name: "Domain Users" }], enabled: true },
+    ...(B ? [] : [{ id: "role-orphan", name: "Needs missing AP", owner, accessProfiles: [{ type: "ACCESS_PROFILE", id: "ap-zz", name: "Only on A" }], enabled: true }]),
+  ],
   "access-profiles": [
-    { id: B ? "ap-b1" : "ap-1", name: "AD Users", description: B ? "Basic AD access (B)" : "Basic AD access", owner, source: { type: "SOURCE", id: B ? "src-b" : "src-a", name: "Active Directory" }, entitlements: [{ type: "ENTITLEMENT", id: B ? "e-b" : "e-a", name: "Domain Users" }], enabled: true, requestable: true },
+    { id: v("ap-1"), name: "AD Users", description: B ? "Basic AD access (B)" : "Basic AD access", owner, source: { type: "SOURCE", id: v("ad"), name: "Active Directory" }, entitlements: [{ type: "ENTITLEMENT", id: v("e-ad"), name: "Domain Users" }], enabled: true, requestable: true },
+    ...(B ? [] : [{ id: "ap-zz", name: "Only on A", owner, source: { type: "SOURCE", id: "ad", name: "Active Directory" }, entitlements: [], enabled: true }]),
   ],
   workgroups: [{ id: "wg-1", name: "IAM Admins", description: "Governance group", owner, memberCount: B ? 4 : 2, connectionCount: 0 }],
   "form-definitions": [{ id: "form-1", name: "Onboarding form", description: "Collects data", owner, formElements: [{ key: "a", elementType: "TEXT" }], usedBy: [] }],
-  workflows: [{ id: "wf-0", name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
-  launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: `wf-${i}` }, config: "{}" })),
+  workflows: [{ id: v("wf-0"), name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
+  launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: v("wf-0") }, config: "{}" })),
 };
 const lifecycle: Record<string, Obj[]> = {
   "ip-emp": [
     { id: "ls-1", name: "Active", technicalName: "active", enabled: true, identityCount: 10, accessProfileIds: [] },
-    ...(B ? [] : [{ id: "ls-2", name: "Inactive", technicalName: "inactive", enabled: true, identityCount: 1, accessProfileIds: [], description: "Leavers" }]),
+    ...(B ? [] : [{ id: "ls-2", name: "Inactive", technicalName: "inactive", enabled: true, identityCount: 1, accessProfileIds: ["ap-1"], accountActions: [{ action: "DISABLE", sourceIds: ["ad"] }], description: "Leavers" }]),
   ],
 };
 function applyPatch(o: Obj, ops: { op: string; path: string; value?: unknown }[]) {
@@ -83,7 +97,19 @@ async function resource(req: http.IncomingMessage, u: URL, send: (code: number, 
     id = m[2];
     name = m[1];
   }
-  if (!list) return false;
+  if (!list) {
+    const look = u.pathname.match(/^\/(identities|entitlements)\/v1(?:\/([^/]+))?$/);
+    if (!look) return false;
+    const pool = look[1] === "identities" ? identities : entitlements;
+    if (look[2]) {
+      const o = pool.find((x) => x.id === look[2]);
+      send(o ? 200 : 404, o ?? { error: look[2] });
+      return true;
+    }
+    const f = (u.searchParams.get("filters") ?? "").match(/^name eq "((?:[^"\\]|\\.)*)"$/);
+    send(200, f ? pool.filter((x) => x.name === f[1].replace(/\\(.)/g, "$1")) : pool);
+    return true;
+  }
   const method = req.method ?? "GET";
   if (!id && method === "GET") {
     if (name === "launchers") {
@@ -122,7 +148,9 @@ async function resource(req: http.IncomingMessage, u: URL, send: (code: number, 
   }
   return true;
 }
-const sources = raw(ACME.sources);
+// Tenant B : mêmes sources, ids différents (comme deux tenants réels), pour éprouver les références par nom.
+const sources = raw(ACME.sources).map((s) => (B ? { ...(s as Obj), id: `${(s as Obj).id}-b` } : s));
+const sid = (id: string) => id.replace(/-b$/, "");
 let polls = 0;
 http.createServer(async (req, res) => {
   const u = new URL(req.url!, "http://x");
@@ -152,10 +180,10 @@ http.createServer(async (req, res) => {
     });
   }
   let m;
-  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/schemas$/))) return send(200, raw(ACME.schemasBySource[m[1]] ?? []));
-  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/provisioning-policies$/))) return send(200, raw(ACME.provisioningPoliciesBySource[m[1]] ?? []));
+  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/schemas$/))) return send(200, raw(ACME.schemasBySource[sid(m[1])] ?? []));
+  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/provisioning-policies$/))) return send(200, raw(ACME.provisioningPoliciesBySource[sid(m[1])] ?? []));
   if ((m = u.pathname.match(/^\/beta\/sources\/([^/]+)\/attribute-sync-config$/))) {
-    const c = ACME.attributeSyncBySource[m[1]];
+    const c = ACME.attributeSyncBySource[sid(m[1])];
     return send(200, { source: { id: m[1], name: m[1], type: "SOURCE" }, attributes: c?.attributes ?? [] });
   }
   send(404, { error: u.pathname });

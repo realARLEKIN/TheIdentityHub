@@ -75,6 +75,12 @@ const typeFields = {
   parent: z
     .object({ listCapability: z.string().trim().min(1), param: z.string().trim().min(1), matchPath: z.string().trim().min(1), idPath: z.string().trim().min(1), label: z.string().trim().min(1).max(120) })
     .nullable(),
+  referenceLookup: z
+    .object({
+      kinds: z.record(z.string(), z.object({ label: z.string().trim().min(1), list: z.string().trim().min(1).optional(), find: z.string().trim().min(1).optional(), get: z.string().trim().min(1).optional() })),
+      keys: z.array(z.object({ key: z.string().trim().min(1), kind: z.string().trim().min(1), nameKey: z.string().trim().min(1).optional() })).max(50),
+    })
+    .nullable(),
   writeExtras: z.record(z.string(), z.unknown()),
   alwaysInclude: strList,
   writeStatus: z.enum(["supported", "toVerify", "unsupported"]),
@@ -87,10 +93,11 @@ const createTypeSchema = z.object({ solutionId: z.string().trim().min(1), cle: z
 
 const toRow = (d: z.infer<typeof updateTypeSchema>): Prisma.ComparatorTypeUncheckedUpdateInput => {
   const json = (v: unknown) => (v === undefined ? undefined : v === null ? null : JSON.stringify(v));
-  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, parent, ...rest } = d;
+  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, parent, referenceLookup, ...rest } = d;
   return {
     ...rest,
     parent: json(parent),
+    referenceLookup: json(referenceLookup),
     ignore: json(ignore) ?? undefined,
     resolve: json(resolve) ?? undefined,
     secrets: json(secrets) ?? undefined,

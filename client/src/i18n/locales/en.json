@@ -3112,7 +3112,8 @@
         "writeEnabled": "Allow aligning this type",
         "note": "Note",
         "deleteCapability": "Delete call",
-        "parent": "Parent (optional, JSON)"
+        "parent": "Parent (optional, JSON)",
+        "referenceLookup": "References matched by name (optional, JSON)"
       },
       "h": {
         "listCapability": "Capability returning every object, with the full object in raw.",
@@ -3130,7 +3131,8 @@
         "updateMode": "How the update body is built.",
         "writeStatus": "From the vendor documentation; unsupported turns align off.",
         "writeEnabled": "Off by default: turn it on once the calls are verified.",
-        "parent": "Objects that live under a parent (e.g. lifecycle states under an identity profile): {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. The parents are listed first, then each one’s objects, with the parent id in “param”; objects are matched as “parent › name”. Leave empty otherwise."
+        "parent": "Objects that live under a parent (e.g. lifecycle states under an identity profile): {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. The parents are listed first, then each one’s objects, with the parent id in “param”; objects are matched as “parent › name”. Leave empty otherwise.",
+        "referenceLookup": "Before a write, references to other objects get the id of the object with the same name on the target. \"kinds\": per reference type (e.g. IDENTITY, SOURCE), a list call (\"list\") or a call finding by name (\"find\", parameter name) and one reading by id (\"get\"). \"keys\": fields holding bare ids (e.g. accessProfileIds), with their kind and, optionally, a sibling field giving the name. The comparison uses the names too, so different ids alone are not a difference."
       },
       "deleteTitle": "Delete the {{name}} object type?",
       "deleteText": "It is removed from the comparator for this solution. The API catalog calls it uses are kept, and the type can be installed again from its pack.",

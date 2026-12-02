@@ -9,6 +9,7 @@ import { canonicalJson, diffObjects, getAt, inventory, normalizeObject, type Com
 import { compareConfig, detectPlatform, getType, listTypes, MATCH_KEY, PARENT_KEY, type ComparatorTypeDto, type ParentSpec } from "./types.service";
 import { COMPARATOR_PACKS } from "./packs";
 import { apiLevelError, describeFailure, truncatedTotal } from "./failure";
+import { Directory, namedView, needsNames } from "./references";
 
 /**
  * Comparaison EN DIRECT de deux environnements d'une même Solution. Les objets lus (configuration,
@@ -21,7 +22,9 @@ type Row = Record<string, unknown>;
 const TTL_MS = 30 * 60 * 1000;
 
 type Warning = { message: string; i18n?: unknown };
-type SideObjects = { objects: Json[]; calls: number; warnings: Warning[] };
+/** `objects` : objets bruts (écriture) ; `compared` : même ordre, références nommées (comparaison). */
+type SideObjects = { objects: Json[]; compared?: Json[]; calls: number; warnings: Warning[] };
+const comparedOf = (s: SideObjects) => s.compared ?? s.objects;
 type Cached = { at: number; types: Map<string, { left: SideObjects; right: SideObjects }> };
 const cache = new Map<string, Cached>();
 const pairKey = (l: string, r: string) => `${l}|${r}`;
@@ -91,8 +94,19 @@ async function listRows(envId: string, t: ComparatorTypeDto, ctx: EnvironnementE
   return { rows, list, calls: 1 + parents.length, truncated: null };
 }
 
-/** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
+/** Objets lus, plus leur vue comparée quand le type a des références à nommer. */
 async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
+  const side = await fetchRawObjects(envId, t, ctx, concurrency);
+  const spec = t.referenceLookup;
+  if (!spec || !side.objects.some((o) => needsNames(o, spec))) return side;
+  const dir = new Directory(spec);
+  const compared: Json[] = [];
+  for (const o of side.objects) compared.push(needsNames(o, spec) ? await namedView(o, spec, envId, dir) : o);
+  return { ...side, compared };
+}
+
+/** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
+async function fetchRawObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
   const { rows, list, calls: listCalls, truncated: total } = await listRows(envId, t, ctx, concurrency);
   const warnings: Warning[] = [];
   if (total !== null) warnings.push({ message: `${rows.length}/${total}`, i18n: msg("comparator.warnings.truncated", { read: rows.length, total }) });
@@ -184,7 +198,7 @@ export async function runInventory(
       const [left, right] = cached ? [cached.left, cached.right] : await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);
       if (!cached) calls += left.calls + right.calls;
       entry.types.set(t.id, { left, right });
-      const rows = inventory(left.objects, right.objects, compareConfig(t), opts, pairs[t.id] ?? {});
+      const rows = inventory(comparedOf(left), comparedOf(right), compareConfig(t), opts, pairs[t.id] ?? {});
       const counts = { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 };
       for (const r of rows) counts[r.status]++;
       const warnings = [...left.warnings.map((w) => ({ side: "left" as const, ...w })), ...right.warnings.map((w) => ({ side: "right" as const, ...w }))];
@@ -231,7 +245,9 @@ const find = (objs: Json[], t: ComparatorTypeDto, ref: string) =>
 export async function objectNames(leftId: string, rightId: string, typeId: string) {
   await envPair(leftId, rightId);
   const t = await getType(typeId);
-  const { left, right } = await typeObjects(leftId, rightId, t);
+  const { left: l, right: r } = await typeObjects(leftId, rightId, t);
+  const left = { objects: comparedOf(l) };
+  const right = { objects: comparedOf(r) };
   const names = (objs: Json[]) =>
     objs.map((o) => ({ id: String(getAt(o, t.idPath) ?? getAt(o, t.matchPath) ?? ""), name: shownName(o, t) })).sort((a, b) => a.name.localeCompare(b.name));
   return { left: names(left.objects), right: names(right.objects) };
@@ -252,8 +268,8 @@ export async function objectDiff(leftId: string, rightId: string, typeId: string
   await envPair(leftId, rightId);
   const t = await getType(typeId);
   const { left, right } = await typeObjects(leftId, rightId, t, refresh);
-  const lo = leftRef ? find(left.objects, t, leftRef) : undefined;
-  const ro = rightRef ? find(right.objects, t, rightRef) : undefined;
+  const lo = leftRef ? find(comparedOf(left), t, leftRef) : undefined;
+  const ro = rightRef ? find(comparedOf(right), t, rightRef) : undefined;
   if (leftRef && !lo) throw badRequest("Objet introuvable à gauche", msg("comparator.errors.objectNotFound", { name: leftRef }));
   if (rightRef && !ro) throw badRequest("Objet introuvable à droite", msg("comparator.errors.objectNotFound", { name: rightRef }));
   const cfg = compareConfig(t);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS } from "./packs";
+import { COMPARATOR_PACKS, ISC_REFERENCES, RETIRED_PACK_ITEMS } from "./packs";
+import { isReference, referencePath } from "./references";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { alignByDefault } from "./types.service";
 import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
@@ -115,4 +116,27 @@ test("ISC: identity profiles, lifecycle states, identity attributes, governance 
   for (const cle of [lc.listCapability, lc.updateCapability, lc.createCapability, lc.deleteCapability]) {
     assert.ok(cat.get(cle!)!.params.some((p) => p.cle === "identityProfileId"), `${cle} takes the identity profile id`);
   }
+});
+
+test("ISC: references are matched by name on the target, with a lookup call for each kind", () => {
+  const keys = new Set(COMPARATOR_PACKS.isc.catalog.map((c) => c.capability.cle));
+  for (const k of Object.values(ISC_REFERENCES.kinds)) for (const cap of [k.list, k.find, k.get]) if (cap) assert.ok(keys.has(cap), `${cap} is in the pack`);
+  const find = COMPARATOR_PACKS.isc.catalog.find((c) => c.capability.cle === "isc.entitlements.findByName")!.request;
+  assert.deepEqual(find.queryParams, [{ cle: "filters", valueTemplate: 'name eq "{name}"' }]);
+  assert.equal(find.extraction.mapping.sourceName, "source.name");
+  // Les références ne sont plus protégées : elles s'alignent, rebranchées.
+  const ap = COMPARATOR_PACKS.isc.types.find((t) => t.cle === "accessprofiles")!;
+  assert.deepEqual(ap.protectedPaths, ["segments"]);
+  assert.equal(ap.referenceLookup, ISC_REFERENCES);
+});
+
+test("references: a diff path inside a reference widens to the whole reference", () => {
+  const src = { owner: { type: "IDENTITY", id: "i1", name: "admin" }, entitlements: [{ type: "ENTITLEMENT", id: "e1", name: "Users" }], segments: [{ type: "SEGMENT", id: "s", name: "x" }], description: "d" };
+  assert.equal(referencePath(src, "owner.name", ISC_REFERENCES), "owner");
+  assert.equal(referencePath(src, "entitlements[0].name", ISC_REFERENCES), "entitlements[0]");
+  assert.equal(referencePath(src, "entitlements[name=Users].name", ISC_REFERENCES), "entitlements[name=Users]");
+  assert.equal(referencePath(src, "segments[0].name", ISC_REFERENCES), "segments[0].name", "unknown kind: unchanged");
+  assert.equal(referencePath(src, "description", ISC_REFERENCES), "description");
+  assert.ok(isReference(src.owner, ISC_REFERENCES));
+  assert.ok(!isReference(src.segments[0], ISC_REFERENCES));
 });

@@ -601,6 +601,9 @@ model ComparatorType {
   // JSON : { listCapability, param, matchPath, idPath, label } | null — objets rangés sous un parent
   // (ex. états de cycle de vie sous un profil d'identité) : la liste est lue parent par parent.
   parent           String?
+  // JSON : { kinds, keys } | null — références à d'autres objets (propriétaire, source, entitlements…)
+  // rebranchées par leur nom sur les objets de la cible avant une écriture (voir comparator/references.ts).
+  referenceLookup  String?  @map("reference_lookup")
   // JSON : objet ajouté à chaque corps d'écriture (ex. Saviynt : { "saveconnection": "Y" }).
   writeExtras      String   @default("{}") @map("write_extras")
   // JSON : string[] — champs toujours envoyés avec une mise à jour « champs modifiés » (ex. le type de connexion).

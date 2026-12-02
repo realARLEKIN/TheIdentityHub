@@ -3112,7 +3112,8 @@
         "writeEnabled": "Autoriser l'alignement de ce type",
         "note": "Note",
         "deleteCapability": "Appel de suppression",
-        "parent": "Parent (facultatif, JSON)"
+        "parent": "Parent (facultatif, JSON)",
+        "referenceLookup": "Références appariées par nom (facultatif, JSON)"
       },
       "h": {
         "listCapability": "Capability qui renvoie tous les objets, l'objet complet dans raw.",
@@ -3130,7 +3131,8 @@
         "updateMode": "Comment le corps de la mise à jour est construit.",
         "writeStatus": "D'après la documentation de l'éditeur ; « pas d'API » coupe l'alignement.",
         "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés.",
-        "parent": "Objets rangés sous un parent (ex. états de cycle de vie sous un profil d’identité) : {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. Les parents sont listés d’abord, puis les objets de chacun, avec l’id du parent dans « param » ; les objets sont appariés sur « parent › nom ». Laisser vide sinon."
+        "parent": "Objets rangés sous un parent (ex. états de cycle de vie sous un profil d’identité) : {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. Les parents sont listés d’abord, puis les objets de chacun, avec l’id du parent dans « param » ; les objets sont appariés sur « parent › nom ». Laisser vide sinon.",
+        "referenceLookup": "Avant une écriture, les références à d’autres objets prennent l’id de l’objet de même nom sur la cible. « kinds » : par type de référence (ex. IDENTITY, SOURCE), un appel de liste (« list ») ou un appel de recherche par nom (« find », paramètre name) et un de lecture par id (« get »). « keys » : champs portant des ids nus (ex. accessProfileIds), avec leur sorte et, si besoin, un champ voisin qui donne le nom. La comparaison utilise aussi les noms : des ids différents ne sont pas à eux seuls une différence."
       },
       "deleteTitle": "Supprimer le type d'objet {{name}} ?",
       "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack.",

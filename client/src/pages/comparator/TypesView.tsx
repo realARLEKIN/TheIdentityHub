@@ -216,6 +216,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
     createCapability: type.createCapability ?? "",
     deleteCapability: type.deleteCapability ?? "",
     parent: type.parent ? JSON.stringify(type.parent, null, 2) : "",
+    referenceLookup: type.referenceLookup ? JSON.stringify(type.referenceLookup, null, 2) : "",
     writeExtras: JSON.stringify(type.writeExtras),
     alwaysInclude: type.alwaysInclude.join("\n"),
     writeStatus: type.writeStatus,
@@ -231,9 +232,11 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
   async function save() {
     let extras: Record<string, unknown>;
     let parent: ComparatorType["parent"];
+    let referenceLookup: ComparatorType["referenceLookup"];
     try {
       extras = JSON.parse(f.writeExtras || "{}");
       parent = f.parent.trim() ? JSON.parse(f.parent) : null;
+      referenceLookup = f.referenceLookup.trim() ? JSON.parse(f.referenceLookup) : null;
     } catch {
       toast.error(t("comparator.types.badJson"));
       return;
@@ -260,6 +263,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
         createCapability: f.createCapability || null,
         deleteCapability: f.deleteCapability || null,
         parent,
+        referenceLookup,
         writeExtras: extras,
         alwaysInclude: lines(f.alwaysInclude),
         writeStatus: f.writeStatus,
@@ -291,7 +295,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
       <Input id={`ct-${k}`} aria-describedby={t(`comparator.types.h.${k}`, { defaultValue: "" }) ? `ct-${k}-hint` : undefined} value={f[k]} onChange={(e) => set(k, e.target.value)} className={cn("h-7 text-xs", mono && "font-mono")} />
     </Row>
   );
-  const area = (k: "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "alwaysInclude" | "writeExtras" | "parent") => (
+  const area = (k: "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "alwaysInclude" | "writeExtras" | "parent" | "referenceLookup") => (
     <Row htmlFor={`ct-${k}`} label={t(`comparator.types.f.${k}`)} hint={t(`comparator.types.h.${k}`, { defaultValue: "" })}>
       <Textarea id={`ct-${k}`} aria-describedby={t(`comparator.types.h.${k}`, { defaultValue: "" }) ? `ct-${k}-hint` : undefined} rows={Math.min(6, Math.max(2, f[k].split("\n").length))} value={f[k]} onChange={(e) => set(k, e.target.value)} className="min-h-0 font-mono text-xs [field-sizing:fixed]" />
     </Row>
@@ -336,6 +340,7 @@ function TypeForm({ type, onSaved }: { type: ComparatorType; onSaved: () => void
           </select>
         </Row>
         {area("protectedPaths")}
+        {area("referenceLookup")}
         {area("writableFields")}
         {area("alwaysInclude")}
         {area("writeExtras")}

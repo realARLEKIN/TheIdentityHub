@@ -1,3 +1,4 @@
+import type { ReferenceSpec } from "./references";
 import type { ApiRequestDefinition, CapabilityContract } from "../../schemas/apiCatalog.schema";
 import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 
@@ -39,6 +40,8 @@ export type TypeSeed = {
   deleteCapability?: string;
   /** Objets lus parent par parent (voir ParentSpec) ; les appels du type reçoivent l'id du parent dans `param`. */
   parent?: { listCapability: string; param: string; matchPath: string; idPath: string; label: string };
+  /** Références rebranchées par leur nom sur la cible avant une écriture (voir references.ts). */
+  referenceLookup?: ReferenceSpec;
   writeExtras?: Record<string, unknown>;
   alwaysInclude?: string[];
   writeStatus: "supported" | "toVerify" | "unsupported";
@@ -165,6 +168,50 @@ function iscResource(r: IscResource): CatalogEntry[] {
   return out;
 }
 
+/** Recherche par nom (filtre SailPoint `name eq`) et lecture par id, pour les sortes trop nombreuses pour être listées. */
+function iscLookup(key: string, many: string, path: string, extra: Record<string, string> = {}): CatalogEntry[] {
+  const fields = [f("id", "string", true), f("name", "string", true), ...Object.keys(extra).map((k) => f(k))];
+  const mapping = { id: "id", name: "name", ...extra };
+  return [
+    {
+      capability: { cle: `${key}.findByName`, label: `ISC — Find ${many.toLowerCase()} by name`, description: `${many} whose name is exactly the given one (comparator: references matched by name on the target).`, kind: "collection", contract: { fields } },
+      request: req(`ISC - Find ${many.toLowerCase()} by name`, `${many} filtered on name eq "{name}".`, "GET", path, {
+        queryParams: [{ cle: "filters", valueTemplate: 'name eq "{name}"' }],
+        params: [nameParam],
+        mapping,
+      }),
+    },
+    {
+      capability: { cle: `${key}.get`, label: `ISC — Get one of the ${many.toLowerCase()}`, description: `One of the ${many.toLowerCase()} by id (comparator: name of a reference read on the source).`, kind: "item", contract: { fields } },
+      request: req(`ISC - Get ${many.toLowerCase().replace(/s$/, "")}`, `One of the ${many.toLowerCase()}, by id.`, "GET", `${path}/{id}`, { params: [idParam], mapping }),
+    },
+  ];
+}
+
+/**
+ * Références ISC rebranchées par leur nom avant une écriture sur la cible : objets `{ type, id, name }`
+ * (propriétaire, source, entitlements, access profiles, rôles, governance groups, workflow d'un
+ * launcher) et listes d'ids (`accessProfileIds`, `sourceIds`…). Les segments, clusters et règles
+ * n'ont pas de recherche : ils restent protégés là où ils apparaissent.
+ */
+export const ISC_REFERENCES: ReferenceSpec = {
+  kinds: {
+    IDENTITY: { label: "Identity", find: "isc.identities.findByName", get: "isc.identities.get" },
+    SOURCE: { label: "Source", list: "isc.sources.list" },
+    ENTITLEMENT: { label: "Entitlement", find: "isc.entitlements.findByName", get: "isc.entitlements.get" },
+    ACCESS_PROFILE: { label: "Access profile", list: "isc.accessProfiles.list" },
+    ROLE: { label: "Role", list: "isc.roles.list" },
+    GOVERNANCE_GROUP: { label: "Governance group", list: "isc.governanceGroups.list" },
+    WORKFLOW: { label: "Workflow", list: "isc.workflows.list" },
+  },
+  keys: [
+    { key: "accessProfileIds", kind: "ACCESS_PROFILE" },
+    { key: "sourceIds", kind: "SOURCE" },
+    { key: "excludeSourceIds", kind: "SOURCE" },
+    { key: "sourceId", kind: "SOURCE", nameKey: "sourceName" },
+  ],
+};
+
 /** Références d'un objet à un autre ({ type, id, name }) : comparées par nom, l'id étant propre à chaque tenant. */
 const byName = [{ id: "**.id", name: "**.name" }];
 const ownerRef = [{ id: "owner.id", name: "owner.name" }];
@@ -185,7 +232,7 @@ const ISC_RESOURCES: CatalogEntry[] = [
     many: "Identity profiles",
     path: "/identity-profiles/v1",
     update: { method: "PATCH", description: "JSON Patch on an identity profile. id, created, modified, identityCount and identityRefreshRequired are read-only; the authoritative source and the attribute configuration cannot change in the same call." },
-    create: "Creates an identity profile (comparator align). Its authoritative source is designated by its id on the target.",
+    create: "Creates an identity profile (comparator align). Its owner and authoritative source are matched by name on the target.",
     remove: "Deletes an identity profile. Asynchronous: ISC answers 202 with a reference to the delete task.",
   }),
   ...iscResource({
@@ -216,7 +263,7 @@ const ISC_RESOURCES: CatalogEntry[] = [
     path: "/access-profiles/v1",
     list: { description: "Access profiles, paginated, 250 per page." },
     update: { method: "PATCH", description: "JSON Patch on an access profile. Changing its source requires its entitlements in the same call." },
-    create: "Creates an access profile (comparator align). Owner, source and entitlements are designated by their ids on the target.",
+    create: "Creates an access profile (comparator align). Owner, source and entitlements are matched by name on the target.",
     remove: "Deletes an access profile; ISC refuses (400) while an application, a lifecycle state or a role uses it.",
   }),
   ...iscResource({
@@ -226,7 +273,7 @@ const ISC_RESOURCES: CatalogEntry[] = [
     path: "/roles/v1",
     list: { pagination: pagedBy(50), description: "Roles, paginated, 50 per page (the most ISC returns at once)." },
     update: { method: "PATCH", description: "JSON Patch on a role." },
-    create: "Creates a role (comparator align). Owner, access profiles and entitlements are designated by their ids on the target.",
+    create: "Creates a role (comparator align). Owner, access profiles and entitlements are matched by name on the target.",
     remove: "Deletes a role.",
   }),
   ...iscResource({
@@ -252,9 +299,11 @@ const ISC_RESOURCES: CatalogEntry[] = [
       description: "Launchers, 100 per page (the most ISC returns at once), following the `next` marker.",
     },
     update: { method: "PUT", description: "Replaces a launcher (name, description, type, disabled, reference, config)." },
-    create: "Creates a launcher (comparator align). Its reference designates a workflow by its id on the target.",
+    create: "Creates a launcher (comparator align). Its workflow reference is matched by name on the target.",
     remove: "Deletes a launcher.",
   }),
+  ...iscLookup("isc.identities", "Identities", "/identities/v1"),
+  ...iscLookup("isc.entitlements", "Entitlements", "/entitlements/v1", { sourceName: "source.name" }),
 ];
 
 /* ─── SailPoint ISC ─── */
@@ -395,6 +444,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       createCapability: "isc.sources.create",
       deleteCapability: "isc.sources.delete",
       writeStatus: "supported",
+      referenceLookup: ISC_REFERENCES,
       note: "PATCH /sources/v1/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied. DELETE /sources/v1/{id} removes the source with its accounts and entitlements (asynchronous).",
     },
     {
@@ -428,6 +478,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       createCapability: "isc.workflows.create",
       deleteCapability: "isc.workflows.delete",
       writeStatus: "toVerify",
+      referenceLookup: ISC_REFERENCES,
       note: "Write calls to confirm against the SailPoint documentation (align is preselected: turn it off here if in doubt). Enabled / disabled state is compared like any field. A workflow must be disabled before ISC deletes it.",
     },
     {
@@ -454,13 +505,13 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       idPath: "id",
       ignore: ["created", "modified", "identityCount", "identityRefreshRequired", "hasTimeBasedAttr", "identityExceptionReportReference"],
       resolve: [...ownerRef, { id: "authoritativeSource.id", name: "authoritativeSource.name" }, { id: "**.sourceId", name: "**.sourceName" }, ...byName],
-      protectedPaths: ["owner", "authoritativeSource"],
       updateCapability: "isc.identityProfiles.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.identityProfiles.create",
       deleteCapability: "isc.identityProfiles.delete",
       writeStatus: "supported",
-      note: "PATCH /identity-profiles/v1/{id} with JSON Patch; attribute mappings (identityAttributeConfig) align like any field. Owner and authoritative source point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ.",
+      note: "PATCH /identity-profiles/v1/{id} with JSON Patch; attribute mappings (identityAttributeConfig) align like any field. Owner, authoritative source and the sources of attribute mappings are matched by name on the target. ISC refuses to change the authoritative source and the attribute configuration in the same call: align them one after the other.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "lifecyclestates",
@@ -470,13 +521,13 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       matchPath: "name",
       idPath: "id",
       ignore: ["created", "modified", "identityCount"],
-      protectedPaths: ["accessProfileIds", "accountActions"],
       updateCapability: "isc.lifecycleStates.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.lifecycleStates.create",
       deleteCapability: "isc.lifecycleStates.delete",
       writeStatus: "supported",
-      note: "Read identity profile by identity profile and matched as « profile › state ». A creation goes under the target's identity profile of the same name. accessProfileIds and accountActions (source ids) hold ids of each tenant: compared as they are, set by hand.",
+      note: "Read identity profile by identity profile and matched as « profile › state ». A creation goes under the target's identity profile of the same name. Access profiles (accessProfileIds) and sources of account actions are matched by name on the target.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "governancegroups",
@@ -486,13 +537,13 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       idPath: "id",
       ignore: ["created", "modified", "memberCount", "connectionCount"],
       resolve: ownerRef,
-      protectedPaths: ["owner"],
       updateCapability: "isc.governanceGroups.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.governanceGroups.create",
       deleteCapability: "isc.governanceGroups.delete",
       writeStatus: "supported",
-      note: "PATCH /workgroups/v1/{id}: name and description align; the owner is compared by name and set by hand. Members are not compared.",
+      note: "PATCH /workgroups/v1/{id}: name, description and owner align; the owner is matched by name on the target. Members are not compared.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "accessprofiles",
@@ -502,13 +553,14 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       idPath: "id",
       ignore: ["created", "modified"],
       resolve: [...ownerRef, { id: "source.id", name: "source.name" }, ...byName],
-      protectedPaths: ["owner", "additionalOwners", "source", "entitlements", "segments"],
+      protectedPaths: ["segments"],
       updateCapability: "isc.accessProfiles.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.accessProfiles.create",
       deleteCapability: "isc.accessProfiles.delete",
       writeStatus: "supported",
-      note: "PATCH /access-profiles/v1/{id}. Owner, source, entitlements and segments point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ. ISC refuses to delete an access profile in use.",
+      note: "PATCH /access-profiles/v1/{id}. Owner, source and entitlements are matched by name on the target (an entitlement by its name and its source). Segments stay compare-only. ISC refuses to delete an access profile in use.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "roles",
@@ -518,13 +570,14 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       idPath: "id",
       ignore: ["created", "modified"],
       resolve: [...ownerRef, ...byName],
-      protectedPaths: ["owner", "additionalOwners", "accessProfiles", "entitlements", "segments", "membership", "dimensionRefs"],
+      protectedPaths: ["segments", "dimensionRefs"],
       updateCapability: "isc.roles.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.roles.create",
       deleteCapability: "isc.roles.delete",
       writeStatus: "supported",
-      note: "PATCH /roles/v1/{id}. Owner, access profiles, entitlements, membership and segments point to objects of each tenant: compared by name, set by hand. A creation copies them by id, which ISC refuses when the target's ids differ.",
+      note: "PATCH /roles/v1/{id}. Owner, access profiles, entitlements and the identities and sources of the membership are matched by name on the target. Segments and dimensions stay compare-only.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "customforms",
@@ -534,13 +587,13 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       idPath: "id",
       ignore: ["created", "modified", "usedBy"],
       resolve: [...ownerRef, ...byName],
-      protectedPaths: ["owner"],
       updateCapability: "isc.forms.patch",
       updateMode: "jsonPatch",
       createCapability: "isc.forms.create",
       deleteCapability: "isc.forms.delete",
       writeStatus: "supported",
-      note: "PATCH /form-definitions/v1/{id} with JSON Patch. The owner is compared by name and set by hand; usedBy (workflows using the form) is ignored.",
+      note: "PATCH /form-definitions/v1/{id} with JSON Patch. The owner is matched by name on the target; usedBy (workflows using the form) is ignored.",
+      referenceLookup: ISC_REFERENCES,
     },
     {
       cle: "launchers",
@@ -549,15 +602,15 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       matchPath: "name",
       idPath: "id",
       ignore: ["created", "modified"],
-      resolve: ownerRef,
-      protectedPaths: ["reference"],
+      resolve: [...ownerRef, ...byName],
       updateCapability: "isc.launchers.update",
       updateMode: "fullObject",
       writableFields: ["name", "description", "type", "disabled", "reference", "config"],
       createCapability: "isc.launchers.create",
       deleteCapability: "isc.launchers.delete",
       writeStatus: "supported",
-      note: "PUT /launchers/v1/{id}. The reference designates a workflow by its id on each tenant: kept as it is on the target, set by hand. A creation copies it by id.",
+      note: "PUT /launchers/v1/{id}. The owner and the launched workflow are matched by name on the target.",
+      referenceLookup: ISC_REFERENCES,
     },
   ],
 };

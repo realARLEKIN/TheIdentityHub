@@ -21,6 +21,7 @@ import {
 } from "./engine";
 import { envPair, invalidate, listParents, rawPair, underParent } from "./compare.service";
 import { compareConfig, getType, MATCH_KEY, PARENT_KEY, type ComparatorTypeDto } from "./types.service";
+import { isReference, missingMessage, referencePath, remapPatch, remapReferences } from "./references";
 
 /**
  * Alignement : copier vers l'autre environnement des champs choisis (mise à jour) ou un objet
@@ -76,6 +77,8 @@ function assertCopyable(paths: string[], t: ComparatorTypeDto, source: Json) {
     if (secrets.has(p) || getAt(normalizeObject(source, compareConfig(t)), p) === MASK) {
       throw new AlignError(`Un secret n'est jamais copié : ${p}`);
     }
+    // Une référence que le type sait retrouver par son nom sur la cible se copie (rebranchée ensuite).
+    if (t.referenceLookup && isReference(getAt(source, referencePath(source, p, t.referenceLookup)), t.referenceLookup)) continue;
     const ref = t.resolve.find((r) => !r.name.startsWith("**.") && (p === r.name || p.startsWith(`${r.name.split(".")[0]}.`)));
     if (ref) throw new AlignError(`${p} désigne un autre objet par son nom : alignez cet objet d'abord, puis sa référence à la main.`);
   }
@@ -87,7 +90,7 @@ const parentOf = (o: Json): ParentRef | null => {
   return p && typeof p === "object" && p.id ? { id: String(p.id), name: String(p.name ?? "") } : null;
 };
 
-async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: ComparatorTypeDto; capability: string; inputs: Row; before: Json | null; parent: ParentRef | null }> {
+async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: ComparatorTypeDto; capability: string; inputs: Row; before: Json | null; parent: ParentRef | null; paths: string[] }> {
   const pair = await envPair(input.leftId, input.rightId);
   const t = await getType(input.typeId);
   if (t.writeStatus === "unsupported" || !t.writeEnabled) {
@@ -100,6 +103,12 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   const target = toRight ? ro : lo;
   if (input.action !== "delete" && source === undefined) throw badRequest("Objet source introuvable", msg("comparator.errors.sourceMissing"));
   const cfg = compareConfig(t);
+  // Un champ d'une référence (`owner.name`) : la référence entière part, puis est rebranchée sur la cible.
+  if (t.referenceLookup && source !== undefined) {
+    const spec = t.referenceLookup;
+    const expanded = [...new Set(input.paths.map((p) => referencePath(source, p, spec)))];
+    input = { ...input, paths: expanded.filter((p) => !expanded.some((q) => q !== p && (p.startsWith(`${q}.`) || p.startsWith(`${q}[`)))) };
+  }
   // Nom affiché (« parent › nom » sous un parent) ; les appels reçoivent le nom propre de l'objet.
   const name = String(getAt(source ?? target, cfg.matchPath) ?? "");
   const ownName = String(getAt(source ?? target, t.matchPath) ?? "");
@@ -166,6 +175,33 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     if (err instanceof AlignError) throw badRequest(err.message, msg("comparator.errors.alignRefused", { reason: err.message }));
     throw err;
   }
+  // Références (propriétaire, source, entitlements…) : ids de la source remplacés par ceux des objets
+  // de même nom sur la cible ; une référence absente de la cible arrête l'écriture.
+  if (t.referenceLookup && input.action !== "delete" && body) {
+    const sourceEnvId = toRight ? input.leftId : input.rightId;
+    try {
+      let r: { body: Json; missing: string[] };
+      if (Array.isArray(body)) r = await remapPatch(body as { op: string; path: string; value?: Json }[], t.referenceLookup, sourceEnvId, targetEnv.id);
+      else if (input.action === "update") {
+        // Objet complet : seuls les champs copiés viennent de la source ; le reste est déjà celui de la cible.
+        const out = { ...(body as Row) };
+        const missing: string[] = [];
+        for (const k of new Set(input.paths.map(topKey))) {
+          if (out[k] === undefined) continue;
+          const m = await remapReferences(out[k], t.referenceLookup, sourceEnvId, targetEnv.id, k);
+          out[k] = m.body;
+          missing.push(...m.missing);
+        }
+        r = { body: out, missing };
+      } else r = await remapReferences(body, t.referenceLookup, sourceEnvId, targetEnv.id);
+      if (r.missing.length) throw new AlignError(missingMessage(r.missing));
+      body = r.body;
+      if (inputs && "body" in inputs) inputs.body = body;
+    } catch (err) {
+      if (err instanceof AlignError) throw badRequest(err.message, msg("comparator.errors.alignRefused", { reason: err.message }));
+      throw err;
+    }
+  }
   // Marques internes (`__parent`, `__match`) : jamais envoyées au tenant.
   if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
 
@@ -184,6 +220,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     inputs,
     before: target ?? null,
     parent,
+    paths: input.paths,
     plan: {
       target: { environnementId: targetEnv.id, label: toRight ? pair.labels.right : pair.labels.left, production },
       objectName: name,
@@ -205,7 +242,7 @@ export async function previewAlign(input: AlignInput): Promise<AlignPlan> {
 const withoutSecrets = (o: Json, t: ComparatorTypeDto): Json => normalizeObject(o, { ...compareConfig(t), ignore: [], resolve: [], idPath: "__none__" });
 
 export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
-  const { plan: p, t, capability, inputs, before, parent } = await plan(input);
+  const { plan: p, t, capability, inputs, before, parent, paths } = await plan(input);
   if (p.requiresConfirmation && !input.confirmed) {
     throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: p.target.label }));
   }
@@ -218,7 +255,7 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
       objectName: p.objectName,
       action: input.action,
       before: before === null ? null : JSON.stringify(withoutSecrets(before, t)),
-      applied: JSON.stringify({ paths: input.paths, direction: input.direction, body: p.body, ...(parent ? { parent } : {}) }),
+      applied: JSON.stringify({ paths, direction: input.direction, body: p.body, ...(parent ? { parent } : {}) }),
     },
   });
   const outcome = await runCapability(p.target.environnementId, capability, inputs, undefined, { confirmed: true });

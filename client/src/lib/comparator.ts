@@ -28,6 +28,11 @@ export type ComparatorType = {
   deleteCapability: string | null;
   /** Objets lus parent par parent (ex. états de cycle de vie sous un profil d'identité). */
   parent: { listCapability: string; param: string; matchPath: string; idPath: string; label: string } | null;
+  /** Références (propriétaire, source…) rebranchées par leur nom sur la cible avant une écriture. */
+  referenceLookup: {
+    kinds: Record<string, { label: string; list?: string; find?: string; get?: string }>;
+    keys: { key: string; kind: string; nameKey?: string }[];
+  } | null;
   writeExtras: Record<string, unknown>;
   alwaysInclude: string[];
   writeStatus: WriteStatus;

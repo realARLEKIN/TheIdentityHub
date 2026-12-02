@@ -6,6 +6,7 @@ import { normalizeRequestBody } from "../apiCatalog/formUrlEncoded";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS, type CatalogEntry, type TypeSeed } from "./packs";
 import type { CompareConfig } from "./engine";
+import type { ReferenceSpec } from "./references";
 import { otherFeatureFolders, SHARED_FOLDER, usedElsewhere } from "../kits/definitions";
 
 /**
@@ -39,8 +40,10 @@ export type ParentSpec = { listCapability: string; param: string; matchPath: str
 export const PARENT_KEY = "__parent";
 export const MATCH_KEY = "__match";
 
-export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude" | "parent"> & {
+export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude" | "parent" | "referenceLookup"> & {
   parent: ParentSpec | null;
+  /** Références rebranchées par leur nom sur la cible avant une écriture. */
+  referenceLookup: ReferenceSpec | null;
   ignore: string[];
   resolve: { id: string; name: string }[];
   secrets: string[];
@@ -56,10 +59,13 @@ export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "sec
 
 export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTypeDto {
   const parent = parse<ParentSpec | null>(t.parent, null);
-  const calls = [parent?.listCapability, t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability].filter((x): x is string => Boolean(x));
+  const referenceLookup = parse<ReferenceSpec | null>(t.referenceLookup, null);
+  const lookups = Object.values(referenceLookup?.kinds ?? {}).flatMap((k) => [k.list, k.find, k.get]);
+  const calls = [...new Set([parent?.listCapability, t.listCapability, t.detailCapability, t.updateCapability, t.createCapability, t.deleteCapability, ...lookups].filter((x): x is string => Boolean(x)))];
   return {
     ...t,
     parent,
+    referenceLookup,
     ignore: arr(t.ignore),
     resolve: parse(t.resolve, [] as { id: string; name: string }[]),
     secrets: arr(t.secrets),
@@ -194,6 +200,7 @@ const seedData = (s: TypeSeed) => ({
   createCapability: s.createCapability ?? null,
   deleteCapability: s.deleteCapability ?? null,
   parent: s.parent ? JSON.stringify(s.parent) : null,
+  referenceLookup: s.referenceLookup ? JSON.stringify(s.referenceLookup) : null,
   writeExtras: JSON.stringify(s.writeExtras ?? {}),
   alwaysInclude: JSON.stringify(s.alwaysInclude ?? []),
   writeStatus: s.writeStatus,
