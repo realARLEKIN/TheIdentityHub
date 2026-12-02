@@ -277,17 +277,16 @@ const SAV_ENDPOINT_WRITABLE = ["accessquery", "accountNameRule", "accountNameVal
  * - POST   même chemin, corps = la règle          → { msg: "Rule Inserted Successfully" }
  * - PUT    même chemin, corps = la règle complète → { msg: "Rule Updated Successfully" }
  * - DELETE même chemin ?id={ruleId}               → seule une règle INACTIVE se supprime (ROLE_ADMIN).
- * La liste est paginée par `limit` (100 par défaut) avec un `offset` dont la documentation ne dit
- * pas s'il compte des éléments ou des pages : on demande 1000 règles d'un coup, et le comparateur
- * signale un `page.total` supérieur à ce qui a été lu. */
+ * La liste est appelée SANS paramètre de pagination : un `limit=1000` est refusé par Saviynt
+ * (HTTP 400). Saviynt renvoie alors sa page par défaut, et le comparateur signale un `page.total`
+ * supérieur à ce qui a été lu (lecture partielle). */
 const savRules = (kind: "technical" | "userUpdate", key: string, label: string): CatalogEntry[] => {
   const path = `/ECM/api/v5/rules/${kind}`;
   const what = kind === "technical" ? "technical rule" : "user update rule";
   return [
     {
       capability: { cle: `sav.${key}.list`, label: `Saviynt — ${label}`, description: `All ${what}s, with conditions, actions and owners.`, kind: "collection", contract: { fields: [f("ruleName", "string", true), f("raw", "object")] } },
-      request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, up to ${SAV_MAX}).`, "GET", path, {
-        queryParams: [{ cle: "limit", valueTemplate: SAV_MAX }],
+      request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, no paging parameter: Saviynt returns its default page; a list longer than that page is flagged as a partial read).`, "GET", path, {
         requiresConfirmation: false,
         rootPath: "data",
         mapping: { ruleName: "ruleName", raw: "." },
