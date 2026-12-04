@@ -738,6 +738,17 @@ const SAV_ANALYTICS_ROW_FIELDS = ["updateDate", "comments", "usercontext", "stat
 const SAV_DATASET_WRITABLE = ["datasetname", "displayname", "description", "attributeConfig", "datasetowner"];
 const SAV_PASSWORD_POLICY_WRITABLE = ["policyname", "description", "scope", "regex", "maxrepetedcharacters", "minimumnumericcharacters", "minimumspecialcharacter", "minimumalphanumericcharacters", "minimumuniquecharacters", "minimumalphabetcharacters", "minimumuppercasecharacters", "minimumlowercasecharacters", "disallowlastpassword", "useblacklistdictionary", "blacklistedattributes", "minimumage", "regexdescription", "expireafter", "sendnotification", "notificationemailtemplate", "daystonotify", "primaryidentificationattr", "secondaryidentificationattr", "resetpasswordnotification"];
 
+/* Rôles d'entreprise (référence Saviynt « Create Role Request » / « Update Role Request ») :
+ * - POST createEnterpriseRoleRequest : role_name, roletype "ENTERPRISE", requestor, owner [{ ownerName, rank }]
+ * - POST updateEnterpriseRoleRequest : role_name, roletype, requestor ; owner (et entitlements) en ADD / REMOVE
+ *   (updateType), à condition que le paramètre « Role Modification Workflow » soit réglé sur le tenant.
+ * Les deux créent une DEMANDE, qui suit le workflow d'approbation de Saviynt. Pas d'appel de suppression. */
+const SAV_ROLE_WRITABLE = [
+  "role_name", "description", "displayname", "glossary", "risk", "level", "soxcritical", "syscritical", "priviliged", "confidentiality", "requestable", "showDynamicAttrs", "endpointname", "defaulttimeframe", "owner",
+  ...Array.from({ length: 60 }, (_, i) => `customproperty${i + 1}`),
+];
+const SAV_ROLE_DELTAS: ListDelta[] = [{ path: "owner", match: ["ownername", "rank"], fields: { ownername: "ownerName", rank: "rank" }, opKey: "updateType", add: "ADD", remove: "REMOVE" }];
+
 const savWrite = (cle: string, label: string, nom: string, description: string, method: "POST" | "PUT", path: string): CatalogEntry =>
   write(cle, label, req(nom, description, method, path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } }));
 
@@ -797,6 +808,8 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
         mapping: { role_name: "role_name", raw: "." },
       }),
     },
+    savWrite("sav.roles.create", "Saviynt — Create an enterprise role", "Saviynt - Create enterprise role request", "Requests the creation of an enterprise role (role_name, roletype ENTERPRISE, requestor; owners optional). The request follows the role approval workflow.", "POST", "/ECM/api/v5/createEnterpriseRoleRequest"),
+    savWrite("sav.roles.update", "Saviynt — Update an enterprise role", "Saviynt - Update enterprise role request", "Requests a change to an enterprise role, designated by role_name (roletype and requestor required; owners as ADD / REMOVE). Needs the Role Modification Workflow setting.", "POST", "/ECM/api/v5/updateEnterpriseRoleRequest"),
     savList("sav.analytics.list", "Saviynt — Analytics", "Saviynt - List analytics", "POST", "/ECM/api/v5/fetchControlListES", "result", "analyticsName", "analyticsName", "All analytics controls (fetchControlListES): type, category, risk, status, actions."),
     savList("sav.organizations.list", "Saviynt — Organizations", "Saviynt - List organizations", "GET", "/ECM/api/v5/getOrganization", "organizations", "organizationname", "organizationname", "All organizations with their endpoints, roles, entitlements and owners."),
     savWrite("sav.organizations.create", "Saviynt — Create an organization", "Saviynt - Create organization", "Creates an organization (organizationname, startdate and enddate in MM-DD-YYYY required).", "POST", "/ECM/api/v5/createOrganization"),
@@ -915,9 +928,14 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       idPath: "roleKey",
       // Membres (données, pas configuration) et champs tenus par Saviynt.
       ignore: ["UserDetails", "userAccounts", "users", "updatedate", "updateuser", "version", "lastReviewedCampaignName", "lastReviewedDate", "createdate", "createuser"],
+      updateCapability: "sav.roles.update",
       updateMode: "changedFields",
-      writeStatus: "unsupported",
-      note: "Compare only. The Saviynt reference provided has getRoles to read roles, and addrole / removerole, which assign a role to a user; it has no call to create or change a role definition. Role members are not compared (environment data).",
+      writableFields: SAV_ROLE_WRITABLE,
+      listDeltas: SAV_ROLE_DELTAS,
+      createCapability: "sav.roles.create",
+      writeExtras: { roletype: "ENTERPRISE", requestor: "{{saviyntUser}}" },
+      writeStatus: "toVerify",
+      note: "Enterprise roles only (roletype 4 in getRoles): createEnterpriseRoleRequest and updateEnterpriseRoleRequest, designated by role_name, with roletype ENTERPRISE and requestor = the environment value {{saviyntUser}} of the target. Both submit a REQUEST that goes through Saviynt's role approval workflow: the change shows on the target once approved. An update needs the Role Modification Workflow setting. Owners are sent as ADD / REMOVE; entitlements, child roles and members are compared but not copied; custom properties read with their labels (\"Custom Property 1\"…) are not copied. No delete API: a role only on the target is removed by hand.",
     },
     {
       cle: "analytics",

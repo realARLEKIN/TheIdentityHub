@@ -41,7 +41,7 @@ test("align is preselected for every type with an update call, never for compare
   const on = all.filter(alignByDefault).map((t) => t.cle).sort();
   assert.deepEqual(on, [
     "accessprofiles", "customforms", "datasets", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
-    "lifecyclestates", "organizations", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
+    "lifecyclestates", "organizations", "roles", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
   ]);
 });
 
@@ -141,14 +141,18 @@ test("references: a diff path inside a reference widens to the whole reference",
   assert.ok(!isReference(src.segments[0], ISC_REFERENCES));
 });
 
-test("Saviynt: roles and analytics compare only; organizations, datasets and password policies per the reference", () => {
+test("Saviynt: analytics compare only, enterprise role requests; organizations, datasets and password policies per the reference", () => {
   const types = new Map(COMPARATOR_PACKS.saviynt.types.map((t) => [t.cle, t]));
   const cat = new Map(COMPARATOR_PACKS.saviynt.catalog.map((c) => [c.capability.cle, c.request]));
-  for (const cle of ["roles", "analytics"]) {
-    const t = types.get(cle)!;
-    assert.equal(t.writeStatus, "unsupported");
-    assert.ok(!t.updateCapability && !t.createCapability && !t.deleteCapability);
-  }
+  const analytics = types.get("analytics")!;
+  assert.equal(analytics.writeStatus, "unsupported");
+  assert.ok(!analytics.updateCapability && !analytics.createCapability && !analytics.deleteCapability);
+  // Rôles d'entreprise : demandes de création / modification, sans suppression.
+  const roles = types.get("roles")!;
+  assert.equal(cat.get("sav.roles.create")!.pathTemplate, "/ECM/api/v5/createEnterpriseRoleRequest");
+  assert.equal(cat.get("sav.roles.update")!.pathTemplate, "/ECM/api/v5/updateEnterpriseRoleRequest");
+  assert.ok(roles.createCapability && roles.updateCapability && !roles.deleteCapability);
+  assert.deepEqual(roles.writeExtras, { roletype: "ENTERPRISE", requestor: "{{saviyntUser}}" });
   assert.equal(cat.get("sav.roles.list")!.pathTemplate, "/ECM/api/v5/getRoles");
   assert.equal(cat.get("sav.analytics.list")!.pathTemplate, "/ECM/api/v5/fetchControlListES");
 
