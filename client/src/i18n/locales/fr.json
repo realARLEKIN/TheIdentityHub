@@ -795,7 +795,13 @@
       "capHint": "Plafond de sécurité fixe : 1000 éléments. Au-delà, le résultat est signalé comme tronqué.",
       "nextParamLabel": "Paramètre du jeton (facultatif)",
       "nextParamPlaceholder": "next",
-      "nextParamHint": "Quand la réponse donne un jeton plutôt qu’une URL, nommez le paramètre de requête qui le renvoie à l’appel suivant."
+      "nextParamHint": "Quand la réponse donne un jeton plutôt qu’une URL, nommez le paramètre de requête qui le renvoie à l’appel suivant.",
+      "locationLabel": "Offset et limite envoyés en",
+      "locations": {
+        "query": "Paramètres de requête",
+        "body": "Corps JSON"
+      },
+      "locationHint": "Certaines API (ex. Saviynt) lisent l’offset et la taille de page dans le corps JSON : ils y sont ajoutés à chaque page."
     },
     "extraction": {
       "rootPathLabel": "Chemin racine",
@@ -860,7 +866,8 @@
       "httpError": "L'API a répondu HTTP {{status}}",
       "authFailed": "Authentification impossible : {{message}}",
       "items": "{{count}} éléments",
-      "itemsTruncated": "{{count}} éléments (plafond de {{cap}} atteint, résultat tronqué)"
+      "itemsTruncated": "{{count}} éléments (plafond de {{cap}} atteint, résultat tronqué)",
+      "bodyPagingNeedsJson": "La pagination dans le corps demande un corps JSON (objet)."
     },
     "sequence": {
       "stepSummary": "Étape « {{name}} » : {{count}} item(s), {{errors}} en erreur",
@@ -2964,7 +2971,9 @@
       "count_other": "{{shown}} objets sur {{total}}",
       "actions": "Actions",
       "compareNamed": "Comparer {{name}}",
-      "partialRead": "Lecture partielle"
+      "partialRead": "Lecture partielle",
+      "refreshType": "Actualiser",
+      "refreshTypeHint": "Relire {{type}} sur les deux environnements, sans relancer toute la comparaison"
     },
     "export": {
       "button": "Exporter en Excel",
@@ -3204,7 +3213,9 @@
       "hint": "Le texte est remplacé partout où il apparaît (URL, hôtes, noms), la valeur la plus longue d’abord ; une valeur compte au moins 3 caractères. Laissez un côté vide quand le nom ne concerne pas cet environnement.",
       "pickBoth": "Choisissez les deux environnements pour saisir leurs valeurs côte à côte.",
       "loadFailed": "Lecture des valeurs d’environnement impossible."
-    }
+    },
+    "refreshed": "{{type}} relu.",
+    "refreshedWithError": "{{type}} relu, avec une erreur : voir le type."
   },
   "a11y": {
     "actions": "Actions",

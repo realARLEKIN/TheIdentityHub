@@ -886,6 +886,24 @@ export function RequestEditor({
                       }
                     />
                   </div>
+                  <div className="space-y-2 @md:col-span-2">
+                    <Label htmlFor="pagination-location">{t("apiCatalog.pagination.locationLabel")}</Label>
+                    <select
+                      id="pagination-location"
+                      aria-describedby="pagination-location-hint"
+                      className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                      value={draft.pagination.location ?? "query"}
+                      onChange={(e) =>
+                        patch({ pagination: { ...(draft.pagination as Extract<ApiPagination, { mode: "offset_limit" }>), location: e.target.value === "body" ? "body" : undefined } })
+                      }
+                    >
+                      <option value="query">{t("apiCatalog.pagination.locations.query")}</option>
+                      <option value="body">{t("apiCatalog.pagination.locations.body")}</option>
+                    </select>
+                    <p id="pagination-location-hint" className="text-xs text-muted-foreground">
+                      {t("apiCatalog.pagination.locationHint")}
+                    </p>
+                  </div>
                   <div className="space-y-2">
                     <Label>{t("apiCatalog.pagination.startOffsetLabel")}</Label>
                     <Input

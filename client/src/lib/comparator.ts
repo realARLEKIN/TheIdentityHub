@@ -67,6 +67,8 @@ export type InventoryType = {
   error?: { message: string; i18n?: { key: string; params?: Record<string, string | number> } };
   /** Lecture partielle : liste tronquée, détails illisibles. */
   warnings?: { side: "left" | "right"; message: string; i18n?: { key: string; params?: Record<string, string | number> } }[];
+  /** Heure de lecture des objets de ce type (ISO). */
+  readAt?: string;
 };
 export type Inventory = {
   environments: { left: string; right: string };
@@ -143,7 +145,7 @@ export const uninstallComparatorPack = (solutionId: string, pack: "isc" | "saviy
 export const updateComparatorType = (id: string, data: Partial<ComparatorType>) => request<ComparatorType>(`/types/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteComparatorType = (id: string) => request<void>(`/types/${id}`, { method: "DELETE" });
 
-export const runInventory = (b: { leftId: string; rightId: string; options: CompareOptions; pairs?: Record<string, Record<string, string>>; useCache?: boolean }) => post<Inventory>("/inventory", b);
+export const runInventory = (b: { leftId: string; rightId: string; options: CompareOptions; pairs?: Record<string, Record<string, string>>; useCache?: boolean; typeIds?: string[] }) => post<Inventory>("/inventory", b);
 export const listObjects = (b: { leftId: string; rightId: string; typeId: string }) => post<{ left: ObjectRef[]; right: ObjectRef[] }>("/objects", b);
 export const diffObjects = (b: { leftId: string; rightId: string; typeId: string; left: string | null; right: string | null; options: CompareOptions & { showIgnored: boolean }; refresh?: boolean }) =>
   post<ObjectDiff>("/diff", b);

@@ -40,8 +40,8 @@ test("align is preselected for every type with an update call, never for compare
   const all = [...COMPARATOR_PACKS.isc.types, ...COMPARATOR_PACKS.saviynt.types];
   const on = all.filter(alignByDefault).map((t) => t.cle).sort();
   assert.deepEqual(on, [
-    "accessprofiles", "customforms", "datasets", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
-    "lifecyclestates", "organizations", "roles", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
+    "accessprofiles", "customforms", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
+    "lifecyclestates", "organizations", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
   ]);
 });
 
@@ -141,36 +141,30 @@ test("references: a diff path inside a reference widens to the whole reference",
   assert.ok(!isReference(src.segments[0], ISC_REFERENCES));
 });
 
-test("Saviynt: analytics compare only, enterprise role requests; organizations, datasets and password policies per the reference", () => {
+test("Saviynt: analytics read page by page; organizations per the reference; roles, datasets and password policies retired", () => {
   const types = new Map(COMPARATOR_PACKS.saviynt.types.map((t) => [t.cle, t]));
   const cat = new Map(COMPARATOR_PACKS.saviynt.catalog.map((c) => [c.capability.cle, c.request]));
   const analytics = types.get("analytics")!;
   assert.equal(analytics.writeStatus, "unsupported");
-  assert.ok(!analytics.updateCapability && !analytics.createCapability && !analytics.deleteCapability);
-  // Rôles d'entreprise : demandes de création / modification, sans suppression.
-  const roles = types.get("roles")!;
-  assert.equal(cat.get("sav.roles.create")!.pathTemplate, "/ECM/api/v5/createEnterpriseRoleRequest");
-  assert.equal(cat.get("sav.roles.update")!.pathTemplate, "/ECM/api/v5/updateEnterpriseRoleRequest");
-  assert.ok(roles.createCapability && roles.updateCapability && !roles.deleteCapability);
-  assert.deepEqual(roles.writeExtras, { roletype: "ENTERPRISE", requestor: "{{saviyntUser}}" });
-  assert.equal(cat.get("sav.roles.list")!.pathTemplate, "/ECM/api/v5/getRoles");
-  assert.equal(cat.get("sav.analytics.list")!.pathTemplate, "/ECM/api/v5/fetchControlListES");
+  const list = cat.get("sav.analytics.list")!;
+  assert.equal(list.pathTemplate, "/ECM/api/v5/fetchControlListES");
+  // Saviynt plafonne à 500 par appel : offset et max dans le corps JSON.
+  assert.deepEqual(list.pagination, { mode: "offset_limit", offsetParam: "offset", limitParam: "max", pageSize: 500, startOffset: 0, location: "body" });
 
   const org = types.get("organizations")!;
   assert.equal(cat.get("sav.organizations.update")!.method, "PUT");
   assert.equal(cat.get("sav.organizations.delete")!.requiresConfirmation, true);
   assert.match(cat.get("sav.organizations.delete")!.bodyTemplate ?? "", /"username": "\{username\}"/);
   assert.deepEqual(org.writeExtras, { username: "{{saviyntUser}}" });
-  // Toute liste écrite par ajouts / retraits est modifiable, et les membres ne sont pas comparés.
   for (const d of org.listDeltas ?? []) assert.ok(org.writableFields!.includes(d.path), d.path);
   assert.ok(org.ignore.includes("users"));
 
-  // Pas d'appel de liste dans la référence : lecture par un contrôle d'analytique SQL.
-  for (const [cle, control] of [["sav.datasets.list", "TIH - Datasets"], ["sav.passwordPolicies.list", "TIH - Password policies"]] as const) {
-    assert.equal(cat.get(cle)!.pathTemplate, "/ECM/api/v5/fetchControlDetailsES");
-    assert.ok(cat.get(cle)!.bodyTemplate!.includes(control));
+  for (const cle of ["roles", "datasets", "passwordpolicies"]) {
+    assert.ok(!types.has(cle), `${cle} not in the pack`);
+    assert.ok(RETIRED_PACK_ITEMS.saviynt.types.includes(cle), `${cle} retired`);
   }
-  const pp = types.get("passwordpolicies")!;
-  assert.ok(pp.createCapability && !pp.updateCapability && !pp.deleteCapability);
-  assert.ok(types.get("datasets")!.deleteCapability);
+  for (const cle of ["sav.roles.list", "sav.datasets.list", "sav.passwordPolicies.list"]) {
+    assert.ok(!cat.has(cle));
+    assert.ok(RETIRED_PACK_ITEMS.saviynt.calls.includes(cle));
+  }
 });

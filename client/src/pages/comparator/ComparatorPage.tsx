@@ -33,14 +33,44 @@ function readOptions(): CompareOptions {
   }
 }
 
+/**
+ * Dernière comparaison, gardée EN MÉMOIRE le temps de la session de l'application : quitter le
+ * comparateur pour un autre menu puis y revenir la retrouve telle quelle (paire, onglet, inventaire,
+ * appariements, objet ouvert). Rien n'est écrit dans le navigateur : fermer ou recharger
+ * l'application l'efface.
+ */
+type Session = {
+  left: string;
+  right: string;
+  tab: string;
+  inventory: { key: string; data: Inventory } | null;
+  pairs: Record<string, Record<string, string>>;
+  target: CompareTarget | null;
+};
+const session: Session = { left: "", right: "", tab: "inventory", inventory: null, pairs: {}, target: null };
+
+/** Inventaire dont un type vient d'être relu : ce type remplacé, l'heure = la lecture la plus ancienne. */
+function mergeType(base: Inventory, fresh: Inventory): Inventory {
+  const byId = new Map(fresh.types.map((x) => [x.typeId, x]));
+  const types = base.types.map((x) => byId.get(x.typeId) ?? x);
+  const times = types.map((x) => (x.readAt ? Date.parse(x.readAt) : Date.parse(base.comparedAt)));
+  return { ...base, types, calls: base.calls + fresh.calls, comparedAt: new Date(Math.min(...times)).toISOString() };
+}
+
 export function ComparatorPage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("nav.comparator") }]);
   const apiError = useApiErrorMessage();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const leftId = params.get("left") ?? "";
-  const rightId = params.get("right") ?? "";
+  // Retour depuis un autre menu (URL sans paire) : la paire de la dernière comparaison revient.
+  const leftId = params.get("left") ?? (params.has("right") ? "" : session.left);
+  const rightId = params.get("right") ?? (params.has("left") ? "" : session.right);
+  useEffect(() => {
+    session.left = leftId;
+    session.right = rightId;
+    if (leftId && !params.get("left")) setParams((p) => ({ ...Object.fromEntries(p), left: leftId, right: rightId }), { replace: true });
+  }, [leftId, rightId]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPair = (l: string, r: string) => setParams((p) => ({ ...Object.fromEntries(p), left: l, right: r }), { replace: true });
 
   const { data: envs } = useEnvironnements();
@@ -63,17 +93,33 @@ export function ComparatorPage() {
 
   const solutionId = left?.solutionId ?? "";
   const types = useQuery({ queryKey: ["comparator", "types", solutionId], queryFn: () => listComparatorTypes(solutionId), enabled: Boolean(solutionId) });
-  const [tab, setTab] = useState("inventory");
+  const [tab, setTabState] = useState(session.tab);
+  const setTab = (v: string) => {
+    session.tab = v;
+    setTabState(v);
+  };
   useEffect(() => {
     if (types.data && !types.data.length) setTab("types");
   }, [types.data]);
 
-  const [inventory, setInventory] = useState<{ key: string; data: Inventory } | null>(null);
-  const [pairs, setPairs] = useState<Record<string, Record<string, string>>>({});
+  const [inventory, setInventoryState] = useState(session.inventory);
+  const setInventory = (v: Session["inventory"]) => {
+    session.inventory = v;
+    setInventoryState(v);
+  };
+  const [pairs, setPairsState] = useState(session.pairs);
+  const setPairs = (v: Session["pairs"]) => {
+    session.pairs = v;
+    setPairsState(v);
+  };
   const [running, setRunning] = useState(false);
+  const [refreshing, setRefreshing] = useState<string | null>(null);
   const pairKey = `${leftId}|${rightId}`;
   const shown = inventory?.key === pairKey ? inventory.data : null;
-  useEffect(() => setPairs({}), [pairKey]);
+  // Autre paire : les appariements faits à la main ne valent plus (on garde ceux de la paire montrée).
+  useEffect(() => {
+    if (session.inventory?.key !== pairKey) setPairs({});
+  }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function compare(opts: { useCache?: boolean; pairs?: Record<string, Record<string, string>>; options?: CompareOptions } = {}) {
     if (!left || !right) return;
@@ -90,7 +136,28 @@ export function ComparatorPage() {
     }
   }
 
-  const [target, setTarget] = useState<CompareTarget | null>(null);
+  /** Relit un seul type d'objet, sans relancer toute la comparaison. */
+  async function refreshType(typeId: string) {
+    if (!left || !right || !shown) return;
+    setRefreshing(typeId);
+    try {
+      const fresh = await runInventory({ leftId, rightId, options, pairs, typeIds: [typeId] });
+      const current = session.inventory?.key === pairKey ? session.inventory.data : shown;
+      setInventory({ key: pairKey, data: mergeType(current, fresh) });
+      const x = fresh.types[0];
+      (x?.error ? toast.warning : toast.success)(t(x?.error ? "comparator.refreshedWithError" : "comparator.refreshed", { type: x?.label ?? "" }));
+    } catch (err) {
+      toast.error(apiError(err, "comparator.errors.failed"));
+    } finally {
+      setRefreshing(null);
+    }
+  }
+
+  const [target, setTargetState] = useState(session.target);
+  const setTarget = (v: CompareTarget | null) => {
+    session.target = v;
+    setTargetState(v);
+  };
   const openPair = (x: CompareTarget) => {
     setTarget(x);
     setTab("compare");
@@ -194,6 +261,8 @@ export function ComparatorPage() {
               running={running}
               canRun={Boolean(left && right && types.data?.length)}
               onRun={() => compare()}
+              onRefreshType={refreshType}
+              refreshing={refreshing}
               onOpen={openPair}
               onPair={(typeId, l, r) => {
                 const next = { ...pairs, [typeId]: { ...(pairs[typeId] ?? {}), [l]: r } };

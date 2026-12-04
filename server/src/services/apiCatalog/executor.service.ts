@@ -563,15 +563,29 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
   }
 
   if (prepared.pagination.mode === "offset_limit") {
-    const { offsetParam, limitParam, pageSize, startOffset } = prepared.pagination;
+    const { offsetParam, limitParam, pageSize, startOffset, location } = prepared.pagination;
     let offset = startOffset;
+    // Pagination dans le corps : le corps JSON de la requête reçoit offset et limite à chaque page.
+    const inBody = location === "body";
+    let baseBody: Record<string, unknown> = {};
+    if (inBody) {
+      try {
+        const parsed = typeof prepared.body === "string" && prepared.body.trim() ? JSON.parse(prepared.body) : {};
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+        baseBody = parsed as Record<string, unknown>;
+      } catch {
+        return finishError({ status: "http_error", message: msg("apiCatalog.message.bodyPagingNeedsJson") });
+      }
+    }
 
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const url = appendQuery(prepared.url, [
+      const paging: [string, string][] = [
         [offsetParam, String(offset)],
         [limitParam, String(pageSize)],
-      ]);
-      const outcome = await fetchPage(url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+      ];
+      const url = inBody ? prepared.url : appendQuery(prepared.url, paging);
+      const body = inBody ? JSON.stringify({ ...baseBody, ...Object.fromEntries(paging) }) : prepared.body;
+      const outcome = await fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
       steps.push(outcome.step);
       if (outcome.kind === "network_error") {
         return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });

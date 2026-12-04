@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowRight, Download, Loader2, Play, Search } from "lucide-react";
+import { AlertTriangle, ArrowRight, Download, Loader2, Play, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useI18nMessage } from "@/lib/i18nMessage";
@@ -47,11 +47,16 @@ function Stack({ counts }: { counts: InventoryType["counts"] }) {
   );
 }
 
+/** Type et filtre affichés, gardés en mémoire le temps de la session (retour depuis un autre menu). */
+const view: { typeId: string | null; filter: Filter } = { typeId: null, filter: "changes" };
+
 export function InventoryView({
   inventory,
   running,
   canRun,
   onRun,
+  onRefreshType,
+  refreshing,
   onOpen,
   onPair,
 }: {
@@ -59,13 +64,25 @@ export function InventoryView({
   running: boolean;
   canRun: boolean;
   onRun: () => void;
+  /** Relit un type seul. */
+  onRefreshType: (typeId: string) => void;
+  /** Type en cours de relecture. */
+  refreshing: string | null;
   onOpen: (t: CompareTarget) => void;
   onPair: (typeId: string, left: string, right: string) => void;
 }) {
   const { t } = useTranslation();
   const i18n = useI18nMessage();
-  const [typeId, setTypeId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("changes");
+  const [typeId, setTypeIdState] = useState<string | null>(view.typeId);
+  const setTypeId = (v: string | null) => {
+    view.typeId = v;
+    setTypeIdState(v);
+  };
+  const [filter, setFilterState] = useState<Filter>(view.filter);
+  const setFilter = (v: Filter) => {
+    view.filter = v;
+    setFilterState(v);
+  };
   const [q, setQ] = useState("");
   const current = inventory?.types.find((x) => x.typeId === typeId) ?? inventory?.types[0];
   useEffect(() => {
@@ -165,6 +182,22 @@ export function InventoryView({
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <header className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
           <h2 className="text-sm font-semibold">{current?.label}</h2>
+          {current && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 px-1.5 text-xs text-muted-foreground"
+              disabled={running || refreshing !== null}
+              onClick={() => onRefreshType(current.typeId)}
+              title={t("comparator.inventory.refreshTypeHint", { type: current.label })}
+            >
+              {refreshing === current.typeId ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+              {t("comparator.inventory.refreshType")}
+              {current.readAt && (
+                <span className="font-normal">· {new Date(current.readAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+              )}
+            </Button>
+          )}
           <span className="inline-flex flex-wrap overflow-hidden rounded-md border" role="group" aria-label={t("comparator.inventory.filter")}>
             {FILTERS.map((f) => (
               <button

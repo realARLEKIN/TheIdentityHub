@@ -26,7 +26,9 @@ type Warning = { message: string; i18n?: unknown };
 /** `objects` : objets bruts (écriture) ; `compared` : même ordre, références nommées (comparaison). */
 type SideObjects = { objects: Json[]; compared?: Json[]; calls: number; warnings: Warning[] };
 const comparedOf = (s: SideObjects) => s.compared ?? s.objects;
-type Cached = { at: number; types: Map<string, { left: SideObjects; right: SideObjects }> };
+/** Objets lus par type, chacun avec l'heure de SA lecture (un type se relit seul). */
+type TypeRead = { left: SideObjects; right: SideObjects; at: number };
+type Cached = { at: number; types: Map<string, TypeRead> };
 const cache = new Map<string, Cached>();
 const pairKey = (l: string, r: string) => `${l}|${r}`;
 
@@ -180,6 +182,8 @@ export type InventoryType = {
   writeEnabled: boolean;
   counts: { same: number; diff: number; onlyLeft: number; onlyRight: number };
   rows: InventoryRow[];
+  /** Heure de lecture des objets de ce type (ISO). */
+  readAt?: string;
   error?: { message: string; i18n?: unknown };
   /** Lecture partielle (liste tronquée, détails illisibles), côté gauche ou droit. */
   warnings?: { side: "left" | "right"; message: string; i18n?: unknown }[];
@@ -204,8 +208,12 @@ export async function runInventory(
   const [lctx, rctx] = await Promise.all([loadEnvironnementExecutionContext(leftId), loadEnvironnementExecutionContext(rightId)]);
   const concurrency = await getSupervisionConcurrency();
   const previous = cache.get(pairKey(leftId, rightId));
-  const reusable = useCache && previous && Date.now() - previous.at < TTL_MS ? previous : undefined;
-  const entry: Cached = { at: reusable?.at ?? Date.now(), types: previous?.types ?? new Map() };
+  const entry: Cached = { at: Date.now(), types: previous?.types ?? new Map() };
+  // Réutilisable : un type lu il y a moins de 30 minutes (appariement manuel, changement d'option).
+  const reusable = (id: string) => {
+    const hit = useCache ? previous?.types.get(id) : undefined;
+    return hit && Date.now() - hit.at < TTL_MS ? hit : undefined;
+  };
   let calls = 0;
 
   const out: InventoryType[] = [];
@@ -224,15 +232,16 @@ export async function runInventory(
       return;
     }
     try {
-      const cached = reusable?.types.get(t.id);
+      const cached = reusable(t.id);
       const [left, right] = cached ? [cached.left, cached.right] : await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);
       if (!cached) calls += left.calls + right.calls;
-      entry.types.set(t.id, { left, right });
+      const at = cached?.at ?? Date.now();
+      entry.types.set(t.id, { left, right, at });
       const rows = inventory(comparedOf(left), comparedOf(right), compareConfig(t), opts, pairs[t.id] ?? {});
       const counts = { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 };
       for (const r of rows) counts[r.status]++;
       const warnings = [...left.warnings.map((w) => ({ side: "left" as const, ...w })), ...right.warnings.map((w) => ({ side: "right" as const, ...w }))];
-      out.push({ ...base, counts, rows, ...(warnings.length ? { warnings } : {}) });
+      out.push({ ...base, counts, rows, readAt: new Date(at).toISOString(), ...(warnings.length ? { warnings } : {}) });
     } catch (err) {
       out.push({
         ...base,
@@ -245,19 +254,22 @@ export async function runInventory(
   cache.set(pairKey(leftId, rightId), entry);
   const order = new Map(types.map((t, i) => [t.id, i]));
   out.sort((a, b) => (order.get(a.typeId) ?? 0) - (order.get(b.typeId) ?? 0));
-  return { environments: pair.labels, types: out, calls, durationMs: Date.now() - started, comparedAt: new Date(entry.at).toISOString() };
+  // Heure affichée : la lecture la plus ancienne parmi les types montrés.
+  const oldest = Math.min(...out.map((x) => (x.readAt ? Date.parse(x.readAt) : entry.at)), entry.at);
+  return { environments: pair.labels, types: out, calls, durationMs: Date.now() - started, comparedAt: new Date(oldest).toISOString() };
 }
 
 /** Objets d'un type des deux côtés : depuis la dernière comparaison, sinon relus. */
 async function typeObjects(leftId: string, rightId: string, t: ComparatorTypeDto, refresh = false) {
   const hit = cache.get(pairKey(leftId, rightId));
-  const fresh = hit && Date.now() - hit.at < TTL_MS ? hit.types.get(t.id) : undefined;
+  const known = hit?.types.get(t.id);
+  const fresh = known && Date.now() - known.at < TTL_MS ? known : undefined;
   if (fresh && !refresh) return fresh;
   const [lctx, rctx] = await Promise.all([loadEnvironnementExecutionContext(leftId), loadEnvironnementExecutionContext(rightId)]);
   const concurrency = await getSupervisionConcurrency();
   const [left, right] = await Promise.all([fetchObjects(leftId, t, lctx, concurrency), fetchObjects(rightId, t, rctx, concurrency)]);
   const entry = hit ?? { at: Date.now(), types: new Map() };
-  entry.types.set(t.id, { left, right });
+  entry.types.set(t.id, { left, right, at: Date.now() });
   cache.set(pairKey(leftId, rightId), entry);
   return { left, right };
 }

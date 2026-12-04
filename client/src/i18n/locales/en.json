@@ -795,7 +795,13 @@
       "capHint": "Hard safety cap: 1000 items. Beyond that, the result is flagged as truncated.",
       "nextParamLabel": "Token parameter (optional)",
       "nextParamPlaceholder": "next",
-      "nextParamHint": "When the response gives a token rather than a URL, name the query parameter that sends it back on the next call."
+      "nextParamHint": "When the response gives a token rather than a URL, name the query parameter that sends it back on the next call.",
+      "locationLabel": "Offset and limit sent in",
+      "locations": {
+        "query": "Query parameters",
+        "body": "JSON body"
+      },
+      "locationHint": "Some APIs (e.g. Saviynt) read the offset and the page size from the JSON body: they are added to the body on each page."
     },
     "extraction": {
       "rootPathLabel": "Root path",
@@ -860,7 +866,8 @@
       "httpError": "The API responded HTTP {{status}}",
       "authFailed": "Authentication failed: {{message}}",
       "items": "{{count}} items",
-      "itemsTruncated": "{{count}} items ({{cap}} cap reached, result truncated)"
+      "itemsTruncated": "{{count}} items ({{cap}} cap reached, result truncated)",
+      "bodyPagingNeedsJson": "Body paging needs a JSON object body."
     },
     "sequence": {
       "stepSummary": "Step «{{name}}»: {{count}} item(s), {{errors}} failed",
@@ -2964,7 +2971,9 @@
       "count_other": "{{shown}} of {{total}} objects",
       "actions": "Actions",
       "compareNamed": "Compare {{name}}",
-      "partialRead": "Partial read"
+      "partialRead": "Partial read",
+      "refreshType": "Refresh",
+      "refreshTypeHint": "Read {{type}} again on both environments, without re-running the whole comparison"
     },
     "export": {
       "button": "Export to Excel",
@@ -3204,7 +3213,9 @@
       "hint": "Text is replaced wherever it appears (URLs, hosts, names), longest value first; a value needs at least 3 characters. Leave a side empty when the name does not apply to that environment.",
       "pickBoth": "Pick both environments to edit their values side by side.",
       "loadFailed": "Could not read the environment values."
-    }
+    },
+    "refreshed": "{{type}} read again.",
+    "refreshedWithError": "{{type}} read again, with an error: see the type."
   },
   "a11y": {
     "actions": "Actions",

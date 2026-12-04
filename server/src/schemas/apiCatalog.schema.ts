@@ -160,6 +160,9 @@ export const paginationSchema = z.discriminatedUnion("mode", [
     limitParam: z.string().trim().min(1).default("limit"),
     pageSize: z.number().int().positive().max(1000).default(250),
     startOffset: z.number().int().min(0).default(0),
+    // Où partent offset et limite : en paramètres de requête (défaut) ou dans le corps JSON
+    // (Saviynt : `{ "offset": "0", "max": "500" }`, valeurs en texte).
+    location: z.enum(["query", "body"]).optional(),
   }),
   z.object({
     mode: z.literal("next_link"),

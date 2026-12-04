@@ -403,6 +403,8 @@ export type ApiPagination =
       limitParam: string;
       pageSize: number;
       startOffset: number;
+      /** Offset et limite en paramètres de requête (défaut) ou dans le corps JSON. */
+      location?: "query" | "body";
     }
   | { mode: "next_link"; nextPath: string; nextParam?: string };
 
