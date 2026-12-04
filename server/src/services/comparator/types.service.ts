@@ -5,7 +5,7 @@ import { msg } from "../../lib/i18nMessage";
 import { normalizeRequestBody } from "../apiCatalog/formUrlEncoded";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
 import { COMPARATOR_PACKS, RETIRED_PACK_ITEMS, type CatalogEntry, type TypeSeed } from "./packs";
-import type { CompareConfig } from "./engine";
+import type { CompareConfig, ListDelta } from "./engine";
 import type { ReferenceSpec } from "./references";
 import { otherFeatureFolders, SHARED_FOLDER, usedElsewhere } from "../kits/definitions";
 
@@ -40,8 +40,10 @@ export type ParentSpec = { listCapability: string; param: string; matchPath: str
 export const PARENT_KEY = "__parent";
 export const MATCH_KEY = "__match";
 
-export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude" | "parent" | "referenceLookup"> & {
+export type ComparatorTypeDto = Omit<ComparatorType, "ignore" | "resolve" | "secrets" | "protectedPaths" | "writableFields" | "writeExtras" | "alwaysInclude" | "parent" | "referenceLookup" | "listDeltas"> & {
   parent: ParentSpec | null;
+  /** Listes écrites par ajouts / retraits plutôt qu'entières. */
+  listDeltas: ListDelta[];
   /** Références rebranchées par leur nom sur la cible avant une écriture. */
   referenceLookup: ReferenceSpec | null;
   ignore: string[];
@@ -66,6 +68,7 @@ export function toDto(t: ComparatorType, implemented: Set<string>): ComparatorTy
     ...t,
     parent,
     referenceLookup,
+    listDeltas: parse<ListDelta[]>(t.listDeltas, []),
     ignore: arr(t.ignore),
     resolve: parse(t.resolve, [] as { id: string; name: string }[]),
     secrets: arr(t.secrets),
@@ -201,6 +204,7 @@ const seedData = (s: TypeSeed) => ({
   deleteCapability: s.deleteCapability ?? null,
   parent: s.parent ? JSON.stringify(s.parent) : null,
   referenceLookup: s.referenceLookup ? JSON.stringify(s.referenceLookup) : null,
+  listDeltas: s.listDeltas?.length ? JSON.stringify(s.listDeltas) : null,
   writeExtras: JSON.stringify(s.writeExtras ?? {}),
   alwaysInclude: JSON.stringify(s.alwaysInclude ?? []),
   writeStatus: s.writeStatus,

@@ -2899,7 +2899,8 @@
     "tabs": {
       "inventory": "Inventory",
       "compare": "Compare objects",
-      "types": "Object types"
+      "types": "Object types",
+      "values": "Environment values"
     },
     "options": {
       "ignoreFormatting": "Ignore formatting",
@@ -3113,7 +3114,8 @@
         "note": "Note",
         "deleteCapability": "Delete call",
         "parent": "Parent (optional, JSON)",
-        "referenceLookup": "References matched by name (optional, JSON)"
+        "referenceLookup": "References matched by name (optional, JSON)",
+        "listDeltas": "Lists written as add / remove (optional, JSON)"
       },
       "h": {
         "listCapability": "Capability returning every object, with the full object in raw.",
@@ -3121,18 +3123,19 @@
         "matchPath": "Field used to pair objects across environments, then a looser version of it.",
         "idPath": "Tenant-specific id, never compared.",
         "listKey": "Identifies list items when list order is ignored.",
-        "ignore": "One path per line; **.key ignores the key at any depth.",
+        "ignore": "One path per line; **.key ignores the key at any depth, list[].key ignores it in every item of a list.",
         "resolve": "One per line: id path → name path. The id is ignored when the name is present.",
         "secrets": "Never shown nor copied (password, secret and token keys are always hidden).",
         "protectedPaths": "Fields the API refuses to change.",
         "writableFields": "Top-level fields kept in a whole-object update.",
         "alwaysInclude": "Sent with every changed-fields update.",
-        "writeExtras": "e.g. {\"saveconnection\": \"Y\"}",
+        "writeExtras": "Fields added to every write, e.g. {\"saveconnection\": \"Y\"}. {{name}} takes the environment value of the target (Environment values tab), e.g. {\"username\": \"{{saviyntUser}}\"}.",
         "updateMode": "How the update body is built.",
         "writeStatus": "From the vendor documentation; unsupported turns align off.",
         "writeEnabled": "Off by default: turn it on once the calls are verified.",
         "parent": "Objects that live under a parent (e.g. lifecycle states under an identity profile): {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. The parents are listed first, then each one’s objects, with the parent id in “param”; objects are matched as “parent › name”. Leave empty otherwise.",
-        "referenceLookup": "Before a write, references to other objects get the id of the object with the same name on the target. \"kinds\": per reference type (e.g. IDENTITY, SOURCE), a list call (\"list\") or a call finding by name (\"find\", parameter name) and one reading by id (\"get\"). \"keys\": fields holding bare ids (e.g. accessProfileIds), with their kind and, optionally, a sibling field giving the name. The comparison uses the names too, so different ids alone are not a difference."
+        "referenceLookup": "Before a write, references to other objects get the id of the object with the same name on the target. \"kinds\": per reference type (e.g. IDENTITY, SOURCE), a list call (\"list\") or a call finding by name (\"find\", parameter name) and one reading by id (\"get\"). \"keys\": fields holding bare ids (e.g. accessProfileIds), with their kind and, optionally, a sibling field giving the name. The comparison uses the names too, so different ids alone are not a difference.",
+        "listDeltas": "Lists that the API updates item by item rather than whole (Saviynt: updatetype add / remove). Per list: \"path\" (field read), \"writeKey\" (field written, if different), \"match\" (fields identifying an item), \"fields\" (field read → field written; only those are sent). A creation sends the whole list; an update sends only the items to add and to remove."
       },
       "deleteTitle": "Delete the {{name}} object type?",
       "deleteText": "It is removed from the comparator for this solution. The API catalog calls it uses are kept, and the type can be installed again from its pack.",
@@ -3176,7 +3179,8 @@
       "cannotUndoCreate": "This change cannot be undone here: the type has no call to reverse it.",
       "typesFailed": "Could not read the object types. If you just pulled, restart the server: it applies the database update at startup.",
       "wrongPack": "The {{pack}} does not match this solution's platform ({{platform}}).",
-      "foreignType": "{{type}} comes from the {{pack}} and does not apply to {{platform}}: remove it in Object types."
+      "foreignType": "{{type}} comes from the {{pack}} and does not apply to {{platform}}: remove it in Object types.",
+      "invalidValues": "Environment values not saved: {{reason}}."
     },
     "about": "About the comparator",
     "leftEnv": "Left environment",
@@ -3185,6 +3189,21 @@
     "warnings": {
       "truncated": "Only {{read}} of {{total}} objects were read: the API returned the first page only.",
       "detailFailed": "Details could not be read for {{count}} of {{total}} objects; they are compared on the list fields only. First error: {{reason}}"
+    },
+    "values": {
+      "title": "Values specific to each environment",
+      "intro": "Some settings differ between environments by design: a development tenant calls api-dev.domain.com where production calls api.domain.com. Give each such value a name and its value on each side: when comparing, it is shown as {{name}} on both sides and no longer counts as a difference; when aligning, a copied value is translated into the target’s; and {{name}} in a type’s added fields takes the target’s value.",
+      "name": "Name",
+      "namePlaceholder": "apiHost",
+      "valuePlaceholder": "Value on this environment",
+      "add": "Add a value",
+      "remove": "Remove {{name}}",
+      "save": "Save",
+      "saved": "Environment values saved. Run the comparison again to apply them.",
+      "empty": "No value yet. Example: name apiHost, api-dev.domain.com on the left, api.domain.com on the right.",
+      "hint": "Text is replaced wherever it appears (URLs, hosts, names), longest value first; a value needs at least 3 characters. Leave a side empty when the name does not apply to that environment.",
+      "pickBoth": "Pick both environments to edit their values side by side.",
+      "loadFailed": "Could not read the environment values."
     }
   },
   "a11y": {

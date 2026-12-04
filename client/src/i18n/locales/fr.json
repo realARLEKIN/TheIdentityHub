@@ -2899,7 +2899,8 @@
     "tabs": {
       "inventory": "Inventaire",
       "compare": "Comparer des objets",
-      "types": "Types d'objets"
+      "types": "Types d'objets",
+      "values": "Valeurs d’environnement"
     },
     "options": {
       "ignoreFormatting": "Ignorer la mise en forme",
@@ -3113,7 +3114,8 @@
         "note": "Note",
         "deleteCapability": "Appel de suppression",
         "parent": "Parent (facultatif, JSON)",
-        "referenceLookup": "Références appariées par nom (facultatif, JSON)"
+        "referenceLookup": "Références appariées par nom (facultatif, JSON)",
+        "listDeltas": "Listes écrites par ajouts / retraits (facultatif, JSON)"
       },
       "h": {
         "listCapability": "Capability qui renvoie tous les objets, l'objet complet dans raw.",
@@ -3121,18 +3123,19 @@
         "matchPath": "Champ qui apparie les objets d'un environnement à l'autre, puis une version approchée.",
         "idPath": "Id propre au tenant, jamais comparé.",
         "listKey": "Identifie les éléments de liste quand l'ordre est ignoré.",
-        "ignore": "Un chemin par ligne ; **.clé ignore la clé à toute profondeur.",
+        "ignore": "Un chemin par ligne ; **.clé ignore la clé à toute profondeur, liste[].clé l’ignore dans chaque élément d’une liste.",
         "resolve": "Un par ligne : chemin de l'id → chemin du nom. L'id est ignoré quand le nom est présent.",
         "secrets": "Jamais montrés ni copiés (les clés password, secret, token sont toujours masquées).",
         "protectedPaths": "Champs que l'API refuse de modifier.",
         "writableFields": "Champs de premier niveau gardés dans une mise à jour d'objet complet.",
         "alwaysInclude": "Envoyés avec chaque mise à jour « champs modifiés ».",
-        "writeExtras": "ex. {\"saveconnection\": \"Y\"}",
+        "writeExtras": "Champs ajoutés à toute écriture, ex. {\"saveconnection\": \"Y\"}. {{name}} prend la valeur d’environnement de la cible (onglet Valeurs d’environnement), ex. {\"username\": \"{{saviyntUser}}\"}.",
         "updateMode": "Comment le corps de la mise à jour est construit.",
         "writeStatus": "D'après la documentation de l'éditeur ; « pas d'API » coupe l'alignement.",
         "writeEnabled": "Coupé par défaut : à activer une fois les appels vérifiés.",
         "parent": "Objets rangés sous un parent (ex. états de cycle de vie sous un profil d’identité) : {\"listCapability\", \"param\", \"matchPath\", \"idPath\", \"label\"}. Les parents sont listés d’abord, puis les objets de chacun, avec l’id du parent dans « param » ; les objets sont appariés sur « parent › nom ». Laisser vide sinon.",
-        "referenceLookup": "Avant une écriture, les références à d’autres objets prennent l’id de l’objet de même nom sur la cible. « kinds » : par type de référence (ex. IDENTITY, SOURCE), un appel de liste (« list ») ou un appel de recherche par nom (« find », paramètre name) et un de lecture par id (« get »). « keys » : champs portant des ids nus (ex. accessProfileIds), avec leur sorte et, si besoin, un champ voisin qui donne le nom. La comparaison utilise aussi les noms : des ids différents ne sont pas à eux seuls une différence."
+        "referenceLookup": "Avant une écriture, les références à d’autres objets prennent l’id de l’objet de même nom sur la cible. « kinds » : par type de référence (ex. IDENTITY, SOURCE), un appel de liste (« list ») ou un appel de recherche par nom (« find », paramètre name) et un de lecture par id (« get »). « keys » : champs portant des ids nus (ex. accessProfileIds), avec leur sorte et, si besoin, un champ voisin qui donne le nom. La comparaison utilise aussi les noms : des ids différents ne sont pas à eux seuls une différence.",
+        "listDeltas": "Listes que l’API modifie élément par élément plutôt qu’en entier (Saviynt : updatetype add / remove). Par liste : « path » (champ lu), « writeKey » (champ écrit, s’il diffère), « match » (champs qui identifient un élément), « fields » (champ lu → champ écrit ; seuls ceux-là partent). Une création envoie toute la liste ; une mise à jour, seulement les éléments à ajouter et à retirer."
       },
       "deleteTitle": "Supprimer le type d'objet {{name}} ?",
       "deleteText": "Il est retiré du comparateur pour cette Solution. Les appels du catalogue d'API qu'il utilise sont conservés, et le type peut être réinstallé depuis son pack.",
@@ -3176,7 +3179,8 @@
       "cannotUndoCreate": "Cette modification ne s'annule pas ici : le type n'a pas d'appel pour la défaire.",
       "typesFailed": "Lecture des types d'objets impossible. Après un pull, redémarrez le serveur : il applique la mise à jour de la base au démarrage.",
       "wrongPack": "Le {{pack}} ne correspond pas à la plateforme de cette Solution ({{platform}}).",
-      "foreignType": "{{type}} vient du {{pack}} et ne concerne pas {{platform}} : retirez-le dans Types d'objets."
+      "foreignType": "{{type}} vient du {{pack}} et ne concerne pas {{platform}} : retirez-le dans Types d'objets.",
+      "invalidValues": "Valeurs d’environnement non enregistrées : {{reason}}."
     },
     "about": "À propos du comparateur",
     "leftEnv": "Environnement de gauche",
@@ -3185,6 +3189,21 @@
     "warnings": {
       "truncated": "Seuls {{read}} objets sur {{total}} ont été lus : l'API n'a renvoyé que la première page.",
       "detailFailed": "Le détail de {{count}} objets sur {{total}} est illisible ; ils sont comparés sur les seuls champs de la liste. Première erreur : {{reason}}"
+    },
+    "values": {
+      "title": "Valeurs propres à chaque environnement",
+      "intro": "Certains réglages diffèrent d’un environnement à l’autre par nature : un tenant de développement appelle api-dev.domain.com là où la production appelle api.domain.com. Donnez un nom à chacune de ces valeurs et sa valeur de chaque côté : à la comparaison, elle s’affiche {{name}} des deux côtés et n’est plus une différence ; à l’alignement, une valeur copiée est traduite en celle de la cible ; et {{name}} dans les champs ajoutés d’un type prend la valeur de la cible.",
+      "name": "Nom",
+      "namePlaceholder": "apiHost",
+      "valuePlaceholder": "Valeur sur cet environnement",
+      "add": "Ajouter une valeur",
+      "remove": "Retirer {{name}}",
+      "save": "Enregistrer",
+      "saved": "Valeurs d’environnement enregistrées. Relancez la comparaison pour les appliquer.",
+      "empty": "Aucune valeur. Exemple : nom apiHost, api-dev.domain.com à gauche, api.domain.com à droite.",
+      "hint": "Le texte est remplacé partout où il apparaît (URL, hôtes, noms), la valeur la plus longue d’abord ; une valeur compte au moins 3 caractères. Laissez un côté vide quand le nom ne concerne pas cet environnement.",
+      "pickBoth": "Choisissez les deux environnements pour saisir leurs valeurs côte à côte.",
+      "loadFailed": "Lecture des valeurs d’environnement impossible."
     }
   },
   "a11y": {

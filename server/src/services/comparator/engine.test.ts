@@ -107,3 +107,49 @@ test("write bodies never carry secrets found inside a copied field", () => {
   const full = buildFullObject({ name: "t", attributes: { client_secret: "left", x: 1 } }, { name: "t", attributes: { client_secret: "right", x: 2 } }, ["attributes.x"], null, cfg);
   assert.deepEqual(full, { name: "t", attributes: { client_secret: "right", x: 1 } });
 });
+
+test("list deltas: create sends the mapped list, update sends adds and removes only", async () => {
+  const { applyListDeltas } = await import("./engine");
+  const deltas: import("./engine").ListDelta[] = [
+    { path: "entitlements", match: ["entitlementvalue", "systemname"], fields: { entitlementvalue: "entitlementvalue", entitlementtypekey: "entitlementtype", systemname: "endpoint" } },
+    { path: "organizationowners", writeKey: "owners", match: ["username", "rank"], fields: { username: "owner", rank: "rank" } },
+    { path: "roles", match: ["rolename"] },
+  ];
+  const source = {
+    entitlements: [{ entitlementvalue: "G1", entitlementtypekey: "Group", systemname: "AD", description: "x" }, { entitlementvalue: "G2", entitlementtypekey: "Group", systemname: "AD" }],
+    organizationowners: [{ username: "admin", rank: "1" }],
+    roles: [{ rolename: "R1" }],
+  };
+  const target = {
+    entitlements: [{ entitlementvalue: "G2", entitlementtypekey: "Group", systemname: "AD" }, { entitlementvalue: "G3", entitlementtypekey: "Group", systemname: "AD" }],
+    organizationowners: [{ username: "admin", rank: "1" }],
+    roles: [],
+  };
+  const created = applyListDeltas({ organizationname: "O", entitlements: source.entitlements, organizationowners: source.organizationowners }, source, null, deltas);
+  assert.deepEqual(created, {
+    organizationname: "O",
+    entitlements: [{ entitlementvalue: "G1", entitlementtype: "Group", endpoint: "AD" }, { entitlementvalue: "G2", entitlementtype: "Group", endpoint: "AD" }],
+    owners: [{ owner: "admin", rank: "1" }],
+  });
+  const updated = applyListDeltas({ organizationname: "O", entitlements: [], organizationowners: [], roles: [] }, source, target, deltas);
+  assert.deepEqual(updated, {
+    organizationname: "O",
+    entitlements: [
+      { entitlementvalue: "G1", entitlementtype: "Group", endpoint: "AD", updatetype: "add" },
+      { entitlementvalue: "G3", entitlementtype: "Group", endpoint: "AD", updatetype: "remove" },
+    ],
+    // Propriétaires identiques : la liste ne part pas.
+    roles: [{ rolename: "R1", updatetype: "add" }],
+  });
+});
+
+test("ignore: `list[].field` removes the field from every item of the list", () => {
+  const cfg = { matchPath: "name", idPath: "id", ignore: ["entitlements[].description", "missing[].x"], resolve: [], secrets: [], listKey: "name" };
+  const n = normalizeObject({ name: "O", description: "kept", entitlements: [{ entitlementvalue: "G1", description: "a" }, { entitlementvalue: "G2" }] }, cfg);
+  assert.deepEqual(n, { name: "O", description: "kept", entitlements: [{ entitlementvalue: "G1" }, { entitlementvalue: "G2" }] });
+});
+
+test("create body keeps the name when the name is the id", () => {
+  const cfg = { matchPath: "organizationname", idPath: "organizationname", ignore: [], resolve: [], secrets: [], listKey: "name" };
+  assert.deepEqual(buildCreateBody({ organizationname: "O", location: "Paris" }, cfg).body, { organizationname: "O", location: "Paris" });
+});

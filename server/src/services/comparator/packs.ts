@@ -1,4 +1,5 @@
 import type { ReferenceSpec } from "./references";
+import type { ListDelta } from "./engine";
 import type { ApiRequestDefinition, CapabilityContract } from "../../schemas/apiCatalog.schema";
 import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 
@@ -40,6 +41,8 @@ export type TypeSeed = {
   deleteCapability?: string;
   /** Objets lus parent par parent (voir ParentSpec) ; les appels du type reçoivent l'id du parent dans `param`. */
   parent?: { listCapability: string; param: string; matchPath: string; idPath: string; label: string };
+  /** Listes écrites par ajouts / retraits (voir ListDelta). */
+  listDeltas?: ListDelta[];
   /** Références rebranchées par leur nom sur la cible avant une écriture (voir references.ts). */
   referenceLookup?: ReferenceSpec;
   writeExtras?: Record<string, unknown>;
@@ -697,6 +700,47 @@ const savRules = (kind: "technical" | "userUpdate", key: string, label: string):
 const SAV_TECHNICAL_RULE_WRITABLE = ["ruleId", "ruleName", "ruleType", "ruleDescription", "detective", "birthright", "removeBirthrightAccess", "status", "conditions", "actions", "owners"];
 const SAV_USER_UPDATE_RULE_WRITABLE = ["ruleId", "ruleName", "ruleType", "ruleDescription", "invokeByDetective", "triggerEvent", "status", "conditions", "actions", "owners"];
 
+/* Organisations (dossier « Organization » de la référence Postman) :
+ * - GET  getOrganization (max, offset)  → { organizations: [...], totalcount }
+ * - POST createOrganization             → organizationname, startdate, enddate (MM-DD-YYYY) requis
+ * - PUT  updateOrganization             → listes en ajouts / retraits (`updatetype: add | remove`)
+ * - POST deleteOrganization             → { organizationname, username }
+ * `username` (l'utilisateur qui écrit) est obligatoire quand api.token.usercontext=false : il vient de la
+ * valeur d'environnement {{saviyntUser}} de la cible. */
+const SAV_ORG_WRITABLE = [
+  "organizationname", "parentorganization", "primarycontact", "comments", "status", "organizationtype", "location", "description", "startdate", "enddate",
+  ...Array.from({ length: 20 }, (_, i) => `customproperty${i + 1}`),
+  "endpoints", "roles", "entitlements", "organizationowners",
+];
+const SAV_ORG_DELTAS: ListDelta[] = [
+  { path: "endpoints", match: ["endpointname"], fields: { endpointname: "endpointname", cp1: "cp1", cp2: "cp2", cp3: "cp3", cp4: "cp4", cp5: "cp5" } },
+  { path: "roles", match: ["rolename"], fields: { rolename: "rolename" } },
+  { path: "entitlements", match: ["entitlementvalue", "entitlementtypekey", "systemname"], fields: { entitlementvalue: "entitlementvalue", entitlementtypekey: "entitlementtype", systemname: "endpoint" } },
+  { path: "organizationowners", writeKey: "owners", match: ["username", "rank"], fields: { username: "owner", rank: "rank", policy: "policy" } },
+];
+
+/* Jeux de données et politiques de mot de passe : la référence Postman n'a AUCUN appel qui les liste
+ * (createDataset / updateDataset / deleteDataset / getDatasetValues, createSavPasswordPolicy seulement).
+ * Ils se lisent par un contrôle d'analytique SQL créé une fois sur chaque tenant, dont le résultat
+ * (fetchControlDetailsES, dernière exécution) donne une ligne par objet, colonnes nommées comme l'API. */
+const savAnalyticsList = (cle: string, label: string, control: string, nameField: string, what: string): CatalogEntry => ({
+  capability: { cle, label, description: `All ${what}, read from the SQL analytics control “${control}” (Saviynt has no list API for them).`, kind: "collection", contract: { fields: [f(nameField, "string", true), f("raw", "object")] } },
+  request: req(`Saviynt - List ${what} (analytics “${control}”)`, `Rows of the last run of the SQL analytics control “${control}”, one per ${what.replace(/s$/, "")}, columns named as the API fields. Create the control on each tenant and run it before comparing.`, "POST", "/ECM/api/v5/fetchControlDetailsES", {
+    bodyType: "json",
+    bodyTemplate: `{ "analyticsname": "${control}", "max": "500" }`,
+    requiresConfirmation: false,
+    rootPath: "result",
+    mapping: { [nameField]: nameField, raw: "." },
+  }),
+});
+/** Colonnes d'une ligne de résultat d'analytique qui ne viennent pas de la requête SQL. */
+const SAV_ANALYTICS_ROW_FIELDS = ["updateDate", "comments", "usercontext", "status"];
+const SAV_DATASET_WRITABLE = ["datasetname", "displayname", "description", "attributeConfig", "datasetowner"];
+const SAV_PASSWORD_POLICY_WRITABLE = ["policyname", "description", "scope", "regex", "maxrepetedcharacters", "minimumnumericcharacters", "minimumspecialcharacter", "minimumalphanumericcharacters", "minimumuniquecharacters", "minimumalphabetcharacters", "minimumuppercasecharacters", "minimumlowercasecharacters", "disallowlastpassword", "useblacklistdictionary", "blacklistedattributes", "minimumage", "regexdescription", "expireafter", "sendnotification", "notificationemailtemplate", "daystonotify", "primaryidentificationattr", "secondaryidentificationattr", "resetpasswordnotification"];
+
+const savWrite = (cle: string, label: string, nom: string, description: string, method: "POST" | "PUT", path: string): CatalogEntry =>
+  write(cle, label, req(nom, description, method, path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } }));
+
 export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
   key: "saviynt",
   label: "Saviynt EIC",
@@ -743,6 +787,47 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
     ),
     ...savRules("technical", "rules.technical", "Technical rules"),
     ...savRules("userUpdate", "rules.userUpdate", "User update rules"),
+    {
+      capability: { cle: "sav.roles.list", label: "Saviynt — Roles", description: "All roles with their owners, custom properties and entitlements.", kind: "collection", contract: { fields: [f("role_name", "string", true), f("raw", "object")] } },
+      request: req("Saviynt - List roles", "All roles (POST getRoles, max 1000, entitlements included; members are not requested).", "POST", "/ECM/api/v5/getRoles", {
+        bodyType: "json",
+        bodyTemplate: `{ "max": "${SAV_MAX}", "requestedObject": "entitlements" }`,
+        requiresConfirmation: false,
+        rootPath: "Roledetails",
+        mapping: { role_name: "role_name", raw: "." },
+      }),
+    },
+    savList("sav.analytics.list", "Saviynt — Analytics", "Saviynt - List analytics", "POST", "/ECM/api/v5/fetchControlListES", "result", "analyticsName", "analyticsName", "All analytics controls (fetchControlListES): type, category, risk, status, actions."),
+    savList("sav.organizations.list", "Saviynt — Organizations", "Saviynt - List organizations", "GET", "/ECM/api/v5/getOrganization", "organizations", "organizationname", "organizationname", "All organizations with their endpoints, roles, entitlements and owners."),
+    savWrite("sav.organizations.create", "Saviynt — Create an organization", "Saviynt - Create organization", "Creates an organization (organizationname, startdate and enddate in MM-DD-YYYY required).", "POST", "/ECM/api/v5/createOrganization"),
+    savWrite("sav.organizations.update", "Saviynt — Update an organization", "Saviynt - Update organization", "Updates an organization, designated by organizationname; endpoints, roles, entitlements and owners are sent as add / remove.", "PUT", "/ECM/api/v5/updateOrganization"),
+    write(
+      "sav.organizations.delete",
+      "Saviynt — Delete an organization",
+      req("Saviynt - Delete organization", "Deletes an organization by name; username is the user performing the deletion.", "POST", "/ECM/api/v5/deleteOrganization", {
+        params: [nameParam, { cle: "username", label: "Acting username", type: "string" as const, required: true }],
+        bodyType: "json",
+        bodyTemplate: '{ "organizationname": "{name}", "username": "{username}" }',
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+    savAnalyticsList("sav.datasets.list", "Saviynt — Datasets", "TIH - Datasets", "datasetname", "datasets"),
+    savWrite("sav.datasets.create", "Saviynt — Create a dataset", "Saviynt - Create dataset", "Creates a dataset (datasetname, displayname and attributeConfig required).", "POST", "/ECM/api/v5/createDataset"),
+    savWrite("sav.datasets.update", "Saviynt — Update a dataset", "Saviynt - Update dataset", "Updates a dataset, designated by datasetname (displayname, description, datasetowner).", "POST", "/ECM/api/v5/updateDataset"),
+    write(
+      "sav.datasets.delete",
+      "Saviynt — Delete a dataset",
+      req("Saviynt - Delete dataset", "Deletes a dataset by name.", "POST", "/ECM/api/v5/deleteDataset", {
+        params: [nameParam],
+        bodyType: "json",
+        bodyTemplate: '{ "datasetname": "{name}" }',
+        requiresConfirmation: true,
+        mapping: { raw: "." },
+      })
+    ),
+    savAnalyticsList("sav.passwordPolicies.list", "Saviynt — Password policies", "TIH - Password policies", "policyname", "password policies"),
+    savWrite("sav.passwordPolicies.create", "Saviynt — Create a password policy", "Saviynt - Create password policy", "Creates a password policy (policyname and expireafter required).", "POST", "/ECM/api/v5/createSavPasswordPolicy"),
   ],
   types: [
     {
@@ -821,6 +906,77 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       deleteCapability: "sav.rules.userUpdate.delete",
       writeStatus: "toVerify",
       note: "GET / POST / PUT / DELETE /rules/userUpdate (Saviynt v24.5+). An update sends the whole rule with the target's ruleId. Actions name roles and endpoints: they must exist on the target. Saviynt only deletes an INACTIVE rule: set its status to INACTIVE first.",
+    },
+    {
+      cle: "roles",
+      label: "Roles",
+      listCapability: "sav.roles.list",
+      matchPath: "role_name",
+      idPath: "roleKey",
+      // Membres (données, pas configuration) et champs tenus par Saviynt.
+      ignore: ["UserDetails", "userAccounts", "users", "updatedate", "updateuser", "version", "lastReviewedCampaignName", "lastReviewedDate", "createdate", "createuser"],
+      updateMode: "changedFields",
+      writeStatus: "unsupported",
+      note: "Compare only. The Saviynt reference provided has getRoles to read roles, and addrole / removerole, which assign a role to a user; it has no call to create or change a role definition. Role members are not compared (environment data).",
+    },
+    {
+      cle: "analytics",
+      label: "Analytics",
+      listCapability: "sav.analytics.list",
+      matchPath: "analyticsName",
+      idPath: "analyticsid",
+      ignore: ["createDate", "lastRun", "conflictCount", "baseCount"],
+      updateMode: "changedFields",
+      writeStatus: "unsupported",
+      note: "Compare only: the Saviynt reference reads analytics (fetchControlListES) but has no call to create or change an analytics control.",
+    },
+    {
+      cle: "organizations",
+      label: "Organizations",
+      listCapability: "sav.organizations.list",
+      // Aucune clé technique fiable dans la liste : le nom désigne l'organisation, y compris pour les écritures.
+      matchPath: "organizationname",
+      idPath: "organizationname",
+      // Membres (données de chaque tenant), règles (validées mais jamais enregistrées par Saviynt), champs calculés.
+      // Dans la liste des entitlements, leurs propres attributs (description, glossaire, propriétés) : seule l'appartenance compte.
+      ignore: ["organizationkey", "users", "rules", "createdate", "updatedate", "savCreateDate", "savUpdateDate", "createuser", "updateuser", "eventsource", "score", "risk", "totalcount", "entitlements[].description", "entitlements[].entitlement_glossary", ...Array.from({ length: 5 }, (_, i) => `entitlements[].customproperty${i + 1}`)],
+      updateCapability: "sav.organizations.update",
+      updateMode: "changedFields",
+      writableFields: SAV_ORG_WRITABLE,
+      listDeltas: SAV_ORG_DELTAS,
+      createCapability: "sav.organizations.create",
+      deleteCapability: "sav.organizations.delete",
+      writeExtras: { username: "{{saviyntUser}}" },
+      writeStatus: "toVerify",
+      note: "createOrganization (POST), updateOrganization (PUT) and deleteOrganization (POST), designated by organizationname. Endpoints, roles, entitlements and owners are sent as add / remove (updatetype). Every write sends username = the environment value {{saviyntUser}} of the target (set it in the Environment values tab). Members and rules are not compared. To verify: startdate and enddate are copied as Saviynt reads them (YYYY-MM-DD HH:mm:ss) while the reference documents MM-DD-YYYY for writes; owner policy is sent as policy.",
+    },
+    {
+      cle: "datasets",
+      label: "Datasets",
+      listCapability: "sav.datasets.list",
+      matchPath: "datasetname",
+      idPath: "datasetname",
+      ignore: SAV_ANALYTICS_ROW_FIELDS,
+      updateCapability: "sav.datasets.update",
+      updateMode: "changedFields",
+      writableFields: SAV_DATASET_WRITABLE,
+      createCapability: "sav.datasets.create",
+      deleteCapability: "sav.datasets.delete",
+      writeStatus: "toVerify",
+      note: "Saviynt has no API that lists datasets. On each tenant, create a SQL analytics control named “TIH - Datasets” whose query returns one row per dataset, with columns named datasetname, displayname, description, attributeConfig and datasetowner, and run it: the comparator reads its last result (fetchControlDetailsES). Writes: createDataset, updateDataset, deleteDataset, by datasetname. The control name is in the call “Saviynt - List datasets”.",
+    },
+    {
+      cle: "passwordpolicies",
+      label: "Password policies",
+      listCapability: "sav.passwordPolicies.list",
+      matchPath: "policyname",
+      idPath: "policyname",
+      ignore: SAV_ANALYTICS_ROW_FIELDS,
+      updateMode: "changedFields",
+      writableFields: SAV_PASSWORD_POLICY_WRITABLE,
+      createCapability: "sav.passwordPolicies.create",
+      writeStatus: "toVerify",
+      note: "Saviynt has no API that lists password policies. On each tenant, create a SQL analytics control named “TIH - Password policies” whose query returns one row per policy, with columns named as the createSavPasswordPolicy fields (policyname, expireafter, scope, regex, minimum…), and run it: the comparator reads its last result. Saviynt can only create a policy by API (createSavPasswordPolicy): a policy that differs is changed by hand.",
     },
   ],
 };

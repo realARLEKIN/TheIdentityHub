@@ -40,8 +40,8 @@ test("align is preselected for every type with an update call, never for compare
   const all = [...COMPARATOR_PACKS.isc.types, ...COMPARATOR_PACKS.saviynt.types];
   const on = all.filter(alignByDefault).map((t) => t.cle).sort();
   assert.deepEqual(on, [
-    "accessprofiles", "customforms", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
-    "lifecyclestates", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
+    "accessprofiles", "customforms", "datasets", "endpoints", "governancegroups", "identityattributes", "identityprofiles", "launchers",
+    "lifecyclestates", "organizations", "roles", "securitysystems", "sources", "technicalrules", "transforms", "userupdaterules", "workflows",
   ]);
 });
 
@@ -139,4 +139,34 @@ test("references: a diff path inside a reference widens to the whole reference",
   assert.equal(referencePath(src, "description", ISC_REFERENCES), "description");
   assert.ok(isReference(src.owner, ISC_REFERENCES));
   assert.ok(!isReference(src.segments[0], ISC_REFERENCES));
+});
+
+test("Saviynt: roles and analytics compare only; organizations, datasets and password policies per the reference", () => {
+  const types = new Map(COMPARATOR_PACKS.saviynt.types.map((t) => [t.cle, t]));
+  const cat = new Map(COMPARATOR_PACKS.saviynt.catalog.map((c) => [c.capability.cle, c.request]));
+  for (const cle of ["roles", "analytics"]) {
+    const t = types.get(cle)!;
+    assert.equal(t.writeStatus, "unsupported");
+    assert.ok(!t.updateCapability && !t.createCapability && !t.deleteCapability);
+  }
+  assert.equal(cat.get("sav.roles.list")!.pathTemplate, "/ECM/api/v5/getRoles");
+  assert.equal(cat.get("sav.analytics.list")!.pathTemplate, "/ECM/api/v5/fetchControlListES");
+
+  const org = types.get("organizations")!;
+  assert.equal(cat.get("sav.organizations.update")!.method, "PUT");
+  assert.equal(cat.get("sav.organizations.delete")!.requiresConfirmation, true);
+  assert.match(cat.get("sav.organizations.delete")!.bodyTemplate ?? "", /"username": "\{username\}"/);
+  assert.deepEqual(org.writeExtras, { username: "{{saviyntUser}}" });
+  // Toute liste écrite par ajouts / retraits est modifiable, et les membres ne sont pas comparés.
+  for (const d of org.listDeltas ?? []) assert.ok(org.writableFields!.includes(d.path), d.path);
+  assert.ok(org.ignore.includes("users"));
+
+  // Pas d'appel de liste dans la référence : lecture par un contrôle d'analytique SQL.
+  for (const [cle, control] of [["sav.datasets.list", "TIH - Datasets"], ["sav.passwordPolicies.list", "TIH - Password policies"]] as const) {
+    assert.equal(cat.get(cle)!.pathTemplate, "/ECM/api/v5/fetchControlDetailsES");
+    assert.ok(cat.get(cle)!.bodyTemplate!.includes(control));
+  }
+  const pp = types.get("passwordpolicies")!;
+  assert.ok(pp.createCapability && !pp.updateCapability && !pp.deleteCapability);
+  assert.ok(types.get("datasets")!.deleteCapability);
 });

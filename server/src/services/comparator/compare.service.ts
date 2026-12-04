@@ -10,6 +10,7 @@ import { compareConfig, detectPlatform, getType, listTypes, MATCH_KEY, PARENT_KE
 import { COMPARATOR_PACKS } from "./packs";
 import { apiLevelError, describeFailure, truncatedTotal } from "./failure";
 import { Directory, namedView, needsNames } from "./references";
+import { parseValues, tokenize, validateValues, type EnvValues } from "./envValues";
 
 /**
  * Comparaison EN DIRECT de deux environnements d'une même Solution. Les objets lus (configuration,
@@ -98,11 +99,40 @@ async function listRows(envId: string, t: ComparatorTypeDto, ctx: EnvironnementE
 async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: EnvironnementExecutionContext, concurrency: number): Promise<SideObjects> {
   const side = await fetchRawObjects(envId, t, ctx, concurrency);
   const spec = t.referenceLookup;
-  if (!spec || !side.objects.some((o) => needsNames(o, spec))) return side;
-  const dir = new Directory(spec);
-  const compared: Json[] = [];
-  for (const o of side.objects) compared.push(needsNames(o, spec) ? await namedView(o, spec, envId, dir) : o);
-  return { ...side, compared };
+  let compared: Json[] | undefined;
+  if (spec && side.objects.some((o) => needsNames(o, spec))) {
+    const dir = new Directory(spec);
+    compared = [];
+    for (const o of side.objects) compared.push(needsNames(o, spec) ? await namedView(o, spec, envId, dir) : o);
+  }
+  // Valeurs propres à l'environnement (hôte d'API de DEV / de PROD…) : remplacées par `{{nom}}`.
+  const values = await loadEnvValues(envId);
+  if (Object.keys(values).length) compared = (compared ?? side.objects).map((o) => tokenize(o, values));
+  return compared ? { ...side, compared } : side;
+}
+
+/* ─── Valeurs propres à chaque environnement ─── */
+
+export async function loadEnvValues(envId: string): Promise<EnvValues> {
+  const e = await prisma.environnement.findUnique({ where: { id: envId }, select: { comparatorValues: true } });
+  return parseValues(e?.comparatorValues);
+}
+
+export async function getEnvValues(ids: string[]): Promise<Record<string, EnvValues>> {
+  const rows = await prisma.environnement.findMany({ where: { id: { in: ids } }, select: { id: true, comparatorValues: true } });
+  return Object.fromEntries(rows.map((r) => [r.id, parseValues(r.comparatorValues)]));
+}
+
+export async function saveEnvValues(envId: string, raw: Record<string, string>): Promise<EnvValues> {
+  const values = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.trim(), v.trim()]).filter(([k, v]) => k && v));
+  const error = validateValues(values);
+  if (error) throw badRequest(error, msg("comparator.errors.invalidValues", { reason: error }));
+  const e = await prisma.environnement.findUnique({ where: { id: envId }, select: { id: true } });
+  if (!e) throw badRequest("Environnement inconnu");
+  await prisma.environnement.update({ where: { id: envId }, data: { comparatorValues: JSON.stringify(values) } });
+  // Les vues comparées de cet environnement ne valent plus : la prochaine lecture les refait.
+  for (const k of [...cache.keys()]) if (k.split("|").includes(envId)) cache.delete(k);
+  return values;
 }
 
 /** Objets complets d'un type sur un environnement (liste, puis détail objet par objet si le type en a un). */
@@ -239,8 +269,19 @@ export function invalidate(leftId: string, rightId: string, typeId: string) {
 
 /** Nom affiché et apparié : « parent › nom » sous un parent, sinon le nom. */
 const shownName = (o: Json, t: ComparatorTypeDto) => String(getAt(o, compareConfig(t).matchPath) ?? getAt(o, t.idPath) ?? "");
-const find = (objs: Json[], t: ComparatorTypeDto, ref: string) =>
-  objs.find((o) => String(getAt(o, t.idPath) ?? "") === ref) ?? objs.find((o) => shownName(o, t) === ref);
+const findIndex = (objs: Json[], t: ComparatorTypeDto, ref: string) => {
+  const i = objs.findIndex((o) => String(getAt(o, t.idPath) ?? "") === ref);
+  return i >= 0 ? i : objs.findIndex((o) => shownName(o, t) === ref);
+};
+const find = (objs: Json[], t: ComparatorTypeDto, ref: string): Json | undefined => {
+  const i = findIndex(objs, t, ref);
+  return i >= 0 ? objs[i] : undefined;
+};
+/** Objet brut désigné comme dans la vue comparée (où un nom peut porter `{{valeur}}`). */
+const findRaw = (side: SideObjects, t: ComparatorTypeDto, ref: string): Json | undefined => {
+  const i = findIndex(comparedOf(side), t, ref);
+  return i >= 0 ? side.objects[i] : find(side.objects, t, ref);
+};
 
 export async function objectNames(leftId: string, rightId: string, typeId: string) {
   await envPair(leftId, rightId);
@@ -305,7 +346,7 @@ export async function objectDiff(leftId: string, rightId: string, typeId: string
 /** Objets bruts (non normalisés) pour l'alignement. */
 export async function rawPair(leftId: string, rightId: string, t: ComparatorTypeDto, leftRef: string | null, rightRef: string | null) {
   const { left, right } = await typeObjects(leftId, rightId, t);
-  return { lo: leftRef ? find(left.objects, t, leftRef) : undefined, ro: rightRef ? find(right.objects, t, rightRef) : undefined };
+  return { lo: leftRef ? findRaw(left, t, leftRef) : undefined, ro: rightRef ? findRaw(right, t, rightRef) : undefined };
 }
 
 export { envPair };

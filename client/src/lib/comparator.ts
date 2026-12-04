@@ -33,6 +33,8 @@ export type ComparatorType = {
     kinds: Record<string, { label: string; list?: string; find?: string; get?: string }>;
     keys: { key: string; kind: string; nameKey?: string }[];
   } | null;
+  /** Listes écrites par ajouts / retraits (Saviynt `updatetype`). */
+  listDeltas: { path: string; writeKey?: string; match: string[]; fields?: Record<string, string>; opKey?: string; add?: string; remove?: string }[];
   writeExtras: Record<string, unknown>;
   alwaysInclude: string[];
   writeStatus: WriteStatus;
@@ -149,5 +151,10 @@ export const previewAlign = (b: AlignInput) => post<AlignPlan>("/align/preview",
 export const applyAlign = (b: AlignInput & { confirmed: boolean }) => post<{ nom: string; snapshotId: string; target: AlignPlan["target"]; missingSecrets: string[] }>("/align", b);
 export const listSnapshots = (envIds: string[]) => request<Snapshot[]>(`/snapshots?environnementIds=${encodeURIComponent(envIds.join(","))}`);
 export const undoSnapshot = (id: string, confirmed: boolean) => post<{ nom: string; undone: boolean }>(`/snapshots/${id}/undo`, { confirmed });
+
+/** Valeurs propres à chaque environnement (nom → valeur), par id d'environnement. */
+export type EnvValues = Record<string, string>;
+export const getEnvValues = (envIds: string[]) => request<Record<string, EnvValues>>(`/values?environnementIds=${encodeURIComponent(envIds.join(","))}`);
+export const saveEnvValues = (envId: string, values: EnvValues) => request<EnvValues>(`/values/${envId}`, { method: "PUT", body: JSON.stringify({ values }) });
 
 export const isProduction = (classification: string) => /^prod/i.test(classification);

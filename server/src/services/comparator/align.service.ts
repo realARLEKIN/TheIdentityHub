@@ -9,6 +9,7 @@ import { getConfirmMethods } from "../appSettings.service";
 import { resolveRequiresConfirmation } from "../apiCatalog/validation";
 import {
   AlignError,
+  applyListDeltas,
   buildChangedFields,
   buildCreateBody,
   buildFullObject,
@@ -19,9 +20,10 @@ import {
   secretPaths,
   topKey,
 } from "./engine";
-import { envPair, invalidate, listParents, rawPair, underParent } from "./compare.service";
+import { envPair, invalidate, listParents, loadEnvValues, rawPair, underParent } from "./compare.service";
 import { compareConfig, getType, MATCH_KEY, PARENT_KEY, type ComparatorTypeDto } from "./types.service";
 import { isReference, missingMessage, referencePath, remapPatch, remapReferences } from "./references";
+import { resolveTokens, translate, type EnvValues } from "./envValues";
 
 /**
  * Alignement : copier vers l'autre environnement des champs choisis (mise à jour) ou un objet
@@ -84,6 +86,19 @@ function assertCopyable(paths: string[], t: ComparatorTypeDto, source: Json) {
   }
 }
 
+/**
+ * `{{nom}}` des champs ajoutés à toute écriture (writeExtras) : valeur de l'environnement écrit.
+ * Une valeur manquante arrête l'écriture plutôt que d'envoyer le texte `{{nom}}` au tenant.
+ */
+function withExtras(t: ComparatorTypeDto, values: EnvValues): ComparatorTypeDto {
+  const { value, missing } = resolveTokens(t.writeExtras, values);
+  if (missing.length) throw new AlignError(`Environment value not set on the target: ${missing.map((m) => `{{${m}}}`).join(", ")} (comparator, Environment values tab)`);
+  return { ...t, writeExtras: value };
+}
+
+/** Champs ajoutés passés aussi en paramètres d'appel (une suppression Saviynt demande `username`). */
+const extraInputs = (t: ComparatorTypeDto): Row => Object.fromEntries(Object.entries(t.writeExtras).filter(([, v]) => typeof v === "string"));
+
 type ParentRef = { id: string; name: string };
 const parentOf = (o: Json): ParentRef | null => {
   const p = getAt(o, PARENT_KEY) as ParentRef | undefined;
@@ -92,12 +107,14 @@ const parentOf = (o: Json): ParentRef | null => {
 
 async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: ComparatorTypeDto; capability: string; inputs: Row; before: Json | null; parent: ParentRef | null; paths: string[] }> {
   const pair = await envPair(input.leftId, input.rightId);
-  const t = await getType(input.typeId);
+  let t = await getType(input.typeId);
   if (t.writeStatus === "unsupported" || !t.writeEnabled) {
     throw new HttpError(409, "Alignement désactivé pour ce type", msg("comparator.errors.alignDisabled", { type: t.label }));
   }
   const toRight = input.direction === "toRight";
   const targetEnv = toRight ? pair.right : pair.left;
+  const sourceEnvId = toRight ? input.leftId : input.rightId;
+  const [fromValues, toValues] = await Promise.all([loadEnvValues(sourceEnvId), loadEnvValues(targetEnv.id)]);
   const { lo, ro } = await rawPair(input.leftId, input.rightId, t, input.left, input.right);
   const source = toRight ? lo : ro;
   const target = toRight ? ro : lo;
@@ -128,7 +145,11 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   let inputs: Row;
   let body: Json;
   let missingSecrets: string[] = [];
+  // Listes en ajouts / retraits : comparées sur les valeurs de la source DÉJÀ traduites en celles de la
+  // cible, pour qu'un élément qui ne diffère que par une valeur d'environnement ne parte pas.
+  const deltaSource = source !== undefined && t.listDeltas.length && Object.keys(fromValues).length ? translate(source, fromValues, toValues) : source;
   try {
+    t = withExtras(t, toValues);
     if (input.action === "delete") {
       // Objet présent sur la cible seulement : on le retire pour que la cible ressemble à la source.
       if (!t.deleteCapability) throw new AlignError(`Pas d'appel de suppression pour ${t.label}`);
@@ -136,7 +157,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       if (source !== undefined) throw new AlignError(`${name} existe des deux côtés : utilisez une mise à jour`);
       body = null;
       capability = t.deleteCapability;
-      inputs = { id: String(getAt(target, t.idPath) ?? ""), name: ownName, ...parentInputs };
+      inputs = { ...extraInputs(t), id: String(getAt(target, t.idPath) ?? ""), name: ownName, ...parentInputs };
     } else if (input.action === "create") {
       if (!t.createCapability) throw new AlignError(`Pas d'appel de création pour ${t.label}`);
       if (target !== undefined) throw new AlignError(`${name} existe déjà sur la cible : utilisez une mise à jour`);
@@ -144,7 +165,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       // Champs lus mais refusés à l'écriture (dates, compteurs, libellés calculés) : seuls les champs
       // déclarés modifiables partent, quand le type les déclare (Saviynt : spécification officielle).
       const created = t.writableFields ? Object.fromEntries(Object.entries(c.body).filter(([k]) => t.writableFields!.includes(k) || t.alwaysInclude.includes(k))) : c.body;
-      body = { ...created, ...t.writeExtras };
+      body = { ...applyListDeltas(created, deltaSource, null, t.listDeltas), ...t.writeExtras };
       missingSecrets = c.missingSecrets;
       capability = t.createCapability;
       inputs = { body, name: ownName, ...parentInputs };
@@ -166,7 +187,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
           if (refused.length) throw new AlignError(`Champ non modifiable par l'API : ${refused.join(", ")}`);
         }
         for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(target, k) ?? getAt(source, k);
-        body = { ...b, ...t.writeExtras };
+        body = { ...applyListDeltas(b, deltaSource, target, t.listDeltas), ...t.writeExtras };
       }
       capability = t.updateCapability;
       inputs = { id: String(getAt(target, t.idPath) ?? ""), name: String(getAt(target, t.matchPath) ?? ownName), body, ...parentInputs };
@@ -178,7 +199,6 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   // Références (propriétaire, source, entitlements…) : ids de la source remplacés par ceux des objets
   // de même nom sur la cible ; une référence absente de la cible arrête l'écriture.
   if (t.referenceLookup && input.action !== "delete" && body) {
-    const sourceEnvId = toRight ? input.leftId : input.rightId;
     try {
       let r: { body: Json; missing: string[] };
       if (Array.isArray(body)) r = await remapPatch(body as { op: string; path: string; value?: Json }[], t.referenceLookup, sourceEnvId, targetEnv.id);
@@ -201,6 +221,21 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       if (err instanceof AlignError) throw badRequest(err.message, msg("comparator.errors.alignRefused", { reason: err.message }));
       throw err;
     }
+  }
+  // Valeurs propres à l'environnement (hôte d'API de DEV → de PROD…) : traduites dans ce qui vient de la
+  // source ; ni les champs ajoutés (writeExtras), ni le reste d'un objet complet, qui sont déjà ceux de la cible.
+  if (body && input.action !== "delete" && Object.keys(fromValues).length) {
+    const tr = (v: Json) => translate(v, fromValues, toValues);
+    if (Array.isArray(body)) body = (body as { value?: Json }[]).map((op) => (op.value === undefined ? op : { ...op, value: tr(op.value) }));
+    else {
+      const b = { ...(body as Row) };
+      // Listes en ajouts / retraits : déjà traduites (voir deltaSource).
+      const done = new Set([...Object.keys(t.writeExtras), ...t.listDeltas.map((d) => d.writeKey ?? d.path)]);
+      const keys = input.action === "update" && t.updateMode === "fullObject" ? [...new Set(input.paths.map(topKey))] : Object.keys(b).filter((k) => !done.has(k));
+      for (const k of keys) if (b[k] !== undefined) b[k] = tr(b[k]);
+      body = b;
+    }
+    if (inputs && "body" in inputs) inputs.body = body;
   }
   // Marques internes (`__parent`, `__match`) : jamais envoyées au tenant.
   if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
@@ -303,12 +338,18 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const s = await prisma.comparatorSnapshot.findUnique({ where: { id: snapshotId } });
   if (!s) throw notFound("Sauvegarde");
   if (s.undoneAt) throw new HttpError(409, "Déjà annulé", msg("comparator.errors.alreadyUndone"));
-  const t = await getType(s.typeId);
+  let t = await getType(s.typeId);
   if (!undoable(s, t)) throw new HttpError(409, "Cette écriture ne s'annule pas ici", msg("comparator.errors.cannotUndoCreate"));
   const env = await prisma.environnement.findUnique({ where: { id: s.environnementId } });
   if (!env) throw notFound("Environnement");
   // Défaire une création supprime un objet : confirmation exigée partout, comme une suppression.
   if ((isProduction(env.classification) || s.action === "create") && !confirmed) throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: env.nomTenant }));
+  try {
+    t = withExtras(t, await loadEnvValues(env.id));
+  } catch (err) {
+    if (err instanceof AlignError) throw badRequest(err.message, msg("comparator.errors.alignRefused", { reason: err.message }));
+    throw err;
+  }
   const cfg = compareConfig(t);
   let capability: string;
   let inputs: Row;
@@ -324,13 +365,13 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
     const c = buildCreateBody(before, cfg);
     const created = t.writableFields ? Object.fromEntries(Object.entries(c.body).filter(([k]) => t.writableFields!.includes(k) || t.alwaysInclude.includes(k))) : c.body;
     capability = t.createCapability!;
-    inputs = { body: { ...created, ...t.writeExtras }, name: ownName(before), ...parentInputs };
+    inputs = { body: { ...applyListDeltas(created, before, null, t.listDeltas), ...t.writeExtras }, name: ownName(before), ...parentInputs };
   } else if (s.action === "create") {
     // L'objet créé n'a pas d'id connu au moment de l'écriture : on le retrouve par son nom.
     const current = await currentObject(env.id, t, null, s.objectName, parent);
     if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
     capability = t.deleteCapability!;
-    inputs = { id: String(getAt(current, t.idPath) ?? ""), name: ownName(current), ...parentInputs };
+    inputs = { ...extraInputs(t), id: String(getAt(current, t.idPath) ?? ""), name: ownName(current), ...parentInputs };
   } else {
     const applied = JSON.parse(s.applied) as { paths: string[] };
     const before = JSON.parse(s.before!) as Json;
@@ -343,7 +384,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
     else {
       const b = buildChangedFields(before, current, applied.paths, cfg);
       for (const k of t.alwaysInclude) if (b[k] === undefined) b[k] = getAt(current, k) ?? getAt(before, k);
-      body = { ...b, ...t.writeExtras };
+      body = { ...applyListDeltas(b, before, current, t.listDeltas), ...t.writeExtras };
     }
     if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
     capability = t.updateCapability!;

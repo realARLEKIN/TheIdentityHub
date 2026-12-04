@@ -84,6 +84,19 @@ function setAt(obj: Json, path: string, value: Json): void {
   if ("key" in last && isObj(parent)) parent[last.key] = value;
 }
 
+/**
+ * Retire un chemin ignoré : `**.clé` à toute profondeur, `liste[].clé` dans chaque élément d'une
+ * liste (ex. `entitlements[].description`), sinon le chemin exact.
+ */
+function deleteIgnored(obj: Json, p: string): void {
+  if (p.startsWith("**.")) return deleteEverywhere(obj, p.slice(3));
+  const each = p.indexOf("[]");
+  if (each < 0) return deleteAt(obj, parsePath(p));
+  const list = getAt(obj, p.slice(0, each));
+  const rest = p.slice(each + 2).replace(/^\./, "");
+  if (Array.isArray(list) && rest) for (const item of list) deleteIgnored(item, rest);
+}
+
 /** Supprime une clé à toute profondeur (`**.clé`). */
 function deleteEverywhere(obj: Json, key: string): void {
   if (Array.isArray(obj)) obj.forEach((x) => deleteEverywhere(x, key));
@@ -138,10 +151,7 @@ export function normalizeObject(obj: Json, cfg: CompareConfig): Json {
     if (r.id.startsWith("**.")) resolveEverywhere(copy, r.id.slice(3), r.name.replace(/^\*\*\./, ""));
     else if (getAt(copy, r.name) !== undefined) deleteAt(copy, parsePath(r.id));
   }
-  for (const p of [cfg.idPath, ...cfg.ignore]) {
-    if (p.startsWith("**.")) deleteEverywhere(copy, p.slice(3));
-    else deleteAt(copy, parsePath(p));
-  }
+  for (const p of [cfg.idPath, ...cfg.ignore]) deleteIgnored(copy, p);
   return maskSecrets(copy, new Set(cfg.secrets));
 }
 
@@ -414,10 +424,67 @@ function keepTargetSecrets(out: Row, target: Json, cfg: Pick<CompareConfig, "sec
 export function buildCreateBody(source: Json, cfg: CompareConfig): { body: Row; missingSecrets: string[] } {
   const missingSecrets = secretPaths(source, cfg);
   const copy = JSON.parse(JSON.stringify(source ?? {})) as Row;
-  for (const p of [cfg.idPath, ...cfg.ignore]) {
-    if (p.startsWith("**.")) deleteEverywhere(copy, p.slice(3));
-    else deleteAt(copy, parsePath(p));
-  }
+  // L'id technique est propre au tenant source ; quand le NOM sert d'id (Saviynt : systemname,
+  // organizationname…), il reste : c'est lui qui désigne l'objet à créer.
+  for (const p of [...(cfg.idPath === cfg.matchPath ? [] : [cfg.idPath]), ...cfg.ignore]) deleteIgnored(copy, p);
   for (const p of missingSecrets) deleteAt(copy, parsePath(p));
   return { body: copy, missingSecrets };
+}
+
+/**
+ * Liste écrite par ajouts et retraits (Saviynt : endpoints, rôles, entitlements, propriétaires d'une
+ * organisation, chacun avec `updatetype: add | remove`). `path` : clé de premier niveau lue ;
+ * `writeKey` : clé écrite (par défaut la même) ; `match` : champs lus qui identifient un élément ;
+ * `fields` : champ lu → champ écrit (seuls ceux-là partent ; tous, tels quels, sans cette table) ;
+ * `opKey`, `add`, `remove` : la marque d'opération (par défaut `updatetype`, `add`, `remove`).
+ */
+export type ListDelta = {
+  path: string;
+  writeKey?: string;
+  match: string[];
+  fields?: Record<string, string>;
+  opKey?: string;
+  add?: string;
+  remove?: string;
+};
+
+const deltaItem = (item: Json, d: ListDelta): Row => {
+  if (!isObj(item)) return { [d.fields?.[d.match[0]] ?? d.match[0]]: item };
+  if (!d.fields) return { ...item };
+  const out: Row = {};
+  for (const [from, to] of Object.entries(d.fields)) if (item[from] !== undefined && item[from] !== null) out[to] = item[from];
+  return out;
+};
+const deltaKey = (item: Json, d: ListDelta) => (isObj(item) ? d.match.map((k) => String(item[k] ?? "")).join("\u0000") : String(item));
+
+/**
+ * Corps d'écriture dont les listes déclarées partent en ajouts et retraits. `target` null (création) :
+ * toute la liste de la source, sans marque d'opération. Mise à jour : les éléments de la source absents
+ * de la cible (ou différents) en ajout, ceux de la cible absents de la source en retrait ; une liste
+ * déjà identique ne part pas.
+ */
+export function applyListDeltas(body: Row, source: Json, target: Json | null, deltas: ListDelta[]): Row {
+  const out = { ...body };
+  for (const d of deltas) {
+    if (!(d.path in out)) continue;
+    const writeKey = d.writeKey ?? d.path;
+    const from = Array.isArray(getAt(source, d.path)) ? (getAt(source, d.path) as Json[]) : [];
+    delete out[d.path];
+    if (target === null) {
+      if (from.length) out[writeKey] = from.map((x) => deltaItem(x, d));
+      continue;
+    }
+    const opKey = d.opKey ?? "updatetype";
+    const to = Array.isArray(getAt(target, d.path)) ? (getAt(target, d.path) as Json[]) : [];
+    const targetByKey = new Map(to.map((x) => [deltaKey(x, d), x]));
+    const sourceKeys = new Set(from.map((x) => deltaKey(x, d)));
+    const ops: Row[] = [];
+    for (const x of from) {
+      const there = targetByKey.get(deltaKey(x, d));
+      if (there === undefined || canonicalJson(deltaItem(there, d)) !== canonicalJson(deltaItem(x, d))) ops.push({ ...deltaItem(x, d), [opKey]: d.add ?? "add" });
+    }
+    for (const x of to) if (!sourceKeys.has(deltaKey(x, d))) ops.push({ ...deltaItem(x, d), [opKey]: d.remove ?? "remove" });
+    if (ops.length) out[writeKey] = ops;
+  }
+  return out;
 }

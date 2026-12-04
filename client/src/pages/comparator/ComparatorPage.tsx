@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { InventoryView } from "./InventoryView";
 import { CompareView, type CompareTarget } from "./CompareView";
 import { TypesView } from "./TypesView";
+import { ValuesView } from "./ValuesView";
 
 /**
  * Comparateur d'environnements : deux environnements d'une même Solution face à face (gauche /
@@ -159,9 +160,10 @@ export function ComparatorPage() {
               <TabsTrigger value="inventory">{t("comparator.tabs.inventory")}</TabsTrigger>
               <TabsTrigger value="compare">{t("comparator.tabs.compare")}</TabsTrigger>
               <TabsTrigger value="types">{t("comparator.tabs.types")}</TabsTrigger>
+              <TabsTrigger value="values">{t("comparator.tabs.values")}</TabsTrigger>
             </TabsList>
             <span className="flex-1" />
-            {tab !== "types" && (
+            {tab !== "types" && tab !== "values" && (
               <>
                 <OptionToggle
                   checked={options.ignoreFormatting}
@@ -221,6 +223,16 @@ export function ComparatorPage() {
             ) : (
               <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t("comparator.pickRight")}</p>
             )}
+          </TabsContent>
+          <TabsContent value="values" className="min-h-0">
+            <ValuesView
+              leftId={left && right ? leftId : ""}
+              rightId={left && right ? rightId : ""}
+              leftLabel={left ? label(left) : ""}
+              rightLabel={right ? label(right) : ""}
+              // Les valeurs changent la comparaison : l'inventaire affiché ne vaut plus.
+              onSaved={() => setInventory(null)}
+            />
           </TabsContent>
           <TabsContent value="types" className="min-h-0">
             <TypesView solutionId={solutionId} solutionName={left.solution?.nom ?? ""} types={types.data ?? []} loading={types.isLoading} error={types.error} />

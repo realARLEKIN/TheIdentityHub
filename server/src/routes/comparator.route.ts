@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { notFound } from "../lib/httpError";
 import { detectPlatform, getType, installPack, listTypes, uninstallPack } from "../services/comparator/types.service";
-import { objectDiff, objectNames, runInventory } from "../services/comparator/compare.service";
+import { getEnvValues, objectDiff, objectNames, runInventory, saveEnvValues } from "../services/comparator/compare.service";
 import { applyAlign, listSnapshots, previewAlign, undoAlign } from "../services/comparator/align.service";
 
 /**
@@ -81,6 +81,20 @@ const typeFields = {
       keys: z.array(z.object({ key: z.string().trim().min(1), kind: z.string().trim().min(1), nameKey: z.string().trim().min(1).optional() })).max(50),
     })
     .nullable(),
+  listDeltas: z
+    .array(
+      z.object({
+        path: z.string().trim().min(1),
+        writeKey: z.string().trim().min(1).optional(),
+        match: z.array(z.string().trim().min(1)).min(1).max(10),
+        fields: z.record(z.string(), z.string().trim().min(1)).optional(),
+        opKey: z.string().trim().min(1).optional(),
+        add: z.string().trim().min(1).optional(),
+        remove: z.string().trim().min(1).optional(),
+      })
+    )
+    .max(30)
+    .nullable(),
   writeExtras: z.record(z.string(), z.unknown()),
   alwaysInclude: strList,
   writeStatus: z.enum(["supported", "toVerify", "unsupported"]),
@@ -93,11 +107,12 @@ const createTypeSchema = z.object({ solutionId: z.string().trim().min(1), cle: z
 
 const toRow = (d: z.infer<typeof updateTypeSchema>): Prisma.ComparatorTypeUncheckedUpdateInput => {
   const json = (v: unknown) => (v === undefined ? undefined : v === null ? null : JSON.stringify(v));
-  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, parent, referenceLookup, ...rest } = d;
+  const { ignore, resolve, secrets, protectedPaths, writableFields, writeExtras, alwaysInclude, parent, referenceLookup, listDeltas, ...rest } = d;
   return {
     ...rest,
     parent: json(parent),
     referenceLookup: json(referenceLookup),
+    listDeltas: listDeltas === undefined ? undefined : listDeltas?.length ? JSON.stringify(listDeltas) : null,
     ignore: json(ignore) ?? undefined,
     resolve: json(resolve) ?? undefined,
     secrets: json(secrets) ?? undefined,
@@ -223,5 +238,23 @@ comparatorRouter.post(
   asyncHandler(async (req, res) => {
     const { confirmed } = z.object({ confirmed: z.boolean().default(false) }).parse(req.body ?? {});
     res.json(await undoAlign(req.params.id, confirmed));
+  })
+);
+
+/* ─── Valeurs propres à chaque environnement ─── */
+
+comparatorRouter.get(
+  "/values",
+  asyncHandler(async (req, res) => {
+    const { environnementIds } = z.object({ environnementIds: z.string().trim().min(1) }).parse(req.query);
+    res.json(await getEnvValues(environnementIds.split(",").slice(0, 10)));
+  })
+);
+
+comparatorRouter.put(
+  "/values/:id",
+  asyncHandler(async (req, res) => {
+    const { values } = z.object({ values: z.record(z.string(), z.string().max(500)) }).parse(req.body);
+    res.json(await saveEnvValues(req.params.id, values));
   })
 );
