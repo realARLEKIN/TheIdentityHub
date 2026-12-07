@@ -1,64 +1,58 @@
 import { useTranslation } from "react-i18next";
+import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MIN_VISUAL_MIN, type Entry } from "./layout";
-import { PALETTE, hhmm } from "./palette";
+import { MIN_VISUAL_MIN, type DayLayout, type Entry, type Overflow } from "./layout";
+import { PALETTE, dayLabel, hhmm } from "./palette";
 
-const HOUR_PX = 40;
+const HOUR_PX = 56;
 /** Largeur d'une bande (planification fréquente) dans la gouttière du jour. */
 const BAND_PX = 9;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /**
- * Semaine en 7 colonnes de 24 h, façon agenda : un bloc par exécution (hauteur = durée de la
- * dernière exécution, au moins 20 min pour rester lisible), des bandes hachurées pour les
- * planifications très fréquentes, et une ligne « maintenant » sur le jour courant.
+ * Semaine en 7 colonnes de 24 h, façon agenda : un bloc par exécution (hauteur = durée connue ou
+ * estimée, 30 min au moins pour rester lisible), des bandes hachurées pour les planifications
+ * fréquentes, un repère sur les exécutions en chevauchement, et une ligne « maintenant ».
  */
 export function AgendaGrid({
   days,
-  entries,
+  layout,
   load,
   paletteOf,
   selected,
   onSelect,
+  onOverflow,
   now,
 }: {
-  days: Date[];
-  entries: Entry[];
+  days: string[];
+  layout: DayLayout[];
   load: number[][];
   paletteOf: (category: string) => number;
-  selected: string | null;
+  selected: Set<string>;
   onSelect: (id: string | null) => void;
-  now: Date;
+  onOverflow: (o: Overflow) => void;
+  now: { day: number; minute: number } | null;
 }) {
   const { t, i18n } = useTranslation();
-  const dayFmt = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short" });
-  const todayIdx = days.findIndex((d) => d.toDateString() === now.toDateString());
-  const nowMin = now.getHours() * 60 + now.getMinutes();
   const maxLoad = Math.max(1, ...load.flat());
 
   return (
     <div className="overflow-x-auto rounded-lg border bg-card">
       <div className="min-w-[52rem]">
-        {/* En-têtes de jours + densité par heure */}
         <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b">
           <div className="flex items-end p-1 text-[10px] text-muted-foreground">{t("visualizer.schedules.load")}</div>
           {days.map((d, i) => (
-            <div key={i} className={cn("border-l px-2 pt-2 pb-1", i === todayIdx && "bg-primary/5")}>
-              <div className={cn("text-xs font-medium capitalize", i === todayIdx && "text-primary")}>{dayFmt.format(d)}</div>
-              <div className="mt-1 flex h-3 gap-px" aria-label={t("visualizer.schedules.loadAria", { day: dayFmt.format(d) })}>
+            <div key={d} className={cn("border-l px-2 pt-2 pb-1", i === now?.day && "bg-primary/5")}>
+              <div className={cn("text-xs font-medium capitalize", i === now?.day && "text-primary")}>{dayLabel(d, i18n.language)}</div>
+              <div className="mt-1 flex h-3 gap-px" role="img" aria-label={t("visualizer.schedules.loadAria", { day: dayLabel(d, i18n.language) })}>
                 {load[i].map((n, h) => (
-                  <div
-                    key={h}
-                    title={t("visualizer.schedules.loadCell", { hour: hhmm(h * 60), count: n })}
-                    className="flex-1 rounded-[1px] bg-primary"
-                    style={{ opacity: n === 0 ? 0.06 : 0.15 + (0.85 * n) / maxLoad }}
-                  />
+                  <div key={h} title={t("visualizer.schedules.loadCell", { hour: hhmm(h * 60), count: n })} className="flex-1 rounded-[1px] bg-primary" style={{ opacity: n === 0 ? 0.06 : 0.15 + (0.85 * n) / maxLoad }} />
                 ))}
               </div>
             </div>
           ))}
         </div>
-        <div className="max-h-[34rem] overflow-y-auto">
+        <div className="max-h-[40rem] overflow-y-auto">
           <div className="relative grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]" style={{ height: 24 * HOUR_PX }}>
             <div className="relative">
               {HOURS.map((h) => (
@@ -67,31 +61,40 @@ export function AgendaGrid({
                 </div>
               ))}
             </div>
-            {days.map((_, day) => (
-              <div key={day} className={cn("relative border-l", day === todayIdx && "bg-primary/[0.03]")} onClick={() => onSelect(null)}>
-                {HOURS.map((h) => (
-                  <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/60" style={{ top: h * HOUR_PX }} />
-                ))}
-                {entries
-                  .filter((e) => e.day === day)
-                  .map((e, _, all) => (
-                    <Block
-                      key={e.key}
-                      e={e}
-                      gutter={Math.max(0, ...all.map((x) => x.band?.slots ?? 0)) * BAND_PX}
-                      palette={paletteOf(e.item.category)}
-                      dimmed={selected !== null && selected !== e.item.id}
-                      active={selected === e.item.id}
-                      onSelect={onSelect}
-                    />
+            {layout.map((dl, day) => {
+              const gutter = dl.gutter * BAND_PX;
+              return (
+                <div key={day} className={cn("relative border-l", day === now?.day && "bg-primary/[0.03]")} onClick={() => onSelect(null)}>
+                  {HOURS.map((h) => (
+                    <div key={h} className="absolute inset-x-0 border-t border-dashed border-border/60" style={{ top: h * HOUR_PX }} />
                   ))}
-                {day === todayIdx && (
-                  <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500" style={{ top: (nowMin / 60) * HOUR_PX }}>
-                    <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-red-500" />
-                  </div>
-                )}
-              </div>
-            ))}
+                  {dl.entries.map((e) => (
+                    <Block key={e.key} e={e} gutter={gutter} palette={paletteOf(e.item.category)} dimmed={selected.size > 0 && !selected.has(e.item.id)} active={selected.has(e.item.id)} onSelect={onSelect} />
+                  ))}
+                  {dl.overflows.map((o) => (
+                    <button
+                      key={o.key}
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onOverflow(o);
+                      }}
+                      title={o.hidden.map((e) => `${hhmm(e.start)} ${e.item.name}`).join("\n")}
+                      aria-label={t("visualizer.schedules.moreRuns", { count: o.hidden.length })}
+                      className="absolute z-[5] flex items-start justify-center rounded-[4px] border border-dashed bg-muted/80 px-1 py-0.5 text-[10px] font-medium hover:bg-muted"
+                      style={{ top: (o.start / 60) * HOUR_PX, height: ((o.end - o.start) / 60) * HOUR_PX - 1, left: `calc(${gutter}px + (100% - ${gutter}px) * ${o.lane / o.lanes} + 1px)`, width: `calc((100% - ${gutter}px) / ${o.lanes} - 2px)` }}
+                    >
+                      +{o.hidden.length}
+                    </button>
+                  ))}
+                  {day === now?.day && (
+                    <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500" style={{ top: (now.minute / 60) * HOUR_PX }}>
+                      <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-red-500" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -105,18 +108,27 @@ function Block({ e, gutter, palette, dimmed, active, onSelect }: { e: Entry; gut
   const height = (Math.max(e.end - e.start, MIN_VISUAL_MIN) / 60) * HOUR_PX - 1;
   const inactive = e.item.status !== "active";
   const time = `${hhmm(e.start)}–${hhmm(e.end)}`;
-  const tip = `${e.item.name}\n${time}${e.band ? ` · ${t("visualizer.schedules.every", { count: e.band.every })} · ${t("visualizer.schedules.runs", { count: e.band.runs })}` : ""}`;
+  const warn = e.item.conflict === "high" || e.item.conflict === "medium" ? e.item.conflict : null;
+  const tip = [
+    e.item.name,
+    time + (e.band ? ` · ${t("visualizer.schedules.every", { count: e.band.every })} · ${t("visualizer.schedules.runs", { count: e.band.runs })}` : ""),
+    warn ? t(`visualizer.schedules.conflictTip.${warn}`) : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const select = (ev: React.MouseEvent) => {
+    ev.stopPropagation();
+    onSelect(e.item.id);
+  };
+  const common = cn("absolute rounded-[4px] border-l-[3px] transition-opacity", p.block, inactive && "border-dashed opacity-60", dimmed && "opacity-25", active && "z-10 ring-2 ring-ring");
   if (e.band)
     return (
       <button
         type="button"
         aria-label={tip}
         title={tip}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          onSelect(e.item.id);
-        }}
-        className={cn("absolute rounded-sm border-l-[3px] transition-opacity", p.block, inactive && "border-dashed opacity-60", dimmed && "opacity-25", active && "z-10 ring-2 ring-ring")}
+        onClick={select}
+        className={common}
         style={{
           top: (e.start / 60) * HOUR_PX,
           height: (Math.max(e.end - e.start, MIN_VISUAL_MIN) / 60) * HOUR_PX - 1,
@@ -129,18 +141,9 @@ function Block({ e, gutter, palette, dimmed, active, onSelect }: { e: Entry; gut
   return (
     <button
       type="button"
-      onClick={(ev) => {
-        ev.stopPropagation();
-        onSelect(e.item.id);
-      }}
+      onClick={select}
       title={tip}
-      className={cn(
-        "absolute overflow-hidden rounded-[4px] border-l-[3px] px-1 py-0.5 text-left text-[10px] leading-tight shadow-sm transition-opacity",
-        p.block,
-        inactive && "border-dashed opacity-60",
-        dimmed && "opacity-25",
-        active && "z-10 ring-2 ring-ring"
-      )}
+      className={cn(common, "overflow-hidden px-1 py-0.5 text-left text-[10px] leading-tight shadow-sm")}
       style={{
         top: (e.start / 60) * HOUR_PX,
         height,
@@ -148,17 +151,11 @@ function Block({ e, gutter, palette, dimmed, active, onSelect }: { e: Entry; gut
         width: `calc((100% - ${gutter}px) / ${e.lanes} - 2px)`,
       }}
     >
-      <div className="truncate font-medium">{e.item.name}</div>
-      {height > 26 && <div className="truncate opacity-75 tabular-nums">{time}</div>}
-      {e.item.chain && height > 50 && (
-        <ol className="mt-0.5 space-y-px opacity-80">
-          {e.item.chain.map((c, i) => (
-            <li key={c.name} className="truncate">
-              {i + 1}. {c.name} · {c.durationMin} min
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className="flex items-center gap-0.5">
+        {warn && <AlertTriangle className={cn("size-2.5 shrink-0", warn === "high" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} aria-label={t(`visualizer.schedules.severity.${warn}`)} />}
+        <span className="truncate font-medium">{e.item.name}</span>
+      </div>
+      {height > 24 && <div className="truncate opacity-75 tabular-nums">{e.cont ? `↳ ${time}` : time}</div>}
     </button>
   );
 }

@@ -2887,11 +2887,67 @@
     },
     "schedules": {
       "title": "Planifications de fond",
-      "description": "Ce qui tourne quand dans la plateforme : agrégations, workflows et jobs placés sur une semaine.",
-      "mock": "Maquette avec des données d’exemple : rien n’est encore lu sur le tenant. Sert à valider l’agenda avant de brancher les API.",
+      "description": "Ce qui tourne quand dans la plateforme : agrégations, workflows, recherches, campagnes de certification et jobs, placés sur une semaine.",
+      "pickEnvironment": "Choisir un environnement",
+      "noEnvironment": "Aucun environnement actif sur une Solution SailPoint ISC ou Saviynt.",
       "platform": {
         "isc": "SailPoint ISC",
         "saviynt": "Saviynt"
+      },
+      "loadAction": "Lire les planifications",
+      "reload": "Relire",
+      "readAt": "Lu à {{time}} · {{count}} planifications",
+      "loaded_one": "{{count}} planification lue.",
+      "loaded_other": "{{count}} planifications lues.",
+      "installed_one": "{{count}} appel ajouté au catalogue.",
+      "installed_other": "{{count}} appels ajoutés au catalogue.",
+      "installFailed_one": "{{count}} appel n’a pas pu être ajouté.",
+      "installFailed_other": "{{count}} appels n’ont pas pu être ajoutés.",
+      "errors": {
+        "loadFailed": "Impossible de lire les planifications.",
+        "installFailed": "Impossible d’ajouter les appels.",
+        "platform": "La plateforme de cette Solution n’est pas reconnue (SailPoint ISC ou Saviynt).",
+        "savControl": "Le contrôle d’analytique « {{name}} » n’a pas pu être exécuté : créez-le dans Saviynt avec la requête SQL donnée ici (ou changez son nom dans l’appel du catalogue)."
+      },
+      "setup": {
+        "title": "Appels du catalogue",
+        "intro": "L’agenda lit la plateforme par des appels du catalogue d’API. Ajoutez ceux qui manquent ; ils restent modifiables dans le catalogue.",
+        "required": "Obligatoire",
+        "install_one": "Ajouter {{count}} appel manquant",
+        "install_other": "Ajouter {{count}} appels manquants",
+        "savTitle": "Saviynt : contrôle d’analytique à créer une fois",
+        "savStep1": "Dans Saviynt, créez un contrôle d’analytique (Analytics Configuration ES, type SQL, à l’exécution) nommé « {{name}} ».",
+        "savStep2": "Collez la requête SQL ci-dessous : une ligne par déclencheur de job, avec sa catégorie (groupe du job), le job, son nom, son état, son cron, son fuseau et la durée moyenne d’exécution des 30 derniers jours.",
+        "savStep3": "Donnez accès au contrôle au compte de service de cet environnement, puis lisez les planifications.",
+        "copyName": "Copier le nom",
+        "copySql": "Copier le SQL",
+        "copied": "Copié.",
+        "copyFailed": "Copie impossible."
+      },
+      "callStatus": {
+        "ok": "partiel",
+        "missing": "absent du catalogue",
+        "error": "en échec",
+        "confirmation": "demande une confirmation",
+        "notRun": "non exécuté"
+      },
+      "failures_one": "{{count}} échec",
+      "failures_other": "{{count}} échecs",
+      "tzFallback": "Le fuseau du tenant n’a pas pu être lu (org config) : les heures sont affichées en UTC.",
+      "tz": {
+        "tenant": "Fuseau du tenant : {{tz}}",
+        "utc": "Heures en {{tz}}",
+        "fallback": "Heures en {{tz}} (fuseau du tenant inconnu)"
+      },
+      "tzSource": {
+        "item": "défini sur la planification",
+        "tenant": "fuseau du tenant",
+        "utc": "UTC",
+        "fallback": "supposé"
+      },
+      "durationSource": {
+        "history": "moyenne des 30 derniers jours",
+        "estimate": "estimation"
       },
       "prevWeek": "Semaine précédente",
       "nextWeek": "Semaine suivante",
@@ -2901,13 +2957,14 @@
       "category": {
         "accountAggregation": "Agrégation des comptes",
         "groupAggregation": "Agrégation des droits",
+        "otherAggregation": "Autre agrégation",
         "workflow": "Workflow",
         "scheduledSearch": "Recherche planifiée",
+        "campaign": "Campagne de certification",
         "DATA": "Import de données (DATA)",
         "Schema": "Import par schéma",
         "Analytics": "Analytique",
-        "Utility": "Utilitaire",
-        "chain": "Chaîne de déclencheurs"
+        "Utility": "Utilitaire"
       },
       "status": {
         "active": "Actif",
@@ -2916,10 +2973,10 @@
       },
       "showInactive": "Afficher en pause / désactivés",
       "showFrequent": "Afficher les jobs fréquents (bandes)",
-      "readFrom": "Lu depuis",
       "tabs": {
         "agenda": "Agenda",
-        "list": "Liste"
+        "list": "Liste",
+        "overlaps": "Chevauchements"
       },
       "load": "Charge",
       "loadAria": "Minutes d’exécution par heure, {{day}}",
@@ -2928,48 +2985,85 @@
       "every_other": "toutes les {{count}} min",
       "runs_one": "{{count}} exécution",
       "runs_other": "{{count}} exécutions",
-      "legend": "Heures en {{tz}}. Hauteur d’un bloc = durée de la dernière exécution (20 min au moins pour rester lisible). Bandes hachurées : jobs lancés plus d’une fois par heure. Pointillés : en pause ou désactivés.",
+      "busyMinutes_one": "{{count}} min d’exécution",
+      "busyMinutes_other": "{{count}} min d’exécution",
+      "moreRuns_one": "{{count}} autre exécution",
+      "moreRuns_other": "{{count}} autres exécutions",
+      "moreRunsTitle_one": "{{count}} autre exécution, {{day}}",
+      "moreRunsTitle_other": "{{count}} autres exécutions, {{day}}",
+      "legend": "Heures en {{tz}}. Hauteur d’un bloc = durée d’exécution (connue ou estimée, 30 min au moins pour rester lisible). Bandes hachurées à gauche d’un jour : jobs lancés toutes les heures ou plus souvent. Pointillés : en pause ou désactivés. ⚠ l’exécution en chevauche une autre de façon notable (voir Chevauchements).",
+      "conflictTip": {
+        "high": "Chevauchement à corriger (voir Chevauchements)",
+        "medium": "Chevauchement à surveiller (voir Chevauchements)"
+      },
+      "severity": {
+        "high": "Élevé",
+        "medium": "Moyen",
+        "low": "Faible"
+      },
       "stats": {
         "schedules": "planifications",
         "runs": "exécutions cette semaine",
         "peak": "Heure la plus chargée",
-        "unread_one": "{{count}} planification non interprétée (cron non géré)",
-        "unread_other": "{{count}} planifications non interprétées (cron non géré)"
+        "overlaps": "Chevauchements : {{high}} élevés, {{medium}} moyens",
+        "unread_one": "{{count}} planification non interprétée",
+        "unread_other": "{{count}} planifications non interprétées"
       },
       "unreadable": "Non interprétée : {{reason}}",
       "desc": {
         "everyDay": "Tous les jours",
-        "monthDays": "jours {{days}} du mois",
-        "months": "mois {{months}}",
+        "monthDays": "le {{days}} du mois",
+        "either": "{{a}} ou {{b}}",
+        "last": "dernier jour",
+        "lastMinus": "dernier jour −{{n}}",
+        "months": "en {{months}}",
         "everyMinutesBetween_one": "toutes les minutes, {{from}}–{{to}}",
         "everyMinutesBetween_other": "toutes les {{count}} min, {{from}}–{{to}}",
         "everyHours_one": "toutes les heures à :{{minute}}",
         "everyHours_other": "toutes les {{count}} h à :{{minute}}",
-        "manyTimes_other": "{{count}} fois par jour",
-        "manyTimes_one": "une fois par jour"
+        "manyTimes_one": "une fois par jour",
+        "manyTimes_other": "{{count}} fois par jour"
       },
       "col": {
         "name": "Planification",
-        "schedule": "Quand",
+        "schedule": "Quand (fuseau de la planification)",
         "runs": "Exécutions / sem.",
         "busy": "Temps occupé / sem.",
         "next": "Prochaine"
       },
-      "pick": "Choisissez un bloc ou une ligne pour voir sa planification, son origine et la réponse d’API d’où il vient.",
+      "pick": "Choisissez un bloc, une ligne ou un chevauchement pour voir la planification, ses chevauchements et la réponse d’API d’où elle vient.",
       "field": {
         "target": "Objet",
         "schedule": "Quand",
-        "cron": "Cron",
+        "source": "Planification",
         "timeZone": "Fuseau",
-        "duration": "Dernière exécution",
+        "duration": "Durée",
         "week": "Cette semaine",
         "next": "Prochaine",
-        "chain": "Jobs enchaînés (dans l’ordre)",
+        "overlaps": "Chevauchements",
         "origin": "Lu depuis"
       },
-      "busyMinutes_one": "{{count}} min d’exécution",
-      "busyMinutes_other": "{{count}} min d’exécution",
-      "tenantTz": "Tenant ({{tz}}) — à confirmer"
+      "overlaps": {
+        "intro": "Exécutions simultanées cette semaine, d’après leur départ et leur durée. Élevé : à corriger ; moyen : à surveiller ; faible : simple simultanéité, pour mémoire. Les jobs lancés toutes les heures ou plus souvent ne comptent que pour les chevauchements élevés.",
+        "showLow_one": "Afficher {{count}} chevauchement faible",
+        "showLow_other": "Afficher {{count}} chevauchements faibles",
+        "none": "Aucun chevauchement à signaler cette semaine.",
+        "times_one": "{{count}} fois cette semaine",
+        "times_other": "{{count}} fois cette semaine",
+        "show": "Voir sur l’agenda",
+        "kind": {
+          "overrun": "Exécution plus longue que son intervalle",
+          "sameTarget": "Même objet en même temps",
+          "sameCategory": "Même type de tâche en même temps",
+          "concurrent": "Exécutions simultanées"
+        },
+        "explain": {
+          "overrun": "Une exécution n’est pas finie quand la suivante part : les exécutions s’empilent ou sont sautées.",
+          "sameTarget": "Les deux portent sur le même objet (même source, ou même job Saviynt) : l’une attend l’autre ou échoue.",
+          "sameCategory": "Deux tâches de même nature se disputent les mêmes ressources (connecteurs, virtual appliance, file de jobs).",
+          "concurrent": "Tâches différentes qui tournent en même temps."
+        }
+      }
     }
   },
   "shortcuts": {

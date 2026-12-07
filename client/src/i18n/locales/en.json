@@ -2887,11 +2887,67 @@
     },
     "schedules": {
       "title": "Background schedules",
-      "description": "What runs when in the platform: aggregations, workflows and jobs placed on a week.",
-      "mock": "Mock-up with sample data: nothing is read from the tenant yet. Used to validate the agenda before connecting the APIs.",
+      "description": "What runs when in the platform: aggregations, workflows, searches, certification campaigns and jobs, placed on a week.",
+      "pickEnvironment": "Pick an environment",
+      "noEnvironment": "No active environment on a SailPoint ISC or Saviynt solution.",
       "platform": {
         "isc": "SailPoint ISC",
         "saviynt": "Saviynt"
+      },
+      "loadAction": "Read schedules",
+      "reload": "Read again",
+      "readAt": "Read at {{time}} · {{count}} schedules",
+      "loaded_one": "{{count}} schedule read.",
+      "loaded_other": "{{count}} schedules read.",
+      "installed_one": "{{count}} call added to the catalog.",
+      "installed_other": "{{count}} calls added to the catalog.",
+      "installFailed_one": "{{count}} call could not be added.",
+      "installFailed_other": "{{count}} calls could not be added.",
+      "errors": {
+        "loadFailed": "Could not read the schedules.",
+        "installFailed": "Could not add the calls.",
+        "platform": "The platform of this solution is not recognized (SailPoint ISC or Saviynt).",
+        "savControl": "The analytics control \"{{name}}\" could not be run: create it in Saviynt with the SQL query given here (or change its name in the catalog call)."
+      },
+      "setup": {
+        "title": "Catalog calls",
+        "intro": "The agenda reads the platform through calls of the API catalog. Add the missing ones; they stay editable in the catalog.",
+        "required": "Required",
+        "install_one": "Add {{count}} missing call",
+        "install_other": "Add {{count}} missing calls",
+        "savTitle": "Saviynt: analytics control to create once",
+        "savStep1": "In Saviynt, create an analytics control (Analytics Configuration ES, type SQL, runtime) named \"{{name}}\".",
+        "savStep2": "Paste the SQL query below: one row per job trigger, with its category (job group), job, name, state, cron, time zone, and the average run time of the last 30 days.",
+        "savStep3": "Give the service account used by this environment access to the control, then read the schedules.",
+        "copyName": "Copy the name",
+        "copySql": "Copy the SQL",
+        "copied": "Copied.",
+        "copyFailed": "Could not copy."
+      },
+      "callStatus": {
+        "ok": "partial",
+        "missing": "not in the catalog",
+        "error": "failed",
+        "confirmation": "needs confirmation",
+        "notRun": "not run"
+      },
+      "failures_one": "{{count}} failure",
+      "failures_other": "{{count}} failures",
+      "tzFallback": "The tenant time zone could not be read (org config): times are shown in UTC.",
+      "tz": {
+        "tenant": "Tenant time zone: {{tz}}",
+        "utc": "Times in {{tz}}",
+        "fallback": "Times in {{tz}} (tenant zone unknown)"
+      },
+      "tzSource": {
+        "item": "set on the schedule",
+        "tenant": "tenant zone",
+        "utc": "UTC",
+        "fallback": "assumed"
+      },
+      "durationSource": {
+        "history": "average of the last 30 days",
+        "estimate": "estimate"
       },
       "prevWeek": "Previous week",
       "nextWeek": "Next week",
@@ -2901,13 +2957,14 @@
       "category": {
         "accountAggregation": "Account aggregation",
         "groupAggregation": "Entitlement aggregation",
+        "otherAggregation": "Other aggregation",
         "workflow": "Workflow",
         "scheduledSearch": "Scheduled search",
+        "campaign": "Certification campaign",
         "DATA": "Data import (DATA)",
         "Schema": "Schema import",
         "Analytics": "Analytics",
-        "Utility": "Utility",
-        "chain": "Trigger chain"
+        "Utility": "Utility"
       },
       "status": {
         "active": "Active",
@@ -2916,10 +2973,10 @@
       },
       "showInactive": "Show paused / disabled",
       "showFrequent": "Show frequent jobs (bands)",
-      "readFrom": "Read from",
       "tabs": {
         "agenda": "Agenda",
-        "list": "List"
+        "list": "List",
+        "overlaps": "Overlaps"
       },
       "load": "Load",
       "loadAria": "Minutes of runs per hour, {{day}}",
@@ -2928,48 +2985,85 @@
       "every_other": "every {{count}} min",
       "runs_one": "{{count}} run",
       "runs_other": "{{count}} runs",
-      "legend": "Times in {{tz}}. Block height = duration of the last run (at least 20 min to stay readable). Hatched bands: jobs that run more than once an hour. Dashed: paused or disabled.",
+      "busyMinutes_one": "{{count}} min of runs",
+      "busyMinutes_other": "{{count}} min of runs",
+      "moreRuns_one": "{{count}} more run",
+      "moreRuns_other": "{{count}} more runs",
+      "moreRunsTitle_one": "{{count}} more run, {{day}}",
+      "moreRunsTitle_other": "{{count}} more runs, {{day}}",
+      "legend": "Times in {{tz}}. Block height = run time (known or estimated, at least 30 min to stay readable). Hatched bands at the left of a day: jobs that run every hour or more often. Dashed: paused or disabled. ⚠ the run overlaps another one that matters (see Overlaps).",
+      "conflictTip": {
+        "high": "Overlap to fix (see Overlaps)",
+        "medium": "Overlap to watch (see Overlaps)"
+      },
+      "severity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
       "stats": {
         "schedules": "schedules",
         "runs": "runs this week",
         "peak": "Busiest hour",
-        "unread_one": "{{count}} schedule not interpreted (unsupported cron)",
-        "unread_other": "{{count}} schedules not interpreted (unsupported cron)"
+        "overlaps": "Overlaps: {{high}} high, {{medium}} medium",
+        "unread_one": "{{count}} schedule not interpreted",
+        "unread_other": "{{count}} schedules not interpreted"
       },
       "unreadable": "Not interpreted: {{reason}}",
       "desc": {
         "everyDay": "Every day",
-        "monthDays": "days {{days}} of the month",
-        "months": "months {{months}}",
+        "monthDays": "day {{days}} of the month",
+        "either": "{{a}} or {{b}}",
+        "last": "last",
+        "lastMinus": "last −{{n}}",
+        "months": "in {{months}}",
         "everyMinutesBetween_one": "every minute, {{from}}–{{to}}",
         "everyMinutesBetween_other": "every {{count}} min, {{from}}–{{to}}",
         "everyHours_one": "every hour at :{{minute}}",
         "everyHours_other": "every {{count}} h at :{{minute}}",
-        "manyTimes_other": "{{count}} times a day",
-        "manyTimes_one": "once a day"
+        "manyTimes_one": "once a day",
+        "manyTimes_other": "{{count}} times a day"
       },
       "col": {
         "name": "Schedule",
-        "schedule": "When",
+        "schedule": "When (schedule's own zone)",
         "runs": "Runs / week",
         "busy": "Busy time / week",
         "next": "Next run"
       },
-      "pick": "Pick a block or a row to see its schedule, origin and the API payload it comes from.",
+      "pick": "Pick a block, a row or an overlap to see the schedule, its overlaps and the API payload it comes from.",
       "field": {
         "target": "Object",
         "schedule": "When",
-        "cron": "Cron",
+        "source": "Schedule",
         "timeZone": "Time zone",
-        "duration": "Last run",
+        "duration": "Run time",
         "week": "This week",
         "next": "Next run",
-        "chain": "Chained jobs (in order)",
+        "overlaps": "Overlaps",
         "origin": "Read from"
       },
-      "busyMinutes_one": "{{count}} min of runs",
-      "busyMinutes_other": "{{count}} min of runs",
-      "tenantTz": "Tenant ({{tz}}) — to confirm"
+      "overlaps": {
+        "intro": "Runs that happen at the same time this week, from their start and their run time. High: to fix; medium: to watch; low: simultaneous runs, for reference. Jobs that run every hour or more often only count for high overlaps.",
+        "showLow_one": "Show {{count}} low overlap",
+        "showLow_other": "Show {{count}} low overlaps",
+        "none": "No overlap to report this week.",
+        "times_one": "{{count}} time this week",
+        "times_other": "{{count}} times this week",
+        "show": "Show on the agenda",
+        "kind": {
+          "overrun": "Run longer than its interval",
+          "sameTarget": "Same object at the same time",
+          "sameCategory": "Same kind of task at the same time",
+          "concurrent": "Simultaneous runs"
+        },
+        "explain": {
+          "overrun": "A run is not finished when the next one starts: runs pile up or are skipped.",
+          "sameTarget": "Both work on the same object (same source, or same Saviynt job): one waits for the other or fails.",
+          "sameCategory": "Two tasks of the same kind compete for the same resources (connectors, virtual appliance, job queue).",
+          "concurrent": "Different tasks running at the same time."
+        }
+      }
     }
   },
   "shortcuts": {

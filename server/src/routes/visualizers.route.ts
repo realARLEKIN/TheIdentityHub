@@ -5,6 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { installStarterPack, readiness } from "../services/visualizers/isc/catalog.service";
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
+import { installSchedulePack, lastScheduleLoad, loadSchedules, scheduleEnvironments, scheduleReadiness, scheduleWeek, type ScheduleLoad } from "../services/visualizers/schedules/load.service";
 import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, withTrace } from "../services/visualizers/isc/identityData.service";
 
 /**
@@ -173,5 +174,69 @@ visualizersRouter.post(
       .parse(req.body);
     const { value, trace } = await withTrace(() => scanProfile(environnementId, profileId, sample));
     res.json({ ...value, trace });
+  })
+);
+
+// ─── Agenda des planifications de fond (ISC, Saviynt) ─────────────────────────────────────────
+
+const weekSchema = envSchema.extend({ weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+const loadSummary = (l: ScheduleLoad) => ({
+  environnement: l.environnement,
+  platform: l.platform,
+  displayTimeZone: l.displayTimeZone,
+  timeZoneSource: l.timeZoneSource,
+  fetchedAt: l.fetchedAt,
+  durationMs: l.durationMs,
+  statuses: l.statuses,
+  count: l.items.length,
+});
+
+visualizersRouter.get(
+  "/schedules/environments",
+  asyncHandler(async (_req, res) => {
+    res.json(await scheduleEnvironments());
+  })
+);
+
+/** Appels du catalogue attendus pour la plateforme de la Solution ; pour Saviynt, le contrôle SQL à créer. */
+visualizersRouter.get(
+  "/schedules/readiness",
+  asyncHandler(async (req, res) => {
+    const { solutionId } = solutionSchema.parse(req.query);
+    res.json(await scheduleReadiness(solutionId));
+  })
+);
+
+visualizersRouter.post(
+  "/schedules/install",
+  asyncHandler(async (req, res) => {
+    const { solutionId } = solutionSchema.parse(req.body);
+    res.json(await installSchedulePack(solutionId));
+  })
+);
+
+/** Lit les planifications du tenant (gardées en mémoire) ; les semaines se calculent ensuite à la demande. */
+visualizersRouter.post(
+  "/schedules/load",
+  asyncHandler(async (req, res) => {
+    const { environnementId } = envSchema.parse(req.body);
+    res.json(loadSummary(await loadSchedules(environnementId)));
+  })
+);
+
+visualizersRouter.get(
+  "/schedules/load",
+  asyncHandler(async (req, res) => {
+    const { environnementId } = envSchema.parse(req.query);
+    const l = lastScheduleLoad(environnementId);
+    res.json(l ? loadSummary(l) : null);
+  })
+);
+
+visualizersRouter.get(
+  "/schedules/week",
+  asyncHandler(async (req, res) => {
+    const { environnementId, weekStart } = weekSchema.parse(req.query);
+    res.json(scheduleWeek(environnementId, weekStart));
   })
 );

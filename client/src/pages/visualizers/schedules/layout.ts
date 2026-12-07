@@ -1,140 +1,117 @@
-import { CronError, occurrences, parseCron, type Cron } from "@/lib/cron";
-import type { ScheduleItem } from "./fixtures";
+import type { PlannedItem } from "@/lib/schedules";
 
 /**
- * Placement d'une semaine sur l'agenda : chaque planification donne ses départs, placés jour par
- * jour en couloirs quand ils se chevauchent. Une planification très fréquente (plus d'un départ par
- * heure en moyenne) devient une bande continue « toutes les N min » plutôt que des dizaines de blocs.
+ * Placement des exécutions d'une semaine sur l'agenda (les départs viennent du serveur, déjà dans
+ * le fuseau d'affichage) :
+ *   - une planification fréquente (au moins un départ par heure) devient une bande fine dans la
+ *     gouttière gauche du jour plutôt que des dizaines de blocs ;
+ *   - les autres exécutions qui se chevauchent (à l'écran : 30 min au moins) se partagent la largeur
+ *     en couloirs ; au-delà de MAX_LANES, les dernières sont regroupées sous une pastille « +N ».
  */
 
-export const MIN_VISUAL_MIN = 20;
-const DAY_MS = 86_400_000;
+export const MIN_VISUAL_MIN = 30;
+export const MAX_LANES = 4;
 
 export type Entry = {
   key: string;
-  item: ScheduleItem;
+  item: PlannedItem;
   day: number;
-  /** Minutes depuis minuit (début, fin réelle). */
   start: number;
   end: number;
-  /** Bande (planification d'au moins une exécution par heure) : pas, départs, et sa place dans la gouttière du jour. */
+  cont?: boolean;
+  /** Bande : pas entre deux départs, nombre de départs, et sa colonne dans la gouttière du jour. */
   band?: { every: number; runs: number; slot: number; slots: number };
   lane: number;
   lanes: number;
 };
 
-export type WeekPlan = {
-  entries: Entry[];
-  /** Nombre de départs dans la semaine, par planification. */
-  runs: Map<string, number>;
-  next: Map<string, Date>;
-  /** Planifications non interprétées (forme cron non gérée). */
-  errors: Map<string, string>;
-  /** Minutes d'exécution par jour et par heure (7 × 24), toutes planifications confondues. */
-  load: number[][];
-};
+export type Overflow = { key: string; day: number; start: number; end: number; lane: number; lanes: number; hidden: Entry[] };
 
-export function startOfWeek(d: Date) {
-  const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
-  return s;
-}
+export type DayLayout = { entries: Entry[]; overflows: Overflow[]; gutter: number };
 
-export function parseItem(item: ScheduleItem): Cron | string {
-  try {
-    return parseCron(item.cron, item.flavor);
-  } catch (e) {
-    return e instanceof CronError ? e.message : String(e);
-  }
-}
+const visualEnd = (e: { start: number; end: number }) => Math.max(e.end, e.start + MIN_VISUAL_MIN);
 
-export function planWeek(items: ScheduleItem[], weekStart: Date, now: Date): WeekPlan {
-  const weekEnd = new Date(weekStart.getTime() + 7 * DAY_MS + 3_600_000); // marge d'un changement d'heure
-  const raw: Omit<Entry, "lane" | "lanes">[] = [];
-  const runs = new Map<string, number>();
-  const next = new Map<string, Date>();
-  const errors = new Map<string, string>();
-  const load = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+export function layoutWeek(items: PlannedItem[]): DayLayout[] {
+  const days: DayLayout[] = Array.from({ length: 7 }, () => ({ entries: [], overflows: [], gutter: 0 }));
+  const blocks: Omit<Entry, "lane" | "lanes">[][] = Array.from({ length: 7 }, () => []);
+  const bands: Omit<Entry, "lane" | "lanes" | "band">[][] = Array.from({ length: 7 }, () => []);
+  const bandInfo = new Map<string, { every: number; runs: number }>();
 
   for (const item of items) {
-    const cron = parseItem(item);
-    if (typeof cron === "string") {
-      errors.set(item.id, cron);
+    if (!item.frequent) {
+      for (const r of item.runs) blocks[r.day].push({ key: `${item.id}-${r.day}-${r.start}`, item, day: r.day, start: r.start, end: r.end, cont: r.cont });
       continue;
     }
-    const nx = occurrences(cron, now, new Date(now.getTime() + 400 * DAY_MS), 1)[0];
-    if (nx) next.set(item.id, nx);
-    const starts = occurrences(cron, weekStart, weekEnd).filter((d) => dayIndex(weekStart, d) < 7);
-    runs.set(item.id, starts.length);
-    const byDay = new Map<number, number[]>();
-    for (const d of starts) {
-      const k = dayIndex(weekStart, d);
-      byDay.set(k, [...(byDay.get(k) ?? []), d.getHours() * 60 + d.getMinutes()]);
-    }
-    const dur = Math.max(item.durationMin, 1);
-    for (const [day, mins] of byDay) {
-      for (const m of mins)
-        for (let x = m; x < Math.min(1440, m + dur); x = (Math.floor(x / 60) + 1) * 60) load[day][Math.floor(x / 60)] += Math.min(m + dur, (Math.floor(x / 60) + 1) * 60) - x;
-      if (mins.length >= 24) {
-        // Bandes : départs rapprochés (≤ 1 h d'écart) fusionnés.
-        const every = mins.length > 1 ? Math.min(...mins.slice(1).map((m, i) => m - mins[i])) : 60;
-        let from = mins[0];
-        let prev = mins[0];
-        let count = 1;
-        const flush = () => raw.push({ key: `${item.id}-${day}-${from}`, item, day, start: from, end: Math.min(1440, prev + dur), band: { every, runs: count, slot: 0, slots: 1 } });
-        for (const m of mins.slice(1)) {
-          if (m - prev > 60) {
-            flush();
-            from = m;
-            count = 0;
-          }
-          prev = m;
-          count++;
+    // Bandes : départs rapprochés (≤ 1 h d'écart) fusionnés, jour par jour.
+    for (let day = 0; day < 7; day++) {
+      const runs = item.runs.filter((r) => r.day === day && !r.cont).sort((a, b) => a.start - b.start);
+      if (!runs.length) continue;
+      const every = runs.length > 1 ? Math.min(...runs.slice(1).map((r, i) => r.start - runs[i].start)) : 60;
+      let from = runs[0].start;
+      let end = runs[0].end;
+      let count = 1;
+      const flush = () => {
+        const key = `${item.id}-${day}-${from}`;
+        bands[day].push({ key, item, day, start: from, end });
+        bandInfo.set(key, { every, runs: count });
+      };
+      for (const r of runs.slice(1)) {
+        if (r.start - end > 60) {
+          flush();
+          from = r.start;
+          count = 0;
         }
-        flush();
-      } else {
-        for (const m of mins) raw.push({ key: `${item.id}-${day}-${m}`, item, day, start: m, end: Math.min(1440, m + dur) });
+        end = Math.max(end, r.end);
+        count++;
       }
+      flush();
     }
   }
-  return { entries: lanes(raw), runs, next, errors, load };
-}
 
-function dayIndex(weekStart: Date, d: Date) {
-  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - weekStart.getTime()) / DAY_MS);
-}
-
-/** Couloirs par jour : groupes de blocs qui se chevauchent, chacun dans la première colonne libre. */
-function lanes(raw: Omit<Entry, "lane" | "lanes">[]): Entry[] {
-  const out: Entry[] = [];
   for (let day = 0; day < 7; day++) {
-    // Les bandes vont dans une gouttière à gauche du jour, une colonne fine par planification.
-    const bands = raw.filter((e) => e.day === day && e.band);
-    const ids = [...new Set(bands.map((e) => e.item.id))];
-    for (const b of bands) out.push({ ...b, band: { ...b.band!, slot: ids.indexOf(b.item.id), slots: ids.length }, lane: 0, lanes: 1 });
-    const list = raw.filter((e) => e.day === day && !e.band).sort((a, b) => a.start - b.start || b.end - a.end);
+    const ids = [...new Set(bands[day].map((b) => b.item.id))];
+    const out = days[day];
+    out.gutter = ids.length;
+    for (const b of bands[day]) out.entries.push({ ...b, band: { ...bandInfo.get(b.key)!, slot: ids.indexOf(b.item.id), slots: ids.length }, lane: 0, lanes: 1 });
+
+    const list = blocks[day].sort((a, b) => a.start - b.start || b.end - a.end);
     let group: Entry[] = [];
     let groupEnd = -1;
     const close = () => {
-      const n = Math.max(1, ...group.map((e) => e.lane + 1));
-      for (const e of group) e.lanes = n;
+      if (!group.length) return;
+      const lanes = Math.max(...group.map((e) => e.lane + 1));
+      if (lanes <= MAX_LANES) {
+        for (const e of group) out.entries.push({ ...e, lanes });
+      } else {
+        const keep = group.filter((e) => e.lane < MAX_LANES - 1);
+        const hidden = group.filter((e) => e.lane >= MAX_LANES - 1);
+        for (const e of keep) out.entries.push({ ...e, lanes: MAX_LANES });
+        out.overflows.push({ key: `of-${day}-${hidden[0].start}`, day, start: Math.min(...hidden.map((e) => e.start)), end: Math.max(...hidden.map(visualEnd)), lane: MAX_LANES - 1, lanes: MAX_LANES, hidden });
+      }
       group = [];
     };
     for (const r of list) {
-      const vEnd = Math.max(r.end, r.start + MIN_VISUAL_MIN);
       if (r.start >= groupEnd) {
         close();
         groupEnd = -1;
       }
-      const used = new Set(group.filter((g) => Math.max(g.end, g.start + MIN_VISUAL_MIN) > r.start).map((g) => g.lane));
+      const used = new Set(group.filter((g) => visualEnd(g) > r.start).map((g) => g.lane));
       let lane = 0;
       while (used.has(lane)) lane++;
-      const e: Entry = { ...r, lane, lanes: 1 };
-      group.push(e);
-      out.push(e);
-      groupEnd = Math.max(groupEnd, vEnd);
+      group.push({ ...r, lane, lanes: 1 });
+      groupEnd = Math.max(groupEnd, visualEnd(r));
     }
     close();
   }
-  return out;
+  return days;
+}
+
+/** Minutes d'exécution par jour et par heure, planifications actives affichées. */
+export function loadOf(items: PlannedItem[]): number[][] {
+  const load = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const item of items) {
+    if (item.status !== "active") continue;
+    for (const r of item.runs) for (let h = Math.floor(r.start / 60); h * 60 < r.end && h < 24; h++) load[r.day][h] += Math.min(r.end, (h + 1) * 60) - Math.max(r.start, h * 60);
+  }
+  return load;
 }
