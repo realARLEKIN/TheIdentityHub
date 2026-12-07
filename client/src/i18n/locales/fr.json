@@ -26,7 +26,8 @@
     "comparator": "Comparateur",
     "mainLabel": "Navigation principale",
     "preferences": "Préférences d'affichage",
-    "skipToContent": "Aller au contenu"
+    "skipToContent": "Aller au contenu",
+    "schedules": "Planifications de fond"
   },
   "common": {
     "save": "Enregistrer",
@@ -2883,6 +2884,92 @@
           "notRun": "non exécuté"
         }
       }
+    },
+    "schedules": {
+      "title": "Planifications de fond",
+      "description": "Ce qui tourne quand dans la plateforme : agrégations, workflows et jobs placés sur une semaine.",
+      "mock": "Maquette avec des données d’exemple : rien n’est encore lu sur le tenant. Sert à valider l’agenda avant de brancher les API.",
+      "platform": {
+        "isc": "SailPoint ISC",
+        "saviynt": "Saviynt"
+      },
+      "prevWeek": "Semaine précédente",
+      "nextWeek": "Semaine suivante",
+      "thisWeek": "Cette semaine",
+      "search": "Filtrer par nom, objet ou cron",
+      "categories": "Catégories",
+      "category": {
+        "accountAggregation": "Agrégation des comptes",
+        "groupAggregation": "Agrégation des droits",
+        "workflow": "Workflow",
+        "scheduledSearch": "Recherche planifiée",
+        "DATA": "Import de données (DATA)",
+        "Schema": "Import par schéma",
+        "Analytics": "Analytique",
+        "Utility": "Utilitaire",
+        "chain": "Chaîne de déclencheurs"
+      },
+      "status": {
+        "active": "Actif",
+        "paused": "En pause",
+        "disabled": "Désactivé"
+      },
+      "showInactive": "Afficher en pause / désactivés",
+      "showFrequent": "Afficher les jobs fréquents (bandes)",
+      "readFrom": "Lu depuis",
+      "tabs": {
+        "agenda": "Agenda",
+        "list": "Liste"
+      },
+      "load": "Charge",
+      "loadAria": "Minutes d’exécution par heure, {{day}}",
+      "loadCell": "{{hour}} : {{count}} min d’exécution",
+      "every_one": "toutes les minutes",
+      "every_other": "toutes les {{count}} min",
+      "runs_one": "{{count}} exécution",
+      "runs_other": "{{count}} exécutions",
+      "legend": "Heures en {{tz}}. Hauteur d’un bloc = durée de la dernière exécution (20 min au moins pour rester lisible). Bandes hachurées : jobs lancés plus d’une fois par heure. Pointillés : en pause ou désactivés.",
+      "stats": {
+        "schedules": "planifications",
+        "runs": "exécutions cette semaine",
+        "peak": "Heure la plus chargée",
+        "unread_one": "{{count}} planification non interprétée (cron non géré)",
+        "unread_other": "{{count}} planifications non interprétées (cron non géré)"
+      },
+      "unreadable": "Non interprétée : {{reason}}",
+      "desc": {
+        "everyDay": "Tous les jours",
+        "monthDays": "jours {{days}} du mois",
+        "months": "mois {{months}}",
+        "everyMinutesBetween_one": "toutes les minutes, {{from}}–{{to}}",
+        "everyMinutesBetween_other": "toutes les {{count}} min, {{from}}–{{to}}",
+        "everyHours_one": "toutes les heures à :{{minute}}",
+        "everyHours_other": "toutes les {{count}} h à :{{minute}}",
+        "manyTimes_other": "{{count}} fois par jour",
+        "manyTimes_one": "une fois par jour"
+      },
+      "col": {
+        "name": "Planification",
+        "schedule": "Quand",
+        "runs": "Exécutions / sem.",
+        "busy": "Temps occupé / sem.",
+        "next": "Prochaine"
+      },
+      "pick": "Choisissez un bloc ou une ligne pour voir sa planification, son origine et la réponse d’API d’où il vient.",
+      "field": {
+        "target": "Objet",
+        "schedule": "Quand",
+        "cron": "Cron",
+        "timeZone": "Fuseau",
+        "duration": "Dernière exécution",
+        "week": "Cette semaine",
+        "next": "Prochaine",
+        "chain": "Jobs enchaînés (dans l’ordre)",
+        "origin": "Lu depuis"
+      },
+      "busyMinutes_one": "{{count}} min d’exécution",
+      "busyMinutes_other": "{{count}} min d’exécution",
+      "tenantTz": "Tenant ({{tz}}) — à confirmer"
     }
   },
   "shortcuts": {

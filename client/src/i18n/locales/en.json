@@ -26,7 +26,8 @@
     "comparator": "Comparator",
     "mainLabel": "Main navigation",
     "preferences": "Display preferences",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "schedules": "Background schedules"
   },
   "common": {
     "save": "Save",
@@ -2883,6 +2884,92 @@
           "notRun": "not run"
         }
       }
+    },
+    "schedules": {
+      "title": "Background schedules",
+      "description": "What runs when in the platform: aggregations, workflows and jobs placed on a week.",
+      "mock": "Mock-up with sample data: nothing is read from the tenant yet. Used to validate the agenda before connecting the APIs.",
+      "platform": {
+        "isc": "SailPoint ISC",
+        "saviynt": "Saviynt"
+      },
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "search": "Filter by name, object or cron",
+      "categories": "Categories",
+      "category": {
+        "accountAggregation": "Account aggregation",
+        "groupAggregation": "Entitlement aggregation",
+        "workflow": "Workflow",
+        "scheduledSearch": "Scheduled search",
+        "DATA": "Data import (DATA)",
+        "Schema": "Schema import",
+        "Analytics": "Analytics",
+        "Utility": "Utility",
+        "chain": "Trigger chain"
+      },
+      "status": {
+        "active": "Active",
+        "paused": "Paused",
+        "disabled": "Disabled"
+      },
+      "showInactive": "Show paused / disabled",
+      "showFrequent": "Show frequent jobs (bands)",
+      "readFrom": "Read from",
+      "tabs": {
+        "agenda": "Agenda",
+        "list": "List"
+      },
+      "load": "Load",
+      "loadAria": "Minutes of runs per hour, {{day}}",
+      "loadCell": "{{hour}}: {{count}} min of runs",
+      "every_one": "every minute",
+      "every_other": "every {{count}} min",
+      "runs_one": "{{count}} run",
+      "runs_other": "{{count}} runs",
+      "legend": "Times in {{tz}}. Block height = duration of the last run (at least 20 min to stay readable). Hatched bands: jobs that run more than once an hour. Dashed: paused or disabled.",
+      "stats": {
+        "schedules": "schedules",
+        "runs": "runs this week",
+        "peak": "Busiest hour",
+        "unread_one": "{{count}} schedule not interpreted (unsupported cron)",
+        "unread_other": "{{count}} schedules not interpreted (unsupported cron)"
+      },
+      "unreadable": "Not interpreted: {{reason}}",
+      "desc": {
+        "everyDay": "Every day",
+        "monthDays": "days {{days}} of the month",
+        "months": "months {{months}}",
+        "everyMinutesBetween_one": "every minute, {{from}}–{{to}}",
+        "everyMinutesBetween_other": "every {{count}} min, {{from}}–{{to}}",
+        "everyHours_one": "every hour at :{{minute}}",
+        "everyHours_other": "every {{count}} h at :{{minute}}",
+        "manyTimes_other": "{{count}} times a day",
+        "manyTimes_one": "once a day"
+      },
+      "col": {
+        "name": "Schedule",
+        "schedule": "When",
+        "runs": "Runs / week",
+        "busy": "Busy time / week",
+        "next": "Next run"
+      },
+      "pick": "Pick a block or a row to see its schedule, origin and the API payload it comes from.",
+      "field": {
+        "target": "Object",
+        "schedule": "When",
+        "cron": "Cron",
+        "timeZone": "Time zone",
+        "duration": "Last run",
+        "week": "This week",
+        "next": "Next run",
+        "chain": "Chained jobs (in order)",
+        "origin": "Read from"
+      },
+      "busyMinutes_one": "{{count}} min of runs",
+      "busyMinutes_other": "{{count}} min of runs",
+      "tenantTz": "Tenant ({{tz}}) — to confirm"
     }
   },
   "shortcuts": {

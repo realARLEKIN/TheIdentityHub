@@ -11,7 +11,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
-  Network,
+  CalendarClock, Network,
   PackageOpen,
   Puzzle,
   Send,
@@ -67,6 +67,7 @@ export const ADMIN_NAV: NavEntry[] = [
  */
 export const VISUALIZERS_NAV: NavEntry[] = [
   { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network, tour: "nav-isc-identity" },
+  { href: "/visualizers/schedules", labelKey: "nav.schedules", icon: CalendarClock },
 ];
 
 /** Guide d'aide : en bas de la barre latérale, au-dessus du thème. */
