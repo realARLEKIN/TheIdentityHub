@@ -3444,7 +3444,8 @@
     "summary": "{{calls}} API calls · {{features}}",
     "features": {
       "visualizer": "Identity model",
-      "comparator": "Environment comparator"
+      "comparator": "Environment comparator",
+      "schedules": "Background schedules"
     },
     "solution": "Solution: {{name}}",
     "missingCalls_one": "{{count}} call missing",
@@ -3472,7 +3473,9 @@
       "comparator_other": "Environment comparator: {{count}} calls in “{{folder}}” and {{types}} object types (align preselected where an update call exists).",
       "merge": "Duplicate calls left by separate installs are merged: the call in use is kept, unused copies placed by a pack are removed (never your own calls, nor one a sequence, bulk operation or procedure refers to).",
       "legacy_one": "{{count}} call placed by the packs is moved to the Identity Security API path (/sources/v1…).",
-      "legacy_other": "{{count}} calls placed by the packs are moved to the Identity Security API paths (/sources/v1…)."
+      "legacy_other": "{{count}} calls placed by the packs are moved to the Identity Security API paths (/sources/v1…).",
+      "schedules_one": "Background schedules: {{count}} call in “{{folder}}”.",
+      "schedules_other": "Background schedules: {{count}} calls in “{{folder}}”."
     },
     "result": {
       "created": "{{name}} is ready.",

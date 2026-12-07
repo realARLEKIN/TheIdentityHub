@@ -11,12 +11,15 @@ test("kit auth methods and solutions are valid", () => {
   }
 });
 
-test("shared calls: only the ISC lists read by both the visualizer and the comparator", () => {
-  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.identityAttributes.list", "isc.identityProfiles.list", "isc.sources.list", "isc.transforms.list"]);
+test("shared calls: only the ISC lists read by several features (identity model, comparator, schedules)", () => {
+  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.identityAttributes.list", "isc.identityProfiles.list", "isc.sources.list", "isc.transforms.list", "isc.workflows.list"]);
   assert.deepEqual(sharedKeys(KITS.saviynt), []);
   assert.ok(usedElsewhere("comparator").has("isc.sources.list"));
-  assert.ok(!usedElsewhere("comparator").has("isc.workflows.list"));
-  assert.deepEqual(otherFeatureFolders("comparator"), ["Identity model (visualizer)"]);
+  // Les workflows servent aussi à l'agenda : retirer le comparateur ne doit pas les supprimer.
+  assert.ok(usedElsewhere("comparator").has("isc.workflows.list"));
+  assert.ok(usedElsewhere("schedules").has("isc.sources.list") && !usedElsewhere("schedules").has("isc.sources.schedules"));
+  assert.deepEqual(otherFeatureFolders("comparator"), ["Identity model (visualizer)", "Background schedules (visualizer)"]);
+  assert.ok(KITS.saviynt.features.some((f) => f.key === "schedules" && f.catalog.some((c) => c.capability.cle === "sav.jobSchedules.list")));
   assert.equal(packFolders(KITS.isc)[0], SHARED_FOLDER);
 });
 

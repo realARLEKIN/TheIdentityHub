@@ -3444,7 +3444,8 @@
     "summary": "{{calls}} appels d'API · {{features}}",
     "features": {
       "visualizer": "Modèle d'identité",
-      "comparator": "Comparateur d'environnements"
+      "comparator": "Comparateur d'environnements",
+      "schedules": "Planifications de fond"
     },
     "solution": "Solution : {{name}}",
     "missingCalls_one": "{{count}} appel manquant",
@@ -3472,7 +3473,9 @@
       "comparator_other": "Comparateur d'environnements : {{count}} appels dans « {{folder}} » et {{types}} types d'objets (alignement présélectionné quand un appel de mise à jour existe).",
       "merge": "Les appels en double laissés par des installations séparées sont fusionnés : l'appel utilisé est gardé, les copies inutilisées posées par un pack sont retirées (jamais vos propres appels, ni un appel cité par une séquence, une opération en masse ou une procédure).",
       "legacy_one": "{{count}} appel posé par les packs passe au chemin de l’Identity Security API (/sources/v1…).",
-      "legacy_other": "{{count}} appels posés par les packs passent aux chemins de l’Identity Security API (/sources/v1…)."
+      "legacy_other": "{{count}} appels posés par les packs passent aux chemins de l’Identity Security API (/sources/v1…).",
+      "schedules_one": "Planifications de fond : {{count}} appel dans « {{folder}} ».",
+      "schedules_other": "Planifications de fond : {{count}} appels dans « {{folder}} »."
     },
     "result": {
       "created": "{{name}} est prête.",

@@ -11,6 +11,7 @@ import { planWeek, type ScheduleItem, type WeekPlan } from "./plan";
 import type { IscSchedule, WorkflowSchedule } from "./rule";
 import { normalizeZone } from "./zone";
 import { ESTIMATED_MINUTES, field, rawOf, saviyntItem, str } from "./items";
+import { SHARED_FOLDER, usedElsewhere } from "../../kits/definitions";
 
 /**
  * Lecture des planifications d'un environnement (SailPoint ISC ou Saviynt) par les appels du
@@ -298,15 +299,24 @@ export async function installSchedulePack(solutionId: string) {
   const platform = await detectPlatform(solutionId);
   if (!platform) throw badRequest("Plateforme inconnue", msg("visualizer.schedules.errors.platform"));
   const implemented = await implementedCapabilities(solutionId);
-  let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: SCHEDULES_FOLDER } });
+  // Comme les packs des kits : un appel qu'une autre fonctionnalité utilise aussi (liste des sources,
+  // des workflows) va dans « Shared calls », pour que le kit le reconnaisse et ne le double pas.
+  const shared = usedElsewhere("schedules");
+  const folders = new Map<string, string>();
+  const folderFor = async (nom: string) => {
+    let id = folders.get(nom) ?? (await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom } }))?.id;
+    if (!id) {
+      const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
+      id = (await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom, ordre: (last?.ordre ?? -1) + 1 } })).id;
+    }
+    folders.set(nom, id);
+    return id;
+  };
   const calls: { cle: string; outcome: "created" | "already" | "updated" | "error"; message?: string }[] = [];
   for (const [i, entry] of SCHEDULE_PACKS[platform].entries()) {
     try {
-      if (!implemented.has(entry.capability.cle) && !folder) {
-        const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
-        folder = await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom: SCHEDULES_FOLDER, ordre: (last?.ordre ?? -1) + 1 } });
-      }
-      calls.push({ cle: entry.capability.cle, outcome: await installCall(solutionId, folder?.id ?? "", entry, i, implemented) });
+      const folderId = implemented.has(entry.capability.cle) ? "" : await folderFor(shared.has(entry.capability.cle) ? SHARED_FOLDER : SCHEDULES_FOLDER);
+      calls.push({ cle: entry.capability.cle, outcome: await installCall(solutionId, folderId, entry, i, implemented) });
     } catch (err) {
       calls.push({ cle: entry.capability.cle, outcome: "error", message: err instanceof Error ? err.message : String(err) });
     }

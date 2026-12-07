@@ -1,11 +1,12 @@
 import type { AuthDefinition } from "../../schemas/authDefinition.schema";
 import { ISC_PACK_FOLDER, ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 import { COMPARATOR_PACKS, type CatalogEntry } from "../comparator/packs";
+import { SCHEDULE_PACKS, SCHEDULES_FOLDER } from "../visualizers/schedules/pack";
 
 /**
  * Kits de plateforme : tout ce qu'il faut pour démarrer sur une plateforme en une seule action —
  * méthode d'authentification, Solution, et les appels du catalogue de CHAQUE fonctionnalité qui
- * sait s'en servir (visualiseur, comparateur), avec leurs dossiers et types d'objets.
+ * sait s'en servir (visualiseur, comparateur, agenda des planifications), avec leurs dossiers et types d'objets.
  *
  * Aucune donnée de client n'est créée : les environnements (tenant, identifiants) restent à saisir.
  */
@@ -16,7 +17,7 @@ export const SHARED_FOLDER = "Shared calls";
 export type KitKey = "isc" | "saviynt";
 
 export type KitFeature = {
-  key: "visualizer" | "comparator";
+  key: "visualizer" | "comparator" | "schedules";
   /** Dossier du catalogue où la fonctionnalité range ses appels. */
   folder: string;
   catalog: CatalogEntry[];
@@ -29,6 +30,8 @@ export type Kit = {
   authMethod: { nom: string; definition: AuthDefinition };
   features: KitFeature[];
 };
+
+const catalogOf = (entries: CatalogEntry[]): CatalogEntry[] => entries.map((e) => ({ capability: e.capability, request: e.request }));
 
 const bearer = { header: "Authorization", value_template: "Bearer {access_token}" };
 
@@ -55,6 +58,7 @@ export const KITS: Record<KitKey, Kit> = {
     features: [
       { key: "visualizer", folder: ISC_PACK_FOLDER, catalog: ISC_STARTER_PACK.map((e) => ({ capability: e.capability, request: e.request })) },
       { key: "comparator", folder: COMPARATOR_PACKS.isc.folder, catalog: COMPARATOR_PACKS.isc.catalog },
+      { key: "schedules", folder: SCHEDULES_FOLDER, catalog: catalogOf(SCHEDULE_PACKS.isc) },
     ],
   },
   saviynt: {
@@ -75,7 +79,10 @@ export const KITS: Record<KitKey, Kit> = {
         health_check: { path: "/ECM/api/v5/getSecuritySystems?max=1", method: "GET" },
       },
     },
-    features: [{ key: "comparator", folder: COMPARATOR_PACKS.saviynt.folder, catalog: COMPARATOR_PACKS.saviynt.catalog }],
+    features: [
+      { key: "comparator", folder: COMPARATOR_PACKS.saviynt.folder, catalog: COMPARATOR_PACKS.saviynt.catalog },
+      { key: "schedules", folder: SCHEDULES_FOLDER, catalog: catalogOf(SCHEDULE_PACKS.saviynt) },
+    ],
   },
 };
 

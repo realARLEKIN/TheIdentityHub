@@ -5,6 +5,7 @@ import { installStarterPack } from "../visualizers/isc/catalog.service";
 import { COMPARATOR_PACKS } from "../comparator/packs";
 import { detectPlatform, implementedCapabilities, installCall, installPack } from "../comparator/types.service";
 import { KITS, LEGACY_ISC_PATH, packFolders, SHARED_FOLDER, sharedKeys, type Kit, type KitKey } from "./definitions";
+import { installSchedulePack } from "../visualizers/schedules/load.service";
 
 /**
  * Installation d'un kit de plateforme en une séquence :
@@ -215,7 +216,10 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   // 5. Chaque fonctionnalité.
   const features: { key: string; created: number; already: number; updated: number; errors: string[]; types?: { created: number; updated: number } }[] = [];
   for (const f of kit.features) {
-    if (f.key === "visualizer") {
+    if (f.key === "schedules") {
+      const r = await installSchedulePack(solutionId);
+      features.push({ key: f.key, created: r.calls.filter((x) => x.outcome === "created").length, already: r.calls.filter((x) => x.outcome === "already").length, updated: 0, errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.cle}: ${x.message}`) });
+    } else if (f.key === "visualizer") {
       const r = await installStarterPack(solutionId);
       features.push({ key: f.key, created: r.items.filter((x) => x.outcome === "created").length, already: r.items.filter((x) => x.outcome === "already").length, updated: 0, errors: r.items.filter((x) => x.outcome === "error").map((x) => `${x.cle}: ${x.message}`) });
     } else {
