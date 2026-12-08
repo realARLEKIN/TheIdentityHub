@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { applyContrast } from "@/lib/branding";
 import { UI_CONTRAST_LEVELS, type UiContrast } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 /**
@@ -135,23 +135,18 @@ export function BrandingSection() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("admin.branding.contrastHint")}</p>
-          <div className="inline-flex rounded-lg border p-1">
-            {UI_CONTRAST_LEVELS.map((level) => {
-              const active = settings.uiContrast === level;
-              return (
-                <Button
-                  key={level}
-                  type="button"
-                  variant={active ? "default" : "ghost"}
-                  onClick={() => selectContrast(level)}
-                  disabled={updateSettings.isPending}
-                  className={cn("px-4", !active && "text-muted-foreground")}
-                >
-                  {t(`admin.branding.contrastLevel.${level}`)}
-                </Button>
-              );
-            })}
-          </div>
+          <ToggleGroup
+            value={settings.uiContrast}
+            onValueChange={selectContrast}
+            disabled={updateSettings.isPending}
+            aria-label={t("admin.branding.contrastTitle")}
+          >
+            {UI_CONTRAST_LEVELS.map((level) => (
+              <ToggleGroupItem key={level} value={level} className="px-4">
+                {t(`admin.branding.contrastLevel.${level}`)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </CardContent>
       </Card>
 

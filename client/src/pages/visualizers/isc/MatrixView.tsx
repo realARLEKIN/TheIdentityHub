@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download } from "lucide-react";
@@ -225,13 +226,13 @@ export function MatrixView({
           )}
         </span>
         <span className="flex items-center gap-2">
-          <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.layout.density")}>
+          <ToggleGroup size="sm" value={String(dense)} onValueChange={(v) => setDensity(v === "true")} aria-label={t("visualizer.isc.layout.density")}>
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" aria-pressed={dense === v} onClick={() => setDensity(v)} className={cn("px-2 py-0.5", dense === v ? "bg-primary/10 font-medium text-primary" : "bg-card hover:bg-muted")}>
+              <ToggleGroupItem key={String(v)} value={String(v)}>
                 {t(v ? "visualizer.isc.layout.compact" : "visualizer.isc.layout.comfortable")}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </span>
+          </ToggleGroup>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={!shown.length}>
             <Download /> {t("visualizer.isc.matrix.export")}
           </Button>

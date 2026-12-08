@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -452,7 +453,6 @@ export function ToolboxBrandingPage() {
   const hasImage = Boolean(base);
   const s = displayScale();
   const picking = tool === "pick" || tool === "pickBg";
-  const seg = (on: boolean) => cn("px-2 py-0.5 text-xs", on ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted");
   const toolBtn = (on: boolean) => (on ? "secondary" : "outline") as "secondary" | "outline";
 
   return (
@@ -553,13 +553,13 @@ export function ToolboxBrandingPage() {
               <span className="font-mono text-xs">
                 {Math.round(crop.w)} × {Math.round(crop.h)}
               </span>
-              <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("toolbox.branding.ratio")}>
+              <ToggleGroup size="sm" value={ratioKey} onValueChange={setRatioKey} aria-label={t("toolbox.branding.ratio")}>
                 {RATIOS.map((r) => (
-                  <button key={r.key} type="button" aria-pressed={ratioKey === r.key} onClick={() => setRatioKey(r.key)} className={seg(ratioKey === r.key)}>
+                  <ToggleGroupItem key={r.key} value={r.key}>
                     {r.key === "free" || r.key === "original" ? t(`toolbox.branding.ratios.${r.key}`) : r.key}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
               <span className="text-xs text-muted-foreground" aria-live="polite">
                 <kbd className={cn("rounded border px-1 font-mono", mods.shift && "border-primary text-primary")}>Shift</kbd> {t("toolbox.branding.modShift")} ·{" "}
                 <kbd className={cn("rounded border px-1 font-mono", mods.ctrl && "border-primary text-primary")}>Ctrl</kbd> {t("toolbox.branding.modCtrl")}
@@ -656,13 +656,13 @@ export function ToolboxBrandingPage() {
           <Panel
             title={t("toolbox.branding.background")}
             action={
-              <div className="inline-flex overflow-hidden rounded-md border" role="group">
+              <ToggleGroup size="sm" value={String(bgRemove)} onValueChange={(v) => setBgRemove(v === "true")} disabled={!hasImage} aria-label={t("toolbox.branding.background")}>
                 {([false, true] as const).map((v) => (
-                  <button key={String(v)} type="button" aria-pressed={bgRemove === v} disabled={!hasImage} onClick={() => setBgRemove(v)} className={seg(bgRemove === v)}>
+                  <ToggleGroupItem key={String(v)} value={String(v)}>
                     {t(v ? "toolbox.branding.bgRemove" : "toolbox.branding.bgKeep")}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             }
           >
             {bgRemove ? (
@@ -674,13 +674,13 @@ export function ToolboxBrandingPage() {
                     <Pipette /> {t("toolbox.branding.bgPick")}
                   </Button>
                   <span className="flex-1" />
-                  <div className="inline-flex overflow-hidden rounded-md border" role="group" title={t("toolbox.branding.scopeHint")}>
+                  <ToggleGroup size="sm" value={scope} onValueChange={setScope} title={t("toolbox.branding.scopeHint")} aria-label={t("toolbox.branding.scopeHint")}>
                     {(["all", "edges"] as const).map((v) => (
-                      <button key={v} type="button" aria-pressed={scope === v} onClick={() => setScope(v)} className={seg(scope === v)}>
+                      <ToggleGroupItem key={v} value={v}>
                         {t(`toolbox.branding.scopes.${v}`)}
-                      </button>
+                      </ToggleGroupItem>
                     ))}
-                  </div>
+                  </ToggleGroup>
                 </div>
                 <Range id="branding-tolerance" label={t("toolbox.branding.tolerance")} value={tolerance} max={TOLERANCE_MAX} onChange={setTolerance} />
                 <Range id="branding-feather" label={t("toolbox.branding.feather")} value={feather} max={FEATHER_MAX} onChange={setFeather} />

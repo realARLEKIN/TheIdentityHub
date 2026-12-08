@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -126,13 +127,13 @@ export function CompareView({
               </option>
             ))}
           </select>
-          <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("comparator.compare.view")}>
+          <ToggleGroup size="sm" value={view} onValueChange={setView} aria-label={t("comparator.compare.view")}>
             {(["fields", "side"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("min-h-6 px-2 py-0.5 text-xs whitespace-nowrap", FOCUS_RING, view === v ? "bg-primary font-medium text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted")}>
+              <ToggleGroupItem key={v} value={v}>
                 {t(`comparator.compare.views.${v}`)}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </span>
+          </ToggleGroup>
           <Button
             type="button"
             variant={showIgnored ? "default" : "outline"}
@@ -357,19 +358,13 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
         <span className="text-xs text-muted-foreground">{t(`comparator.updateModes.${type.updateMode}`)}</span>
       </div>
       {oneSided && type.canDelete && (
-        <span className="inline-flex w-full overflow-hidden rounded-md border" role="group" aria-label={t("comparator.align.oneSideAction")}>
+        <ToggleGroup size="sm" className="w-full" value={oneSideAction} onValueChange={setOneSideAction} aria-label={t("comparator.align.oneSideAction")}>
           {(["create", "delete"] as const).map((a) => (
-            <button
-              key={a}
-              type="button"
-              aria-pressed={oneSideAction === a}
-              onClick={() => setOneSideAction(a)}
-              className={cn("min-h-7 flex-1 px-2 py-0.5 text-xs", FOCUS_RING, a === "delete" && "border-l", oneSideAction === a ? (a === "delete" ? "bg-destructive font-medium text-white" : "bg-primary font-medium text-primary-foreground") : "bg-card text-muted-foreground hover:bg-muted")}
-            >
+            <ToggleGroupItem key={a} value={a} className={cn(a === "delete" && "data-pressed:text-destructive")}>
               {t(a === "create" ? "comparator.align.createOn" : "comparator.align.deleteFrom", { target: a === "create" ? (diff.left ? rightLabel : leftLabel) : diff.right ? rightLabel : leftLabel })}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </span>
+        </ToggleGroup>
       )}
       {del ? (
         <p className="text-xs">{t("comparator.align.deleteHint", { name: objectName, target: targetLabel, source: diff.right ? leftLabel : rightLabel })}</p>

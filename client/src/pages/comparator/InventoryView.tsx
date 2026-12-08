@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowRight, Download, Loader2, Play, RefreshCw, Search } from "lucide-react";
@@ -198,19 +199,13 @@ export function InventoryView({
               )}
             </Button>
           )}
-          <span className="inline-flex flex-wrap overflow-hidden rounded-md border" role="group" aria-label={t("comparator.inventory.filter")}>
+          <ToggleGroup size="sm" value={filter} onValueChange={setFilter} aria-label={t("comparator.inventory.filter")}>
             {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-                className={cn("min-h-6 px-2 py-0.5 text-xs whitespace-nowrap", FOCUS_RING, filter === f ? "bg-primary font-medium text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted")}
-              >
+              <ToggleGroupItem key={f} value={f}>
                 {t(`comparator.filters.${f}`)}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </span>
+          </ToggleGroup>
           <span className="flex-1" />
           <div className="relative">
             <Search aria-hidden className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />

@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { Pause, Play, X } from "lucide-react";
@@ -35,19 +36,13 @@ export function FocusBar({
         <span>
           {t("visualizer.isc.focus.on")} <b className="font-mono">{name}</b>
         </span>
-        <span className="inline-flex overflow-hidden rounded-full border" role="group" aria-label={t("visualizer.isc.focus.others")}>
+        <ToggleGroup size="sm" className="rounded-full" value={mode} onValueChange={onMode} aria-label={t("visualizer.isc.focus.others")}>
           {(["dim", "hide"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => onMode(m)}
-              className={cn("h-7 px-3 text-xs", mode === m ? "bg-muted font-semibold" : "text-muted-foreground hover:text-foreground")}
-            >
+            <ToggleGroupItem key={m} value={m} className="rounded-full px-3">
               {t(`visualizer.isc.focus.${m}`)}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </span>
+        </ToggleGroup>
         <span className="text-xs text-muted-foreground">
           {t(mode === "hide" ? "visualizer.isc.focus.countHide" : "visualizer.isc.focus.countDim", { kept, total })}
           <kbd className="ml-1.5 rounded border border-b-2 px-1 font-mono text-[11px]">H</kbd>

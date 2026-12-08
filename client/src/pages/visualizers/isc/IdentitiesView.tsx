@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCw, Search, SquareFunction } from "lucide-react";
@@ -149,19 +150,13 @@ export function IdentitiesView({
         <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground" title={t("visualizer.isc.data.privacy")}>
           <Lock className="size-3.5 shrink-0" /> <span className="truncate">{t("visualizer.isc.data.privacy")}</span>
         </p>
-        <div className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.data.mode")}>
+        <ToggleGroup size="sm" value={mode} onValueChange={setMode} aria-label={t("visualizer.isc.data.mode")}>
           {(["one", "scan"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              className={cn("px-2.5 py-0.5 text-xs", mode === m ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}
-            >
+            <ToggleGroupItem key={m} value={m}>
               {t(`visualizer.isc.data.modes.${m}`)}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
 
       <div className="min-h-0 flex-1">
@@ -266,21 +261,18 @@ function OneIdentity({
             <Input id="isc-data-q" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("visualizer.isc.data.searchPlaceholder")} className="h-8 pl-7 text-sm" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex overflow-hidden rounded-md border" role="group" aria-label={t("visualizer.isc.data.show")}>
+            <ToggleGroup size="sm" value={String(review)} onValueChange={(v) => setReview(v === "true")} aria-label={t("visualizer.isc.data.show")}>
               {([false, true] as const).map((v) => (
-                <button
+                <ToggleGroupItem
                   key={String(v)}
-                  type="button"
-                  aria-pressed={review === v}
+                  value={String(v)}
                   disabled={v && !counted && !search.isLoading}
-                  onClick={() => setReview(v)}
                   title={v && !counted ? t("visualizer.isc.data.reviewNeedsModel") : undefined}
-                  className={cn("px-2 py-0.5 text-xs whitespace-nowrap disabled:opacity-50", review === v ? "bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:bg-muted")}
                 >
                   {t(v ? "visualizer.isc.data.toReview" : "visualizer.isc.data.all")}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </span>
+            </ToggleGroup>
             <select
               id="isc-data-lifecycle"
               aria-label={t("visualizer.isc.data.lifecycle")}
