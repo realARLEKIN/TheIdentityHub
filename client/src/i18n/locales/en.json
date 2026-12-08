@@ -3063,6 +3063,54 @@
           "sameCategory": "Two tasks of the same kind compete for the same resources (connectors, virtual appliance, job queue).",
           "concurrent": "Different tasks running at the same time."
         }
+      },
+      "export": {
+        "action": "Export to Excel",
+        "hint": "Excel file of the week shown, laid out like the agenda, with the schedules the filters keep",
+        "empty": "Nothing to export: no schedule matches the filters.",
+        "done_one": "Excel file exported ({{count}} schedule).",
+        "done_other": "Excel file exported ({{count}} schedules).",
+        "sheets": {
+          "agenda": "Agenda",
+          "list": "Schedules",
+          "overlaps": "Overlaps"
+        },
+        "title": "Background schedules — {{env}} — {{solution}}",
+        "week": "Week from {{from}} to {{to}} · {{tz}}",
+        "filters": "Filters: {{list}}",
+        "noFilter": "Filters: none, every schedule is shown",
+        "hiddenCategories": "hidden categories: {{list}}",
+        "inactiveHidden": "paused / disabled hidden",
+        "frequentHidden": "frequent jobs hidden",
+        "search": "search “{{q}}”",
+        "readAt_one": "Read from the platform on {{time}} · {{count}} schedule",
+        "readAt_other": "Read from the platform on {{time}} · {{count}} schedules",
+        "legend": "Legend",
+        "legendNote": "Each block is one run (height = run time, at least 30 min). ⚠ overlaps another run that matters (see the Overlaps sheet). Grey italic: paused or disabled. Jobs running every hour or more often are summed up on the first rows.",
+        "time": "Time",
+        "more_one": "(+{{count}} more)",
+        "more_other": "(+{{count}} more)",
+        "col": {
+          "name": "Schedule",
+          "category": "Category",
+          "target": "Object",
+          "status": "Status",
+          "when": "When",
+          "schedule": "Schedule (platform)",
+          "timeZone": "Time zone",
+          "duration": "Run time (min)",
+          "durationSource": "Run time from",
+          "runs": "Runs this week",
+          "busy": "Busy minutes this week",
+          "next": "Next run",
+          "overlap": "Overlap",
+          "severity": "Severity",
+          "kind": "Overlap",
+          "schedules": "Schedules",
+          "times": "Times this week",
+          "windows": "When",
+          "explain": "Why it matters"
+        }
       }
     }
   },

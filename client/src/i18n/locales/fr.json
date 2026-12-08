@@ -3063,6 +3063,54 @@
           "sameCategory": "Deux tâches de même nature se disputent les mêmes ressources (connecteurs, virtual appliance, file de jobs).",
           "concurrent": "Tâches différentes qui tournent en même temps."
         }
+      },
+      "export": {
+        "action": "Exporter vers Excel",
+        "hint": "Fichier Excel de la semaine affichée, mis en page comme l’agenda, avec les planifications que gardent les filtres",
+        "empty": "Rien à exporter : aucune planification ne correspond aux filtres.",
+        "done_one": "Fichier Excel exporté ({{count}} planification).",
+        "done_other": "Fichier Excel exporté ({{count}} planifications).",
+        "sheets": {
+          "agenda": "Agenda",
+          "list": "Planifications",
+          "overlaps": "Chevauchements"
+        },
+        "title": "Planifications de fond — {{env}} — {{solution}}",
+        "week": "Semaine du {{from}} au {{to}} · {{tz}}",
+        "filters": "Filtres : {{list}}",
+        "noFilter": "Filtres : aucun, toutes les planifications sont affichées",
+        "hiddenCategories": "catégories masquées : {{list}}",
+        "inactiveHidden": "en pause / désactivées masquées",
+        "frequentHidden": "jobs fréquents masqués",
+        "search": "recherche « {{q}} »",
+        "readAt_one": "Lu sur la plateforme le {{time}} · {{count}} planification",
+        "readAt_other": "Lu sur la plateforme le {{time}} · {{count}} planifications",
+        "legend": "Légende",
+        "legendNote": "Chaque bloc est une exécution (hauteur = durée, 30 min au moins). ⚠ chevauche une autre exécution de façon notable (voir la feuille Chevauchements). Gris italique : en pause ou désactivée. Les jobs lancés toutes les heures ou plus souvent sont résumés sur les premières lignes.",
+        "time": "Heure",
+        "more_one": "(+{{count}} autre)",
+        "more_other": "(+{{count}} autres)",
+        "col": {
+          "name": "Planification",
+          "category": "Catégorie",
+          "target": "Objet",
+          "status": "État",
+          "when": "Quand",
+          "schedule": "Planification (plateforme)",
+          "timeZone": "Fuseau",
+          "duration": "Durée (min)",
+          "durationSource": "Durée d’après",
+          "runs": "Exécutions cette semaine",
+          "busy": "Minutes occupées cette semaine",
+          "next": "Prochaine exécution",
+          "overlap": "Chevauchement",
+          "severity": "Gravité",
+          "kind": "Chevauchement",
+          "schedules": "Planifications",
+          "times": "Fois cette semaine",
+          "windows": "Quand",
+          "explain": "Pourquoi c’est important"
+        }
       }
     }
   },

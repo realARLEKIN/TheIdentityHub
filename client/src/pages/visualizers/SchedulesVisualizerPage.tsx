@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Copy, Download, Loader2, RefreshCw, Search, X, XCircle } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Loader2, RefreshCw, Search, X, XCircle } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -31,10 +31,12 @@ import {
 } from "@/lib/schedules";
 import type { I18nMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { downloadXlsx } from "@/lib/xlsx";
 import { AgendaGrid } from "./schedules/AgendaGrid";
 import { useDescribe } from "./schedules/describe";
 import { layoutWeek, loadOf, type Overflow } from "./schedules/layout";
 import { PALETTE, dateLabel, formatDuration, hhmm } from "./schedules/palette";
+import { scheduleFileName, scheduleWorkbook } from "./schedules/exportWorkbook";
 
 /**
  * Agenda des traitements de fond d'un environnement : agrégations de sources, workflows planifiés,
@@ -299,6 +301,13 @@ function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: S
   const load = useMemo(() => loadOf(visible), [visible]);
   const visibleIds = new Set(visible.map((i) => i.id));
   const conflicts = plan.conflicts.filter((c) => c.items.every((id) => visibleIds.has(id)));
+  const describe = useDescribe();
+  const exportExcel = () => {
+    if (!visible.length) return toast.error(t("visualizer.schedules.export.empty"));
+    const sheets = scheduleWorkbook({ plan, summary, items: visible, conflicts, categories, filters: { hidden: [...hidden].filter((k) => categories.some((c) => c.key === k)), showInactive, showFrequent, query }, t, lang: i18n.language, describe });
+    downloadXlsx(scheduleFileName(summary, plan.weekStart), sheets);
+    toast.success(t("visualizer.schedules.export.done", { count: visible.length }));
+  };
   const byId = new Map(plan.items.map((i) => [i.id, i]));
   const select = (ids: string[]) => {
     setOverflow(null);
@@ -324,6 +333,9 @@ function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: S
         <Badge variant="outline" className="ml-auto">
           {t(`visualizer.schedules.tz.${summary.timeZoneSource}`, { tz: plan.displayTimeZone })}
         </Badge>
+        <Button variant="outline" size="sm" onClick={exportExcel} title={t("visualizer.schedules.export.hint")}>
+          <FileSpreadsheet /> {t("visualizer.schedules.export.action")}
+        </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">

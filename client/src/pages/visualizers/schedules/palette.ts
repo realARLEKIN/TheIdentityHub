@@ -28,3 +28,13 @@ export function formatDuration(min: number) {
   const h = Math.floor(min / 60);
   return min % 60 ? `${h} h ${String(min % 60).padStart(2, "0")}` : `${h} h`;
 }
+
+/** Mêmes couleurs pour l'export Excel (« RRGGBB ») : fond, trait de catégorie, texte. */
+export const XLSX_PALETTE = [
+  { fill: "E0F2FE", line: "0EA5E9", text: "0C4A6E" },
+  { fill: "EDE9FE", line: "8B5CF6", text: "4C1D95" },
+  { fill: "FEF3C7", line: "F59E0B", text: "78350F" },
+  { fill: "D1FAE5", line: "10B981", text: "064E3B" },
+  { fill: "FFE4E6", line: "F43F5E", text: "881337" },
+  { fill: "CCFBF1", line: "14B8A6", text: "134E4A" },
+];
