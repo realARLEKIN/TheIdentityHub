@@ -532,9 +532,9 @@ function ConflictsView({ conflicts, byId, days, onSelect }: { conflicts: Conflic
               {c.items.map((id, i) => (
                 <span key={id}>
                   {i > 0 && " ↔ "}
-                  <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => onSelect([id])}>
+                  <Button type="button" variant="link" size="inline" onClick={() => onSelect([id])}>
                     {byId.get(id)?.name ?? id}
-                  </button>
+                  </Button>
                 </span>
               ))}
             </div>
@@ -636,9 +636,9 @@ function Detail({ item, plan, paletteOf, onClose, onSelect }: { item: PlannedIte
                   {other && (
                     <>
                       {" — "}
-                      <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => onSelect([item.id, other])}>
+                      <Button type="button" variant="link" size="inline" onClick={() => onSelect([item.id, other])}>
                         {byId.get(other)?.name ?? other}
-                      </button>
+                      </Button>
                     </>
                   )}
                   <span className="opacity-75"> · {t("visualizer.schedules.overlaps.times", { count: c.count })}</span>

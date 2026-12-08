@@ -628,9 +628,9 @@ export function ToolboxBrandingPage() {
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="text-xs font-medium">{t("toolbox.branding.picked")}</span>
                 {picked.length > 0 && (
-                  <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>
+                  <Button type="button" variant="link" size="inline" className="text-xs" onClick={() => setPicked([])}>
                     {t("toolbox.branding.clear")}
-                  </button>
+                  </Button>
                 )}
               </div>
               {picked.length ? (

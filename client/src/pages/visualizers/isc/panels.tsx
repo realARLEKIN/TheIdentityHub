@@ -151,7 +151,6 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
       {t(`visualizer.isc.filters.${k}`)}
     </label>
   );
-  const linkBtn = "rounded-sm text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
   const list = (title: string, nodes: typeof sources) => {
     const ids = nodes.map((x) => x.id);
     const shown = ids.filter((id) => !hidden.has(id)).length;
@@ -161,13 +160,13 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
         <span className="flex-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
           {title} <span className="font-normal tracking-normal normal-case">· {t("visualizer.isc.filters.shown", { shown, total: ids.length })}</span>
         </span>
-        <button type="button" className={linkBtn} disabled={shown === ids.length} onClick={() => showAll(ids)} aria-label={t("visualizer.isc.filters.allOf", { list: title })}>
+        <Button type="button" variant="link" size="inline" className="text-xs" disabled={shown === ids.length} onClick={() => showAll(ids)} aria-label={t("visualizer.isc.filters.allOf", { list: title })}>
           {t("visualizer.isc.filters.all")}
-        </button>
+        </Button>
         <span aria-hidden className="text-xs text-muted-foreground">·</span>
-        <button type="button" className={linkBtn} disabled={shown === 0} onClick={() => hideAll(ids)} aria-label={t("visualizer.isc.filters.noneOf", { list: title })}>
+        <Button type="button" variant="link" size="inline" className="text-xs" disabled={shown === 0} onClick={() => hideAll(ids)} aria-label={t("visualizer.isc.filters.noneOf", { list: title })}>
           {t("visualizer.isc.filters.none")}
-        </button>
+        </Button>
       </div>
       <div className="max-h-40 overflow-auto">
         {nodes.map((x) => (
@@ -197,9 +196,9 @@ export function FiltersButton({ model, value, onChange, flow }: { model: IscIden
           {flow && flag("collapseLogic")}
         </div>
         <div className="flex items-center justify-between border-t pt-2 text-xs">
-          <button type="button" className="text-primary hover:underline disabled:opacity-50" disabled={!n} onClick={() => onChange(NO_FILTERS)}>
+          <Button type="button" variant="link" size="inline" disabled={!n} onClick={() => onChange(NO_FILTERS)}>
             {t("visualizer.isc.filters.reset")}
-          </button>
+          </Button>
           <span className="text-muted-foreground">{t("visualizer.isc.filters.remembered")}</span>
         </div>
       </PopoverContent>

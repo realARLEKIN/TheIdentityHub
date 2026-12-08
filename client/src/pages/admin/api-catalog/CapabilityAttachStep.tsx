@@ -151,12 +151,12 @@ export function CapabilityAttachStep({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>{t("apiCatalog.capabilityAttach.count", { count: rows.length })}</span>
               <span className="flex gap-2">
-                <button type="button" className="underline-offset-2 hover:underline" onClick={proposeAll}>
+                <Button type="button" variant="link" size="inline" onClick={proposeAll}>
                   {t("apiCatalog.capabilityAttach.proposeAll")}
-                </button>
-                <button type="button" className="underline-offset-2 hover:underline" onClick={() => setChoices({})}>
+                </Button>
+                <Button type="button" variant="link" size="inline" onClick={() => setChoices({})}>
                   {t("apiCatalog.capabilityAttach.clear")}
-                </button>
+                </Button>
               </span>
             </div>
             <div className="min-h-40 flex-1 divide-y overflow-y-auto rounded-md border">

@@ -470,13 +470,15 @@ export function PostmanImportDialog({
                     <AlertTriangle className="size-4 shrink-0" />
                     {t("apiCatalog.postmanImport.warningsTitle", { count: warnings.issueKeys.size })}
                   </p>
-                  <button
+                  <Button
                     type="button"
-                    className="shrink-0 text-xs underline-offset-2 hover:underline"
+                    variant="link"
+                    size="inline"
+                    className="shrink-0 text-xs"
                     onClick={() => setOnlyIssues((v) => !v)}
                   >
                     {onlyIssues ? t("apiCatalog.postmanImport.showAll") : t("apiCatalog.postmanImport.showIssues")}
-                  </button>
+                  </Button>
                 </div>
                 {warnings.list.map(([motif, group]) => (
                   <p key={motif} className="text-xs">
@@ -542,12 +544,12 @@ export function PostmanImportDialog({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>{t("apiCatalog.postmanImport.treeHint")}</span>
               <span className="flex gap-2">
-                <button type="button" className="underline-offset-2 hover:underline" onClick={() => setSelected(new Set(selectableRequestKeys(result.tree)))}>
+                <Button type="button" variant="link" size="inline" onClick={() => setSelected(new Set(selectableRequestKeys(result.tree)))}>
                   {t("apiCatalog.postmanImport.selectAll")}
-                </button>
-                <button type="button" className="underline-offset-2 hover:underline" onClick={() => setSelected(new Set())}>
+                </Button>
+                <Button type="button" variant="link" size="inline" onClick={() => setSelected(new Set())}>
                   {t("apiCatalog.postmanImport.selectNone")}
-                </button>
+                </Button>
               </span>
             </div>
             <div className="min-h-40 flex-1 overflow-y-auto rounded-md border p-1">{renderNodes(result.tree, 0)}</div>

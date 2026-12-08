@@ -139,18 +139,16 @@ export function BrandingSection() {
             {UI_CONTRAST_LEVELS.map((level) => {
               const active = settings.uiContrast === level;
               return (
-                <button
+                <Button
                   key={level}
                   type="button"
+                  variant={active ? "default" : "ghost"}
                   onClick={() => selectContrast(level)}
                   disabled={updateSettings.isPending}
-                  className={cn(
-                    "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
-                    active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                  )}
+                  className={cn("px-4", !active && "text-muted-foreground")}
                 >
                   {t(`admin.branding.contrastLevel.${level}`)}
-                </button>
+                </Button>
               );
             })}
           </div>

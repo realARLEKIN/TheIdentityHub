@@ -300,9 +300,10 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
         ) : r.suggestion ? (
           <span className="text-primary">
             {t("comparator.inventory.renamed", { name: r.suggestion })}{" "}
-            <button
+            <Button
               type="button"
-              className={cn("rounded-sm font-medium underline-offset-2 hover:underline", FOCUS_RING)}
+              variant="link"
+              size="inline"
               onClick={(e) => {
                 e.stopPropagation();
                 if (r.left) onPair(type.typeId, r.left.name, r.suggestion!);
@@ -310,7 +311,7 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
               }}
             >
               {t("comparator.inventory.pair")}
-            </button>
+            </Button>
           </span>
         ) : r.status === "onlyLeft" || r.status === "onlyRight" ? (
           t(r.status === "onlyLeft" ? "comparator.inventory.canCreateRight" : "comparator.inventory.canCreateLeft")
@@ -319,17 +320,19 @@ function InventoryLine({ r, type, onOpen, onPair }: { r: InventoryRow; type: Inv
         )}
       </td>
       <td className="px-3 py-1 text-right whitespace-nowrap">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="xs"
           onClick={(e) => {
             e.stopPropagation();
             open();
           }}
           aria-label={t("comparator.inventory.compareNamed", { name: r.left?.name ?? r.right?.name ?? "" })}
-          className={cn("inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-xs text-primary hover:bg-primary/10", FOCUS_RING, r.status === "same" && "text-muted-foreground")}
+          className={cn("text-primary hover:bg-primary/10 hover:text-primary", r.status === "same" && "text-muted-foreground")}
         >
           {t("comparator.inventory.compare")} <ArrowRight aria-hidden className="size-3.5" />
-        </button>
+        </Button>
       </td>
     </tr>
   );

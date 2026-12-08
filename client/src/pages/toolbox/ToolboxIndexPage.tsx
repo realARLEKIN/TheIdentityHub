@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -47,15 +48,17 @@ function ToolCard({
       </Link>
       {/* Bouton favori en dehors du `Link` (superposé en absolu) plutôt qu'imbriqué dedans : un
           `<button>` à l'intérieur d'un `<a>` est du contenu interactif imbriqué, invalide en HTML. */}
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon-sm"
         onClick={onToggleFavorite}
         aria-pressed={isFavorite}
         aria-label={t(isFavorite ? "toolbox.index.unfavorite" : "toolbox.index.favorite", { tool: t(tool.titleKey) })}
-        className="absolute top-3 right-3 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="absolute top-2 right-2 text-muted-foreground"
       >
         <Star className={cn("size-4", isFavorite && "fill-amber-400 text-amber-500")} />
-      </button>
+      </Button>
     </div>
   );
 }

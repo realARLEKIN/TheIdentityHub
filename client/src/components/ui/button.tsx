@@ -31,6 +31,8 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // Action-lien dans une ligne de texte : hérite de la taille du texte, sans hauteur ni marge.
+        inline: "h-auto gap-1 rounded-sm p-0 text-left text-[length:inherit] whitespace-normal",
       },
     },
     defaultVariants: {

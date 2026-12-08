@@ -218,9 +218,9 @@ export function MatrixView({
             <>
               {" · "}
               {t("visualizer.isc.layout.checkFiltered")}{" "}
-              <button type="button" className="text-primary hover:underline" onClick={() => setOnly(null)}>
+              <Button type="button" variant="link" size="inline" onClick={() => setOnly(null)}>
                 {t("visualizer.isc.layout.clear")}
-              </button>
+              </Button>
             </>
           )}
         </span>

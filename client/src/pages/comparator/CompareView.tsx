@@ -133,17 +133,19 @@ export function CompareView({
               </button>
             ))}
           </span>
-          <button
+          <Button
             type="button"
+            variant={showIgnored ? "default" : "outline"}
+            size="xs"
             aria-pressed={showIgnored}
             onClick={() => setShowIgnored((v) => !v)}
             title={t("comparator.compare.showIgnoredHint")}
-            className={cn("inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs", FOCUS_RING, showIgnored ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
+            className="rounded-full"
           >
             {showIgnored ? <Eye aria-hidden className="size-3.5" /> : <EyeOff aria-hidden className="size-3.5" />}
             {t("comparator.compare.showIgnored")}
             {d && !showIgnored && d.ignoredCount > 0 && <span className="text-muted-foreground">({d.ignoredCount})</span>}
-          </button>
+          </Button>
           <span className="flex-1" />
           {d && (
             <span role="status" className="text-xs text-muted-foreground">

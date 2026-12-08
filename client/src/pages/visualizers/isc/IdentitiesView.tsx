@@ -955,18 +955,19 @@ function ProfileScanView({
                 <div className="flex items-center justify-between px-1.5 pb-1.5 text-xs text-muted-foreground">
                   <span>{t("visualizer.isc.data.scan.targetsTitle")}</span>
                   <span className="flex items-center gap-1.5">
-                    <button type="button" className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40" disabled={!filtered} onClick={() => setTargetFilter({ hiddenSources: [], hideIdentity: false })}>
+                    <Button type="button" variant="link" size="inline" disabled={!filtered} onClick={() => setTargetFilter({ hiddenSources: [], hideIdentity: false })}>
                       {t("visualizer.isc.data.scan.targetsAll")}
-                    </button>
+                    </Button>
                     <span aria-hidden>·</span>
-                    <button
+                    <Button
                       type="button"
-                      className="rounded-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                      variant="link"
+                      size="inline"
                       disabled={targetFilter.hideIdentity && shownSources.length === 0}
                       onClick={() => setTargetFilter({ hiddenSources: sourcesInScan.map((x) => x.id), hideIdentity: true })}
                     >
                       {t("visualizer.isc.filters.none")}
-                    </button>
+                    </Button>
                   </span>
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted">

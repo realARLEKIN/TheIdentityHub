@@ -470,8 +470,10 @@ export function WidgetCard({
              * Entrée/Espace sont arrêtés ici, sans quoi rafraîchir ouvrirait aussi la modale —
              * le clic remonte au `onClick` de la carte, la touche à son `onKeyDown`.
              */
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               title={t("dashboards.widget.refresh")}
               aria-label={t("dashboards.widget.refresh")}
               disabled={refreshing}
@@ -480,10 +482,10 @@ export function WidgetCard({
                 onRefresh();
               }}
               onKeyDown={(e) => e.stopPropagation()}
-              className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
+              className="text-muted-foreground disabled:cursor-wait"
             >
               <RefreshCw aria-hidden className={cn("size-3.5", refreshing && "animate-spin motion-reduce:animate-none")} />
-            </button>
+            </Button>
           )}
           {onOpenDetail && (
             <span title={t("dashboards.widget.openDetail")} className="text-muted-foreground">

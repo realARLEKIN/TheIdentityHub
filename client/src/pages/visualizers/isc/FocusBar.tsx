@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { Pause, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,19 +52,21 @@ export function FocusBar({
           {t(mode === "hide" ? "visualizer.isc.focus.countHide" : "visualizer.isc.focus.countDim", { kept, total })}
           <kbd className="ml-1.5 rounded border border-b-2 px-1 font-mono text-[11px]">H</kbd>
         </span>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           aria-pressed={animate}
           onClick={() => onAnimate(!animate)}
           title={t(animate ? "visualizer.isc.focus.stopFlow" : "visualizer.isc.focus.animateFlow")}
           aria-label={t(animate ? "visualizer.isc.focus.stopFlow" : "visualizer.isc.focus.animateFlow")}
-          className={cn("rounded-full p-1 hover:bg-muted", animate ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+          className={cn("rounded-full", animate ? "text-primary" : "text-muted-foreground")}
         >
           {animate ? <Pause className="size-4" /> : <Play className="size-4" />}
-        </button>
-        <button type="button" onClick={onClear} title={t("visualizer.isc.focus.clear")} aria-label={t("visualizer.isc.focus.clear")} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onClear} title={t("visualizer.isc.focus.clear")} aria-label={t("visualizer.isc.focus.clear")} className="rounded-full text-muted-foreground">
           <X className="size-4" />
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -213,9 +213,9 @@ function LigneAction({
         <span className="shrink-0 text-xs text-muted-foreground">{t(`assistant.actions.types.${a.type}`, { defaultValue: a.typeLabel })}</span>
         <span className="min-w-0 flex-1 truncate font-medium">{a.nom ?? resultat?.nom ?? "—"}</span>
         {a.changements && (
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setDetails((d) => !d)}>
+          <Button type="button" variant="link" size="inline" className="text-xs" onClick={() => setDetails((d) => !d)}>
             {t("assistant.actions.changes", { count: a.changements.length })}
-          </button>
+          </Button>
         )}
         {resultat?.statut === "ok" && a.op === "delete" ? (
           <span className="flex shrink-0 items-center gap-1 text-xs text-destructive">
