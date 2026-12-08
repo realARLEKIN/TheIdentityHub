@@ -27,7 +27,8 @@
     "explore": "Explore",
     "configuration": "Configuration",
     "display": "Display",
-    "footerLabel": "Help and settings"
+    "footerLabel": "Help and settings",
+    "general": "General"
   },
   "common": {
     "save": "Save",
@@ -116,7 +117,8 @@
       "more_one": "+ {{count}} more environment",
       "more_other": "+ {{count}} more environments",
       "open": "Open client"
-    }
+    },
+    "emptyHint": "A client groups the environments (tenants) you work on. Create one, then add its environments."
   },
   "clientDetail": {
     "description": "Client record and associated environments.",
@@ -1404,7 +1406,8 @@
       "formatsHint": "Separators / - . are accepted, a time HH:mm is optional. ISO is read whatever the format.",
       "ambiguous": "In Auto, 03/04/2026 is ambiguous (3 April or 4 March?): it isn’t guessed, pick the format.",
       "result": "= {{date}}"
-    }
+    },
+    "openInSupervision": "Open in Supervision"
   },
   "supervision": {
     "title": "Supervision",
@@ -1422,7 +1425,9 @@
     "sourcesHint": "Sources called once for the whole set of dashboards.",
     "runFailed": "Run failed",
     "ranAt": "Ran at {{time}}",
-    "refreshFailed": "Refresh failed"
+    "refreshFailed": "Refresh failed",
+    "editDashboards": "Edit dashboards",
+    "defineDashboard": "Define a dashboard"
   },
   "procedures": {
     "title": "Procedures",

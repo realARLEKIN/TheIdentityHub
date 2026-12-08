@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { CONFIG_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, SETTINGS_NAV, type NavEntry } from "@/lib/navigation";
+import { ALL_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
 
 const CLE = "home.shortcuts.v1";
@@ -16,7 +16,11 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { key: "main", entries: MAIN_NAV.filter((e) => e.href !== "/") },
   // Mêmes sections que la barre latérale : on y retrouve un menu là où on l'a vu.
   { key: "explore", entries: EXPLORE_NAV },
-  { key: "configuration", entries: [...CONFIG_NAV, SETTINGS_NAV] },
+  // Onglets compris : un raccourci vers « Méthodes d'authentification » reste possible.
+  {
+    key: "configuration",
+    entries: ALL_NAV.filter((e) => !MAIN_NAV.includes(e) && !EXPLORE_NAV.includes(e) && e !== GUIDE_NAV),
+  },
   {
     key: "toolbox",
     entries: TOOLBOX_TOOLS.map((tool) => ({ href: tool.href, labelKey: tool.titleKey, icon: tool.icon })),

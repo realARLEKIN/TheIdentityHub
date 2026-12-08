@@ -86,6 +86,8 @@ Dépliez-la en bas de l'écran. Un badge signale les erreurs non lues. Identifia
 <!-- guide: id=authMethods; route=/admin/auth-methods -->
 Décrivez une fois comment une plateforme s'authentifie, puis réutilisez cette méthode pour plusieurs solutions.
 
+Un onglet du menu **Solutions**.
+
 - **Échange de jeton** (façon OAuth2 ou login JSON) : requête, extraction du jeton et en-tête injecté, entièrement paramétrables.
 - **Basic** : identifiant et mot de passe.
 - **Personnalisé** : en-têtes libres (clé d'API…).
@@ -114,6 +116,8 @@ Votre bibliothèque de requêtes et de séquences, exécutables sur n'importe qu
 ## Capabilities
 <!-- guide: id=capabilities; route=/admin/api-capabilities -->
 Un contrat de sortie nommé (par exemple `sources.list`) que tableaux de bord et outils consomment, quelle que soit la plateforme.
+
+Un onglet du menu **Catalogue d'API**.
 
 - **Détecter les champs** exécute une requête et propose les champs trouvés : noms et types seulement, jamais les valeurs.
 - Une liste d'objets est décrite élément par élément : `conditions[].attribute`.
@@ -150,15 +154,17 @@ Créez-les ici, ou depuis une matrice existante avec « Définir comme modèle �
 Un modèle s'édite comme une matrice : zones imbriquées, clic pour modifier un système ou une connexion, tracé d'une connexion à la souris, import/export Excel.
 
 ## Import / Export
-<!-- guide: id=importExport; route=/admin/import-export; tour=nav-import-export -->
+<!-- guide: id=importExport; route=/admin/import-export -->
 Partagez vos configurations sous forme de package JSON — jamais les identifiants.
+
+Un onglet du menu **Paramètres**.
 
 - **Export** : ajoutez des objets au panier (type, filtre, case d'en-tête pour tout sélectionner) ; leurs dépendances suivent automatiquement.
 - **Import** : un aperçu signale les conflits ; pour chacun, choisissez d'ignorer, de remplacer ou de dupliquer.
 
 ## Paramètres
-<!-- guide: id=branding; route=/admin/settings -->
-L'apparence de l'application et son comportement à l'exécution, sur un seul écran.
+<!-- guide: id=branding; route=/admin/settings; tour=nav-settings -->
+L'apparence et le comportement de l'application, l'assistant, et l'import / export des configurations : un menu, trois onglets.
 
 - **Apparence** : cinq couleurs proposées ou la vôtre, trois niveaux de contraste, logo.
 - **Exécution** : méthodes HTTP qui demandent une confirmation, plafond d'items récupérés, lignes par page, parallélisme de la supervision et des opérations en masse.

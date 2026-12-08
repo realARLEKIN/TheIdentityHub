@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { SETTINGS_TABS } from "@/lib/navigation";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -731,7 +733,7 @@ function ImportPanel() {
 
 export function AdminImportExportPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.importExport") }]);
+  useSetBreadcrumb([{ label: t("nav.settings"), href: "/admin/settings" }, { label: t("nav.importExport") }]);
 
   return (
     // Pleine largeur : la page était bridée à `max-w-3xl`, ce qui laissait la moitié de
@@ -739,6 +741,7 @@ export function AdminImportExportPage() {
     // aux cartes de se répartir selon la largeur RÉELLE de la zone de contenu (la barre
     // latérale peut être repliée), et non selon celle de la fenêtre.
     <div className="@container">
+      <SectionTabs entries={SETTINGS_TABS} label={t("nav.settings")} />
       <PageHeader title={t("admin.importExport.title")} description={t("admin.importExport.description")} />
 
       <Tabs defaultValue="export">

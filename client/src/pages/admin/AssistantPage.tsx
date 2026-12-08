@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { SETTINGS_TABS } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -35,10 +37,11 @@ import { cn } from "@/lib/utils";
  */
 export function AssistantPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.assistant") }]);
+  useSetBreadcrumb([{ label: t("nav.settings"), href: "/admin/settings" }, { label: t("nav.assistant") }]);
 
   return (
     <div className="max-w-4xl">
+      <SectionTabs entries={SETTINGS_TABS} label={t("nav.settings")} />
       <PageHeader title={t("assistant.admin.title")} description={t("assistant.admin.description")} />
       <Tabs defaultValue="connection">
         <TabsList>

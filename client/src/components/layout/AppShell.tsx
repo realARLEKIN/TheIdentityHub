@@ -36,6 +36,11 @@ function isActivePath(current: string, target: string) {
   return current === target || current.startsWith(`${target}/`);
 }
 
+/** L'entrée est active sur son écran et sur ceux qu'elle regroupe en onglets. */
+function isActiveEntry(current: string, entry: NavEntry) {
+  return [entry.href, ...(entry.also ?? [])].some((href) => isActivePath(current, href));
+}
+
 function NavLinks({ entries, pathname }: { entries: NavEntry[]; pathname: string }) {
   const { t } = useTranslation();
   return (
@@ -43,8 +48,8 @@ function NavLinks({ entries, pathname }: { entries: NavEntry[]; pathname: string
       {entries.map((item) => (
         <SidebarMenuItem key={item.href}>
           <SidebarMenuButton
-            render={<Link to={item.href} aria-current={isActivePath(pathname, item.href) ? "page" : undefined} />}
-            isActive={isActivePath(pathname, item.href)}
+            render={<Link to={item.href} aria-current={isActiveEntry(pathname, item) ? "page" : undefined} />}
+            isActive={isActiveEntry(pathname, item)}
             tooltip={t(item.labelKey)}
             data-tour={item.tour}
           >
@@ -66,7 +71,7 @@ const CLE_CONFIG = "nav.config.open";
  */
 function ConfigSection({ pathname }: { pathname: string }) {
   const { t } = useTranslation();
-  const dedans = CONFIG_NAV.some((e) => isActivePath(pathname, e.href));
+  const dedans = CONFIG_NAV.some((e) => isActiveEntry(pathname, e));
   const [ouverte, setOuverte] = useState(() => dedans || localStorage.getItem(CLE_CONFIG) === "1");
   // Arriver sur un écran de configuration (raccourci, recherche) déplie la section : l'entrée active reste visible.
   useEffect(() => {

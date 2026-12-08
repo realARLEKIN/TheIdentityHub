@@ -129,8 +129,8 @@ Supporting several clients on several identity platforms usually means juggling 
 
 ### Sharing & personalisation
 - **Import / Export** configurations as a JSON package (never credentials): a cart of objects with automatic dependencies, and conflict resolution on import (skip / overwrite / duplicate).
-- **Navigation** in three sections: everyday work at the top (Home, Clients, Supervision, Bulk operations, Environment comparator, Procedures), **Explore** (visualizers and Toolbox), and **Configuration** (solutions, authentication methods, API catalog and capabilities, dashboards, matrix templates, assistant, import / export), folded by default and opened automatically on its screens.
-- One **Settings** screen: appearance (primary colour, contrast, logo) and execution behaviour. A single **Display** menu at the bottom of the sidebar sets the light / dark / system theme, the **French and English** interface, and the application **zoom** (`Ctrl + wheel`, `Ctrl +/-`, `Ctrl 0`).
+- **Navigation** in three sections: everyday work at the top (Home, Clients, Supervision, Bulk operations, Environment comparator, Procedures), **Explore** (visualizers and Toolbox), and **Configuration** (Solutions, API catalog, Dashboards, matrix templates), folded by default and opened automatically on its screens. Related screens are tabs of one menu: **Solutions** › Authentication methods, **API catalog** › Capabilities, **Settings** › Assistant and Import / Export. Supervision links to the dashboard editor, and the editor's preview opens in Supervision. Empty screens say what is missing and offer the action that fixes it.
+- One **Settings** menu: General (appearance: primary colour, contrast, logo; execution behaviour), Assistant and Import / Export. A single **Display** menu at the bottom of the sidebar sets the light / dark / system theme, the **French and English** interface, and the application **zoom** (`Ctrl + wheel`, `Ctrl +/-`, `Ctrl 0`).
 - **Home page** with object counts and custom shortcuts, a built-in **help guide**, a **guided tour** and a first-launch welcome screen.
 
 ## Tech stack

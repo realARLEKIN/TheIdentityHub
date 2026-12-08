@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { SETTINGS_TABS } from "@/lib/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -52,6 +54,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="max-w-2xl space-y-8">
+      <SectionTabs entries={SETTINGS_TABS} label={t("nav.settings")} />
       <PageHeader
         title={t("admin.settings.title")}
         description={t("admin.settings.description")}

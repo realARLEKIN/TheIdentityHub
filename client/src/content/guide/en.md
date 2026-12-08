@@ -86,6 +86,8 @@ Expand it at the bottom of the screen. A badge flags unread errors. Credentials 
 <!-- guide: id=authMethods; route=/admin/auth-methods -->
 Describe once how a platform authenticates, then reuse that method for several solutions.
 
+A tab of the **Solutions** menu.
+
 - **Token request** (OAuth2-style or JSON login): the request, token extraction and injected header are fully configurable.
 - **Basic**: username and password.
 - **Custom**: free headers (API key…).
@@ -114,6 +116,8 @@ Your library of requests and sequences, runnable on any environment of the solut
 ## Capabilities
 <!-- guide: id=capabilities; route=/admin/api-capabilities -->
 A named output contract (for example `sources.list`) that dashboards and tools consume, whatever the platform.
+
+A tab of the **API catalog** menu.
 
 - **Detect fields** runs a request and suggests the fields it finds: names and types only, never values.
 - A list of objects is described item by item: `conditions[].attribute`.
@@ -150,15 +154,17 @@ Create them here, or from an existing matrix with “Define as template”. Appl
 A template is edited just like a matrix: nested zones, click to edit a system or a connection, drag to draw a connection, Excel import/export.
 
 ## Import / Export
-<!-- guide: id=importExport; route=/admin/import-export; tour=nav-import-export -->
+<!-- guide: id=importExport; route=/admin/import-export -->
 Share your configurations as a JSON package — never the credentials.
+
+A tab of the **Settings** menu.
 
 - **Export**: add objects to the cart (type, filter, header checkbox to select all); their dependencies follow automatically.
 - **Import**: a preview flags conflicts; for each one, choose to skip, overwrite or duplicate.
 
 ## Settings
-<!-- guide: id=branding; route=/admin/settings -->
-How the application looks and how it behaves when it runs, on a single screen.
+<!-- guide: id=branding; route=/admin/settings; tour=nav-settings -->
+How the application looks and behaves, the assistant, and the import / export of configurations: one menu, three tabs.
 
 - **Appearance**: five suggested colours or your own, three contrast levels, logo.
 - **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.

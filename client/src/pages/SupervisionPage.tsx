@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Clock, Loader2, Play, TriangleAlert } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
+import { Activity, Clock, LayoutDashboard, Loader2, Play, TriangleAlert } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClients } from "@/hooks/useClients";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
@@ -190,6 +191,7 @@ export function SupervisionPage() {
   }, [autorunDemande, environnementId]);
 
   const selectedEnv = clientEnvironnements.find((e) => e.id === environnementId) ?? null;
+  const dashboardsHref = selectedEnv ? `/admin/dashboards?solutionId=${encodeURIComponent(selectedEnv.solutionId)}` : "/admin/dashboards";
 
   /*
    * Le résultat affiché DÉCOULE de la mémoire et de la sélection ; il n'est pas recopié dans un
@@ -287,7 +289,16 @@ export function SupervisionPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title={t("supervision.title")} description={t("supervision.description")} />
+      <PageHeader
+        title={t("supervision.title")}
+        description={t("supervision.description")}
+        actions={
+          // Les tableaux de bord exécutés ici se définissent en Configuration : un lien direct, sur la solution choisie.
+          <Button variant="outline" render={<Link to={dashboardsHref} />}>
+            <LayoutDashboard /> {t("supervision.editDashboards")}
+          </Button>
+        }
+      />
 
       {/*
        * Une seule barre de filtres au-dessus de tout ce qu'elle cadre.
@@ -338,17 +349,21 @@ export function SupervisionPage() {
         {runSupervision.isPending ? (
           <RunningSkeleton />
         ) : !result ? (
-          <div className="flex h-full items-center justify-center rounded-lg border border-dashed">
-            <p className="text-sm text-muted-foreground">
-              {environnementId ? t("supervision.readyHint") : t("supervision.pickHint")}
-            </p>
-          </div>
+          <EmptyState
+            icon={environnementId ? Play : Activity}
+            title={environnementId ? t("supervision.readyHint") : t("supervision.pickHint")}
+            className="h-full"
+          />
         ) : result.dashboards.length === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-lg border border-dashed">
-            <p className="text-sm text-muted-foreground">
-              {t("supervision.noDashboards", { solution: selectedEnv?.solution?.nom ?? "" })}
-            </p>
-          </div>
+          <EmptyState
+            icon={LayoutDashboard}
+            title={t("supervision.noDashboards", { solution: selectedEnv?.solution?.nom ?? "" })}
+            className="h-full"
+          >
+            <Button variant="outline" size="sm" render={<Link to={dashboardsHref} />}>
+              {t("supervision.defineDashboard")}
+            </Button>
+          </EmptyState>
         ) : (
           <div className="space-y-6">
             {/*

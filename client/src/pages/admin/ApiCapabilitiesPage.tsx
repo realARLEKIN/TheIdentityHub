@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { API_TABS } from "@/lib/navigation";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Pencil, Plus } from "lucide-react";
@@ -51,6 +53,7 @@ export function ApiCapabilitiesPage() {
 
   return (
     <div>
+      <SectionTabs entries={API_TABS} label={t("nav.apiCatalog")} />
       <PageHeader
         title={t("apiCapabilities.title")}
         description={t("apiCapabilities.description")}

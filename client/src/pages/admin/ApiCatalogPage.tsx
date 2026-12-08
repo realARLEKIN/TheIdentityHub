@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { API_TABS } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,6 +18,8 @@ import { RequestEditor } from "./api-catalog/RequestEditor";
 import { SequenceList } from "./api-catalog/SequenceList";
 import { SequenceEditor } from "./api-catalog/SequenceEditor";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/EmptyState";
+import { Library } from "lucide-react";
 
 type CatalogMode = "requests" | "sequences";
 
@@ -81,6 +85,7 @@ export function ApiCatalogPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <SectionTabs entries={API_TABS} label={t("nav.apiCatalog")} />
       <PageHeader
         title={t("apiCatalog.title")}
         description={t("apiCatalog.description")}
@@ -103,8 +108,7 @@ export function ApiCatalogPage() {
 
       {!solutionId ? (
         // État vide actionnable : les Solutions se choisissent ici même, pas seulement dans le sélecteur en haut à droite.
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-center">
-          <p className="text-sm text-muted-foreground">{t("apiCatalog.noSolutionSelected")}</p>
+        <EmptyState icon={Library} title={t("apiCatalog.noSolutionSelected")} className="flex-1">
           {(solutions ?? []).length > 0 && (
             <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("apiCatalog.solutionLabel")}>
               {(solutions ?? []).map((s) => (
@@ -116,7 +120,7 @@ export function ApiCatalogPage() {
               ))}
             </ul>
           )}
-        </div>
+        </EmptyState>
       ) : (
         <div className="flex min-h-0 flex-1 gap-4">
           <div className="flex w-56 shrink-0 flex-col gap-2 lg:w-72 xl:w-80">

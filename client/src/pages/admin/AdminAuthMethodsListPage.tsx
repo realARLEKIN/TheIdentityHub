@@ -1,3 +1,5 @@
+import { SectionTabs } from "@/components/SectionTabs";
+import { SOLUTIONS_TABS } from "@/lib/navigation";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -50,6 +52,7 @@ export function AdminAuthMethodsListPage() {
 
   return (
     <div>
+      <SectionTabs entries={SOLUTIONS_TABS} label={t("nav.solutions")} />
       <PageHeader
         title={t("admin.authMethods.list.title")}
         description={t("admin.authMethods.list.description")}

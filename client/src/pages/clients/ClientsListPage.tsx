@@ -24,6 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/EmptyState";
 import { Activity, ArrowRight, Loader2, Plus, Upload, Users } from "lucide-react";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { useConsole } from "@/contexts/console-context";
@@ -186,7 +187,9 @@ export function ClientsListPage() {
       )}
 
       {!isLoading && clients?.length === 0 && (
-        <div className="rounded-lg border py-16 text-center text-muted-foreground">{t("clients.empty")}</div>
+        <EmptyState icon={Users} title={t("clients.empty")} description={t("clients.emptyHint")}>
+          <NewClientDialog />
+        </EmptyState>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

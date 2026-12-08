@@ -27,7 +27,8 @@
     "explore": "Explorer",
     "configuration": "Configuration",
     "display": "Affichage",
-    "footerLabel": "Aide et réglages"
+    "footerLabel": "Aide et réglages",
+    "general": "Général"
   },
   "common": {
     "save": "Enregistrer",
@@ -116,7 +117,8 @@
       "more_one": "+ {{count}} autre environnement",
       "more_other": "+ {{count}} autres environnements",
       "open": "Ouvrir le client"
-    }
+    },
+    "emptyHint": "Un client regroupe les environnements (tenants) sur lesquels vous travaillez. Créez-en un, puis ajoutez ses environnements."
   },
   "clientDetail": {
     "description": "Fiche client et environnements associés.",
@@ -1404,7 +1406,8 @@
       "formatsHint": "Séparateurs / - . acceptés, heure HH:mm facultative. L’ISO est lu quel que soit le format.",
       "ambiguous": "En Auto, 03/04/2026 est ambigu (3 avril ou 4 mars ?) : il n’est pas deviné, choisissez le format.",
       "result": "= {{date}}"
-    }
+    },
+    "openInSupervision": "Ouvrir dans la supervision"
   },
   "supervision": {
     "title": "Supervision",
@@ -1422,7 +1425,9 @@
     "sourcesHint": "Sources appelées une seule fois pour l’ensemble des tableaux de bord.",
     "runFailed": "Échec de l’exécution",
     "ranAt": "Exécutée à {{time}}",
-    "refreshFailed": "Échec de l’actualisation"
+    "refreshFailed": "Échec de l’actualisation",
+    "editDashboards": "Modifier les tableaux de bord",
+    "defineDashboard": "Définir un tableau de bord"
   },
   "procedures": {
     "title": "Procédures",

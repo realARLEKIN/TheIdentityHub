@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
+import { AlertTriangle, Boxes, CheckCircle2, CircleDashed, Download, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
@@ -148,7 +149,13 @@ export function IscIdentityVisualizerPage() {
         {last && <LoadStamp last={last} />}
       </div>
 
-      {envs && envs.length === 0 && <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t("visualizer.isc.noEnvironment")}</p>}
+      {envs && envs.length === 0 && (
+        <EmptyState icon={Boxes} title={t("visualizer.isc.noEnvironment")}>
+          <Button variant="outline" size="sm" render={<Link to="/admin/solutions" />}>
+            {t("nav.solutions")}
+          </Button>
+        </EmptyState>
+      )}
 
       {env && (
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="min-h-0 flex-1 gap-2">

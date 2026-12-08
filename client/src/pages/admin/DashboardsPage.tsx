@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { LayoutDashboard, Plus, Search } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
@@ -31,7 +32,13 @@ export function DashboardsPage() {
   const { data: capabilities } = useCapabilities();
   const { data: environnements } = useEnvironnements();
 
-  const [solutionId, setSolutionId] = useState("");
+  // `?solutionId=` : arrivée depuis la Supervision, sur la solution qu'on y regardait.
+  const [searchParams] = useSearchParams();
+  const [solutionId, setSolutionId] = useState(() => searchParams.get("solutionId") ?? "");
+  // Lien périmé (solution supprimée depuis) : on retombe sur le choix de la solution.
+  useEffect(() => {
+    if (solutions && solutionId && !solutions.some((s) => s.id === solutionId)) setSolutionId("");
+  }, [solutions, solutionId]);
   const [mode, setMode] = useState<Mode>("widgets");
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const [selectedDashboardId, setSelectedDashboardId] = useState<string | null>(null);

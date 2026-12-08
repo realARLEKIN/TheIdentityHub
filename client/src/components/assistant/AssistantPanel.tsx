@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { BookmarkPlus, Copy, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2, Zap } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MarkdownView } from "@/components/MarkdownView";
@@ -98,15 +97,11 @@ export function AssistantLauncher() {
                   type="button"
                   onClick={() => ouvrir(true)}
                   aria-label={t("assistant.open")}
-                  className={cn(
-                    "pointer-events-auto relative grid size-13 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/20 transition-transform hover:scale-105 focus-visible:ring-primary/50 focus-visible:outline-none",
-                    !vu && "shadow-[0_0_24px_4px] shadow-primary/50"
-                  )}
+                  className="pointer-events-auto grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-primary/40 focus-visible:outline-none"
                 />
               }
             >
-              {!vu && <span aria-hidden="true" className="absolute inset-0 rounded-full bg-primary opacity-60 motion-safe:animate-ping" />}
-              <Sparkles className="relative size-6" />
+              <Sparkles className="size-5" />
             </TooltipTrigger>
             <TooltipContent side="left">{t("assistant.openTooltip")}</TooltipContent>
           </Tooltip>

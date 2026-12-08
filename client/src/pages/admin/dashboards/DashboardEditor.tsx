@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Play, TriangleAlert, X } from "lucide-react";
+import { Activity, Play, TriangleAlert, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import {
   useCreateDashboard,
   useDeleteDashboard,
@@ -64,6 +65,7 @@ export function DashboardEditor({
   const [draft, setDraft] = useState<DraftState>(() => initialDraft(dashboard));
   const snapshot = useRef(JSON.stringify(initialDraft(dashboard)));
   const [environnementId, setEnvironnementId] = useState("");
+  const previewEnv = environnements.find((e) => e.id === environnementId) ?? null;
   const [result, setResult] = useState<DashboardRunResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
@@ -260,6 +262,15 @@ export function DashboardEditor({
               <Button type="button" size="sm" disabled={!environnementId || runDashboard.isPending} onClick={() => onRun(false)}>
                 <Play /> {t("dashboards.run")}
               </Button>
+              {previewEnv && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={<Link to={`/supervision?clientId=${encodeURIComponent(previewEnv.clientId)}&environnementId=${encodeURIComponent(previewEnv.id)}&autorun=1`} />}
+                >
+                  <Activity /> {t("dashboards.openInSupervision")}
+                </Button>
+              )}
             </div>
 
             {result && (

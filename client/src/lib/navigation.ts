@@ -28,7 +28,11 @@ import {
  * métadonnées `tour=` du guide Markdown. Renommer une valeur ici impose de la renommer dans
  * le guide, sinon l'étape correspondante se centrerait faute de trouver sa cible.
  */
-export type NavEntry = { href: string; labelKey: string; icon: LucideIcon; tour?: string };
+/**
+ * `also` : autres écrans que l'entrée couvre (ses onglets), pour qu'elle reste active et que sa
+ * section reste dépliée quand on y navigue.
+ */
+export type NavEntry = { href: string; labelKey: string; icon: LucideIcon; tour?: string; also?: string[] };
 
 /** Travail courant, toujours visible et sans titre de section : le cœur de l'application. */
 export const MAIN_NAV: NavEntry[] = [
@@ -47,24 +51,54 @@ export const EXPLORE_NAV: NavEntry[] = [
   { href: "/toolbox", labelKey: "nav.toolbox", icon: Wrench, tour: "nav-toolbox" },
 ];
 
+/*
+ * Écrans regroupés en onglets : ils n'ont de sens qu'ensemble (une méthode d'authentification
+ * sert une solution, une capability est le contrat de sortie d'une requête). Chaque onglet garde
+ * sa propre adresse : liens, favoris et raccourcis existants restent valides.
+ */
+const SOLUTIONS: NavEntry = { href: "/admin/solutions", labelKey: "nav.solutions", icon: Puzzle };
+const AUTH_METHODS: NavEntry = { href: "/admin/auth-methods", labelKey: "nav.authMethods", icon: KeyRound };
+const API_CATALOG: NavEntry = { href: "/admin/api-catalog", labelKey: "nav.apiCatalog", icon: Send, tour: "nav-api-catalog" };
+const API_CAPABILITIES: NavEntry = { href: "/admin/api-capabilities", labelKey: "nav.apiCapabilities", icon: Blocks };
+const GENERAL_SETTINGS: NavEntry = { href: "/admin/settings", labelKey: "nav.general", icon: SlidersHorizontal };
+const ASSISTANT: NavEntry = { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot };
+const IMPORT_EXPORT: NavEntry = { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen };
+
+export const SOLUTIONS_TABS: NavEntry[] = [SOLUTIONS, AUTH_METHODS];
+export const API_TABS: NavEntry[] = [API_CATALOG, API_CAPABILITIES];
+export const SETTINGS_TABS: NavEntry[] = [GENERAL_SETTINGS, ASSISTANT, IMPORT_EXPORT];
+
 /**
  * « Configuration » : ce qu'on met en place une fois (plateformes, appels, tableaux de bord,
  * modèles) et qu'on retouche rarement. Section repliable, repliée par défaut, pour que le
  * travail courant ne se noie pas dans les écrans de paramétrage.
  */
 export const CONFIG_NAV: NavEntry[] = [
-  { href: "/admin/solutions", labelKey: "nav.solutions", icon: Puzzle },
-  { href: "/admin/auth-methods", labelKey: "nav.authMethods", icon: KeyRound },
-  { href: "/admin/api-catalog", labelKey: "nav.apiCatalog", icon: Send, tour: "nav-api-catalog" },
-  { href: "/admin/api-capabilities", labelKey: "nav.apiCapabilities", icon: Blocks },
+  { ...SOLUTIONS, also: [AUTH_METHODS.href] },
+  { ...API_CATALOG, also: [API_CAPABILITIES.href] },
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },
-  { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot },
-  { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen, tour: "nav-import-export" },
 ];
 
-/** Pied de la barre latérale : réglages de l'application et guide, toujours à portée. */
-export const SETTINGS_NAV: NavEntry = { href: "/admin/settings", labelKey: "nav.settings", icon: SlidersHorizontal };
+/** Pied de la barre latérale : réglages de l'application (avec l'assistant et l'import / export) et guide. */
+export const SETTINGS_NAV: NavEntry = {
+  href: "/admin/settings",
+  labelKey: "nav.settings",
+  icon: SlidersHorizontal,
+  tour: "nav-settings",
+  also: [ASSISTANT.href, IMPORT_EXPORT.href],
+};
 export const GUIDE_NAV: NavEntry = { href: "/guide", labelKey: "nav.guide", icon: LifeBuoy, tour: "nav-guide" };
 
-export const ALL_NAV: NavEntry[] = [...MAIN_NAV, ...EXPLORE_NAV, ...CONFIG_NAV, SETTINGS_NAV, GUIDE_NAV];
+/** Toutes les destinations, onglets compris (cartes et raccourcis de l'accueil). */
+export const ALL_NAV: NavEntry[] = [
+  ...MAIN_NAV,
+  ...EXPLORE_NAV,
+  ...SOLUTIONS_TABS,
+  ...API_TABS,
+  ...CONFIG_NAV.slice(2),
+  SETTINGS_NAV,
+  ASSISTANT,
+  IMPORT_EXPORT,
+  GUIDE_NAV,
+];
