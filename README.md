@@ -179,7 +179,7 @@ The fake tenant serves the test fixture (`FAKE_ISC_TENANT=big` for a synthetic 8
 
 ### Dependency audit
 
-`npm audit` reports **0 vulnerabilities** for `server/` and `client/`. At the root (Electron packaging only), 15 moderate advisories remain, all from one cause: `electron-builder` (latest 26.x) still depends on old `minimatch` / `glob@7` / `rimraf@2` (also the source of the `inflight`, `glob`, `rimraf` and `boolean` deprecation warnings). They run only on the machine that builds the `.exe`, against glob patterns from our own build configuration, and are not shipped in the application. Forcing newer versions through `overrides` would break `@electron/asar`, which relies on the `minimatch` v3 API — they will go away with an `electron-builder` release that updates them.
+`npm audit` reports **0 vulnerabilities** for `server/` and `client/`. At the root (Electron packaging only), 11 moderate and 1 high advisories remain, all from one cause: `electron-builder` (latest 26.x) still depends on old `minimatch` / `glob@7` / `rimraf@2` (also the source of the `inflight`, `glob`, `rimraf` and `boolean` deprecation warnings) and on `tar@7` (the high one, fixed only in `tar@8`). They run only on the machine that builds the `.exe`, against glob patterns from our own build configuration and archives it downloads itself, and are not shipped in the application. Forcing newer versions through `overrides` would break `@electron/asar`, which relies on the `minimatch` v3 API — they will go away with an `electron-builder` release that updates them.
 
 ## Delivery
 
