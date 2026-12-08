@@ -53,7 +53,7 @@ function etapesSequence(steps: string): { requestId?: string }[] {
 /** Tout ce qu'une solution emporte avec elle (environnements par la route, le reste par la base). */
 async function dependancesSolutions(solutionIds: string[]): Promise<Dependance[]> {
   const where = { solutionId: { in: solutionIds } };
-  const [envs, requetes, sequences, dossiers, dashboards, widgets, procedures] = await Promise.all([
+  const [envs, requetes, sequences, dossiers, dashboards, widgets, procedures, typesComparateur] = await Promise.all([
     prisma.environnement.findMany({ where, select: { nomTenant: true, classification: true } }),
     prisma.apiRequest.findMany({ where, select: { id: true, nom: true } }),
     prisma.apiSequence.findMany({ where, select: { id: true, nom: true } }),
@@ -61,6 +61,7 @@ async function dependancesSolutions(solutionIds: string[]): Promise<Dependance[]
     prisma.dashboard.findMany({ where, select: { nom: true } }),
     prisma.dashboardWidget.findMany({ where, select: { titre: true } }),
     prisma.procedure.findMany({ where, select: { nom: true } }),
+    prisma.comparatorType.findMany({ where, select: { label: true } }),
   ]);
   const visees = new Set([...requetes.map((r) => r.id), ...sequences.map((s) => s.id)]);
   return [
@@ -71,6 +72,7 @@ async function dependancesSolutions(solutionIds: string[]): Promise<Dependance[]
     ...dep("dashboard", "supprime", dashboards.map((d) => d.nom)),
     ...dep("widget", "supprime", widgets.map((w) => w.titre)),
     ...dep("procedure", "supprime", procedures.map((p) => p.nom)),
+    ...dep("comparatorType", "supprime", typesComparateur.map((c) => c.label)),
     ...dep("bulkScenario", "casse", await scenariosVisant((c) => Boolean(c.id && visees.has(c.id)))),
   ];
 }

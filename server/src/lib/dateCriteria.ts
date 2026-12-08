@@ -4,7 +4,7 @@
  *
  * Module PUR, sans dépendance : il est recopié côté client (`client/src/lib/dateCriteria.ts`)
  * pour afficher la date calculée pendant la saisie. Toute modification doit être reportée
- * dans les deux fichiers — une vérification différentielle les compare sur un jeu de vecteurs.
+ * dans les deux fichiers — `server/src/lib/dateCriteria.test.ts` les compare sur un jeu de vecteurs.
  *
  * Choix structurants (cf. spécification, « Critères de date ») :
  * - l'ISO 8601 est toujours accepté, car univoque ;

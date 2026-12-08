@@ -2263,7 +2263,8 @@
         "connexion": "Connexion (matrice de flux)",
         "flowMatrixTemplate": "Modèle de matrice",
         "knowledge": "Fiche de connaissance (assistant)",
-        "credential": "Credentials"
+        "credential": "Credentials",
+        "comparatorType": "Type du comparateur"
       },
       "delete": "Supprimer",
       "depDeleted": "Supprimés aussi",

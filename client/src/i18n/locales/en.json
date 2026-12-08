@@ -2263,7 +2263,8 @@
         "connexion": "Connection (flow matrix)",
         "flowMatrixTemplate": "Matrix template",
         "knowledge": "Knowledge note (assistant)",
-        "credential": "Credentials"
+        "credential": "Credentials",
+        "comparatorType": "Comparator type"
       },
       "delete": "Delete",
       "depDeleted": "Also deleted",
