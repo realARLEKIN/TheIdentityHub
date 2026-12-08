@@ -146,10 +146,7 @@ export function AppShell() {
           <nav aria-label={t("nav.mainLabel")} className="contents">
           <SidebarHeader className="px-3 py-3 group-data-[collapsible=icon]:px-0">
             <div className="flex w-full items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-              {/* Pastille en dégradé de marque autour du logo : le repère visuel de l'application. */}
-              <span className="shrink-0 rounded-lg bg-brand-gradient p-0.5 shadow-[0_0_14px_-2px] shadow-primary/60">
-                <AppLogo className="size-6" />
-              </span>
+              <AppLogo className="size-7" />
               <span className="text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
                 {t("app.name")}
               </span>
