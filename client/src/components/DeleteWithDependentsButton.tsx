@@ -22,6 +22,11 @@ const DEPENDENT_LABEL_KEYS: Record<keyof DeleteDependents, string> = {
   environnements: "deleteDialog.dependents.environnements",
   flowMatrices: "deleteDialog.dependents.flowMatrices",
   solutions: "deleteDialog.dependents.solutions",
+  apiRequests: "deleteDialog.dependents.apiRequests",
+  apiSequences: "deleteDialog.dependents.apiSequences",
+  dashboards: "deleteDialog.dependents.dashboards",
+  procedures: "deleteDialog.dependents.procedures",
+  comparatorTypes: "deleteDialog.dependents.comparatorTypes",
 };
 
 /**

@@ -273,7 +273,7 @@
         "visualizerHint": "Ties this solution to a visualizer: its environments then offer the shortcut (client page and cards), and the visualizer lists only them."
       },
       "deleteTitle": "Delete solution \"{{name}}\"?",
-      "deleteDescription": "The solution will be permanently deleted.",
+      "deleteDescription": "The solution and its API catalog (requests, sequences, dashboards, procedures) will be permanently deleted.",
       "duplicate": {
         "title": "Duplicate “{{name}}”",
         "description": "The copy includes the URLs, logo, API catalog (folders, requests, sequences), dashboards, widgets and procedures.",
@@ -568,7 +568,17 @@
       "flowMatrices_one": "{{count}} flow matrix",
       "flowMatrices_other": "{{count}} flow matrices",
       "solutions_one": "{{count}} solution",
-      "solutions_other": "{{count}} solutions"
+      "solutions_other": "{{count}} solutions",
+      "apiRequests_one": "{{count}} API request",
+      "apiRequests_other": "{{count}} API requests",
+      "apiSequences_one": "{{count}} API sequence",
+      "apiSequences_other": "{{count}} API sequences",
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "procedures_one": "{{count}} procedure",
+      "procedures_other": "{{count}} procedures",
+      "comparatorTypes_one": "{{count}} comparator type",
+      "comparatorTypes_other": "{{count}} comparator types"
     }
   },
   "console": {

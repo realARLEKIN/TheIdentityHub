@@ -277,7 +277,9 @@ export type ResultatAction = {
 
 /** Adresse du serveur lui-même, pour rejouer les actions sur sa propre API. */
 export function adresseLocale(adresse: string | undefined, port: number | undefined): string {
-  let hote = adresse ?? "127.0.0.1";
+  // En écoute sur toutes les interfaces (Docker : HOST=0.0.0.0), on passe par la boucle locale :
+  // l'IP du conteneur n'est pas dans ALLOWED_HOSTS et requestGuard refuserait cet en-tête Host.
+  let hote = env.HOST === "0.0.0.0" ? "127.0.0.1" : env.HOST === "::" ? "::1" : (adresse ?? "127.0.0.1");
   if (hote.startsWith("::ffff:")) hote = hote.slice(7);
   if (hote === "::" || hote === "0.0.0.0") hote = "127.0.0.1";
   return `http://${hote.includes(":") ? `[${hote}]` : hote}:${port ?? env.PORT}`;

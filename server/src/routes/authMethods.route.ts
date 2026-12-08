@@ -6,6 +6,7 @@ import { createAuthMethodSchema, updateAuthMethodSchema } from "../schemas/authM
 import { notFound } from "../lib/httpError";
 import { duplicateSchema } from "../schemas/duplicate.schema";
 import { dupliquerAuthMethod } from "../services/authMethodDuplicate.service";
+import { aDesDependants, compterDependantsSolutions } from "../services/solutionDependents";
 
 export const authMethodsRouter = Router();
 
@@ -83,13 +84,9 @@ authMethodsRouter.delete(
     if (!authMethod) throw notFound("Méthode d'authentification");
 
     const solutionIds = authMethod.solutions.map((s) => s.id);
-    const environnements =
-      solutionIds.length > 0
-        ? await prisma.environnement.count({ where: { solutionId: { in: solutionIds } } })
-        : 0;
-    const dependents = { solutions: solutionIds.length, environnements };
+    const dependents = { solutions: solutionIds.length, ...(await compterDependantsSolutions(solutionIds)) };
 
-    if ((dependents.solutions > 0 || dependents.environnements > 0) && req.query.cascade !== "true") {
+    if (aDesDependants(dependents) && req.query.cascade !== "true") {
       return res.status(409).json({
         error: "Des solutions utilisent cette méthode d'authentification",
         dependents,

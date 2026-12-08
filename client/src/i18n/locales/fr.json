@@ -273,7 +273,7 @@
         "visualizerHint": "Rattache cette solution à un visualiseur : ses environnements proposent alors le raccourci (fiche et cartes clients), et le visualiseur ne liste qu’eux."
       },
       "deleteTitle": "Supprimer la solution « {{name}} » ?",
-      "deleteDescription": "La solution sera définitivement supprimée.",
+      "deleteDescription": "La solution et son catalogue d’API (requêtes, séquences, tableaux de bord, procédures) seront définitivement supprimés.",
       "duplicate": {
         "title": "Dupliquer « {{name}} »",
         "description": "La copie reprend les URL, le logo, le catalogue d'API (dossiers, requêtes, séquences), les tableaux de bord, les widgets et les procédures.",
@@ -568,7 +568,17 @@
       "flowMatrices_one": "{{count}} matrice de flux",
       "flowMatrices_other": "{{count}} matrices de flux",
       "solutions_one": "{{count}} solution",
-      "solutions_other": "{{count}} solutions"
+      "solutions_other": "{{count}} solutions",
+      "apiRequests_one": "{{count}} requête API",
+      "apiRequests_other": "{{count}} requêtes API",
+      "apiSequences_one": "{{count}} séquence API",
+      "apiSequences_other": "{{count}} séquences API",
+      "dashboards_one": "{{count}} tableau de bord",
+      "dashboards_other": "{{count}} tableaux de bord",
+      "procedures_one": "{{count}} procédure",
+      "procedures_other": "{{count}} procédures",
+      "comparatorTypes_one": "{{count}} type de comparateur",
+      "comparatorTypes_other": "{{count}} types de comparateur"
     }
   },
   "console": {

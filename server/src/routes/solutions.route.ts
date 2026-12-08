@@ -5,6 +5,7 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { createSolutionSchema, duplicateSolutionSchema, updateSolutionSchema } from "../schemas/solution.schema";
 import { badRequest, notFound } from "../lib/httpError";
 import { dupliquerSolution } from "../services/solutionDuplicate.service";
+import { aDesDependants, compterDependantsSolutions } from "../services/solutionDependents";
 
 export const solutionsRouter = Router();
 
@@ -86,17 +87,14 @@ solutionsRouter.patch(
 solutionsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const solution = await prisma.solution.findUnique({
-      where: { id: req.params.id },
-      include: { _count: { select: { environnements: true } } },
-    });
+    const solution = await prisma.solution.findUnique({ where: { id: req.params.id } });
     if (!solution) throw notFound("Solution");
 
-    const dependents = { environnements: solution._count.environnements };
+    const dependents = await compterDependantsSolutions([solution.id]);
 
-    if (dependents.environnements > 0 && req.query.cascade !== "true") {
+    if (aDesDependants(dependents) && req.query.cascade !== "true") {
       return res.status(409).json({
-        error: "Des environnements utilisent cette solution",
+        error: "Des environnements ou un catalogue dépendent de cette solution",
         dependents,
       });
     }

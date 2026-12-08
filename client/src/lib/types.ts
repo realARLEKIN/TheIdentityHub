@@ -112,6 +112,11 @@ export type DeleteDependents = Partial<{
   environnements: number;
   flowMatrices: number;
   solutions: number;
+  apiRequests: number;
+  apiSequences: number;
+  dashboards: number;
+  procedures: number;
+  comparatorTypes: number;
 }>;
 
 export type Environnement = {
