@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Activity, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConsole } from "@/contexts/console-context";
+import { useActiveClient } from "@/hooks/useActiveClient";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClient, useDeleteClient } from "@/hooks/useClients";
@@ -38,6 +39,11 @@ export function ClientDetailPage() {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
   const { data: client, isLoading } = useClient(clientId);
+  // Ouvrir la fiche d'un client (carte, recherche Ctrl K) en fait le client actif.
+  const { setClientId } = useActiveClient();
+  useEffect(() => {
+    if (client) setClientId(client.id);
+  }, [client, setClientId]);
   const { data: environnements, isLoading: envLoading } = useEnvironnements({ clientId });
   // Visualiseur rattaché à chaque Solution, et ses appels sont-ils prêts : décide du raccourci.
   const { data: availability } = useVisualizerAvailability();

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
+import { useActiveClient } from "@/hooks/useActiveClient";
 import { Activity, Clock, LayoutDashboard, Loader2, Play, TriangleAlert } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClients } from "@/hooks/useClients";
@@ -131,7 +132,8 @@ export function SupervisionPage() {
    * mémorisée, et le résultat réapparaît avec elle — sans relancer aucun appel.
    */
   const derniere = useDerniereSupervision();
-  const [clientId, setClientId] = useState(() => lireDerniereSupervision()?.clientId ?? "");
+  // Le client vient de la barre du haut (client actif), partagé avec les autres écrans.
+  const { clientId, setClientId } = useActiveClient();
   const [environnementId, setEnvironnementId] = useState(() => lireDerniereSupervision()?.environnementId ?? "");
   /** Confirmation en attente, et ce qu'elle débloquera : `null` = l'exécution complète. */
   const [attente, setAttente] = useState<{ confirmation: RunConfirmation; capabilityKey: string | null } | null>(
@@ -146,6 +148,14 @@ export function SupervisionPage() {
     () => (environnements ?? []).filter((e) => e.clientId === clientId && e.actif),
     [environnements, clientId]
   );
+
+  // Changement de client actif : l'environnement d'un autre client est oublié (jamais exécuté
+  // sur le mauvais tenant) ; un client à un seul environnement le voit choisi d'office.
+  useEffect(() => {
+    if (!environnements) return;
+    if (environnementId && !clientEnvironnements.some((e) => e.id === environnementId)) setEnvironnementId("");
+    else if (!environnementId && clientEnvironnements.length === 1) setEnvironnementId(clientEnvironnements[0].id);
+  }, [environnements, clientEnvironnements, environnementId]);
 
   /*
    * Arrivée depuis un autre écran : `?clientId=&environnementId=&autorun=1`.

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useEnvironmentFollowsClient, useEnvironmentsOfActiveClient } from "@/hooks/useActiveClient";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -47,7 +48,10 @@ export function IscIdentityVisualizerPage() {
   const [params, setParams] = useSearchParams();
   const environnementId = params.get("env") ?? "";
   const { data: envs, isLoading } = useIscEnvironments();
-  const env = envs?.find((e) => e.id === environnementId);
+  // Client actif (barre du haut) : seuls ses environnements sont proposés.
+  const duClient = useEnvironmentsOfActiveClient(envs);
+  useEnvironmentFollowsClient(environnementId, () => setParams({}, { replace: true }));
+  const env = duClient?.find((e) => e.id === environnementId);
   const { data: last } = useIscLastLoad(environnementId || undefined);
   const load = useLoadIscModel();
   const { logCalls, logFailure } = useIscCallLog(environnementId);
@@ -62,10 +66,10 @@ export function IscIdentityVisualizerPage() {
 
   // Un seul environnement : choisi d'office. Sinon, retour par le menu : le dernier environnement ouvert.
   useEffect(() => {
-    if (environnementId || !envs) return;
-    const back = pageMemory.env && envs.some((e) => e.id === pageMemory.env) ? pageMemory.env : envs.length === 1 ? envs[0].id : null;
+    if (environnementId || !duClient) return;
+    const back = pageMemory.env && duClient.some((e) => e.id === pageMemory.env) ? pageMemory.env : duClient.length === 1 ? duClient[0].id : null;
     if (back) setParams({ env: back }, { replace: true });
-  }, [envs, environnementId, setParams]);
+  }, [duClient, environnementId, setParams]);
   useEffect(() => {
     if (environnementId) pageMemory.env = environnementId;
   }, [environnementId]);
@@ -135,7 +139,7 @@ export function IscIdentityVisualizerPage() {
               value={environnementId}
               onValueChange={(id) => setParams({ env: id })}
               placeholder={t("visualizer.isc.pickEnvironment")}
-              options={(envs ?? []).map((e) => ({
+              options={(duClient ?? []).map((e) => ({
                 value: e.id,
                 label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}`,
               }))}
@@ -149,7 +153,7 @@ export function IscIdentityVisualizerPage() {
         {last && <LoadStamp last={last} />}
       </div>
 
-      {envs && envs.length === 0 && (
+      {duClient && duClient.length === 0 && (
         <EmptyState icon={Boxes} title={t("visualizer.isc.noEnvironment")}>
           <Button variant="outline" size="sm" render={<Link to="/admin/solutions" />}>
             {t("nav.solutions")}

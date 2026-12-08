@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppBreadcrumbs } from "./AppBreadcrumbs";
 import { GlobalSearch } from "./GlobalSearch";
+import { ClientSwitcher } from "./ClientSwitcher";
 import { DisplayMenu } from "./DisplayMenu";
 import { ConsoleFooter } from "./ConsoleFooter";
 import { AssistantLauncher } from "@/components/assistant/AssistantPanel";
@@ -190,7 +191,8 @@ export function AppShell() {
             <div className="min-w-0 flex-1">
               <AppBreadcrumbs />
             </div>
-            <div className="ml-auto flex shrink-0 items-center" data-tour="header-search">
+            <ClientSwitcher />
+            <div className="flex shrink-0 items-center" data-tour="header-search">
               <GlobalSearch />
             </div>
           </header>

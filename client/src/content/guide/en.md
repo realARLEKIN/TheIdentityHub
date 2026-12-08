@@ -70,6 +70,14 @@ Standalone tools for your data: format, convert to CSV, test a JSON path, dedupl
 - **Comparator**: compares two contents — pasted, imported or fetched by an API call — key by key for JSON, or **line by line, side by side**. Line by line aligns both versions, hatches what exists on one side only and highlights just the characters that changed. **Ignore formatting** (on by default) disregards a JSON's indentation and spacing, without ever hiding a real difference; **Differences only** folds identical lines, unfolded with one click.
 - Your data never leaves your computer; a star pins your favourite tools.
 
+## Active client
+<!-- guide: id=activeClient; tour=active-client -->
+Pick the client you are working on once, at the top of the screen: Home, Supervision, Bulk operations and the visualizers then show only its environments.
+
+- Switching client clears the environment selected on a screen, so nothing runs against another client's tenant by mistake.
+- Opening a client (its card, or the search) makes it the active client; its three most recent ones come first in the list.
+- **All clients** lifts the filter. The environment comparator stays open to every client through **Other client…**, and suggests the pairs of the active client on the same solution.
+
 ## Global search
 <!-- guide: id=search; tour=header-search -->
 Find a client, solution, environment, request, procedure or tool from any screen.

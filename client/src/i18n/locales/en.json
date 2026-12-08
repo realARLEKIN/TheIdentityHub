@@ -1837,7 +1837,9 @@
       "flowMatrices_one": "{{count}} client matrix",
       "flowMatrices_other": "{{count}} client matrices",
       "tools": "local tools"
-    }
+    },
+    "activeClient": "Working in {{name}}",
+    "openClient": "Open client"
   },
   "guide": {
     "title": "Help guide",
@@ -3462,7 +3464,12 @@
       "loadFailed": "Could not read the environment values."
     },
     "refreshed": "{{type}} read again.",
-    "refreshedWithError": "{{type}} read again, with an error: see the type."
+    "refreshedWithError": "{{type}} read again, with an error: see the type.",
+    "otherClient": "Other client…",
+    "suggestOne": "{{client}} has one pair to compare. Use it?",
+    "suggestMany": "Pick a pair of {{client}} environments to compare.",
+    "suggestNone": "{{client}} has no two active environments on the same solution.",
+    "suggestedPairs": "Suggested pairs"
   },
   "a11y": {
     "actions": "Actions",
@@ -3574,5 +3581,10 @@
       "extension": "File type not allowed: {{ext}}. Use PNG, JPG, SVG or WebP.",
       "missing": "No file received."
     }
+  },
+  "activeClient": {
+    "label": "Active client",
+    "all": "All clients",
+    "recent": "Recently used"
   }
 }

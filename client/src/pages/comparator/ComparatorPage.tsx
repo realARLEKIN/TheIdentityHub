@@ -1,14 +1,17 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeftRight, Info, Loader2, Play } from "lucide-react";
+import { ArrowLeftRight, GitCompareArrows, Info, Loader2, Play } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
+import { useActiveClient } from "@/hooks/useActiveClient";
+import { suggestPairs } from "@/lib/activeClient";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { isProduction, listComparatorTypes, runInventory, type CompareOptions, type Inventory } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
@@ -78,8 +81,37 @@ export function ComparatorPage() {
   const left = active.find((e) => e.id === leftId);
   const right = active.find((e) => e.id === rightId);
   const label = (e: (typeof active)[number]) => `${e.client?.nom ?? ""} · ${e.classification} (${e.nomTenant})`;
+
+  /*
+   * Client actif : les listes s'en tiennent à ses environnements. « Autre client… » ouvre tous
+   * les clients (comparaison entre clients, rare). Une paire déjà hors du client (lien, retour
+   * de session) les ouvre d'office.
+   */
+  const { clientId, client } = useActiveClient();
+  const [autresClients, setAutresClients] = useState(false);
+  const duClient = useMemo(() => active.filter((e) => e.clientId === clientId), [active, clientId]);
+  const horsClient = [left, right].some((e) => e && e.clientId !== clientId);
+  const tousLesClients = !clientId || autresClients || horsClient;
+  const proposables = tousLesClients ? active : duClient;
+  // Changement de client actif : la paire d'un autre client est oubliée.
+  const clientPrecedent = useRef(clientId);
+  useEffect(() => {
+    if (clientPrecedent.current === clientId) return;
+    clientPrecedent.current = clientId;
+    setAutresClients(false);
+    if (clientId && [left, right].some((e) => e && e.clientId !== clientId)) setPair("", "");
+  }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Production toujours à droite (cible), le reste par ordre alphabétique : « DEV ↔ PROD ».
+  const paires = useMemo(() => {
+    if (!clientId) return [];
+    const rang = (e: (typeof duClient)[number]) => Number(isProduction(e.classification));
+    return suggestPairs([...duClient].sort((a, b) => rang(a) - rang(b) || a.classification.localeCompare(b.classification)));
+  }, [clientId, duClient]);
+  const AUTRE = "__other__";
+  const autreOption = clientId && !tousLesClients ? [{ value: AUTRE, label: t("comparator.otherClient") }] : [];
+
   // La droite se choisit dans la Solution de la gauche : on ne compare que des environnements de même Solution.
-  const rightOptions = active.filter((e) => e.id !== leftId && (!left || e.solutionId === left.solutionId));
+  const rightOptions = proposables.filter((e) => e.id !== leftId && (!left || e.solutionId === left.solutionId));
 
   const [options, setOptionsState] = useState<CompareOptions>(readOptions);
   const setOptions = (o: CompareOptions) => {
@@ -181,12 +213,13 @@ export function ComparatorPage() {
               aria-label={t("comparator.leftEnv")}
               value={leftId}
               onValueChange={(id) => {
+                if (id === AUTRE) return setAutresClients(true);
                 const l = active.find((e) => e.id === id);
                 const keepRight = right && l && right.solutionId === l.solutionId && right.id !== id ? rightId : "";
                 setPair(id, keepRight);
               }}
               placeholder={t("comparator.pickLeft")}
-              options={active.map((e) => ({ value: e.id, label: `${label(e)} — ${e.solution?.nom ?? ""}` }))}
+              options={[...proposables.map((e) => ({ value: e.id, label: `${label(e)} — ${e.solution?.nom ?? ""}` })), ...autreOption]}
             />
           </EnvBox>
           <Button variant="outline" size="icon-sm" className="rounded-full" disabled={!left || !right} onClick={() => setPair(rightId, leftId)} title={t("comparator.swap")} aria-label={t("comparator.swap")}>
@@ -197,9 +230,9 @@ export function ComparatorPage() {
               className="w-full border-0 shadow-none"
               aria-label={t("comparator.rightEnv")}
               value={rightId}
-              onValueChange={(id) => setPair(leftId, id)}
+              onValueChange={(id) => (id === AUTRE ? setAutresClients(true) : setPair(leftId, id))}
               placeholder={left ? t("comparator.pickRight") : t("comparator.pickLeftFirst")}
-              options={rightOptions.map((e) => ({ value: e.id, label: label(e) }))}
+              options={[...rightOptions.map((e) => ({ value: e.id, label: label(e) })), ...autreOption]}
             />
           </EnvBox>
         </div>
@@ -219,7 +252,12 @@ export function ComparatorPage() {
       </div>
 
       {!left ? (
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t("comparator.intro")}</p>
+        <PairSuggestions
+          clientNom={client?.nom ?? null}
+          paires={paires.map(([a, b]) => ({ a, b, label: `${a.solution?.nom ?? ""} · ${a.classification} ↔ ${b.classification}` }))}
+          onPick={(a, b) => setPair(a, b)}
+          onOtherClient={() => setAutresClients(true)}
+        />
       ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="min-h-0 flex-1 gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -340,5 +378,51 @@ function OptionToggle({ checked, label, hint, onChange }: { checked: boolean; la
         {hint}
       </span>
     </label>
+  );
+}
+
+/**
+ * Point de départ sans paire choisie. Avec un client actif : une seule paire possible (même
+ * Solution) est proposée telle quelle ; plusieurs sont listées, sans en choisir aucune ;
+ * jamais de lancement automatique. « Autre client… » pour comparer entre clients.
+ */
+function PairSuggestions({
+  clientNom,
+  paires,
+  onPick,
+  onOtherClient,
+}: {
+  clientNom: string | null;
+  paires: { a: { id: string }; b: { id: string }; label: string }[];
+  onPick: (leftId: string, rightId: string) => void;
+  onOtherClient: () => void;
+}) {
+  const { t } = useTranslation();
+  const titre = !clientNom
+    ? t("comparator.intro")
+    : paires.length === 1
+      ? t("comparator.suggestOne", { client: clientNom })
+      : paires.length > 1
+        ? t("comparator.suggestMany", { client: clientNom })
+        : t("comparator.suggestNone", { client: clientNom });
+  return (
+    <EmptyState icon={GitCompareArrows} title={titre} description={clientNom ? t("comparator.intro") : undefined}>
+      {paires.length > 0 && (
+        <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("comparator.suggestedPairs")}>
+          {paires.map((p) => (
+            <li key={`${p.a.id}|${p.b.id}`}>
+              <Button variant={paires.length === 1 ? "default" : "outline"} size="sm" onClick={() => onPick(p.a.id, p.b.id)}>
+                {p.label}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {clientNom && (
+        <Button variant="link" size="inline" className="text-sm" onClick={onOtherClient}>
+          {t("comparator.otherClient")}
+        </Button>
+      )}
+    </EmptyState>
   );
 }

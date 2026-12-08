@@ -1837,7 +1837,9 @@
       "flowMatrices_one": "{{count}} matrice client",
       "flowMatrices_other": "{{count}} matrices client",
       "tools": "outils locaux"
-    }
+    },
+    "activeClient": "Client actif : {{name}}",
+    "openClient": "Ouvrir le client"
   },
   "guide": {
     "title": "Guide d’aide",
@@ -3462,7 +3464,12 @@
       "loadFailed": "Lecture des valeurs d’environnement impossible."
     },
     "refreshed": "{{type}} relu.",
-    "refreshedWithError": "{{type}} relu, avec une erreur : voir le type."
+    "refreshedWithError": "{{type}} relu, avec une erreur : voir le type.",
+    "otherClient": "Autre client…",
+    "suggestOne": "{{client}} a une paire à comparer. La reprendre ?",
+    "suggestMany": "Choisissez une paire d'environnements de {{client}} à comparer.",
+    "suggestNone": "{{client}} n'a pas deux environnements actifs sur une même solution.",
+    "suggestedPairs": "Paires proposées"
   },
   "a11y": {
     "actions": "Actions",
@@ -3574,5 +3581,10 @@
       "extension": "Type de fichier non autorisé : {{ext}}. Utilisez PNG, JPG, SVG ou WebP.",
       "missing": "Aucun fichier reçu."
     }
+  },
+  "activeClient": {
+    "label": "Client actif",
+    "all": "Tous les clients",
+    "recent": "Utilisé récemment"
   }
 }

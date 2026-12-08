@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useEnvironmentFollowsClient, useEnvironmentsOfActiveClient } from "@/hooks/useActiveClient";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,13 +90,16 @@ export function SchedulesVisualizerPage() {
   const [params, setParams] = useSearchParams();
   const envId = params.get("env") ?? "";
   const envs = useQuery({ queryKey: ["schedules", "environments"], queryFn: listScheduleEnvironments });
-  const env = envs.data?.find((e) => e.id === envId);
+  // Client actif (barre du haut) : seuls ses environnements sont proposés.
+  const duClient = useEnvironmentsOfActiveClient(envs.data);
+  useEnvironmentFollowsClient(envId, () => setParams({}, { replace: true }));
+  const env = duClient?.find((e) => e.id === envId);
 
   useEffect(() => {
-    if (envId || !envs.data) return;
-    const back = view.env && envs.data.some((e) => e.id === view.env) ? view.env : envs.data.length === 1 ? envs.data[0].id : null;
+    if (envId || !duClient) return;
+    const back = view.env && duClient.some((e) => e.id === view.env) ? view.env : duClient.length === 1 ? duClient[0].id : null;
     if (back) setParams({ env: back }, { replace: true });
-  }, [envs.data, envId, setParams]);
+  }, [duClient, envId, setParams]);
   useEffect(() => {
     if (envId) view.env = envId;
   }, [envId]);
@@ -152,7 +156,7 @@ export function SchedulesVisualizerPage() {
             value={envId}
             onValueChange={(id) => setParams({ env: id })}
             placeholder={t("visualizer.schedules.pickEnvironment")}
-            options={(envs.data ?? []).map((e) => ({ value: e.id, label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}` }))}
+            options={(duClient ?? []).map((e) => ({ value: e.id, label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}` }))}
           />
         </div>
         {env && <Badge variant="secondary">{t(`visualizer.schedules.platform.${env.platform}`)}</Badge>}
@@ -166,7 +170,7 @@ export function SchedulesVisualizerPage() {
         )}
       </div>
 
-      {envs.data && envs.data.length === 0 && <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t("visualizer.schedules.noEnvironment")}</p>}
+      {duClient && duClient.length === 0 && <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t("visualizer.schedules.noEnvironment")}</p>}
       {showSetup && readiness.data && <SetupCard readiness={readiness.data} installing={install.isPending} onInstall={() => install.mutate()} />}
       {last.data && <LoadStatus summary={last.data} />}
       {last.data && plan.data && <WeekView plan={plan.data} summary={last.data} week={week} setWeek={setWeek} />}

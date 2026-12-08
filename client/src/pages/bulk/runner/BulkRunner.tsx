@@ -84,6 +84,19 @@ export function BulkRunner({
   const annuler = useCancelBulkRun();
   const progress = useBulkRunProgress(runId);
 
+  // Client actif changé (barre du haut ou champ ci-dessous) : on repart de zéro, aucun plan ni
+  // environnement d'un autre client ne survit.
+  const clientPrecedent = useRef(clientId);
+  useEffect(() => {
+    if (clientPrecedent.current === clientId) return;
+    clientPrecedent.current = clientId;
+    setScenarioId("");
+    setPlan(null);
+    setRunId(null);
+    setSelection({});
+    setArbitrages({});
+  }, [clientId]);
+
   const environnementsDuClient = useMemo(
     () => (tousEnvironnements ?? []).filter((e) => e.clientId === clientId && e.actif),
     [tousEnvironnements, clientId]
@@ -287,12 +300,7 @@ export function BulkRunner({
               <Label>{t("bulk.run.clientLabel")}</Label>
               <SearchableSelect aria-label={t("bulk.run.clientLabel")}
                 value={clientId}
-                onValueChange={(v) => {
-                  onClientChange(v);
-                  setScenarioId("");
-                  setPlan(null);
-                  setRunId(null);
-                }}
+                onValueChange={onClientChange}
                 className="w-full"
                 placeholder={t("bulk.run.clientPlaceholder")}
                 options={(clients ?? []).map((c) => ({ value: c.id, label: c.nom }))}

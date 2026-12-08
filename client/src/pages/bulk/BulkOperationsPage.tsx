@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useActiveClient } from "@/hooks/useActiveClient";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
@@ -29,7 +30,7 @@ export function BulkOperationsPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [onglet, setOnglet] = useState<Onglet>(searchParams.get("tab") === "scenarios" ? "scenarios" : "run");
-  const [clientId, setClientId] = useState(searchParams.get("client") ?? "");
+  const { clientId, setClientId } = useActiveClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -69,9 +70,6 @@ export function BulkOperationsPage() {
 
   function changerClient(id: string) {
     setClientId(id);
-    const params = new URLSearchParams(searchParams);
-    params.set("client", id);
-    setSearchParams(params, { replace: true });
   }
 
   return (

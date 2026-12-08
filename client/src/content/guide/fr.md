@@ -70,6 +70,14 @@ Des outils autonomes pour vos données : formater, convertir en CSV, tester un c
 - **Comparateur** : compare deux contenus — collés, importés ou récupérés par un appel API — clé par clé pour du JSON, ou **ligne à ligne côte à côte**. Le ligne à ligne aligne les deux versions, hachure ce qui n'existe que d'un côté et surligne seulement les caractères modifiés. **Ignorer la mise en forme** (actif par défaut) fait abstraction de l'indentation et des espaces d'un JSON, sans jamais masquer une vraie différence ; **Différences uniquement** replie les lignes identiques, dépliables d'un clic.
 - Vos données ne quittent pas le poste ; une étoile épingle vos outils favoris.
 
+## Client actif
+<!-- guide: id=activeClient; tour=active-client -->
+Choisissez une fois, en haut de l'écran, le client sur lequel vous travaillez : l'accueil, la supervision, les opérations en masse et les visualiseurs n'affichent alors que ses environnements.
+
+- Changer de client efface l'environnement choisi sur un écran : rien ne part par erreur vers le tenant d'un autre client.
+- Ouvrir un client (sa carte, ou la recherche) en fait le client actif ; ses trois plus récents remontent en tête de liste.
+- **Tous les clients** lève le filtre. Le comparateur d'environnements reste ouvert à tous les clients par **Autre client…**, et propose les paires du client actif sur une même solution.
+
 ## Recherche globale
 <!-- guide: id=search; tour=header-search -->
 Trouvez un client, une solution, un environnement, une requête, une procédure ou un outil depuis n'importe quel écran.

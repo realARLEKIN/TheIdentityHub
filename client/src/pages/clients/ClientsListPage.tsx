@@ -28,12 +28,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { Activity, ArrowRight, Loader2, Plus, Upload, Users } from "lucide-react";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { useConsole } from "@/contexts/console-context";
-import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import type { Environnement, HealthReport } from "@/lib/types";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useVisualizerAvailability } from "@/hooks/useVisualizers";
-import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
-import { cn } from "@/lib/utils";
+import { EnvironmentRow } from "@/components/EnvironmentRow";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 function NewClientDialog() {
@@ -225,32 +223,9 @@ export function ClientsListPage() {
                   </div>
                 ) : (
                   <ul className="space-y-0.5">
-                    {shown.map((env) => {
-                      const health = healthByEnv.get(env.id)?.result.status;
-                      return (
-                        <li key={env.id} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60", !env.actif && "opacity-55")}>
-                          <EntityAvatar logo={env.solution?.logo} name={env.solution?.nom ?? "?"} size="sm" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              <Link
-                                to={`/clients/${client.id}/environnements/${env.id}`}
-                                className="truncate text-sm font-medium underline-offset-4 hover:underline"
-                              >
-                                {env.solution?.nom}
-                              </Link>
-                              <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{env.classification}</span>
-                              {env.actif ? (
-                                health && <HealthStatusBadge status={health} showLabel={false} />
-                              ) : (
-                                <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{t("clients.card.inactive")}</span>
-                              )}
-                            </div>
-                            <div className="truncate font-mono text-xs text-muted-foreground">{env.nomTenant}</div>
-                          </div>
-                          <EnvironmentShortcuts env={env} availability={availabilityBySolution.get(env.solutionId)} variant="icons" />
-                        </li>
-                      );
-                    })}
+                    {shown.map((env) => (
+                      <EnvironmentRow key={env.id} env={env} health={healthByEnv.get(env.id)?.result.status} availability={availabilityBySolution.get(env.solutionId)} />
+                    ))}
                     {extra > 0 && (
                       <li>
                         <Link to={`/clients/${client.id}`} className="block px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline">

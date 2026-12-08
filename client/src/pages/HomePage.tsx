@@ -12,6 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTour } from "@/components/tour/TourProvider";
 import { PlatformKitCards } from "@/components/PlatformKits";
+import { EntityAvatar } from "@/components/EntityAvatar";
+import { EnvironmentRow } from "@/components/EnvironmentRow";
+import { useConsole } from "@/contexts/console-context";
+import { useActiveClient } from "@/hooks/useActiveClient";
+import { useEnvironnements } from "@/hooks/useEnvironnements";
+import { useVisualizerAvailability } from "@/hooks/useVisualizers";
 import { useGuide } from "@/hooks/useGuide";
 import { SHORTCUT_GROUPS, useHomeShortcuts } from "@/hooks/useHomeShortcuts";
 import { getHomeSummary, type HomeSummary } from "@/lib/api";
@@ -113,6 +119,8 @@ export function HomePage() {
         }
       />
 
+      <ActiveClientSection />
+
       <section className="space-y-3">
         <h2 className="text-sm font-medium text-muted-foreground">{t("home.glance")}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -213,5 +221,49 @@ export function HomePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * Client actif (barre du haut) : ses environnements, leur dernière santé connue et leurs
+ * raccourcis, en tête de l'accueil. Rien quand « Tous les clients » est choisi.
+ */
+function ActiveClientSection() {
+  const { t } = useTranslation();
+  const { client } = useActiveClient();
+  const { data: environnements } = useEnvironnements(client ? { clientId: client.id } : undefined);
+  const { data: availability } = useVisualizerAvailability();
+  const { results } = useConsole();
+  if (!client) return null;
+
+  const envs = [...(environnements ?? [])]
+    .filter((e) => e.clientId === client.id)
+    .sort((a, b) => Number(b.actif) - Number(a.actif) || (a.solution?.nom ?? "").localeCompare(b.solution?.nom ?? ""));
+  const sante = new Map(Object.values(results).filter((r) => r.environnementId).map((r) => [r.environnementId!, r.result.status]));
+  const dispo = new Map((availability ?? []).map((a) => [a.solutionId, a]));
+
+  return (
+    <section className="space-y-3" aria-labelledby="home-active-client">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="home-active-client" className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <EntityAvatar logo={client.logo} name={client.nom} size="sm" />
+          {t("home.activeClient", { name: client.nom })}
+        </h2>
+        <Button variant="ghost" size="sm" render={<Link to={`/clients/${client.id}`} />}>
+          {t("home.openClient")} <ArrowRight />
+        </Button>
+      </div>
+      {envs.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t("clients.card.noEnvironment")}</p>
+      ) : (
+        <Card className="py-0">
+          <ul className="grid grid-cols-1 gap-x-4 p-1.5 md:grid-cols-2 xl:grid-cols-3">
+            {envs.map((env) => (
+              <EnvironmentRow key={env.id} env={env} health={sante.get(env.id)} availability={dispo.get(env.solutionId)} />
+            ))}
+          </ul>
+        </Card>
+      )}
+    </section>
   );
 }
