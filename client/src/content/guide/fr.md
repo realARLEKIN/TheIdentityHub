@@ -9,7 +9,7 @@ Identity Hub réunit dans un seul outil local la configuration de vos plateforme
 Le point de départ, construit autour du client sur lequel vous travaillez.
 
 - **Bandeau** : lancez la supervision ou comparez des environnements en un clic ; le guide d'aide et la visite guidée sont à droite.
-- **Panneau client** : choisissez votre client (les récents d'abord), puis voyez ses environnements avec leur dernière vérification et un bouton pour lancer la supervision.
+- **Panneau client** : choisissez votre client (les récents d'abord), puis voyez ses environnements avec leur dernière vérification : **Vérifier tout** (ou l'icône de pouls sur un environnement) lance un health check, le bouton lecture ouvre la supervision.
 - **Reprendre** : vos raccourcis épinglés (modifiables avec « Personnaliser »), suivis des outils de la Toolbox que vous ouvrez le plus souvent.
 - **Installation à terminer** : affiché seulement quand un kit de plateforme installé est incomplet, avec un lien vers les packs.
 - **Votre espace de travail** : le nombre de clients, solutions, requêtes, tableaux de bord… Chaque chiffre ouvre son menu.

@@ -9,7 +9,7 @@ Identity Hub brings together, in a single local tool, the configuration of your 
 The starting point, built around the client you work on.
 
 - **Banner**: run supervision or compare environments in one click; the help guide and the guided tour sit on the right.
-- **Client panel**: pick your client (recent ones first), then see its environments with their last health check and a button to run supervision.
+- **Client panel**: pick your client (recent ones first), then see its environments with their last health check: **Check all** (or the pulse icon on one environment) runs a health check, the play button opens supervision.
 - **Jump back in**: your pinned shortcuts (change them with “Customize”) followed by the Toolbox tools you open most often.
 - **Setup to finish**: shown only when an installed platform kit is missing parts, with a link to the packs.
 - **Your workspace**: the number of clients, solutions, requests, dashboards… Each figure opens its menu.

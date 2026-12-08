@@ -109,9 +109,6 @@ const CONTRAST_THEMES: Record<"soft" | "strong", ContrastTheme> = {
       "--accent": "oklch(0.945 0.006 265)",
       "--border": "oklch(0.9 0.006 265)",
       "--input": "oklch(0.9 0.006 265)",
-      "--sidebar": "oklch(0.965 0.006 265)",
-      "--sidebar-border": "oklch(0.9 0.006 265)",
-      "--sidebar-accent": "oklch(0.94 0.006 265)",
     },
     dark: {
       "--background": "oklch(0.13 0.02 265)",
@@ -122,9 +119,6 @@ const CONTRAST_THEMES: Record<"soft" | "strong", ContrastTheme> = {
       "--accent": "oklch(0.285 0.02 265)",
       "--border": "oklch(1 0 0 / 14%)",
       "--input": "oklch(1 0 0 / 18%)",
-      "--sidebar": "oklch(0.19 0.02 265)",
-      "--sidebar-border": "oklch(1 0 0 / 14%)",
-      "--sidebar-accent": "oklch(0.265 0.02 265)",
     },
   },
   strong: {
@@ -137,9 +131,6 @@ const CONTRAST_THEMES: Record<"soft" | "strong", ContrastTheme> = {
       "--accent": "oklch(0.91 0.006 265)",
       "--border": "oklch(0.86 0.006 265)",
       "--input": "oklch(0.86 0.006 265)",
-      "--sidebar": "oklch(0.945 0.006 265)",
-      "--sidebar-border": "oklch(0.86 0.006 265)",
-      "--sidebar-accent": "oklch(0.915 0.006 265)",
     },
     dark: {
       "--background": "oklch(0.11 0.02 265)",
@@ -150,9 +141,6 @@ const CONTRAST_THEMES: Record<"soft" | "strong", ContrastTheme> = {
       "--accent": "oklch(0.305 0.02 265)",
       "--border": "oklch(1 0 0 / 20%)",
       "--input": "oklch(1 0 0 / 24%)",
-      "--sidebar": "oklch(0.2 0.02 265)",
-      "--sidebar-border": "oklch(1 0 0 / 20%)",
-      "--sidebar-accent": "oklch(0.28 0.02 265)",
     },
   },
 };

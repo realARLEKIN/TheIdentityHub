@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { Activity } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
@@ -12,10 +14,15 @@ export function EnvironmentRow({
   env,
   health,
   availability,
+  onCheck,
+  checking = false,
 }: {
   env: Environnement;
   health: HealthReport["result"]["status"] | undefined;
   availability: VisualizerAvailability | undefined;
+  /** Fourni : bouton « vérifier cet environnement » (accueil). */
+  onCheck?: () => void;
+  checking?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -28,13 +35,18 @@ export function EnvironmentRow({
           </Link>
           <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{env.classification}</span>
           {env.actif ? (
-            health && <HealthStatusBadge status={health} showLabel={false} />
+            (health || checking) && <HealthStatusBadge status={health} loading={checking} showLabel={false} />
           ) : (
             <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{t("clients.card.inactive")}</span>
           )}
         </div>
         <div className="truncate font-mono text-xs text-muted-foreground">{env.nomTenant}</div>
       </div>
+      {onCheck && env.actif && (
+        <Button type="button" variant="ghost" size="icon-xs" title={t("healthCheck.checkOne")} aria-label={t("healthCheck.checkOne")} disabled={checking} onClick={onCheck}>
+          <Activity />
+        </Button>
+      )}
       <EnvironmentShortcuts env={env} availability={availability} variant="icons" />
     </li>
   );

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Activity, AlertTriangle, ArrowRight, BookOpen, Compass, GitCompareArrows, Settings2 } from "lucide-react";
+import { Activity, AlertTriangle, Loader2, ArrowRight, BookOpen, Compass, GitCompareArrows, Settings2 } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,7 +49,8 @@ export function HomePage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("nav.home") }]);
   const [personnalisation, setPersonnalisation] = useState(false);
-  const { hrefs, basculer } = useHomeShortcuts();
+  // Une seule instance : le dialogue et « Reprendre » partagent le même état.
+  const { raccourcis, hrefs, basculer } = useHomeShortcuts();
 
   return (
     <div className="space-y-6">
@@ -58,7 +59,7 @@ export function HomePage() {
         <div className="lg:col-span-2">
           <ClientPanel />
         </div>
-        <JumpBackIn onCustomize={() => setPersonnalisation(true)} />
+        <JumpBackIn raccourcis={raccourcis} onCustomize={() => setPersonnalisation(true)} />
       </div>
       <KitNudges />
       <WorkspaceStats />
@@ -132,7 +133,7 @@ function ClientPanel() {
   const { client, clients, recents, setClientId } = useActiveClient();
   const { data: environnements } = useEnvironnements(client ? { clientId: client.id } : undefined);
   const { data: availability } = useVisualizerAvailability();
-  const { results } = useConsole();
+  const { results, runEnvCheck, runningEnvIds, runGlobalCheck, isGlobalRunning } = useConsole();
 
   if (!client) {
     // Les récents d'abord, puis les autres : six au plus, le sélecteur du haut donne la liste entière.
@@ -181,16 +182,31 @@ function ClientPanel() {
           <EntityAvatar logo={client.logo} name={client.nom} size="sm" />
           {t("home.environmentsOf", { name: client.nom })}
         </h2>
-        <Button variant="ghost" size="sm" render={<Link to={`/clients/${client.id}`} />}>
-          {t("home.openClient")} <ArrowRight />
-        </Button>
+        <div className="flex items-center gap-1">
+          {envs.some((e) => e.actif) && (
+            <Button variant="outline" size="sm" onClick={() => runGlobalCheck(client.id)} disabled={isGlobalRunning}>
+              {isGlobalRunning ? <Loader2 className="animate-spin" /> : <Activity />}
+              {t("healthCheck.checkAll")}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" render={<Link to={`/clients/${client.id}`} />}>
+            {t("home.openClient")} <ArrowRight />
+          </Button>
+        </div>
       </div>
       {envs.length === 0 ? (
         <p className="px-5 py-6 text-sm text-muted-foreground">{t("clients.card.noEnvironment")}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-x-4 p-2 md:grid-cols-2">
           {envs.map((env) => (
-            <EnvironmentRow key={env.id} env={env} health={sante.get(env.id)} availability={dispo.get(env.solutionId)} />
+            <EnvironmentRow
+              key={env.id}
+              env={env}
+              health={sante.get(env.id)}
+              availability={dispo.get(env.solutionId)}
+              onCheck={() => runEnvCheck(env.id)}
+              checking={isGlobalRunning || runningEnvIds.includes(env.id)}
+            />
           ))}
         </ul>
       )}
@@ -199,9 +215,8 @@ function ClientPanel() {
 }
 
 /** Raccourcis épinglés puis outils les plus ouverts (sans doublon) : une seule liste. */
-function JumpBackIn({ onCustomize }: { onCustomize: () => void }) {
+function JumpBackIn({ raccourcis, onCustomize }: { raccourcis: NavEntry[]; onCustomize: () => void }) {
   const { t } = useTranslation();
-  const { raccourcis } = useHomeShortcuts();
   const outils = TOOLBOX_TOOLS.map((tool) => ({ href: tool.href, labelKey: tool.titleKey, icon: tool.icon, usage: getToolUsageCount(tool.href) }))
     .filter((o) => o.usage > 0 && !raccourcis.some((r) => r.href === o.href))
     .sort((a, b) => b.usage - a.usage)
