@@ -161,6 +161,17 @@ Create them here, or from an existing matrix with “Define as template”. Appl
 
 A template is edited just like a matrix: nested zones, click to edit a system or a connection, drag to draw a connection, Excel import/export.
 
+## Packs
+<!-- guide: id=packs; route=/admin/packs -->
+Ready-made configurations to install in one go: authentication method, solution, API calls, dashboards, procedures.
+
+A tab of the **Solutions** menu.
+
+- **Built-in**: the SailPoint ISC and Saviynt EIC kits.
+- **Registry**: packs published in a public repository. Paste the address of its *index.json*; the server downloads each pack, checks its fingerprint against the index and validates it before you see it.
+- **Install** or **Update** opens the import preview with the pack loaded: you see every object and choose what to do with each conflict before anything is written. The installed version is noted, and a newer one is flagged.
+- To publish your own: **Import / Export › Export**, turn on **Save as a marketplace pack**, then add the file to the registry. A pack never contains clients, environments or credentials.
+
 ## Import / Export
 <!-- guide: id=importExport; route=/admin/import-export -->
 Share your configurations as a JSON package — never the credentials.

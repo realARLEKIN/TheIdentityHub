@@ -28,7 +28,8 @@
     "configuration": "Configuration",
     "display": "Display",
     "footerLabel": "Help and settings",
-    "general": "General"
+    "general": "General",
+    "packs": "Packs"
   },
   "common": {
     "save": "Save",
@@ -402,7 +403,17 @@
         "tableDetails": "Details",
         "noMatch": "No object matches the filter.",
         "typeEmpty": "No object of this type.",
-        "bulkScenariosTitle": "Scenarios"
+        "bulkScenariosTitle": "Scenarios",
+        "packTitle": "Save as a marketplace pack",
+        "packHint": "Wraps the export in a pack (name, version, publisher) you can publish in a registry. Packs never contain clients or environments.",
+        "packNoClients": "Remove the clients from the selection: a pack never carries client data.",
+        "packFields": {
+          "name": "Name",
+          "key": "Key (lowercase letters, digits, dashes)",
+          "version": "Version (x.y.z)",
+          "publisher": "Publisher",
+          "description": "Description"
+        }
       },
       "import": {
         "chooseFile": "Choose a package file (.json)",
@@ -427,7 +438,8 @@
         "importFailed": "Import failed",
         "importSuccess": "Import complete: {{created}} created, {{updated}} overwritten, {{skipped}} skipped, {{duplicated}} duplicated",
         "chooseFileHint": "Choose a package file (.json) exported from Identity Hub.",
-        "previewCount": "{{total}} object(s), {{conflicts}} in conflict"
+        "previewCount": "{{total}} object(s), {{conflicts}} in conflict",
+        "packBanner": "Pack {{name}} {{version}} by {{publisher}}"
       },
       "types": {
         "apiCapability": "API capability",
@@ -1839,7 +1851,8 @@
       "tools": "local tools"
     },
     "activeClient": "Working in {{name}}",
-    "openClient": "Open client"
+    "openClient": "Open client",
+    "browsePacks": "Browse packs"
   },
   "guide": {
     "title": "Help guide",
@@ -3586,5 +3599,48 @@
     "label": "Active client",
     "all": "All clients",
     "recent": "Recently used"
+  },
+  "packs": {
+    "title": "Packs",
+    "description": "Ready-made configurations: authentication method, solution, API calls, dashboards, procedures. Install one, review what it adds, and get told when a newer version is published.",
+    "importFile": "Import a pack file",
+    "builtin": "Built-in",
+    "registry": "Registry",
+    "refresh": "Refresh",
+    "address": "Registry address (index.json of a public repository)",
+    "addressSaved": "Registry address saved",
+    "addressInvalid": "Use an https address (the registry's index.json).",
+    "emptyRegistry": "This registry has no pack yet.",
+    "search": "Search packs",
+    "platform": "Platform",
+    "noMatch": "No pack matches.",
+    "by": "by {{publisher}}",
+    "installed": "Installed",
+    "updateAvailable": "Update available",
+    "install": "Install",
+    "update": "Update",
+    "reinstall": "Reinstall",
+    "openFailed": "The pack could not be opened.",
+    "contents": {
+      "solutions_one": "{{count}} solution",
+      "solutions_other": "{{count}} solutions",
+      "requests_one": "{{count}} call",
+      "requests_other": "{{count}} calls",
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "procedures_one": "{{count}} procedure",
+      "procedures_other": "{{count}} procedures",
+      "bulkScenarios_one": "{{count}} bulk scenario",
+      "bulkScenarios_other": "{{count}} bulk scenarios"
+    },
+    "errors": {
+      "unreachable": "The registry at {{url}} could not be reached.",
+      "http": "The registry answered HTTP {{status}} for {{url}}.",
+      "tooLarge": "The registry file is larger than 5 MB.",
+      "invalid": "The registry file is not a valid pack index or pack.",
+      "checksum": "“{{name}}” does not match the registry index (checksum or version): it was not opened.",
+      "noRegistry": "No registry address is set."
+    },
+    "installedVersion": "installed: {{version}}"
   }
 }

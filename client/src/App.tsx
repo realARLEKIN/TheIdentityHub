@@ -31,6 +31,7 @@ const SupervisionPage = lazy(() => import("@/pages/SupervisionPage").then((m) =>
 const ProceduresPage = lazy(() => import("@/pages/procedures/ProceduresPage").then((m) => ({ default: m.ProceduresPage })));
 const AdminSolutionsListPage = lazy(() => import("@/pages/admin/AdminSolutionsListPage").then((m) => ({ default: m.AdminSolutionsListPage })));
 const AdminSolutionFormPage = lazy(() => import("@/pages/admin/AdminSolutionFormPage").then((m) => ({ default: m.AdminSolutionFormPage })));
+const PacksPage = lazy(() => import("@/pages/admin/PacksPage").then((m) => ({ default: m.PacksPage })));
 const AdminAuthMethodsListPage = lazy(() => import("@/pages/admin/AdminAuthMethodsListPage").then((m) => ({ default: m.AdminAuthMethodsListPage })));
 const AdminAuthMethodFormPage = lazy(() => import("@/pages/admin/AdminAuthMethodFormPage").then((m) => ({ default: m.AdminAuthMethodFormPage })));
 const AdminFlowMatrixTemplatesPage = lazy(() => import("@/pages/admin/flow-matrix-templates/AdminFlowMatrixTemplatesPage").then((m) => ({ default: m.AdminFlowMatrixTemplatesPage })));
@@ -130,6 +131,7 @@ export default function App() {
         <Route path="/admin/solutions" element={<AdminSolutionsListPage />} />
         <Route path="/admin/solutions/new" element={<AdminSolutionFormPage />} />
         <Route path="/admin/solutions/:solutionId" element={<AdminSolutionFormPage />} />
+        <Route path="/admin/packs" element={<PacksPage />} />
         <Route path="/admin/auth-methods" element={<AdminAuthMethodsListPage />} />
         <Route path="/admin/auth-methods/new" element={<AdminAuthMethodFormPage />} />
         <Route path="/admin/auth-methods/:authMethodId" element={<AdminAuthMethodFormPage />} />

@@ -154,6 +154,8 @@ export type AppSettings = {
   supervisionConcurrency: number;
   /** Lignes d'un fichier traitées en parallèle par une opération en masse (1 = l'une après l'autre). */
   bulkConcurrency: number;
+  /** index.json du registre de packs (https), ou null. */
+  packRegistryUrl: string | null;
   updatedAt: string;
 };
 
@@ -955,4 +957,26 @@ export type BulkRowResult = {
   failure?: BulkRowFailure;
   /** Mode simulation : l'appel résolu, sans AUCUNE valeur d'en-tête (elles peuvent porter un secret). */
   simulated?: { step: string; method: string; url: string; headerNames: string[]; body?: string }[];
+};
+
+/** Pack du marché : un manifeste autour d'un package d'export (voir server/src/schemas/pack.schema.ts). */
+export type PackManifest = {
+  key: string;
+  name: string;
+  version: string;
+  publisher: string;
+  description: string;
+  platform?: string;
+  tags: string[];
+};
+export type Pack = { format: "identityhub-pack"; manifest: PackManifest; package: ExportPackage };
+export type PackIndexEntry = PackManifest & {
+  path: string;
+  sha256: string;
+  contents: { solutions: number; requests: number; dashboards: number; procedures: number; bulkScenarios: number };
+};
+export type PackRegistry = {
+  url: string | null;
+  packs: PackIndexEntry[];
+  installed: { key: string; name: string; version: string; installedAt: string }[];
 };

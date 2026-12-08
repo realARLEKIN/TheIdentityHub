@@ -1,6 +1,7 @@
 import { SectionTabs } from "@/components/SectionTabs";
 import { SETTINGS_TABS } from "@/lib/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { Download, Upload, X } from "lucide-react";
@@ -19,13 +20,15 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableTableHead, useTableSort } from "@/components/SortableTableHead";
 import { ApiError, applyImport, exportPackage, previewImport } from "@/lib/api";
-import type { ExportPackage, ImportDecision, ImportDecisions, ImportPreviewItem } from "@/lib/types";
+import type { ExportPackage, ImportDecision, ImportDecisions, ImportPreviewItem, Pack, PackManifest } from "@/lib/types";
 
 /**
  * Barre d'action collée en bas de la zone de contenu, juste au-dessus de la console.
@@ -311,6 +314,13 @@ function ExportPanel() {
     effectiveSolutionIds.size +
     new Set([...idsParType.authMethod, ...requiredAuthMethodIds]).size;
 
+  // Export en pack du marché : manifeste autour du package ; jamais de client (données d'un client).
+  const [enPack, setEnPack] = useState(false);
+  const [manifeste, setManifeste] = useState({ key: "", name: "", version: "1.0.0", publisher: "", description: "" });
+  const manifesteValide =
+    /^[a-z0-9][a-z0-9-]{1,62}$/.test(manifeste.key) && /^\d+\.\d+\.\d+$/.test(manifeste.version) && manifeste.name.trim() !== "" && manifeste.publisher.trim() !== "";
+  const packImpossible = enPack && (idsParType.client.size > 0 || !manifesteValide);
+
   async function onExport() {
     setIsExporting(true);
     try {
@@ -322,11 +332,12 @@ function ExportPanel() {
         flowMatrixTemplateIds: Array.from(idsParType.flowMatrixTemplate),
         bulkScenarioIds: Array.from(idsParType.bulkScenario),
       });
-      const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
+      const contenu = enPack ? { format: "identityhub-pack", manifest: { ...manifeste, tags: [] }, package: pkg } : pkg;
+      const blob = new Blob([JSON.stringify(contenu, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `identityhub-package-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+      a.download = enPack ? `${manifeste.key}-${manifeste.version}.json` : `identityhub-package-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success(t("admin.importExport.export.downloadSuccess"));
@@ -523,8 +534,35 @@ function ExportPanel() {
 
       {/* Barre d'action collée au bas de la zone défilante : le panier peut être long, le
           bouton d'export ne doit jamais sortir de l'écran. */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pb-3">
+          <div>
+            <CardTitle className="text-base">{t("admin.importExport.export.packTitle")}</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">{t("admin.importExport.export.packHint")}</p>
+          </div>
+          <Switch checked={enPack} onCheckedChange={setEnPack} aria-label={t("admin.importExport.export.packTitle")} />
+        </CardHeader>
+        {enPack && (
+          <CardContent className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+            {(["name", "key", "version", "publisher"] as const).map((champ) => (
+              <div key={champ} className="space-y-1">
+                <Label htmlFor={`pack-${champ}`}>{t(`admin.importExport.export.packFields.${champ}`)}</Label>
+                <Input id={`pack-${champ}`} value={manifeste[champ]} onChange={(e) => setManifeste((m) => ({ ...m, [champ]: e.target.value }))} />
+              </div>
+            ))}
+            <div className="space-y-1 @2xl:col-span-2">
+              <Label htmlFor="pack-description">{t("admin.importExport.export.packFields.description")}</Label>
+              <Textarea id="pack-description" value={manifeste.description} onChange={(e) => setManifeste((m) => ({ ...m, description: e.target.value }))} />
+            </div>
+            {idsParType.client.size > 0 && (
+              <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm @2xl:col-span-2">{t("admin.importExport.export.packNoClients")}</p>
+            )}
+          </CardContent>
+        )}
+      </Card>
+
       <div className={BARRE_ACTIONS}>
-        <Button onClick={onExport} disabled={totalSelected === 0 || isExporting}>
+        <Button onClick={onExport} disabled={totalSelected === 0 || isExporting || packImpossible}>
           <Download /> {t("admin.importExport.export.downloadButton", { count: totalSelected })}
         </Button>
       </div>
@@ -532,7 +570,7 @@ function ExportPanel() {
   );
 }
 
-function ImportPanel() {
+function ImportPanel({ initialPack }: { initialPack?: Pack }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -561,6 +599,8 @@ function ImportPanel() {
   const [preview, setPreview] = useState<ImportPreviewItem[] | null>(null);
   const [decisions, setDecisions] = useState<ImportDecisions>({});
   const [isApplying, setIsApplying] = useState(false);
+  // Pack du marché en cours d'installation : sa version est notée à l'application.
+  const [packManifest, setPackManifest] = useState<PackManifest | null>(null);
 
   // Trier par type regroupe les objets d'une même nature ; par statut, isole les conflits
   // à arbitrer — c'est l'usage réel de cette table.
@@ -575,22 +615,36 @@ function ImportPanel() {
     if (!file) return;
 
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as ExportPackage;
-      const items = await previewImport(parsed);
-      setPkg(parsed);
-      setPreview(items);
-      const defaults: ImportDecisions = {};
-      for (const item of items) {
-        if (item.status === "conflict") defaults[`${item.type}:${item.ref}`] = "skip";
-      }
-      setDecisions(defaults);
+      await charger(JSON.parse(await file.text()));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("admin.importExport.import.invalidFile"));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
+
+  /** Package d'export, ou pack du marché (manifeste + package) : l'aperçu est le même. */
+  async function charger(parsed: ExportPackage | Pack) {
+    const pack = "manifest" in parsed && parsed.format === "identityhub-pack" ? parsed : null;
+    const contenu = pack ? pack.package : (parsed as ExportPackage);
+    const items = await previewImport(contenu);
+    setPkg(contenu);
+    setPackManifest(pack?.manifest ?? null);
+    setPreview(items);
+    const defaults: ImportDecisions = {};
+    for (const item of items) {
+      if (item.status === "conflict") defaults[`${item.type}:${item.ref}`] = "skip";
+    }
+    setDecisions(defaults);
+  }
+
+  // Arrivée depuis le marché (Solutions › Packs) : le pack choisi est déjà chargé.
+  const packInitialCharge = useRef(false);
+  useEffect(() => {
+    if (!initialPack || packInitialCharge.current) return;
+    packInitialCharge.current = true;
+    charger(initialPack).catch((err) => toast.error(err instanceof ApiError ? err.message : t("admin.importExport.import.invalidFile")));
+  }, [initialPack]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function setDecision(key: string, decision: ImportDecision) {
     setDecisions((prev) => ({ ...prev, [key]: decision }));
@@ -600,7 +654,7 @@ function ImportPanel() {
     if (!pkg) return;
     setIsApplying(true);
     try {
-      const result = await applyImport(pkg, decisions);
+      const result = await applyImport(pkg, decisions, packManifest ?? undefined);
       toast.success(
         t("admin.importExport.import.importSuccess", {
           created: result.created,
@@ -617,7 +671,10 @@ function ImportPanel() {
       queryClient.invalidateQueries({ queryKey: ["procedures"] });
       queryClient.invalidateQueries({ queryKey: ["procedure-tags"] });
       queryClient.invalidateQueries({ queryKey: ["bulk-scenarios"] });
+      queryClient.invalidateQueries({ queryKey: ["pack-registry"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-kits"] });
       setPkg(null);
+      setPackManifest(null);
       setPreview(null);
       setDecisions({});
     } catch (err) {
@@ -635,6 +692,11 @@ function ImportPanel() {
             <Upload /> {t("admin.importExport.import.chooseFile")}
           </Button>
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={onFileSelected} />
+          {packManifest && (
+            <span className="rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-sm">
+              {t("admin.importExport.import.packBanner", { name: packManifest.name, version: packManifest.version, publisher: packManifest.publisher })}
+            </span>
+          )}
           {pkg ? (
             <span className="text-sm text-muted-foreground">
               {t("admin.importExport.import.summary", {
@@ -733,6 +795,9 @@ function ImportPanel() {
 
 export function AdminImportExportPage() {
   const { t } = useTranslation();
+  // Pack choisi sur le marché : la page s'ouvre sur l'import, pack chargé.
+  const state = useLocation().state as { pack?: Pack; tab?: "import" } | null;
+  const initialPack = state?.pack;
   useSetBreadcrumb([{ label: t("nav.settings"), href: "/admin/settings" }, { label: t("nav.importExport") }]);
 
   return (
@@ -744,7 +809,7 @@ export function AdminImportExportPage() {
       <SectionTabs entries={SETTINGS_TABS} label={t("nav.settings")} />
       <PageHeader title={t("admin.importExport.title")} description={t("admin.importExport.description")} />
 
-      <Tabs defaultValue="export">
+      <Tabs defaultValue={initialPack || state?.tab === "import" ? "import" : "export"}>
         <TabsList>
           <TabsTrigger value="export">{t("admin.importExport.tabExport")}</TabsTrigger>
           <TabsTrigger value="import">{t("admin.importExport.tabImport")}</TabsTrigger>
@@ -753,7 +818,7 @@ export function AdminImportExportPage() {
           <ExportPanel />
         </TabsContent>
         <TabsContent value="import">
-          <ImportPanel />
+          <ImportPanel initialPack={initialPack} />
         </TabsContent>
       </Tabs>
     </div>

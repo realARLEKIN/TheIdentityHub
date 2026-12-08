@@ -23,6 +23,7 @@ type SettingsRow = {
   defaultPageSize: number;
   supervisionConcurrency: number;
   bulkConcurrency: number;
+  packRegistryUrl: string | null;
   updatedAt: Date;
 };
 

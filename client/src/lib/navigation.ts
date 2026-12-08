@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Wrench,
   type LucideIcon,
+  Store,
 } from "lucide-react";
 
 /**
@@ -58,13 +59,14 @@ export const EXPLORE_NAV: NavEntry[] = [
  */
 const SOLUTIONS: NavEntry = { href: "/admin/solutions", labelKey: "nav.solutions", icon: Puzzle };
 const AUTH_METHODS: NavEntry = { href: "/admin/auth-methods", labelKey: "nav.authMethods", icon: KeyRound };
+const PACKS: NavEntry = { href: "/admin/packs", labelKey: "nav.packs", icon: Store };
 const API_CATALOG: NavEntry = { href: "/admin/api-catalog", labelKey: "nav.apiCatalog", icon: Send, tour: "nav-api-catalog" };
 const API_CAPABILITIES: NavEntry = { href: "/admin/api-capabilities", labelKey: "nav.apiCapabilities", icon: Blocks };
 const GENERAL_SETTINGS: NavEntry = { href: "/admin/settings", labelKey: "nav.general", icon: SlidersHorizontal };
 const ASSISTANT: NavEntry = { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot };
 const IMPORT_EXPORT: NavEntry = { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen };
 
-export const SOLUTIONS_TABS: NavEntry[] = [SOLUTIONS, AUTH_METHODS];
+export const SOLUTIONS_TABS: NavEntry[] = [SOLUTIONS, AUTH_METHODS, PACKS];
 export const API_TABS: NavEntry[] = [API_CATALOG, API_CAPABILITIES];
 export const SETTINGS_TABS: NavEntry[] = [GENERAL_SETTINGS, ASSISTANT, IMPORT_EXPORT];
 
@@ -74,7 +76,7 @@ export const SETTINGS_TABS: NavEntry[] = [GENERAL_SETTINGS, ASSISTANT, IMPORT_EX
  * travail courant ne se noie pas dans les écrans de paramétrage.
  */
 export const CONFIG_NAV: NavEntry[] = [
-  { ...SOLUTIONS, also: [AUTH_METHODS.href] },
+  { ...SOLUTIONS, also: [AUTH_METHODS.href, PACKS.href] },
   { ...API_CATALOG, also: [API_CAPABILITIES.href] },
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },

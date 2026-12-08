@@ -154,9 +154,14 @@ export function HomePage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="home-kits">
-        <div>
-          <h2 id="home-kits" className="text-sm font-medium text-muted-foreground">{t("kits.title")}</h2>
-          <p className="text-xs text-muted-foreground">{t("kits.hint")}</p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 id="home-kits" className="text-sm font-medium text-muted-foreground">{t("kits.title")}</h2>
+            <p className="text-xs text-muted-foreground">{t("kits.hint")}</p>
+          </div>
+          <Button variant="ghost" size="sm" render={<Link to="/admin/packs" />}>
+            {t("home.browsePacks")} <ArrowRight />
+          </Button>
         </div>
         <PlatformKitCards />
       </section>

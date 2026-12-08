@@ -28,7 +28,8 @@
     "configuration": "Configuration",
     "display": "Affichage",
     "footerLabel": "Aide et réglages",
-    "general": "Général"
+    "general": "Général",
+    "packs": "Packs"
   },
   "common": {
     "save": "Enregistrer",
@@ -402,7 +403,17 @@
         "tableDetails": "Précisions",
         "noMatch": "Aucun objet ne correspond au filtre.",
         "typeEmpty": "Aucun objet de ce type.",
-        "bulkScenariosTitle": "Scénarios"
+        "bulkScenariosTitle": "Scénarios",
+        "packTitle": "Enregistrer comme pack du marché",
+        "packHint": "Emballe l'export dans un pack (nom, version, éditeur) publiable dans un registre. Un pack ne contient jamais de client ni d'environnement.",
+        "packNoClients": "Retirez les clients de la sélection : un pack ne porte jamais de données client.",
+        "packFields": {
+          "name": "Nom",
+          "key": "Clé (minuscules, chiffres, tirets)",
+          "version": "Version (x.y.z)",
+          "publisher": "Éditeur",
+          "description": "Description"
+        }
       },
       "import": {
         "chooseFile": "Choisir un fichier de package (.json)",
@@ -427,7 +438,8 @@
         "importFailed": "Échec de l'import",
         "importSuccess": "Import terminé : {{created}} créé(s), {{updated}} remplacé(s), {{skipped}} ignoré(s), {{duplicated}} dupliqué(s)",
         "chooseFileHint": "Sélectionnez un fichier de package (.json) exporté depuis Identity Hub.",
-        "previewCount": "{{total}} objet(s), dont {{conflicts}} en conflit"
+        "previewCount": "{{total}} objet(s), dont {{conflicts}} en conflit",
+        "packBanner": "Pack {{name}} {{version}} par {{publisher}}"
       },
       "types": {
         "apiCapability": "Capability API",
@@ -1839,7 +1851,8 @@
       "tools": "outils locaux"
     },
     "activeClient": "Client actif : {{name}}",
-    "openClient": "Ouvrir le client"
+    "openClient": "Ouvrir le client",
+    "browsePacks": "Parcourir les packs"
   },
   "guide": {
     "title": "Guide d’aide",
@@ -3586,5 +3599,48 @@
     "label": "Client actif",
     "all": "Tous les clients",
     "recent": "Utilisé récemment"
+  },
+  "packs": {
+    "title": "Packs",
+    "description": "Configurations prêtes à l'emploi : méthode d'authentification, solution, appels d'API, tableaux de bord, procédures. Installez-en un, vérifiez ce qu'il ajoute, et soyez prévenu quand une version plus récente est publiée.",
+    "importFile": "Importer un fichier de pack",
+    "builtin": "Intégrés",
+    "registry": "Registre",
+    "refresh": "Actualiser",
+    "address": "Adresse du registre (index.json d'un dépôt public)",
+    "addressSaved": "Adresse du registre enregistrée",
+    "addressInvalid": "Utilisez une adresse https (l'index.json du registre).",
+    "emptyRegistry": "Ce registre ne contient encore aucun pack.",
+    "search": "Rechercher un pack",
+    "platform": "Plateforme",
+    "noMatch": "Aucun pack ne correspond.",
+    "by": "par {{publisher}}",
+    "installed": "Installé",
+    "updateAvailable": "Mise à jour disponible",
+    "install": "Installer",
+    "update": "Mettre à jour",
+    "reinstall": "Réinstaller",
+    "openFailed": "Le pack n'a pas pu être ouvert.",
+    "contents": {
+      "solutions_one": "{{count}} solution",
+      "solutions_other": "{{count}} solutions",
+      "requests_one": "{{count}} appel",
+      "requests_other": "{{count}} appels",
+      "dashboards_one": "{{count}} tableau de bord",
+      "dashboards_other": "{{count}} tableaux de bord",
+      "procedures_one": "{{count}} procédure",
+      "procedures_other": "{{count}} procédures",
+      "bulkScenarios_one": "{{count}} scénario en masse",
+      "bulkScenarios_other": "{{count}} scénarios en masse"
+    },
+    "errors": {
+      "unreachable": "Le registre {{url}} est injoignable.",
+      "http": "Le registre a répondu HTTP {{status}} pour {{url}}.",
+      "tooLarge": "Le fichier du registre dépasse 5 Mo.",
+      "invalid": "Le fichier du registre n'est ni un index de packs ni un pack valide.",
+      "checksum": "« {{name}} » ne correspond pas à l'index du registre (empreinte ou version) : il n'a pas été ouvert.",
+      "noRegistry": "Aucune adresse de registre n'est définie."
+    },
+    "installedVersion": "installée : {{version}}"
   }
 }

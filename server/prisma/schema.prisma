@@ -108,6 +108,8 @@ model AppSettings {
   supervisionConcurrency Int @default(4) @map("supervision_concurrency")
   // Lignes d'un fichier traitées en parallèle par une opération en masse (1 = l'une après l'autre).
   bulkConcurrency        Int @default(4) @map("bulk_concurrency")
+  // Adresse (https) du fichier index.json d'un registre de packs (dépôt git public) ; null = aucun.
+  packRegistryUrl        String? @map("pack_registry_url")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("app_settings")
@@ -646,3 +648,13 @@ model ComparatorSnapshot {
   @@map("comparator_snapshots")
 }
 
+
+// Pack du registre installé (via l'import) : sa version, pour signaler une mise à jour disponible.
+model InstalledPack {
+  key         String   @id
+  name        String
+  version     String
+  installedAt DateTime @default(now()) @map("installed_at")
+
+  @@map("installed_packs")
+}

@@ -30,6 +30,14 @@ export const updateAppSettingsSchema = z.object({
   // Lignes d'un fichier traitées en parallèle par une opération en masse. Même plafond :
   // au-delà, on empile surtout des connexions simultanées vers le tenant.
   bulkConcurrency: z.number().int().min(1).max(16).optional(),
+  // index.json d'un registre de packs : https seulement (chargé par le serveur) ; null = aucun.
+  packRegistryUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => u.startsWith("https://"), "Adresse https requise")
+    .nullable()
+    .optional(),
 });
 
 export const UI_CONTRAST_LEVELS = ["flat", "soft", "strong"] as const;

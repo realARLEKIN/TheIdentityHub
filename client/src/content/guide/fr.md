@@ -161,6 +161,17 @@ Créez-les ici, ou depuis une matrice existante avec « Définir comme modèle �
 
 Un modèle s'édite comme une matrice : zones imbriquées, clic pour modifier un système ou une connexion, tracé d'une connexion à la souris, import/export Excel.
 
+## Packs
+<!-- guide: id=packs; route=/admin/packs -->
+Des configurations prêtes à l'emploi, installées en une fois : méthode d'authentification, solution, appels d'API, tableaux de bord, procédures.
+
+Un onglet du menu **Solutions**.
+
+- **Intégrés** : les kits SailPoint ISC et Saviynt EIC.
+- **Registre** : des packs publiés dans un dépôt public. Collez l'adresse de son *index.json* ; le serveur télécharge chaque pack, vérifie son empreinte avec l'index et le valide avant de vous le montrer.
+- **Installer** ou **Mettre à jour** ouvre l'aperçu de l'import, pack chargé : vous voyez chaque objet et décidez de chaque conflit avant que rien ne soit écrit. La version installée est notée, et une plus récente est signalée.
+- Pour publier le vôtre : **Import / Export › Export**, activez **Enregistrer comme pack du marché**, puis ajoutez le fichier au registre. Un pack ne contient jamais de client, d'environnement ni d'identifiants.
+
 ## Import / Export
 <!-- guide: id=importExport; route=/admin/import-export -->
 Partagez vos configurations sous forme de package JSON — jamais les identifiants.

@@ -1,5 +1,8 @@
 import type { ApiRequestDefinitionDraft } from "./apiCatalog/postman";
 import type {
+  Pack,
+  PackManifest,
+  PackRegistry,
   FileInput,
   ApiCapability,
   ApiExecutionResult,
@@ -213,6 +216,7 @@ export const updateSettings = (
     maxIterationItems: number;
     defaultPageSize: number;
     supervisionConcurrency: number;
+    packRegistryUrl: string | null;
     bulkConcurrency: number;
   }>
 ) =>
@@ -231,8 +235,12 @@ export const exportPackage = (selection: {
   request<ExportPackage>("/export", { method: "POST", body: JSON.stringify(selection) });
 export const previewImport = (pkg: ExportPackage) =>
   request<ImportPreviewItem[]>("/import/preview", { method: "POST", body: JSON.stringify({ package: pkg }) });
-export const applyImport = (pkg: ExportPackage, decisions: ImportDecisions) =>
-  request<ImportApplyResult>("/import/apply", { method: "POST", body: JSON.stringify({ package: pkg, decisions }) });
+export const applyImport = (pkg: ExportPackage, decisions: ImportDecisions, pack?: Pick<PackManifest, "key" | "name" | "version">) =>
+  request<ImportApplyResult>("/import/apply", { method: "POST", body: JSON.stringify({ package: pkg, decisions, pack }) });
+
+// Registre de packs (marché) : lu et vérifié par le serveur.
+export const getPackRegistry = () => request<PackRegistry>("/packs/registry");
+export const getRegistryPack = (key: string) => request<Pack>(`/packs/registry/${encodeURIComponent(key)}`);
 
 // Matrices de flux
 export const listFlowMatrices = (clientId: string) => request<FlowMatrix[]>(`/flow-matrices?clientId=${clientId}`);

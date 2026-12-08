@@ -261,4 +261,8 @@ export const importPreviewSchema = z.object({
 export const importApplySchema = z.object({
   package: packageSchema,
   decisions: z.record(z.string(), z.enum(["skip", "overwrite", "duplicate"])),
+  // Import d'un pack du marché : sa version est notée pour signaler les mises à jour.
+  pack: z
+    .object({ key: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/), name: z.string().trim().min(1).max(80), version: z.string().regex(/^\d+\.\d+\.\d+$/) })
+    .optional(),
 });
