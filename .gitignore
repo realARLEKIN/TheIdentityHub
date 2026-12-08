@@ -1,0 +1,18 @@
+node_modules
+dist
+# (build/ versionné : icône et splash de l'exe)
+.env
+.env.local
+data/
+server/data/
+*.db
+*.db-journal
+.DS_Store
+
+# Build de l'application portable
+release/
+server/public/
+*.key
+
+# Réglages locaux de Claude Code (propres au poste)
+.claude/settings.local.json

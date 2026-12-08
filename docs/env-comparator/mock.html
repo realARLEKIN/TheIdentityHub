@@ -1,0 +1,481 @@
+<title>Environment Comparator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one screen like the visualizer. Header line with the two environments face to face (left ↔ right),
+   a tab line (Inventory · Compare objects · Object types), then the view fills the rest; only lists and diffs
+   scroll. Left environment = teal, right = indigo, so every value says which side it comes from. */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.003 250);
+  --fg: oklch(0.21 0.01 250);
+  --muted: oklch(0.52 0.012 250);
+  --border: oklch(0.91 0.006 250);
+  --accent: #7c3aed;
+  --accent-soft: color-mix(in oklch, var(--accent) 11%, transparent);
+  --left: oklch(0.55 0.11 185);
+  --right: oklch(0.5 0.15 275);
+  --same: oklch(0.55 0.13 150);
+  --diff: oklch(0.6 0.15 55);
+  --only: oklch(0.56 0.19 25);
+  --add-bg: color-mix(in oklch, oklch(0.62 0.15 150) 14%, transparent);
+  --del-bg: color-mix(in oklch, oklch(0.6 0.19 25) 13%, transparent);
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+    --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+    --accent: #a78bfa; --left: oklch(0.74 0.11 185); --right: oklch(0.74 0.13 275);
+    --same: oklch(0.74 0.13 150); --diff: oklch(0.78 0.13 65); --only: oklch(0.72 0.16 25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(0.17 0.006 250); --surface: oklch(0.21 0.007 250); --surface-2: oklch(0.245 0.008 250);
+  --fg: oklch(0.94 0.004 250); --muted: oklch(0.7 0.01 250); --border: oklch(1 0 0 / 11%);
+  --accent: #a78bfa; --left: oklch(0.74 0.11 185); --right: oklch(0.74 0.13 275);
+  --same: oklch(0.74 0.13 150); --diff: oklch(0.78 0.13 65); --only: oklch(0.72 0.16 25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; line-height: 1.4; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+
+.app { height: 100%; display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.nav { border-right: 1px solid var(--border); background: var(--surface); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.nav b { font-size: 13px; padding: 4px 8px 10px; }
+.nav .g { font-size: 11px; color: var(--muted); padding: 10px 8px 4px; }
+.nav a { padding: 5px 8px; border-radius: 7px; color: var(--fg); text-decoration: none; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.nav a .new { margin-left: auto; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
+.page { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; }
+.note { border: 1px dashed var(--border); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.note button { margin-left: auto; border: 0; background: transparent; color: var(--muted); }
+
+/* Header: the two environments face to face */
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.head h1 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.pair { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 320px; flex-wrap: wrap; }
+.env { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; background: var(--surface); padding: 4px 8px; flex: 1; min-width: 220px; }
+.env.l { border-left-color: var(--left); } .env.r { border-left-color: var(--right); }
+.env small { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.env.l small { color: var(--left); } .env.r small { color: var(--right); }
+.env select { border: 0; background: transparent; outline: none; flex: 1; min-width: 0; }
+.prod { font-size: 10.5px; font-weight: 600; color: var(--only); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.swap { border: 1px solid var(--border); background: var(--surface); border-radius: 50%; width: 28px; height: 28px; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 4px 9px; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.danger { background: var(--only); border-color: var(--only); color: #fff; }
+.btn:disabled { opacity: .5; cursor: default; }
+.stamp { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 9px; padding: 3px; }
+.tab { border: 0; background: transparent; border-radius: 7px; padding: 3px 11px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px oklch(0 0 0 / 8%); font-weight: 500; }
+.field { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }
+.field input, .field select { border: 0; background: transparent; outline: none; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 2px 9px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.toggle { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 2px 9px; }
+.toggle input { accent-color: var(--accent); margin: 0; }
+
+.work { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.view { min-height: 0; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); gap: 8px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.panel > header { padding: 7px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.panel > header h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+.foot { padding: 6px 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; font-size: 12px; }
+
+/* Status vocabulary */
+.st { font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.st.same { color: var(--same); } .st.diff { color: var(--diff); } .st.onlyL { color: var(--left); } .st.onlyR { color: var(--right); } .st.ren { color: var(--accent); }
+.st .d { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.stack { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: var(--surface-2); }
+.stack span { height: 100%; }
+
+/* Inventory */
+.inv { grid-template-columns: 280px minmax(0, 1fr); }
+.types { list-style: none; margin: 0; padding: 4px; }
+.types button { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 7px 8px; display: grid; gap: 4px; }
+.types button:hover { background: var(--surface-2); }
+.types button[aria-current="true"] { background: var(--accent-soft); }
+.types .t { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.types .c { font-size: 11px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+.wbadge { font-size: 10px; font-weight: 600; border-radius: 4px; padding: 0 5px; border: 1px solid; white-space: nowrap; }
+.wbadge.rw { color: var(--same); } .wbadge.ro { color: var(--muted); } .wbadge.tv { color: var(--diff); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; white-space: nowrap; }
+thead th.l { color: var(--left); } thead th.r { color: var(--right); }
+tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: var(--surface-2); }
+.nm { font-family: var(--mono); font-size: 12px; }
+.miss { color: var(--muted); font-style: italic; }
+.sug { font-size: 11.5px; color: var(--accent); }
+.link { border: 0; background: transparent; color: var(--accent); padding: 0; font-size: 12px; }
+
+/* Compare objects */
+.cmp { grid-template-columns: minmax(0, 1fr) 300px; }
+.pickers { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.picker { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 4px 8px; }
+.picker.l { border-left-color: var(--left); } .picker.r { border-left-color: var(--right); }
+.picker select { border: 0; background: transparent; flex: 1; min-width: 0; outline: none; font-family: var(--mono); font-size: 12px; }
+.opts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.path { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+.val { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+.val.l { color: var(--left); } .val.r { color: var(--right); }
+td.pick { width: 1%; white-space: nowrap; }
+.dir { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.dir button { border: 0; background: var(--surface); padding: 1px 7px; font-size: 12px; color: var(--muted); }
+.dir button[aria-pressed="true"].tr { background: color-mix(in oklch, var(--right) 16%, transparent); color: var(--right); font-weight: 600; }
+.dir button[aria-pressed="true"].tl { background: color-mix(in oklch, var(--left) 16%, transparent); color: var(--left); font-weight: 600; }
+.side { display: grid; grid-template-columns: 1fr 1fr; font-family: var(--mono); font-size: 12px; }
+.side .ln { padding: 0 10px; white-space: pre-wrap; word-break: break-all; min-height: 18px; border-bottom: 1px solid color-mix(in oklch, var(--border) 50%, transparent); }
+.side .ln.del { background: var(--del-bg); } .side .ln.add { background: var(--add-bg); }
+.side .ln.fold { color: var(--muted); font-family: var(--font); font-style: italic; background: var(--surface-2); grid-column: 1 / -1; text-align: center; cursor: pointer; }
+.side .lh { position: sticky; top: 0; background: var(--surface-2); padding: 4px 10px; font-family: var(--font); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; z-index: 2; }
+.side .lh.l { color: var(--left); } .side .lh.r { color: var(--right); }
+mark { background: color-mix(in oklch, var(--diff) 35%, transparent); color: inherit; border-radius: 2px; }
+.alignbox { display: grid; gap: 8px; padding: 10px; }
+.alignbox .row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+pre.req { margin: 0; background: var(--surface-2); border-radius: 8px; padding: 8px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; }
+.warn { border: 1px solid color-mix(in oklch, var(--only) 45%, var(--border)); background: color-mix(in oklch, var(--only) 8%, transparent); color: var(--fg); border-radius: 8px; padding: 7px 9px; font-size: 12px; }
+.ok { border: 1px solid color-mix(in oklch, var(--same) 45%, var(--border)); background: color-mix(in oklch, var(--same) 8%, transparent); border-radius: 8px; padding: 7px 9px; font-size: 12px; }
+
+/* Object types admin */
+.adm { grid-template-columns: minmax(0, 1fr) 360px; }
+.kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 10px; padding: 10px; font-size: 12.5px; align-items: start; }
+.kv label { color: var(--muted); font-size: 12px; padding-top: 3px; }
+.kv .in { border: 1px solid var(--border); border-radius: 7px; padding: 3px 7px; font-family: var(--mono); font-size: 12px; background: var(--surface); min-height: 26px; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--border); background: var(--surface-2); border-radius: 99px; padding: 0 7px; font-family: var(--mono); font-size: 11.5px; }
+.sec { padding: 8px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; border-top: 1px solid var(--border); }
+
+@media (max-width: 960px) {
+  body { overflow: auto; } .app { grid-template-columns: minmax(0, 1fr); height: auto; } .nav { display: none; } .page { height: auto; }
+  .inv, .cmp, .adm { grid-template-columns: minmax(0, 1fr); } .panel { max-height: 75vh; } .pickers { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<div class="app">
+  <nav class="nav" aria-label="Main menu">
+    <b>Identity Hub</b>
+    <a href="#">⌂ Home</a><a href="#">▦ Clients</a><a href="#">∿ Supervision</a><a href="#">☰ Procedures</a>
+    <a class="on" href="#">⇄ Comparator <span class="new">new</span></a>
+    <span class="g">APIs</span><a href="#">Solutions</a><a href="#">API catalog</a><a href="#">API capabilities</a>
+    <span class="g">Visualizers</span><a href="#">ISC identity model</a>
+  </nav>
+  <div class="page">
+    <div class="note" role="note"><span aria-hidden="true">✎</span><span><b>Mock for review.</b> Sample data. Switch the platform below (SailPoint ISC or Saviynt), open the three tabs, click an inventory row, tick fields to align, and open an object type.</span><button type="button" onclick="this.parentElement.hidden=true" aria-label="Hide">✕</button></div>
+
+    <div class="head">
+      <h1>Environment comparator</h1>
+      <div class="pair">
+        <div class="env l"><small>Left</small><select id="envL"></select></div>
+        <button class="swap" type="button" id="swap" title="Swap left and right">⇄</button>
+        <div class="env r"><small>Right</small><select id="envR"></select><span class="prod" id="prodR">PROD</span></div>
+      </div>
+      <button class="btn primary" type="button" id="run">▶ Compare</button>
+      <span class="stamp" id="stamp"></span>
+    </div>
+
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-tab="inv" type="button">Inventory</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="cmp" type="button">Compare objects</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="adm" type="button">Object types</button>
+      </div>
+      <span class="seg" role="group" aria-label="Platform (mock only)"><button type="button" aria-pressed="true" data-plat="isc">Mock: SailPoint ISC</button><button type="button" aria-pressed="false" data-plat="sav">Mock: Saviynt</button></span>
+      <span style="flex:1"></span>
+      <label class="toggle" title="Spaces, tabs, line breaks and key order never count as a difference"><input type="checkbox" checked id="o-format"> Ignore formatting</label>
+      <label class="toggle" title="Ids that differ between tenants are compared by the name of what they point to"><input type="checkbox" checked id="o-ids"> Resolve ids to names</label>
+    </div>
+
+    <div class="work">
+      <!-- INVENTORY -->
+      <section class="view inv" id="v-inv">
+        <section class="panel">
+          <header><h2>Object types</h2><span class="muted" style="font-size:12px" id="invsum"></span></header>
+          <div class="scroll"><ul class="types" id="types"></ul></div>
+          <div class="foot muted"><span class="st same"><span class="d"></span>identical</span><span class="st diff"><span class="d"></span>different</span><span class="st onlyL"><span class="d"></span>only left</span><span class="st onlyR"><span class="d"></span>only right</span></div>
+        </section>
+        <section class="panel">
+          <header>
+            <h2 id="invtitle"></h2>
+            <span class="seg" role="group" id="invfilter">
+              <button type="button" aria-pressed="false" data-f="all">All</button>
+              <button type="button" aria-pressed="true" data-f="changes">Differences</button>
+              <button type="button" aria-pressed="false" data-f="diff">Different</button>
+              <button type="button" aria-pressed="false" data-f="onlyL">Only left</button>
+              <button type="button" aria-pressed="false" data-f="onlyR">Only right</button>
+            </span>
+            <div class="field" style="margin-left:auto"><span class="muted">⌕</span><input id="invq" placeholder="Filter by name" style="width:150px"></div>
+          </header>
+          <div class="scroll"><table id="invtable"></table></div>
+          <div class="foot"><span class="muted" id="invcount"></span><span style="flex:1"></span><button class="btn" type="button">⬇ Export the report</button></div>
+        </section>
+      </section>
+
+      <!-- COMPARE OBJECTS -->
+      <section class="view cmp" id="v-cmp" hidden>
+        <section class="panel">
+          <div class="pickers">
+            <div class="picker l"><span class="st onlyL">Left</span><select id="pickL"></select></div>
+            <span class="muted">vs</span>
+            <div class="picker r"><span class="st onlyR">Right</span><select id="pickR"></select></div>
+          </div>
+          <div class="opts">
+            <div class="field"><select id="cmptype" aria-label="Object type"></select></div>
+            <span class="seg" role="group"><button type="button" aria-pressed="true" id="vw-fields">Changed fields</button><button type="button" aria-pressed="false" id="vw-side">Side by side</button></span>
+            <label class="toggle"><input type="checkbox" checked id="o-ignored"> Hide ignored fields <span class="muted" id="ignoredn"></span></label>
+            <label class="toggle"><input type="checkbox" id="o-arr"> Ignore list order</label>
+            <span style="flex:1"></span><span class="muted" id="cmpsum" style="font-size:12px"></span>
+          </div>
+          <div class="scroll" id="cmpbody"></div>
+        </section>
+        <aside class="panel">
+          <header><h2>Align</h2><span class="muted" id="alignmode" style="font-size:12px"></span></header>
+          <div class="scroll" id="align"></div>
+        </aside>
+      </section>
+
+      <!-- OBJECT TYPES -->
+      <section class="view adm" id="v-adm" hidden>
+        <section class="panel">
+          <header><h2 id="admtitle"></h2><span class="muted" style="font-size:12px">Calls come from the API catalog; a starter pack adds the missing ones.</span><span style="flex:1"></span><button class="btn" type="button">＋ Add the missing calls</button><button class="btn" type="button">＋ New object type</button></header>
+          <div class="scroll"><table id="admtable"></table></div>
+        </section>
+        <aside class="panel">
+          <header><h2 id="admedit"></h2></header>
+          <div class="scroll" id="admform"></div>
+        </aside>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ── Sample platforms ── */
+const W = { rw: ["rw", "Can align"], ro: ["ro", "Compare only"], tv: ["tv", "Align: to verify"] };
+const PLATFORMS = {
+  isc: {
+    envs: [["ACME · sandbox (acme-sb)", false], ["ACME · production (acme)", true]],
+    types: [
+      { key: "sources", label: "Sources", write: "rw", writeHow: "PATCH /v3/sources/{id} — JSON Patch, field by field", list: "isc.sources.list", detail: "isc.sources.get", match: "name", ignore: ["id", "created", "modified", "owner.id", "cluster.id", "connectorAttributes.password", "healthy", "status"], resolve: ["owner.id → owner.name", "cluster.id → cluster.name"], note: "Protected fields (type, connector, authoritative) cannot be patched: they stay compare-only. Secrets are never read or copied.",
+        counts: [22, 6, 2, 1] },
+      { key: "transforms", label: "Transforms", write: "rw", writeHow: "PUT /v3/transforms/{id} — attributes only", list: "isc.transforms.list", detail: null, match: "name", ignore: ["id", "internal"], resolve: ["attributes.sourceId → sourceName"], note: "Only the attributes of a transform can be updated; its name and type are fixed. Creating a missing transform: POST /v3/transforms.",
+        counts: [61, 4, 3, 0] },
+      { key: "workflows", label: "Workflows", write: "tv", writeHow: "PUT / PATCH /v2025/workflows/{id} — to verify against the current docs", list: "isc.workflows.list", detail: "isc.workflows.get", match: "name", ignore: ["id", "created", "modified", "owner.id", "executionCount", "failureCount"], resolve: ["owner.id → owner.name"], note: "Write calls to be confirmed in the SailPoint documentation before enabling align. Enabled / disabled state is compared but not aligned by default.",
+        counts: [9, 2, 1, 1] },
+    ],
+  },
+  sav: {
+    envs: [["Globex · DEV (globex-dev)", false], ["Globex · PROD (globex)", true]],
+    types: [
+      { key: "connections", label: "Connections", write: "rw", writeHow: "POST /ECM/api/v5/testConnection (saveconnection=Y)", list: "sav.connections.list", detail: "sav.connections.get", match: "connectionname", ignore: ["connectionkey", "updatedate", "updateuser", "PASSWORD", "CLIENT_SECRET"], resolve: [], note: "Fields depend on the connection type. Secrets come back masked and are never copied: they must be typed on the target when a connection is aligned.",
+        counts: [14, 3, 1, 1] },
+      { key: "securitysystems", label: "Security systems", write: "rw", writeHow: "PUT /ECM/api/v5/updateSecuritySystem", list: "sav.securitySystems.list", detail: null, match: "systemname", ignore: ["securitysystemkey", "updateDate", "updatedBy"], resolve: ["connection key → connection name"], note: "A security system refers to its connection by name, so the connection must exist on the target first (the align plan orders it).",
+        counts: [12, 2, 0, 1] },
+      { key: "endpoints", label: "Endpoints", write: "rw", writeHow: "PUT /ECM/api/v5/updateEndpoint", list: "sav.endpoints.list", detail: null, match: "endpointname", ignore: ["endpointkey", "updateDate"], resolve: ["securitysystem key → name"], note: "Account and entitlement mapping JSON is compared as JSON, ignoring formatting.",
+        counts: [18, 5, 1, 0] },
+      { key: "userupdaterules", label: "User update rules", write: "ro", writeHow: "No supported REST API (Saviynt, 2024)", list: "sav.userUpdateRules.list", detail: null, match: "name", ignore: ["id", "updatedate"], resolve: [], note: "Saviynt staff stated in 2024 that user update rules have no supported REST API; an /ECM/api/v5/rules/userUpdate path is mentioned by users but unconfirmed. Compare-only until verified on your version.",
+        counts: [7, 1, 0, 1] },
+      { key: "technicalrules", label: "Technical rules", write: "tv", writeHow: "Rules API (v5) — to verify", list: "sav.technicalRules.list", detail: null, match: "rulename", ignore: ["id", "updatedate", "updateuser"], resolve: [], note: "Documented in the API reference; read is confirmed, write to verify before enabling align.",
+        counts: [11, 2, 1, 0] },
+    ],
+  },
+};
+
+/* Inventory rows for the first types; the others reuse a generic set. */
+const ROWS = {
+  sources: [["Workday", "Workday", "diff", "6 fields"], ["Active Directory", "Active Directory", "diff", "3 fields"], ["ServiceNow", "ServiceNow", "same"], ["Entra ID", "Entra ID", "same"], ["HR Flat File", null, "onlyL"], ["Okta (POC)", null, "onlyL", null, "Okta"], [null, "Okta", "onlyR", null, "Okta (POC)"], ["Oracle HCM", "Oracle HCM", "diff", "1 field"], ["SAP GRC", "SAP GRC", "same"]],
+  transforms: [["Email - Lowercase", "Email - Lowercase", "same"], ["Username generator", "Username Generator", "diff", "name case + 2 fields"], ["Lifecycle - Map status", "Lifecycle - Map status", "diff", "lookup table"], ["Department - Normalize", null, "onlyL"], ["Manager DN", null, "onlyL"], ["Country ISO", "Country ISO", "same"], ["Display name", null, "onlyL"]],
+  connections: [["AD_Connection", "AD_Connection", "diff", "3 fields"], ["SAP_ECC", "SAP_ECC", "same"], ["Workday_REST", "Workday_REST", "diff", "PAGINATION"], ["ServiceNow_REST", null, "onlyL"], [null, "Okta_SCIM", "onlyR"], ["Azure_AD", "Azure_AD", "same"]],
+};
+const genericRows = [["Object A", "Object A", "same"], ["Object B", "Object B", "diff", "2 fields"], ["Object C", null, "onlyL"], [null, "Object D", "onlyR"], ["Object E", "Object E", "same"]];
+
+/* Field diffs (sources / Workday; connections / AD_Connection) */
+const FIELDS = {
+  isc: { l: "Workday", r: "Workday", rows: [
+    ["connectorAttributes.pageSize", "500", "100"],
+    ["connectorAttributes.timeout", "60", "30"],
+    ["connectorAttributes.includeInactive", "true", "false"],
+    ["accountCorrelationConfig.name", "Workday Correlation", "Workday correlation (old)"],
+    ["schedules[0].cronExpression", "0 0 2 * * ?", "0 0 4 * * ?"],
+    ["description", "Authoritative HR source", "HR source"],
+  ], ignored: 6 },
+  sav: { l: "AD_Connection", r: "AD_Connection", rows: [
+    ["CONNECTION_URL", "ldaps://dc01.globex-dev.local:636", "ldaps://dc01.globex.local:636"],
+    ["PAGE_SIZE", "500", "1000"],
+    ["CREATEACCOUNTJSON.objectClass", '["top","person","user"]', '["top","person","organizationalPerson","user"]'],
+  ], ignored: 4 },
+};
+const SIDE = {
+  isc: [["{", "{"], ['  "name": "Workday",', '  "name": "Workday",'], ['  "connector": "workday",', '  "connector": "workday",'], ["fold:12 identical lines"], ['  "connectorAttributes": {', '  "connectorAttributes": {'], ['    "pageSize": 500,', '    "pageSize": 100,', 1], ['    "timeout": 60,', '    "timeout": 30,', 1], ['    "includeInactive": true', '    "includeInactive": false', 1], ["  },", "  },"], ['  "description": "Authoritative HR source"', '  "description": "HR source"', 1], ["fold:20 identical lines"], ["}", "}"]],
+  sav: [["{", "{"], ['  "connectionname": "AD_Connection",', '  "connectionname": "AD_Connection",'], ['  "CONNECTION_URL": "ldaps://dc01.globex-dev.local:636",', '  "CONNECTION_URL": "ldaps://dc01.globex.local:636",', 1], ['  "PAGE_SIZE": "500",', '  "PAGE_SIZE": "1000",', 1], ["fold:9 identical lines"], ['  "CREATEACCOUNTJSON": { "objectClass": ["top","person","user"] }', '  "CREATEACCOUNTJSON": { "objectClass": ["top","person","organizationalPerson","user"] }', 1], ["}", "}"]],
+};
+
+let plat = "isc", type = 0, tab = "inv", invF = "changes", view = "fields", picks = {}, selType = 0, ran = true;
+
+function envs() {
+  const P = PLATFORMS[plat];
+  $("envL").innerHTML = `<option>${esc(P.envs[0][0])}</option>`;
+  $("envR").innerHTML = `<option>${esc(P.envs[1][0])}</option>`;
+  $("prodR").hidden = !P.envs[1][1];
+  $("stamp").textContent = ran ? `Compared at 10:42 · ${P.types.length} object types · ${plat === "isc" ? 14 : 22} calls · 6.1 s` : "";
+}
+
+/* ── Tabs ── */
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === b))); for (const v of ["inv", "cmp", "adm"]) $("v-" + v).hidden = v !== tab; }));
+document.querySelectorAll("[data-plat]").forEach((b) => b.addEventListener("click", () => { plat = b.dataset.plat; type = 0; selType = 0; picks = {}; document.querySelectorAll("[data-plat]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderAll(); }));
+$("swap").addEventListener("click", () => toast("Left and right swapped"));
+$("run").addEventListener("click", () => toast("Comparing every object type on both environments…"));
+
+/* ── Inventory ── */
+const stackHtml = (c) => { const t = c.reduce((a, b) => a + b, 0) || 1; return `<span class="stack">${["same", "diff", "onlyL", "onlyR"].map((k, i) => `<span style="width:${(c[i] / t) * 100}%;background:var(--${k === "onlyL" ? "left" : k === "onlyR" ? "right" : k})"></span>`).join("")}</span>`; };
+function renderTypes() {
+  const P = PLATFORMS[plat];
+  const tot = P.types.reduce((a, t) => a.map((v, i) => v + t.counts[i]), [0, 0, 0, 0]);
+  $("invsum").textContent = `${tot[1] + tot[2] + tot[3]} differences`;
+  $("types").innerHTML = P.types.map((t, i) => `<li><button type="button" data-i="${i}" aria-current="${i === type}">
+    <span class="t">${esc(t.label)}<span class="wbadge ${W[t.write][0]}">${W[t.write][1]}</span></span>
+    ${stackHtml(t.counts)}
+    <span class="c"><span class="st same">${t.counts[0]}</span><span class="st diff">${t.counts[1]} different</span><span class="st onlyL">${t.counts[2]} only left</span><span class="st onlyR">${t.counts[3]} only right</span></span></button></li>`).join("");
+}
+$("types").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { type = +b.dataset.i; renderTypes(); renderInv(); } });
+const ST = { same: ["same", "Identical"], diff: ["diff", "Different"], onlyL: ["onlyL", "Only left"], onlyR: ["onlyR", "Only right"] };
+function renderInv() {
+  const t = PLATFORMS[plat].types[type];
+  $("invtitle").textContent = t.label;
+  const q = ($("invq").value || "").toLowerCase();
+  const rows = (ROWS[t.key] ?? genericRows).filter((r) => (invF === "all" || (invF === "changes" ? r[2] !== "same" : r[2] === invF)) && (!q || `${r[0] ?? ""} ${r[1] ?? ""}`.toLowerCase().includes(q)));
+  $("invtable").innerHTML = `<thead><tr><th class="l">Left · ${esc(PLATFORMS[plat].envs[0][0].split(" (")[0])}</th><th class="r">Right · ${esc(PLATFORMS[plat].envs[1][0].split(" (")[0])}</th><th>Status</th><th>What differs</th><th></th></tr></thead><tbody>${rows.map((r) => `
+    <tr class="click" data-l="${esc(r[0] ?? "")}" data-r="${esc(r[1] ?? r[4] ?? "")}">
+      <td class="nm">${r[0] ? esc(r[0]) : '<span class="miss">missing</span>'}</td>
+      <td class="nm">${r[1] ? esc(r[1]) : '<span class="miss">missing</span>'}</td>
+      <td><span class="st ${ST[r[2]][0]}"><span class="d"></span>${ST[r[2]][1]}</span></td>
+      <td class="muted">${r[3] ? esc(r[3]) : r[4] ? `<span class="sug">Possibly renamed: <b class="nm">${esc(r[4])}</b> on the ${r[2] === "onlyL" ? "right" : "left"} · <button class="link" type="button">pair them</button></span>` : r[2] === "same" ? "—" : `<span class="muted">${r[2] === "onlyL" ? "Can be created on the right" : "Can be created on the left"}${t.write === "ro" ? " (compare only)" : ""}</span>`}</td>
+      <td>${r[2] === "same" ? "" : '<button class="link" type="button">Compare →</button>'}</td></tr>`).join("")}</tbody>`;
+  $("invcount").textContent = `${rows.length} shown · matched by ${t.match}, then by a looser name (case, spaces, accents)`;
+}
+$("invfilter").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { invF = b.dataset.f; document.querySelectorAll("#invfilter button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderInv(); } });
+$("invq").addEventListener("input", renderInv);
+$("invtable").addEventListener("click", (e) => { const tr = e.target.closest("tr.click"); if (!tr) return; document.querySelector(".tab[data-tab=cmp]").click(); $("cmptype").value = String(type); renderCmp(); });
+
+/* ── Compare objects ── */
+function renderCmp() {
+  const P = PLATFORMS[plat]; const t = P.types[+($("cmptype").value || 0)] ?? P.types[0];
+  const F = FIELDS[plat];
+  const names = (ROWS[t.key] ?? genericRows).flatMap((r) => [r[0], r[1]]).filter(Boolean);
+  const uniq = [...new Set(names)];
+  $("pickL").innerHTML = uniq.map((n) => `<option ${n === F.l ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("pickR").innerHTML = uniq.map((n) => `<option ${n === F.r ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("ignoredn").textContent = `(${F.ignored})`;
+  $("cmpsum").innerHTML = `<span class="st diff">${F.rows.length} fields differ</span> · ${F.ignored} ignored · formatting ignored`;
+  if (view === "fields") {
+    $("cmpbody").innerHTML = `<table><thead><tr><th>Field</th><th class="l">Left</th><th class="r">Right</th><th>Copy</th></tr></thead><tbody>${F.rows.map((r, i) => `
+      <tr><td class="path">${esc(r[0])}</td><td class="val l">${esc(r[1])}</td><td class="val r">${esc(r[2])}</td>
+      <td class="pick"><span class="dir"><button type="button" class="tr" data-p="${i}" data-d="r" aria-pressed="${picks[i] === "r"}" title="Copy the left value to the right">→</button><button type="button" class="tl" data-p="${i}" data-d="l" aria-pressed="${picks[i] === "l"}" title="Copy the right value to the left">←</button></span></td></tr>`).join("")}
+      <tr><td colspan="4" class="muted" style="font-size:12px">${F.ignored} ignored fields hidden (ids, dates, secrets, owners resolved by name). Untick “Hide ignored fields” to see them.</td></tr></tbody></table>`;
+  } else {
+    $("cmpbody").innerHTML = `<div class="side"><div class="lh l">Left · ${esc(F.l)}</div><div class="lh r">Right · ${esc(F.r)}</div>${SIDE[plat].map((x) => {
+      if (x[0].startsWith("fold:")) return `<div class="ln fold">⋯ ${esc(x[0].slice(5))} — click to show</div>`;
+      if (!x[2]) return `<div class="ln">${esc(x[0])}</div><div class="ln">${esc(x[1])}</div>`;
+      let i = 0; while (i < x[0].length && x[0][i] === x[1][i]) i++;
+      let j = 0; while (j < x[0].length - i && j < x[1].length - i && x[0][x[0].length - 1 - j] === x[1][x[1].length - 1 - j]) j++;
+      const m = (s) => `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, s.length - j))}</mark>${esc(s.slice(s.length - j))}`;
+      return `<div class="ln del">${m(x[0])}</div><div class="ln add">${m(x[1])}</div>`;
+    }).join("")}</div>`;
+  }
+  renderAlign(t);
+}
+$("cmpbody").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; picks[b.dataset.p] = picks[b.dataset.p] === b.dataset.d ? undefined : b.dataset.d; renderCmp(); });
+$("cmptype").addEventListener("change", () => { picks = {}; renderCmp(); });
+$("vw-fields").addEventListener("click", () => { view = "fields"; $("vw-fields").setAttribute("aria-pressed", "true"); $("vw-side").setAttribute("aria-pressed", "false"); renderCmp(); });
+$("vw-side").addEventListener("click", () => { view = "side"; $("vw-side").setAttribute("aria-pressed", "true"); $("vw-fields").setAttribute("aria-pressed", "false"); renderCmp(); });
+
+/** Keeps numbers, booleans and JSON as their real type in the request preview. */
+const typed = (v) => { try { return JSON.parse(v); } catch { return v; } };
+function renderAlign(t) {
+  const P = PLATFORMS[plat], F = FIELDS[plat];
+  const toR = Object.entries(picks).filter(([, d]) => d === "r").map(([i]) => F.rows[i]);
+  const toL = Object.entries(picks).filter(([, d]) => d === "l").map(([i]) => F.rows[i]);
+  $("alignmode").innerHTML = `<span class="wbadge ${W[t.write][0]}">${W[t.write][1]}</span>`;
+  if (t.write === "ro") { $("align").innerHTML = `<div class="alignbox"><div class="warn"><b>Compare only.</b> ${esc(t.note)}</div><button class="btn" type="button">⬇ Export the differences as a checklist</button></div>`; return; }
+  const plan = toR.length ? toR : toL;
+  const target = toR.length ? P.envs[1] : P.envs[0];
+  const body = plat === "isc"
+    ? JSON.stringify(plan.map((r) => ({ op: "replace", path: "/" + r[0].replace(/\./g, "/").replace(/\[(\d+)\]/g, "/$1"), value: typed(toR.length ? r[1] : r[2]) })), null, 2)
+    : JSON.stringify(Object.fromEntries([["connectionname", F.r], ["saveconnection", "Y"], ...plan.map((r) => [r[0].split(".")[0], toR.length ? r[1] : r[2]])]), null, 2);
+  $("align").innerHTML = `<div class="alignbox">
+    <div class="row"><span class="st onlyR">→ to right</span><b>${toR.length} field(s)</b></div>
+    <div class="row"><span class="st onlyL">← to left</span><b>${toL.length} field(s)</b></div>
+    ${toR.length && toL.length ? '<div class="warn">Align one direction at a time: the plan below uses the fields going to the right.</div>' : ""}
+    ${plan.length ? `
+      <div class="muted" style="font-size:12px">Request sent to <b>${esc(target[0])}</b> · ${esc(t.writeHow)}</div>
+      <pre class="req">${esc(plat === "isc" ? `PATCH /v3/sources/2c91…a3f\nContent-Type: application/json-patch+json\n\n${body}` : `POST /ECM/api/v5/testConnection\n\n${body}`)}</pre>
+      ${target[1] ? '<div class="warn"><b>Production target.</b> You will be asked to confirm, and the object is saved first so the change can be undone.</div>' : '<div class="ok">The object is saved before the change, so it can be undone from the activity log.</div>'}
+      ${t.write === "tv" ? '<div class="warn">Write calls for this type are still to verify: align stays off until an administrator enables it in Object types.</div>' : ""}
+      <button class="btn ${target[1] ? "danger" : "primary"}" type="button" ${t.write === "tv" ? "disabled" : ""}>Apply ${plan.length} change(s) to ${esc(target[0].split(" (")[0])}</button>`
+      : `<p class="muted" style="margin:0">Use → or ← on a field to copy its value to the other side. The exact request is shown here before anything is sent.</p>`}
+    <div class="sec" style="padding:8px 0 0">Whole object</div>
+    <button class="btn" type="button">Copy the whole object → right</button>
+    <p class="muted" style="margin:0;font-size:12px">${esc(t.note)}</p>
+  </div>`;
+}
+
+/* ── Object types admin ── */
+function renderAdm() {
+  const P = PLATFORMS[plat];
+  $("admtitle").textContent = `Object types · ${plat === "isc" ? "SailPoint ISC" : "Saviynt EIC"}`;
+  $("admtable").innerHTML = `<thead><tr><th>Object type</th><th>List call (capability)</th><th>Matched by</th><th>Ignored fields</th><th>Align</th></tr></thead><tbody>${P.types.map((t, i) => `
+    <tr class="click" data-t="${i}" style="${i === selType ? "background:var(--accent-soft)" : ""}"><td><b>${esc(t.label)}</b></td><td class="nm">${esc(t.list)}</td><td class="nm">${esc(t.match)}</td><td class="muted">${t.ignore.length}</td><td><span class="wbadge ${W[t.write][0]}">${W[t.write][1]}</span></td></tr>`).join("")}</tbody>`;
+  const t = P.types[selType];
+  $("admedit").textContent = t.label;
+  $("admform").innerHTML = `<div class="kv">
+      <label>List call</label><span class="in">${esc(t.list)}</span>
+      <label>Detail call</label><span class="in">${esc(t.detail ?? "— (list returns full objects)")}</span>
+      <label>Match by</label><span class="in">${esc(t.match)} <span class="muted">→ then looser name → manual pairing</span></span>
+      <label>Ignored fields</label><span class="chips">${t.ignore.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}<span class="chip" style="border-style:dashed">＋ add</span></span>
+      <label>Ids → names</label><span class="chips">${t.resolve.length ? t.resolve.map((x) => `<span class="chip">${esc(x)}</span>`).join("") : '<span class="muted">none</span>'}</span>
+      <label>Lists</label><span class="muted">Compare in any order, items matched by <span class="mono">name</span></span>
+      <label>Scripts</label><span class="muted">Compared line by line, indentation and trailing spaces ignored</span>
+    </div>
+    <div class="sec">Align (write)</div>
+    <div class="kv">
+      <label>Status</label><span><span class="wbadge ${W[t.write][0]}">${W[t.write][1]}</span></span>
+      <label>Update call</label><span class="in">${esc(t.writeHow)}</span>
+      <label>Create call</label><span class="in">${t.write === "ro" ? "—" : plat === "isc" ? `POST /v3/${t.key}` : "same call, new name"}</span>
+      <label>Never copied</label><span class="chips">${t.ignore.filter((x) => /pass|secret/i.test(x)).map((x) => `<span class="chip">${esc(x)}</span>`).join("") || '<span class="muted">—</span>'}</span>
+      <label>Enabled</label><span><label class="toggle"><input type="checkbox" ${t.write === "rw" ? "checked" : ""} ${t.write === "ro" ? "disabled" : ""}> Allow aligning this type</label></span>
+    </div>
+    <p style="margin:0 10px 10px" class="${t.write === "ro" ? "warn" : "muted"}">${esc(t.note)}</p>`;
+}
+$("admtable").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-t]"); if (tr) { selType = +tr.dataset.t; renderAdm(); } });
+
+function toast(msg) { const t = document.createElement("div"); t.textContent = msg; t.style.cssText = "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:6px 12px;border-radius:8px;font-size:12.5px;z-index:50"; document.body.append(t); setTimeout(() => t.remove(), 1600); }
+function renderAll() {
+  envs(); renderTypes(); renderInv();
+  $("cmptype").innerHTML = PLATFORMS[plat].types.map((t, i) => `<option value="${i}">${esc(t.label)}</option>`).join("");
+  renderCmp(); renderAdm();
+}
+renderAll();
+</script>
