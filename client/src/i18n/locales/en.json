@@ -868,7 +868,8 @@
       "authFailed": "Authentication failed: {{message}}",
       "items": "{{count}} items",
       "itemsTruncated": "{{count}} items ({{cap}} cap reached, result truncated)",
-      "bodyPagingNeedsJson": "Body paging needs a JSON object body."
+      "bodyPagingNeedsJson": "Body paging needs a JSON object body.",
+      "nextLinkOtherOrigin": "The next page link points to another site ({{origin}}): paging stopped so the credentials are not sent there."
     },
     "sequence": {
       "stepSummary": "Step «{{name}}»: {{count}} item(s), {{errors}} failed",

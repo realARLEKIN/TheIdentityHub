@@ -5,7 +5,7 @@ import { getAllByPath, getByPath, hasListMarker } from "../../lib/objectPath";
 import { env as appEnv } from "../../config/env";
 import { authDefinitionSchema, type AuthDefinition } from "../../schemas/authDefinition.schema";
 import { decryptCredentials } from "../credential.service";
-import { fetchWithTimeout, isAbortError } from "../httpClient";
+import { fetchWithTimeout, isAbortError, nextLinkUrl } from "../httpClient";
 import { buildAuthHeaders } from "../proxyAuth.service";
 import { parseFormBody } from "./formUrlEncoded";
 import {
@@ -643,7 +643,17 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
       const next = getByPath(outcome.json, prepared.pagination.nextPath);
       const token = typeof next === "string" && next.trim() ? next : undefined;
       const { nextParam } = prepared.pagination;
-      url = token && nextParam ? appendQuery(prepared.url, [[nextParam, token]]) : token;
+      if (token && nextParam) {
+        url = appendQuery(prepared.url, [[nextParam, token]]);
+      } else if (token) {
+        const link = nextLinkUrl(url, token, prepared.url);
+        if ("otherOrigin" in link) {
+          return finishError({ status: "error", message: msg("apiCatalog.message.nextLinkOtherOrigin", { origin: link.otherOrigin }) });
+        }
+        url = link.url;
+      } else {
+        url = undefined;
+      }
     }
   }
 

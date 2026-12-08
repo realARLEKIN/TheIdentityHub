@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { fetchWithTimeout, isAbortError } from "./httpClient";
+import { fetchWithTimeout, isAbortError, nextLinkUrl } from "./httpClient";
 
 test("le délai couvre aussi la lecture du corps : en-têtes envoyés puis silence", async () => {
   const server = http.createServer((_req, res) => {
@@ -20,4 +20,20 @@ test("le délai couvre aussi la lecture du corps : en-têtes envoyés puis silen
     server.closeAllConnections();
     server.close();
   }
+});
+
+const req = "https://acme.api.example.com/v3/accounts?limit=250";
+
+test("lien relatif résolu contre la page courante", () => {
+  assert.deepEqual(nextLinkUrl(req, "/v3/accounts?page=2", req), { url: "https://acme.api.example.com/v3/accounts?page=2" });
+});
+
+test("lien absolu sur la même origine suivi tel quel", () => {
+  const link = "https://acme.api.example.com/v3/accounts?cursor=abc";
+  assert.deepEqual(nextLinkUrl(req, link, req), { url: link });
+});
+
+test("lien vers une autre origine refusé (les en-têtes d'auth y partiraient)", () => {
+  assert.deepEqual(nextLinkUrl(req, "https://evil.example/steal", req), { otherOrigin: "https://evil.example" });
+  assert.deepEqual(nextLinkUrl(req, "http://acme.api.example.com/v3/accounts", req), { otherOrigin: "http://acme.api.example.com" });
 });

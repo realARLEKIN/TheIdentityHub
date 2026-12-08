@@ -45,7 +45,8 @@ type HealthCheckInput = {
   authDefinition: AuthDefinition;
   credentials: Record<string, string>;
   resolvedApiUrl: string;
-  environnementId: string;
+  /** Clé du cache de jetons ; absente, le jeton obtenu n'est pas gardé. */
+  environnementId?: string;
   timeoutMs: number;
   /**
    * Sonde à utiliser en priorité (requête `health.probe` de la Solution). Si absente, on
@@ -125,7 +126,7 @@ async function attemptTokenRequest(
       : typeof rawTtl === "string" && Number(rawTtl) > 0
         ? Number(rawTtl)
         : (extraction.default_ttl_seconds ?? 0);
-  if (ttl > 0) setCachedToken(input.environnementId, token, ttl);
+  if (ttl > 0 && input.environnementId) setCachedToken(input.environnementId, token, ttl);
 
   return {
     step: { label, ok: true, detail: msg("console.detail.tokenObtained", { status: response.status }), durationMs },

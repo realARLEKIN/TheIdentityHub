@@ -5,6 +5,15 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof ProxyTimeoutError || (err instanceof Error && err.name === "AbortError");
 }
 
+/**
+ * Lien de page suivante (`next_link`) : relatif, il se résout contre la page courante ; sur une
+ * autre origine que la requête, il est refusé — les en-têtes d'authentification y partiraient.
+ */
+export function nextLinkUrl(current: string, link: string, requestUrl: string): { url: string } | { otherOrigin: string } {
+  const next = new URL(link, current);
+  return next.origin === new URL(requestUrl).origin ? { url: next.href } : { otherOrigin: next.origin };
+}
+
 const MAX_REDIRECTIONS = 5;
 const STATUTS_REDIRECTION = new Set([301, 302, 303, 307, 308]);
 

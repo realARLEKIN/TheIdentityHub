@@ -27,11 +27,10 @@ export type CheckTarget = {
   demoTenant: boolean;
   credentials: Record<string, string>;
   /**
-   * Clé du cache de jetons. Pour un environnement enregistré c'est son identifiant ; pour un
-   * test avant création, une clé éphémère — sans quoi le jeton obtenu serait rangé sous un
-   * identifiant qui n'existe pas encore, ou pire, sous celui d'un autre environnement.
+   * Clé du cache de jetons : l'identifiant de l'environnement enregistré. Absente pour un test
+   * avant création — le jeton n'est alors rangé nulle part (personne ne le relirait).
    */
-  tokenCacheKey: string;
+  tokenCacheKey?: string;
 };
 
 function erreurConfig(messageKey: string): HealthResult {

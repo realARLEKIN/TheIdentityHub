@@ -868,7 +868,8 @@
       "authFailed": "Authentification impossible : {{message}}",
       "items": "{{count}} éléments",
       "itemsTruncated": "{{count}} éléments (plafond de {{cap}} atteint, résultat tronqué)",
-      "bodyPagingNeedsJson": "La pagination dans le corps demande un corps JSON (objet)."
+      "bodyPagingNeedsJson": "La pagination dans le corps demande un corps JSON (objet).",
+      "nextLinkOtherOrigin": "Le lien de page suivante pointe vers un autre site ({{origin}}) : pagination arrêtée pour ne pas y envoyer les credentials."
     },
     "sequence": {
       "stepSummary": "Étape « {{name}} » : {{count}} item(s), {{errors}} en erreur",

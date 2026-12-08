@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { runCheckForTarget } from "../services/healthCheckTarget.service";
+import { clearCachedToken } from "../services/tokenCache";
 import {
   createEnvironnementSchema,
   testConnectionSchema,
@@ -161,9 +162,7 @@ environnementsRouter.post(
       nomTenant: data.nomTenant,
       demoTenant: data.demoTenant,
       credentials: data.credentials,
-      // Clé éphémère : le jeton éventuellement obtenu ne doit pas se ranger sous
-      // l'identifiant d'un environnement — celui-ci n'existe pas encore.
-      tokenCacheKey: `test:${data.solutionId}:${data.nomTenant}`,
+      // Sans clé de cache : l'environnement n'existe pas encore, le jeton n'est pas gardé.
     });
 
     res.json(result);
@@ -203,6 +202,8 @@ environnementsRouter.patch(
       return { ...environnement, client: undefined, solution: existing.solution, credential };
     });
 
+    // Tenant, démo ou credentials ont pu changer : le jeton en cache ne vaut plus.
+    clearCachedToken(existing.id);
     res.json(await toApi(updated));
   })
 );
@@ -226,6 +227,7 @@ environnementsRouter.delete(
     const existing = await prisma.environnement.findUnique({ where: { id: req.params.id } });
     if (!existing) throw notFound("Environnement");
     await prisma.environnement.delete({ where: { id: existing.id } });
+    clearCachedToken(existing.id);
     res.status(204).send();
   })
 );
