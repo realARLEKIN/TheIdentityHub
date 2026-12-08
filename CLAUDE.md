@@ -1,0 +1,19 @@
+# TheIdentityHub — working conventions
+
+## Branches and merges
+- `main` is the only long-lived branch (and the GitHub default). There is no `master` any more.
+- Every new topic gets its own feature branch, created from `main` (e.g. `claude/schedule-excel-export`). Do not pile unrelated subjects on one branch.
+- Merge into `main` only when asked; never merge into any other branch.
+- Do not open pull requests unless asked.
+
+## Project
+- `server/`: Express + Prisma (SQLite) + zod. `npm test` (node test runner via `tsx --test`; new test files must be added to the `test` script), `npx tsc --noEmit -p .`.
+- `client/`: React 19 + Vite + TypeScript + Tailwind v4 + TanStack Query + i18next. `npx tsc -b`, `npm run lint`, `npm run build`.
+- Run all of these before committing a change.
+
+## Rules
+- Every user-facing string goes through i18next, in both `client/src/i18n/locales/en.json` and `fr.json`.
+- Platform calls (SailPoint ISC, Saviynt) go through the API catalog (`installCall` / `runCapability`), never called directly from a feature. Calls used by several features go in the "Shared calls" folder; a feature's pack is registered as a kit feature in `server/src/services/kits/definitions.ts`.
+- Secrets (credentials, `MASTER_KEY`, API keys) are never returned to the browser, logged, or passed to CLIs.
+- Code comments are in French; commit messages and README in English.
+- Keep `README.md` up to date when a feature changes.
