@@ -1,0 +1,161 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import type { AddressInfo } from "node:net";
+
+// Base jetable : le plafond d'éléments est lu dans les réglages. Configuration posée avant l'import.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ih-executor-"));
+process.env.DATABASE_URL = `file:${path.join(dir, "test.db")}`;
+process.env.MASTER_KEY ??= "0".repeat(64);
+process.env.MIGRATIONS_DIR ??= path.join(__dirname, "../../../prisma/migrations");
+
+type Executor = typeof import("./executor.service");
+type Received = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
+
+let executor: Executor;
+let server: http.Server;
+let base: string;
+const received: Received[] = [];
+/** Réponse du faux tenant, choisie par chaque test. */
+let respond: (r: Received) => { status?: number; json: unknown } = () => ({ json: {} });
+
+before(async () => {
+  const { runMigrations } = await import("../../lib/migrate");
+  await runMigrations();
+  executor = await import("./executor.service");
+  server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const r: Received = { method: req.method!, url: req.url!, headers: req.headers, body };
+      received.push(r);
+      const { status = 200, json } = respond(r);
+      res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+});
+
+after(async () => {
+  server.close();
+  const { prisma } = await import("../../lib/prisma");
+  await prisma.$disconnect();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/** Environnement en auth « basic », sans base : le contexte est fourni à la préparation. */
+function context(): import("./executor.service").EnvironnementExecutionContext {
+  return {
+    environnementId: "env-test",
+    solutionId: "sol-test",
+    authDefinition: {
+      mode: "basic",
+      champs: [{ cle: "user", label: "User", secret: false }, { cle: "pass", label: "Pass", secret: true }],
+      injection: { header: "Authorization", value_template: "Basic {{base64(user:pass)}}" },
+    },
+    credentials: { user: "u", pass: "p" },
+    resolvedApiUrl: base,
+    envContext: { tenant: "acme", classification: "test", clientNom: "Acme", solutionNom: "ISC" },
+    environnementNom: "Acme — ISC (test)",
+    classification: "test",
+  };
+}
+
+type Def = import("../../schemas/apiCatalog.schema").ApiRequestDefinition;
+
+async function run(request: Partial<Def>, inputs: Record<string, unknown> = {}) {
+  received.length = 0;
+  const def = {
+    method: "GET",
+    pathTemplate: "/items",
+    headers: [],
+    queryParams: [],
+    bodyType: "none",
+    bodyTemplate: null,
+    params: [],
+    pagination: { mode: "none" },
+    extraction: { rootPath: "", mapping: {} },
+    requiresConfirmation: false,
+    expectedStatus: null,
+    ...request,
+  } as Def;
+  const prepared = await executor.prepareApiRequest({ environnementId: "env-test", request: def, inputs, context: context() });
+  return executor.executePreparedRequest(prepared);
+}
+
+const param = (cle: string, required = false) => ({ cle, label: cle, type: "string" as const, required });
+
+test("corps JSON : une valeur avec guillemets et retours à la ligne reste du JSON valide", async () => {
+  respond = () => ({ json: { ok: true } });
+  const nom = 'Dupont "le grand"\nligne 2 \\ fin';
+  const r = await run({ method: "POST", bodyType: "json", bodyTemplate: '{"nom":"{nom}"}', params: [param("nom", true)] }, { nom });
+  assert.equal(r.status, "ok");
+  assert.deepEqual(JSON.parse(received[0].body), { nom });
+  assert.equal(received[0].headers["content-type"], "application/json");
+});
+
+test("chemin : la valeur est encodée, elle ne peut pas changer de segment", async () => {
+  respond = () => ({ json: {} });
+  await run({ pathTemplate: "/items/{id}", params: [param("id", true)] }, { id: "a/../b c?x" });
+  assert.equal(received[0].url, "/api/items/a%2F..%2Fb%20c%3Fx");
+});
+
+test("paramètre de requête facultatif laissé vide : non envoyé ; renseigné : encodé", async () => {
+  respond = () => ({ json: [] });
+  const request = { queryParams: [{ cle: "filters", valueTemplate: "{filters}" }], params: [param("filters")] };
+  await run(request, {});
+  assert.equal(received[0].url, "/api/items");
+  await run(request, { filters: 'name eq "a&b"' });
+  assert.equal(received[0].url, `/api/items?filters=${encodeURIComponent('name eq "a&b"')}`);
+});
+
+test("authentification injectée ; paramètre obligatoire manquant refusé avant tout appel", async () => {
+  respond = () => ({ json: {} });
+  await run({});
+  assert.equal(received[0].headers.authorization, `Basic ${Buffer.from("u:p").toString("base64")}`);
+  await assert.rejects(run({ pathTemplate: "/items/{id}", params: [param("id", true)] }, {}), /id/);
+  assert.equal(received.length, 0);
+});
+
+test("offset/limit : s'arrête sur une page incomplète, éléments extraits et mappés", async () => {
+  const all = ["a", "b", "c", "d", "e"].map((name) => ({ name }));
+  respond = (r) => {
+    const q = new URL(r.url, "http://x").searchParams;
+    const offset = Number(q.get("offset"));
+    return { json: { data: all.slice(offset, offset + Number(q.get("limit"))) } };
+  };
+  const r = await run({
+    pagination: { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 2, startOffset: 0 },
+    extraction: { rootPath: "data", mapping: { label: "name" } },
+  });
+  assert.equal(received.length, 3);
+  assert.equal(r.itemCount, 5);
+  assert.deepEqual(r.extracted, all.map((x) => ({ label: x.name })));
+  assert.equal(r.truncated, false);
+});
+
+test("offset/limit : une page pleine suivie d'une page vide s'arrête aussi", async () => {
+  respond = (r) => ({ json: new URL(r.url, "http://x").searchParams.get("offset") === "0" ? [1, 2] : [] });
+  const r = await run({ pagination: { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 2, startOffset: 0 } });
+  assert.equal(received.length, 2);
+  assert.equal(r.itemCount, 2);
+});
+
+test("next_link : suit un lien relatif puis s'arrête sans lien", async () => {
+  respond = (r) => (r.url.includes("page=2") ? { json: { items: [3] } } : { json: { items: [1, 2], links: { next: "/api/items?page=2" } } });
+  const r = await run({ pagination: { mode: "next_link", nextPath: "links.next" }, extraction: { rootPath: "items", mapping: {} } });
+  assert.deepEqual(received.map((x) => x.url), ["/api/items", "/api/items?page=2"]);
+  assert.deepEqual(r.extracted, [1, 2, 3]);
+});
+
+test("erreur HTTP : statut et corps de l'erreur conservés", async () => {
+  respond = () => ({ status: 400, json: { messages: [{ text: "bad filter" }] } });
+  const r = await run({});
+  assert.equal(r.status, "http_error");
+  assert.equal(r.httpStatus, 400);
+  assert.deepEqual(r.rawBody, { messages: [{ text: "bad filter" }] });
+});
