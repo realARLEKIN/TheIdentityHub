@@ -31,10 +31,13 @@ export const SAVIYNT_ANALYTICS_NAME = "IdentityHub - Job schedules";
  * du job), son nom, son état, son cron et son fuseau ; plus la durée moyenne et maximale de ses
  * exécutions des 30 derniers jours (historique des jobs, ecmimportjob), pour placer chaque bloc à la
  * bonne hauteur sur l'agenda. Les alias en minuscules sont les champs lus par l'application.
+ * `jobcategory` regroupe les groupes de jobs à la casse près (ControlCenter = CONTROLCENTER) ;
+ * `jobgroup` reste tel quel, car la clé d'un job Quartz, elle, distingue la casse.
  * Saviynt embarque Quartz 1.x : pas de colonne SCHED_NAME, un déclencheur est identifié par son nom
  * et son groupe seulement.
  */
 export const SAVIYNT_JOB_SCHEDULES_SQL = `SELECT
+  UPPER(TRIM(t.JOB_GROUP)) AS jobcategory,
   t.JOB_GROUP        AS jobgroup,
   t.JOB_NAME         AS jobname,
   t.TRIGGER_NAME     AS triggername,
@@ -61,7 +64,7 @@ LEFT JOIN (
     AND j.JOBSTARTDATE >= DATE_SUB(NOW(), INTERVAL 30 DAY)
   GROUP BY j.TRIGGERNAME
 ) h ON h.triggername = t.TRIGGER_NAME
-ORDER BY t.JOB_GROUP, t.TRIGGER_NAME`;
+ORDER BY jobcategory, t.TRIGGER_NAME`;
 
 export type SchedulePackEntry = CatalogEntry & { required: boolean; usage: { fr: string; en: string } };
 

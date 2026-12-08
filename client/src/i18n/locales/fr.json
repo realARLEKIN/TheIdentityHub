@@ -2962,9 +2962,9 @@
         "scheduledSearch": "Recherche planifiée",
         "campaign": "Campagne de certification",
         "DATA": "Import de données (DATA)",
-        "Schema": "Import par schéma",
-        "Analytics": "Analytique",
-        "Utility": "Utilitaire"
+        "SCHEMA": "Import par schéma",
+        "ANALYTICS": "Analytique",
+        "UTILITY": "Utilitaire"
       },
       "status": {
         "active": "Actif",

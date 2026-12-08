@@ -44,7 +44,23 @@ import { PALETTE, dateLabel, formatDuration, hhmm } from "./schedules/palette";
  */
 
 /** Mémoire de la session : environnement, onglet et semaine (oubliés au rechargement). */
-const view: { env?: string; tab: string; week?: string } = { tab: "agenda" };
+const view: { env?: string; tab: string; week?: string; filters: Record<string, Record<string, unknown>> } = { tab: "agenda", filters: {} };
+
+/**
+ * État d'un filtre gardé pour la session, par environnement : il survit au changement de semaine
+ * (la vue de semaine est remontée pendant le chargement) et au retour sur la page.
+ */
+function useKept<T>(envId: string, key: string, init: T): [T, (v: T | ((prev: T) => T)) => void] {
+  const kept = (view.filters[envId] ??= {});
+  const [value, setValue] = useState<T>(() => (key in kept ? (kept[key] as T) : init));
+  const set = (v: T | ((prev: T) => T)) =>
+    setValue((prev) => {
+      const next = typeof v === "function" ? (v as (p: T) => T)(prev) : v;
+      kept[key] = next;
+      return next;
+    });
+  return [value, set];
+}
 
 const KNOWN_PALETTE: Record<string, number> = { accountAggregation: 0, groupAggregation: 1, workflow: 2, scheduledSearch: 3, campaign: 4, otherAggregation: 5 };
 const SEVERITY_TONE: Record<Severity, string> = {
@@ -89,7 +105,13 @@ export function SchedulesVisualizerPage() {
     view.week = w;
     setWeekState(w);
   };
-  const plan = useQuery({ queryKey: ["schedules", "week", envId, week, last.data?.fetchedAt], queryFn: () => getScheduleWeek(envId, week), enabled: Boolean(envId && last.data) });
+  const plan = useQuery({
+    queryKey: ["schedules", "week", envId, week, last.data?.fetchedAt],
+    queryFn: () => getScheduleWeek(envId, week),
+    enabled: Boolean(envId && last.data),
+    // Semaine suivante en chargement : la précédente reste affichée (même environnement seulement).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === envId ? prev : undefined),
+  });
 
   const load = useMutation({
     mutationFn: () => loadSchedules(envId),
@@ -253,10 +275,11 @@ function LoadStatus({ summary }: { summary: ScheduleLoadSummary }) {
 function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: ScheduleLoadSummary; week: string; setWeek: (w: string) => void }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState(view.tab);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [showInactive, setShowInactive] = useState(true);
-  const [showFrequent, setShowFrequent] = useState(true);
-  const [query, setQuery] = useState("");
+  const envId = summary.environnement.id;
+  const [hidden, setHidden] = useKept<Set<string>>(envId, "hidden", new Set());
+  const [showInactive, setShowInactive] = useKept(envId, "showInactive", true);
+  const [showFrequent, setShowFrequent] = useKept(envId, "showFrequent", true);
+  const [query, setQuery] = useKept(envId, "query", "");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [overflow, setOverflow] = useState<Overflow | null>(null);
 

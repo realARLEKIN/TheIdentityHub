@@ -27,6 +27,9 @@ export function saviyntItem(r: Row): ScheduleItem | null {
   const cron = g("cronexpression");
   if (!trigger || !cron) return null;
   const group = g("jobgroup") || "Other";
+  // Catégorie insensible à la casse (colonne jobcategory de la requête, sinon calculée ici pour un
+  // contrôle créé avec une version antérieure de la requête).
+  const category = (g("jobcategory") || group).trim().toUpperCase();
   const job = g("jobname");
   const state = g("triggerstate").toUpperCase();
   const avg = Number(field(raw, "avgseconds"));
@@ -35,7 +38,7 @@ export function saviyntItem(r: Row): ScheduleItem | null {
   return {
     id: `sav:${g("triggergroup")}:${trigger}`,
     name: trigger,
-    category: group,
+    category,
     target: job ? `${group} · ${job}` : group,
     // Deux déclencheurs du même job ne tournent pas en parallèle : le second attend le premier.
     targetKey: job ? `job:${group}:${job}` : null,

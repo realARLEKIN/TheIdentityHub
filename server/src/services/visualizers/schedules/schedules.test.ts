@@ -176,7 +176,7 @@ test("schedule packs: valid calls, read-only, Saviynt reads the analytics contro
   assert.equal(sav.extraction.rootPath, "results");
   // Quartz 1.x (Saviynt) : pas de SCHED_NAME.
   assert.doesNotMatch(SAVIYNT_JOB_SCHEDULES_SQL, /SCHED_NAME/);
-  for (const alias of ["jobgroup", "jobname", "triggername", "triggerstate", "cronexpression", "timezone", "avgseconds", "maxseconds"]) assert.match(SAVIYNT_JOB_SCHEDULES_SQL, new RegExp(`AS ${alias}\\b`));
+  for (const alias of ["jobcategory", "jobgroup", "jobname", "triggername", "triggerstate", "cronexpression", "timezone", "avgseconds", "maxseconds"]) assert.match(SAVIYNT_JOB_SCHEDULES_SQL, new RegExp(`AS ${alias}\\b`));
 });
 
 test("Saviynt row → schedule item (any field case, state, history duration)", async () => {
@@ -184,6 +184,11 @@ test("Saviynt row → schedule item (any field case, state, history duration)", 
   const it = saviyntItem({ raw: { JOBGROUP: "DATA", JOBNAME: "ApplicationDataImportJob", TRIGGERNAME: "AD_Import", TRIGGERGROUP: "GRAILS_JOBS", TRIGGERSTATE: "PAUSED", CRONEXPRESSION: "0 0 1 * * ? *", TIMEZONE: "UTC", AVGSECONDS: "1850", MAXSECONDS: 3000 } })!;
   assert.equal(it.name, "AD_Import");
   assert.equal(it.category, "DATA");
+  // Catégorie à la casse près, groupe du job intact pour la clé (Quartz distingue la casse).
+  const a = saviyntItem({ jobgroup: "ControlCenter", jobname: "J", triggername: "a", cronexpression: "0 0 1 * * ?" })!;
+  const b = saviyntItem({ jobcategory: "CONTROLCENTER", jobgroup: "CONTROLCENTER", jobname: "J", triggername: "b", cronexpression: "0 0 1 * * ?" })!;
+  assert.equal(a.category, b.category);
+  assert.notEqual(a.targetKey, b.targetKey);
   assert.equal(it.targetKey, "job:DATA:ApplicationDataImportJob");
   assert.equal(it.status, "paused");
   assert.deepEqual([it.durationMin, it.durationSource, it.maxDurationMin], [31, "history", 50]);
