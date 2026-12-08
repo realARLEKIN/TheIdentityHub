@@ -1818,14 +1818,11 @@
   },
   "home": {
     "title": "Accueil",
-    "description": "Vos objets en un coup d’œil, vos raccourcis et la visite guidée.",
-    "glance": "En un coup d’œil",
-    "shortcuts": "Raccourcis",
+    "description": "Votre client actif, ce que vous utilisez le plus, et votre espace de travail en chiffres.",
     "customize": "Personnaliser",
     "customizeTitle": "Personnaliser les raccourcis",
     "customizeHint": "Cochez les menus et outils à afficher sur l’accueil.",
     "noShortcut": "Aucun raccourci : ajoutez-en avec « Personnaliser ».",
-    "mostUsedTools": "Outils les plus utilisés",
     "usageCount_one": "{{count}} utilisation",
     "usageCount_other": "{{count}} utilisations",
     "startTour": "Visite guidée",
@@ -1850,9 +1847,26 @@
       "flowMatrices_other": "{{count}} matrices client",
       "tools": "outils locaux"
     },
-    "activeClient": "Client actif : {{name}}",
     "openClient": "Ouvrir le client",
-    "browsePacks": "Parcourir les packs"
+    "greeting": {
+      "morning": "Bonjour",
+      "afternoon": "Bon après-midi",
+      "evening": "Bonsoir"
+    },
+    "heroTitle": "Vos plateformes d'identité, au même endroit",
+    "heroClient": "Client actif : {{name}}",
+    "heroHint": "Vérifiez la santé de vos tenants, comparez vos environnements et agissez dessus — Ctrl K pour tout retrouver.",
+    "actions": {
+      "supervise": "Lancer la supervision",
+      "compare": "Comparer des environnements"
+    },
+    "pickClient": "Choisissez le client sur lequel vous travaillez",
+    "pickClientHint": "L'accueil, la supervision et les visualiseurs n'affichent alors que ses environnements.",
+    "environmentsOf": "Environnements de {{name}}",
+    "jumpBackIn": "Reprendre",
+    "workspace": "Votre espace de travail",
+    "kitsIncomplete": "Installation à terminer : {{names}}.",
+    "finishSetup": "Ouvrir les packs"
   },
   "guide": {
     "title": "Guide d’aide",

@@ -1818,14 +1818,11 @@
   },
   "home": {
     "title": "Home",
-    "description": "Your objects at a glance, your shortcuts and the guided tour.",
-    "glance": "At a glance",
-    "shortcuts": "Shortcuts",
+    "description": "Your active client, what you use most, and your workspace in numbers.",
     "customize": "Customize",
     "customizeTitle": "Customize shortcuts",
     "customizeHint": "Tick the menus and tools to show on the home page.",
     "noShortcut": "No shortcuts yet: add some with “Customize”.",
-    "mostUsedTools": "Most used tools",
     "usageCount_one": "{{count}} use",
     "usageCount_other": "{{count}} uses",
     "startTour": "Guided tour",
@@ -1850,9 +1847,26 @@
       "flowMatrices_other": "{{count}} client matrices",
       "tools": "local tools"
     },
-    "activeClient": "Working in {{name}}",
     "openClient": "Open client",
-    "browsePacks": "Browse packs"
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "heroTitle": "Your identity platforms, in one place",
+    "heroClient": "Working in {{name}}",
+    "heroHint": "Check the health of your tenants, compare environments and act on them — press Ctrl K to find anything.",
+    "actions": {
+      "supervise": "Run supervision",
+      "compare": "Compare environments"
+    },
+    "pickClient": "Pick the client you work on",
+    "pickClientHint": "Home, Supervision and the visualizers then show only its environments.",
+    "environmentsOf": "{{name}} environments",
+    "jumpBackIn": "Jump back in",
+    "workspace": "Your workspace",
+    "kitsIncomplete": "Setup to finish: {{names}}.",
+    "finishSetup": "Open packs"
   },
   "guide": {
     "title": "Help guide",

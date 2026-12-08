@@ -6,11 +6,13 @@ Identity Hub brings together, in a single local tool, the configuration of your 
 
 ## Home
 <!-- guide: id=home; route=/; tour=nav-home -->
-The starting point: a count of your objects, your shortcuts and the guided tour.
+The starting point, built around the client you work on.
 
-- **At a glance**: the number of clients, environments, requests, dashboards… Each card opens its menu.
-- **Shortcuts**: pin the menus and tools you use most with “Customize”.
-- **Most used tools**: the Toolbox tools you open most often.
+- **Banner**: run supervision or compare environments in one click; the help guide and the guided tour sit on the right.
+- **Client panel**: pick your client (recent ones first), then see its environments with their last health check and a button to run supervision.
+- **Jump back in**: your pinned shortcuts (change them with “Customize”) followed by the Toolbox tools you open most often.
+- **Setup to finish**: shown only when an installed platform kit is missing parts, with a link to the packs.
+- **Your workspace**: the number of clients, solutions, requests, dashboards… Each figure opens its menu.
 
 ## Clients and environments
 <!-- guide: id=clients; route=/clients; tour=nav-clients -->

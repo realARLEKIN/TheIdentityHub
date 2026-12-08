@@ -14,7 +14,7 @@ import { useApiErrorMessage } from "@/lib/i18nMessage";
 export const KITS_QUERY = ["platform-kits"] as const;
 
 /** État d'un kit : pas encore installé, à compléter (appels manquants, doublons), ou prêt. */
-function kitState(kit: PlatformKit): "none" | "partial" | "ready" {
+export function kitState(kit: PlatformKit): "none" | "partial" | "ready" {
   const s = kit.solutions[0];
   if (!s) return "none";
   return s.missingCalls || s.missingTypes || s.duplicates || s.legacyPackCalls ? "partial" : "ready";
