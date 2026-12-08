@@ -81,3 +81,16 @@ test("corps JSON de la requête de jeton : un mot de passe avec guillemets reste
   await fetchToken(undefined, json, { client_id: "bob", client_secret: 'p"w\\d\n' }, base, 2000);
   assert.deepEqual(JSON.parse(calls[0].body), { username: "bob", password: 'p"w\\d\n' });
 });
+
+test("cache vidé en entier (Solution ou méthode modifiée) : chaque environnement redemande un jeton", async () => {
+  const { clearAllCachedTokens } = await import("./tokenCache");
+  calls = [];
+  let n = 0;
+  respond = () => ({ text: JSON.stringify({ data: { access_token: `t-${++n}` }, expires_in: 600 }) });
+  await buildAuthHeaders("env-x", def, credentials, base, 2000);
+  await buildAuthHeaders("env-y", def, credentials, base, 2000);
+  clearAllCachedTokens();
+  await buildAuthHeaders("env-x", def, credentials, base, 2000);
+  await buildAuthHeaders("env-y", def, credentials, base, 2000);
+  assert.equal(calls.length, 4);
+});

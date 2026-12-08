@@ -7,6 +7,7 @@ import { authDefinitionSchema, type AuthDefinition } from "../../schemas/authDef
 import { decryptCredentials } from "../credential.service";
 import { fetchWithTimeout, isAbortError, nextLinkUrl } from "../httpClient";
 import { buildAuthHeaders } from "../proxyAuth.service";
+import { clearCachedToken } from "../tokenCache";
 import { parseFormBody } from "./formUrlEncoded";
 import {
   resolveStrictTemplate,
@@ -522,6 +523,32 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
   }
 
   const headers = { ...prepared.headers, ...authHeaders };
+
+  /*
+   * Jeton révoqué avant son expiration (rotation, révocation côté tenant) : le cache le servirait
+   * jusqu'au bout et chaque appel échouerait en 401. Une seule fois par exécution, on l'écarte,
+   * on en redemande un et on rejoue la page — un 401 signifie que rien n'a été traité.
+   */
+  let jetonRenouvele = false;
+  const fetchAuthed = async (url: string, body: string | Buffer | undefined): Promise<PageOutcome> => {
+    const outcome = await fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
+    if (outcome.kind !== "http_error" || outcome.httpStatus !== 401 || jetonRenouvele || prepared.context.authDefinition.mode !== "token_request") {
+      return outcome;
+    }
+    jetonRenouvele = true;
+    clearCachedToken(prepared.context.environnementId);
+    try {
+      Object.assign(
+        headers,
+        await buildAuthHeaders(prepared.context.environnementId, prepared.context.authDefinition, prepared.context.credentials, prepared.context.resolvedApiUrl, timeoutMs)
+      );
+    } catch {
+      // Nouveau jeton refusé : le 401 d'origine reste le résultat, il dit le vrai problème.
+      return outcome;
+    }
+    steps.push(outcome.step);
+    return fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
+  };
   const pages: unknown[] = [];
   const items: unknown[] = [];
   let truncated = false;
@@ -537,7 +564,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
   });
 
   if (prepared.pagination.mode === "none") {
-    const outcome = await fetchPage(prepared.url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+    const outcome = await fetchAuthed(prepared.url, prepared.body);
     steps.push(outcome.step);
     if (outcome.kind === "network_error") {
       return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });
@@ -587,7 +614,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
       ];
       const url = inBody ? prepared.url : appendQuery(prepared.url, paging);
       const body = inBody ? JSON.stringify({ ...baseBody, ...Object.fromEntries(paging) }) : prepared.body;
-      const outcome = await fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
+      const outcome = await fetchAuthed(url, body);
       steps.push(outcome.step);
       if (outcome.kind === "network_error") {
         return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });
@@ -617,7 +644,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
     let url: string | undefined = prepared.url;
 
     for (let page = 0; page < MAX_PAGES && url; page += 1) {
-      const outcome = await fetchPage(url, prepared.method, headers, prepared.body, timeoutMs, prepared.expectedStatus);
+      const outcome = await fetchAuthed(url, prepared.body);
       steps.push(outcome.step);
       if (outcome.kind === "network_error") {
         return finishError({ status: "unreachable", message: msg("apiCatalog.message.unreachable") });

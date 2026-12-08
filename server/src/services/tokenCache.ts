@@ -18,6 +18,14 @@ export function clearCachedToken(environnementId: string): void {
   cache.delete(environnementId);
 }
 
+/**
+ * Vide tout le cache : une Solution (URL d'API) ou une méthode d'authentification touche
+ * potentiellement tous les environnements qui en dépendent.
+ */
+export function clearAllCachedTokens(): void {
+  cache.clear();
+}
+
 export function setCachedToken(environnementId: string, accessToken: string, expiresInSeconds: number): void {
   cache.set(environnementId, { accessToken, expiresAt: Date.now() + expiresInSeconds * 1000 });
 }

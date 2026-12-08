@@ -67,7 +67,7 @@ function context(): import("./executor.service").EnvironnementExecutionContext {
 
 type Def = import("../../schemas/apiCatalog.schema").ApiRequestDefinition;
 
-async function run(request: Partial<Def>, inputs: Record<string, unknown> = {}) {
+async function run(request: Partial<Def>, inputs: Record<string, unknown> = {}, ctx = context()) {
   received.length = 0;
   const def = {
     method: "GET",
@@ -83,7 +83,7 @@ async function run(request: Partial<Def>, inputs: Record<string, unknown> = {}) 
     expectedStatus: null,
     ...request,
   } as Def;
-  const prepared = await executor.prepareApiRequest({ environnementId: "env-test", request: def, inputs, context: context() });
+  const prepared = await executor.prepareApiRequest({ environnementId: ctx.environnementId, request: def, inputs, context: ctx });
   return executor.executePreparedRequest(prepared);
 }
 
@@ -158,4 +158,59 @@ test("erreur HTTP : statut et corps de l'erreur conservés", async () => {
   assert.equal(r.status, "http_error");
   assert.equal(r.httpStatus, 400);
   assert.deepEqual(r.rawBody, { messages: [{ text: "bad filter" }] });
+});
+
+/* ─── Jeton révoqué : un seul renouvellement par exécution ──────────────────────────────── */
+
+/** Environnement en auth « token_request » : POST /oauth/token rend tok-1, tok-2… */
+function tokenContext(environnementId: string): import("./executor.service").EnvironnementExecutionContext {
+  return {
+    ...context(),
+    environnementId,
+    authDefinition: {
+      mode: "token_request",
+      champs: [{ cle: "secret", label: "Secret", secret: true }],
+      token_request: { method: "POST", path: "/oauth/token", headers: [], body_type: "none" },
+      token_extraction: { token_path: "access_token", default_ttl_seconds: 600 },
+      injection: { header: "Authorization", value_template: "Bearer {access_token}" },
+    },
+    credentials: { secret: "s" },
+  };
+}
+
+/** Faux tenant : délivre des jetons numérotés, n'accepte que ceux de `valides`. */
+function tenantAJetons(valides: Set<string>) {
+  let n = 0;
+  return (r: Received) => {
+    if (r.url === "/api/oauth/token") return { json: { access_token: `tok-${++n}` } };
+    return valides.has(String(r.headers.authorization)) ? { json: [1] } : { status: 401, json: { error: "invalid token" } };
+  };
+}
+
+test("401 sur un jeton en cache : jeton écarté, nouveau jeton, page rejouée une fois", async () => {
+  const { setCachedToken } = await import("../tokenCache");
+  setCachedToken("env-revoque", "revoque", 600);
+  respond = tenantAJetons(new Set(["Bearer tok-1"]));
+  const r = await run({}, {}, tokenContext("env-revoque"));
+  assert.equal(r.status, "ok");
+  assert.deepEqual(received.map((x) => x.url), ["/api/items", "/api/oauth/token", "/api/items"]);
+  assert.deepEqual(r.steps.map((s) => s.httpStatus), [401, 200]);
+  // Le nouveau jeton est gardé : l'exécution suivante ne redemande rien.
+  await run({}, {}, tokenContext("env-revoque"));
+  assert.deepEqual(received.map((x) => x.url), ["/api/items"]);
+});
+
+test("401 aussi avec le nouveau jeton : pas de boucle, le 401 est rendu", async () => {
+  respond = tenantAJetons(new Set());
+  const r = await run({}, {}, tokenContext("env-refuse"));
+  assert.equal(r.status, "http_error");
+  assert.equal(r.httpStatus, 401);
+  assert.deepEqual(received.map((x) => x.url), ["/api/oauth/token", "/api/items", "/api/oauth/token", "/api/items"]);
+});
+
+test("auth « basic » : un 401 n'est pas rejoué (aucun jeton à renouveler)", async () => {
+  respond = () => ({ status: 401, json: {} });
+  const r = await run({});
+  assert.equal(r.httpStatus, 401);
+  assert.equal(received.length, 1);
 });

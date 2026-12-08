@@ -1,3 +1,4 @@
+import { clearAllCachedTokens } from "../tokenCache";
 import { prisma } from "../../lib/prisma";
 import { badRequest } from "../../lib/httpError";
 import { applyAuthMethods, exportAuthMethods, previewAuthMethods } from "./authMethod.ie";
@@ -209,7 +210,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
 export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDecisions): Promise<ImportApplyResult> {
   validatePackage(pkg);
 
-  return prisma.$transaction(async (tx: Db) => {
+  const result = await prisma.$transaction(async (tx: Db) => {
     const authMethods = await applyAuthMethods(tx, pkg.authMethods, decisions);
     const solutions = await applySolutions(tx, pkg.solutions, decisions, authMethods.refMap);
     const clients = await applyClients(tx, pkg.clients, decisions);
@@ -270,4 +271,7 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
       bulkScenarios,
     ].reduce(mergeApplyResults, authMethods.result);
   });
+  // Méthodes, Solutions ou environnements (tenant de démo) ont pu être remplacés.
+  clearAllCachedTokens();
+  return result;
 }

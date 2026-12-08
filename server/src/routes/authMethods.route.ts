@@ -1,3 +1,4 @@
+import { clearAllCachedTokens } from "../services/tokenCache";
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -63,6 +64,8 @@ authMethodsRouter.patch(
         ...(data.definition !== undefined ? { definition: JSON.stringify(data.definition) } : {}),
       },
     });
+    // Requête de jeton ou injection changée : tout jeton obtenu avec l'ancienne définition est écarté.
+    clearAllCachedTokens();
     res.json(toApi(authMethod));
   })
 );

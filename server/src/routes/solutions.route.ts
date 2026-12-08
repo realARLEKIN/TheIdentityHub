@@ -1,3 +1,4 @@
+import { clearAllCachedTokens } from "../services/tokenCache";
 import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -74,6 +75,8 @@ solutionsRouter.patch(
       data,
       include: { authMethod: true },
     });
+    // URL d'API ou méthode d'authentification changée : les jetons de ses environnements ne valent plus.
+    clearAllCachedTokens();
     res.json(toApi(solution));
   })
 );
