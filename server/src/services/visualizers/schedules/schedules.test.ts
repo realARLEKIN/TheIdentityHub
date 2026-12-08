@@ -174,6 +174,8 @@ test("schedule packs: valid calls, read-only, Saviynt reads the analytics contro
   assert.equal(sav.requiresConfirmation, false);
   assert.deepEqual(JSON.parse(sav.bodyTemplate!), { analyticsname: SAVIYNT_ANALYTICS_NAME, attributes: {} });
   assert.equal(sav.extraction.rootPath, "results");
+  // Quartz 1.x (Saviynt) : pas de SCHED_NAME.
+  assert.doesNotMatch(SAVIYNT_JOB_SCHEDULES_SQL, /SCHED_NAME/);
   for (const alias of ["jobgroup", "jobname", "triggername", "triggerstate", "cronexpression", "timezone", "avgseconds", "maxseconds"]) assert.match(SAVIYNT_JOB_SCHEDULES_SQL, new RegExp(`AS ${alias}\\b`));
 });
 

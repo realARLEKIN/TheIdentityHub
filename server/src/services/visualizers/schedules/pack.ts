@@ -31,6 +31,8 @@ export const SAVIYNT_ANALYTICS_NAME = "IdentityHub - Job schedules";
  * du job), son nom, son état, son cron et son fuseau ; plus la durée moyenne et maximale de ses
  * exécutions des 30 derniers jours (historique des jobs, ecmimportjob), pour placer chaque bloc à la
  * bonne hauteur sur l'agenda. Les alias en minuscules sont les champs lus par l'application.
+ * Saviynt embarque Quartz 1.x : pas de colonne SCHED_NAME, un déclencheur est identifié par son nom
+ * et son groupe seulement.
  */
 export const SAVIYNT_JOB_SCHEDULES_SQL = `SELECT
   t.JOB_GROUP        AS jobgroup,
@@ -47,8 +49,7 @@ export const SAVIYNT_JOB_SCHEDULES_SQL = `SELECT
   h.runs             AS runs30d
 FROM qrtz_triggers t
 JOIN qrtz_cron_triggers c
-  ON c.SCHED_NAME = t.SCHED_NAME
- AND c.TRIGGER_NAME = t.TRIGGER_NAME
+  ON c.TRIGGER_NAME = t.TRIGGER_NAME
  AND c.TRIGGER_GROUP = t.TRIGGER_GROUP
 LEFT JOIN (
   SELECT j.TRIGGERNAME AS triggername,
