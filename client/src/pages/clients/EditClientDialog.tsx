@@ -22,6 +22,7 @@ import {
 import { UnsavedChangesDialog, useUnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { ApiError, uploadLogo } from "@/lib/api";
 import type { Client } from "@/lib/types";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 /**
  * Édition des informations du client, en fenêtre modale.
@@ -44,6 +45,7 @@ export function EditClientDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   const updateClient = useUpdateClient(client.id);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -80,7 +82,7 @@ export function EditClientDialog({
       await updateClient.mutateAsync({ logo: path });
       toast.success(t("clientDetail.info.logoUpdateSuccess"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("clientDetail.info.uploadFailed"));
+      toast.error(apiError(err, "clientDetail.info.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

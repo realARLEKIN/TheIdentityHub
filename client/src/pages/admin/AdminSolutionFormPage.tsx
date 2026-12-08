@@ -16,9 +16,11 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { VISUALIZERS, VISUALIZER_KEYS } from "@/lib/visualizerRegistry";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, uploadLogo } from "@/lib/api";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 export function AdminSolutionFormPage() {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   const { solutionId } = useParams<{ solutionId?: string }>();
   const isEdit = !!solutionId;
   const navigate = useNavigate();
@@ -61,7 +63,7 @@ export function AdminSolutionFormPage() {
       const { path } = await uploadLogo(file);
       setLogo(path);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("admin.solutions.form.uploadFailed"));
+      toast.error(apiError(err, "admin.solutions.form.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

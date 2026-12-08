@@ -5,16 +5,30 @@ import { fetchWithTimeout } from "./httpClient";
 import { getCachedToken, setCachedToken } from "./tokenCache";
 import { resolveFormUrlEncodedTemplate, resolveJsonTemplate, resolveTemplate } from "./template";
 
-async function requestToken(
-  environnementId: string,
+/** Issue d'une requête de jeton, sans mise en forme : chaque appelant la traduit à sa façon. */
+export type TokenAttempt =
+  | { kind: "network"; error: unknown }
+  | { kind: "http"; status: number }
+  | { kind: "invalidJson"; status: number }
+  | { kind: "missingToken"; status: number }
+  | { kind: "ok"; status: number; token: string };
+
+/**
+ * Échange credentials → jeton, partagé par le proxy (appels du catalogue) et le health check.
+ * Le jeton est rangé en cache sous `cacheKey` quand une durée de vie est connue ; sans clé
+ * (test avant création), il n'est pas gardé.
+ */
+export async function fetchToken(
+  cacheKey: string | undefined,
   authDefinition: Extract<AuthDefinition, { mode: "token_request" }>,
   credentials: Record<string, string>,
   resolvedApiUrl: string,
   timeoutMs: number
-): Promise<string> {
+): Promise<TokenAttempt> {
   const context = { ...credentials, format_url_api: resolvedApiUrl };
   const { token_request: tokenRequest, token_extraction: extraction } = authDefinition;
 
+  // Même concaténation que `joinUrl` (executor), recopiée : l'importer créerait un cycle de modules.
   const path = resolveTemplate(tokenRequest.path, context);
   const url = `${resolvedApiUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
 
@@ -33,24 +47,23 @@ async function requestToken(
   }
 
   let response: Response;
+  let json: unknown;
   try {
     response = await fetchWithTimeout(url, { method: tokenRequest.method, headers, body }, timeoutMs);
-  } catch (err) {
-    throw new HttpError(502, `Échec de connexion au serveur d'authentification : ${(err as Error).message}`);
+    if (!response.ok) return { kind: "http", status: response.status };
+    // Dans le try : le délai couvre aussi la lecture du corps.
+    const text = await response.text();
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return { kind: "invalidJson", status: response.status };
+    }
+  } catch (error) {
+    return { kind: "network", error };
   }
-
-  if (!response.ok) {
-    throw new HttpError(502, `Échec de la requête d'authentification (HTTP ${response.status})`);
-  }
-
-  const json = await response.json().catch(() => {
-    throw new HttpError(502, "Réponse d'authentification invalide (JSON attendu)");
-  });
 
   const token = getByPath(json, extraction.token_path);
-  if (typeof token !== "string" || !token) {
-    throw new HttpError(502, `Champ "${extraction.token_path}" introuvable dans la réponse d'authentification`);
-  }
+  if (typeof token !== "string" || !token) return { kind: "missingToken", status: response.status };
 
   const rawTtl = extraction.expires_in_path ? getByPath(json, extraction.expires_in_path) : undefined;
   const ttlSeconds =
@@ -59,12 +72,31 @@ async function requestToken(
       : typeof rawTtl === "string" && Number(rawTtl) > 0
         ? Number(rawTtl)
         : (extraction.default_ttl_seconds ?? 0);
+  if (cacheKey && ttlSeconds > 0) setCachedToken(cacheKey, token, ttlSeconds);
 
-  if (ttlSeconds > 0) {
-    setCachedToken(environnementId, token, ttlSeconds);
+  return { kind: "ok", status: response.status, token };
+}
+
+async function requestToken(
+  environnementId: string,
+  authDefinition: Extract<AuthDefinition, { mode: "token_request" }>,
+  credentials: Record<string, string>,
+  resolvedApiUrl: string,
+  timeoutMs: number
+): Promise<string> {
+  const r = await fetchToken(environnementId, authDefinition, credentials, resolvedApiUrl, timeoutMs);
+  switch (r.kind) {
+    case "ok":
+      return r.token;
+    case "network":
+      throw new HttpError(502, `Échec de connexion au serveur d'authentification : ${(r.error as Error).message}`);
+    case "http":
+      throw new HttpError(502, `Échec de la requête d'authentification (HTTP ${r.status})`);
+    case "invalidJson":
+      throw new HttpError(502, "Réponse d'authentification invalide (JSON attendu)");
+    case "missingToken":
+      throw new HttpError(502, `Champ "${authDefinition.token_extraction.token_path}" introuvable dans la réponse d'authentification`);
   }
-
-  return token;
 }
 
 /** Construit les headers d'authentification à injecter dans l'appel proxifié, selon le mode de la Solution. */

@@ -365,7 +365,7 @@ export async function uploadLogo(file: File): Promise<{ path: string }> {
   const res = await fetch("/api/uploads/logo", { method: "POST", body: formData });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(res.status, body.error ?? "Échec de l'upload");
+    throw new ApiError(res.status, body.error ?? "Échec de l'upload", { i18n: body.i18n });
   }
   return res.json();
 }

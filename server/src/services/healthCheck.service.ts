@@ -1,8 +1,7 @@
 import { AuthDefinition } from "../schemas/authDefinition.schema";
-import { getByPath } from "../lib/objectPath";
-import { fetchWithTimeout, ProxyTimeoutError } from "./httpClient";
-import { setCachedToken } from "./tokenCache";
-import { resolveFormUrlEncodedTemplate, resolveJsonTemplate, resolveTemplate } from "./template";
+import { fetchWithTimeout, isAbortError } from "./httpClient";
+import { fetchToken } from "./proxyAuth.service";
+import { resolveTemplate } from "./template";
 import { joinUrl, maskedCredentialContext } from "./apiCatalog/executor.service";
 import { msg, type I18nMessage } from "../lib/i18nMessage";
 
@@ -60,78 +59,37 @@ type HealthCheckInput = {
 // une seule implémentation, donc une seule garantie « aucun secret dans la réponse ».
 const safeDisplayContext = maskedCredentialContext;
 
-/** Étape token_request : échange de credentials contre un token. */
+/** Étape token_request : échange de credentials contre un token (même requête que le proxy). */
 async function attemptTokenRequest(
   input: HealthCheckInput,
   def: Extract<AuthDefinition, { mode: "token_request" }>
 ): Promise<{ step: HealthStep; token?: string; networkError?: boolean }> {
-  const realContext = { ...input.credentials, format_url_api: input.resolvedApiUrl };
   const displayContext = safeDisplayContext(input.credentials, input.resolvedApiUrl);
-  const { token_request: tr, token_extraction: extraction } = def;
-
-  const realUrl = joinUrl(input.resolvedApiUrl, resolveTemplate(tr.path, realContext));
-  const displayUrl = joinUrl(input.resolvedApiUrl, resolveTemplate(tr.path, displayContext));
-  const label = msg("console.step.tokenRequest", { method: tr.method, url: displayUrl });
-
-  const headers: Record<string, string> = {};
-  if (tr.body_type === "json") headers["content-type"] = "application/json";
-  if (tr.body_type === "form_urlencoded") headers["content-type"] = "application/x-www-form-urlencoded";
-  for (const h of tr.headers) headers[h.nom] = resolveTemplate(h.value_template, realContext);
-
-  let body: string | undefined;
-  if (tr.body_type === "json") body = resolveJsonTemplate(tr.body_template ?? "", realContext);
-  else if (tr.body_type === "form_urlencoded") body = resolveFormUrlEncodedTemplate(tr.body_template ?? "", realContext);
+  const displayUrl = joinUrl(input.resolvedApiUrl, resolveTemplate(def.token_request.path, displayContext));
+  const label = msg("console.step.tokenRequest", { method: def.token_request.method, url: displayUrl });
 
   const start = Date.now();
-  let response: Response;
-  try {
-    response = await fetchWithTimeout(realUrl, { method: tr.method, headers, body }, input.timeoutMs);
-  } catch (err) {
-    const durationMs = Date.now() - start;
-    const detail = err instanceof ProxyTimeoutError
-      ? msg("console.detail.timeout")
-      : msg("console.detail.networkError", { message: (err as Error).message });
-    return { step: { label, ok: false, detail, durationMs }, networkError: true };
-  }
+  const r = await fetchToken(input.environnementId, def, input.credentials, input.resolvedApiUrl, input.timeoutMs);
   const durationMs = Date.now() - start;
 
-  if (!response.ok) {
-    return { step: { label, ok: false, detail: msg("console.detail.http", { status: response.status }), durationMs } };
+  switch (r.kind) {
+    case "network": {
+      const detail = isAbortError(r.error)
+        ? msg("console.detail.timeout")
+        : msg("console.detail.networkError", { message: (r.error as Error).message });
+      return { step: { label, ok: false, detail, durationMs }, networkError: true };
+    }
+    case "http":
+      return { step: { label, ok: false, detail: msg("console.detail.http", { status: r.status }), durationMs } };
+    case "invalidJson":
+      return { step: { label, ok: false, detail: msg("console.detail.invalidJson", { status: r.status }), durationMs } };
+    case "missingToken":
+      return {
+        step: { label, ok: false, detail: msg("console.detail.tokenFieldMissing", { status: r.status, path: def.token_extraction.token_path }), durationMs },
+      };
+    case "ok":
+      return { step: { label, ok: true, detail: msg("console.detail.tokenObtained", { status: r.status }), durationMs }, token: r.token };
   }
-
-  const json = await response.json().catch(() => null);
-  if (json === null) {
-    return {
-      step: { label, ok: false, detail: msg("console.detail.invalidJson", { status: response.status }), durationMs },
-    };
-  }
-
-  const token = getByPath(json, extraction.token_path);
-  if (typeof token !== "string" || !token) {
-    return {
-      step: {
-        label,
-        ok: false,
-        detail: msg("console.detail.tokenFieldMissing", { status: response.status, path: extraction.token_path }),
-        durationMs,
-      },
-    };
-  }
-
-  // Bonus : alimente le cache de token pour qu'un appel proxifié suivant le réutilise.
-  const rawTtl = extraction.expires_in_path ? getByPath(json, extraction.expires_in_path) : undefined;
-  const ttl =
-    typeof rawTtl === "number" && rawTtl > 0
-      ? rawTtl
-      : typeof rawTtl === "string" && Number(rawTtl) > 0
-        ? Number(rawTtl)
-        : (extraction.default_ttl_seconds ?? 0);
-  if (ttl > 0 && input.environnementId) setCachedToken(input.environnementId, token, ttl);
-
-  return {
-    step: { label, ok: true, detail: msg("console.detail.tokenObtained", { status: response.status }), durationMs },
-    token,
-  };
 }
 
 /** Construit les headers d'auth pour la sonde (sans appel réseau côté basic/custom). */
@@ -178,7 +136,7 @@ async function attemptProbe(
     );
   } catch (err) {
     const durationMs = Date.now() - start;
-    const detail = err instanceof ProxyTimeoutError
+    const detail = isAbortError(err)
       ? msg("console.detail.timeout")
       : msg("console.detail.networkError", { message: (err as Error).message });
     return { step: { label, ok: false, detail, durationMs }, networkError: true };

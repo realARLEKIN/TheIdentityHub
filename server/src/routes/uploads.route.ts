@@ -1,9 +1,10 @@
 import path from "node:path";
 import crypto from "node:crypto";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import multer from "multer";
 import { env } from "../config/env";
 import { badRequest } from "../lib/httpError";
+import { msg } from "../lib/i18nMessage";
 
 export const uploadsRouter = Router();
 
@@ -24,14 +25,24 @@ const upload = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) {
-      cb(badRequest(`Extension non autorisée : ${ext}`));
+      cb(badRequest(`Extension non autorisée : ${ext}`, msg("uploads.errors.extension", { ext: ext || "—" })));
       return;
     }
     cb(null, true);
   },
 });
 
-uploadsRouter.post("/logo", upload.single("file"), (req, res) => {
-  if (!req.file) throw badRequest("Fichier manquant");
+/** Erreurs de multer (fichier trop gros…) : 400 lisible plutôt que 500 « Erreur interne ». */
+const recevoirLogo: RequestHandler = (req, res, next) =>
+  upload.single("file")(req, res, (err: unknown) => {
+    if (!(err instanceof multer.MulterError)) return next(err);
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return next(badRequest("Fichier trop volumineux", msg("uploads.errors.tooLarge", { max: MAX_SIZE_BYTES / 1024 / 1024 })));
+    }
+    next(badRequest(err.message));
+  });
+
+uploadsRouter.post("/logo", recevoirLogo, (req, res) => {
+  if (!req.file) throw badRequest("Fichier manquant", msg("uploads.errors.missing"));
   res.status(201).json({ path: `/uploads/${req.file.filename}` });
 });

@@ -3551,5 +3551,12 @@
     "legacyPack_other": "{{count}} appels sur d’anciens chemins d’API",
     "legacyOwn_one": "{{count}} de vos appels utilise encore un ancien chemin SailPoint (/v3, /beta, /v2024…) : SailPoint les nomme désormais /<ressource>/v1. Mettez-le à jour dans le catalogue d’API.",
     "legacyOwn_other": "{{count}} de vos appels utilisent encore d’anciens chemins SailPoint (/v3, /beta, /v2024…) : SailPoint les nomme désormais /<ressource>/v1. Mettez-les à jour dans le catalogue d’API."
+  },
+  "uploads": {
+    "errors": {
+      "tooLarge": "Fichier trop volumineux ({{max}} Mo max.).",
+      "extension": "Type de fichier non autorisé : {{ext}}. Utilisez PNG, JPG, SVG ou WebP.",
+      "missing": "Aucun fichier reçu."
+    }
   }
 }

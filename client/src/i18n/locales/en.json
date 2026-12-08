@@ -3551,5 +3551,12 @@
     "legacyPack_other": "{{count}} calls on old API paths",
     "legacyOwn_one": "{{count}} call of your own still uses an old SailPoint path (/v3, /beta, /v2024…): SailPoint now names them /<resource>/v1. Update it in the API catalog.",
     "legacyOwn_other": "{{count}} calls of your own still use old SailPoint paths (/v3, /beta, /v2024…): SailPoint now names them /<resource>/v1. Update them in the API catalog."
+  },
+  "uploads": {
+    "errors": {
+      "tooLarge": "File too large (max {{max}} MB).",
+      "extension": "File type not allowed: {{ext}}. Use PNG, JPG, SVG or WebP.",
+      "missing": "No file received."
+    }
   }
 }

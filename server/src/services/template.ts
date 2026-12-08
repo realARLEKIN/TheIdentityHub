@@ -43,15 +43,7 @@ export function envUrlContext(environnement: { nomTenant: string; demoTenant?: b
 
 /** Comme resolveTemplate, mais échappe chaque valeur substituée pour rester un JSON valide. */
 export function resolveJsonTemplate(template: string, context: Record<string, string>): string {
-  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => {
-    if (!(key in context)) return match;
-    return context[key]
-      .replace(/\\/g, "\\\\")
-      .replace(/"/g, '\\"')
-      .replace(/\n/g, "\\n")
-      .replace(/\r/g, "\\r")
-      .replace(/\t/g, "\\t");
-  });
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) => (key in context ? escapeValue(context[key], "json") : match));
 }
 
 /** Comme resolveTemplate, mais url-encode chaque valeur substituée (corps application/x-www-form-urlencoded). */

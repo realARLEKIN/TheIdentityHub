@@ -13,6 +13,7 @@ import { ApiError, uploadLogo } from "@/lib/api";
 import { applyContrast } from "@/lib/branding";
 import { UI_CONTRAST_LEVELS, type UiContrast } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 /**
  * Apparence : couleur, contraste, logo — la moitié « identité visuelle » des Paramètres.
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
  */
 export function BrandingSection() {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   const { data: settings, isLoading } = useSettings();
   const updateSettings = useUpdateSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -64,7 +66,7 @@ export function BrandingSection() {
       await updateSettings.mutateAsync({ logo: path });
       toast.success(t("admin.branding.logoUpdateSuccess"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("admin.branding.uploadFailed"));
+      toast.error(apiError(err, "admin.branding.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

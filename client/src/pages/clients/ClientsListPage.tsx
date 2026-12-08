@@ -33,9 +33,11 @@ import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useVisualizerAvailability } from "@/hooks/useVisualizers";
 import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
 import { cn } from "@/lib/utils";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
 
 function NewClientDialog() {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [logo, setLogo] = useState<string | null>(null);
@@ -62,7 +64,7 @@ function NewClientDialog() {
       const { path } = await uploadLogo(file);
       setLogo(path);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("clients.dialog.uploadFailed"));
+      toast.error(apiError(err, "clients.dialog.uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
