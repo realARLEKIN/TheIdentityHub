@@ -159,7 +159,7 @@ export function IscIdentityVisualizerPage() {
               <TabsTrigger value="identities">{t("visualizer.isc.tabs.identities")}</TabsTrigger>
               <TabsTrigger value="calls">
                 {t("visualizer.isc.tabs.calls")}
-                {requiredMissing && <AlertTriangle className="size-3.5 text-amber-600" />}
+                {requiredMissing && <AlertTriangle className="size-3.5 text-warning" />}
               </TabsTrigger>
             </TabsList>
             {modelTab && shownModel && last?.model && (
@@ -349,7 +349,7 @@ function RulesSection({ model }: { model: IscIdentityModel }) {
               {l.ruleInputs && <RuleFacts label={t("visualizer.isc.rules.reads")} items={l.ruleInputs.map((i) => (i.port ? portLabel(model, i.port) : i.call))} />}
               {l.ruleReturnedValues && l.ruleReturnedValues.length > 0 && <RuleFacts label={t("visualizer.isc.rules.returns")} items={l.ruleReturnedValues.map((v) => JSON.stringify(v))} />}
               {l.ruleDynamicCalls && l.ruleDynamicCalls.length > 0 && (
-                <p className="text-xs text-amber-600">{t("visualizer.isc.rules.dynamic", { count: l.ruleDynamicCalls.length })}</p>
+                <p className="text-xs text-warning">{t("visualizer.isc.rules.dynamic", { count: l.ruleDynamicCalls.length })}</p>
               )}
               {l.ruleSource ? (
                 <RuleSourceView source={l.ruleSource} inputs={l.ruleInputs ?? []} dynamic={l.ruleDynamicCalls ?? []} />
@@ -479,7 +479,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
       <td className="px-3 py-2">
         {item.implementedBy ? (
           <div className="space-y-0.5">
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
               <CheckCircle2 className="size-3.5" /> {t("visualizer.isc.calls.ready")}
             </span>
             <Link
@@ -490,7 +490,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
             </Link>
           </div>
         ) : (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
             <CircleDashed className="size-3.5" /> {t("visualizer.isc.calls.missing")}
           </span>
         )}
@@ -508,10 +508,10 @@ function RunStatus({ run }: { run?: IscCapabilityStatus }) {
   const text = (m?: I18nMessage | string) => (typeof m === "string" ? m : tr(m));
   if (!run) return <span className="text-xs text-muted-foreground">—</span>;
   const tone = {
-    ok: "text-emerald-600",
-    partial: "text-amber-600",
-    missing: "text-amber-600",
-    confirmation: "text-amber-600",
+    ok: "text-success",
+    partial: "text-warning",
+    missing: "text-warning",
+    confirmation: "text-warning",
     error: "text-destructive",
     notRun: "text-muted-foreground",
   }[run.status];
@@ -522,7 +522,7 @@ function RunStatus({ run }: { run?: IscCapabilityStatus }) {
         <Icon className="size-3.5" />
         {t(`visualizer.isc.run.${run.status}`, { count: run.count, calls: run.calls })}
       </span>
-      {run.truncated && <p className="text-amber-600">{t("visualizer.isc.run.truncated")}</p>}
+      {run.truncated && <p className="text-warning">{t("visualizer.isc.run.truncated")}</p>}
       {run.message && <p className="text-muted-foreground">{text(run.message)}</p>}
       {run.failures && run.failures.length > 0 && (
         <details>

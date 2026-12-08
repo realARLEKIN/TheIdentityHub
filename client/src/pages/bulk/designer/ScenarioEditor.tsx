@@ -237,7 +237,7 @@ export function ScenarioEditor({
         <span className="min-w-0 flex-1 truncate font-medium">
           {draft.nom.trim() || t("bulk.designer.newTitle")}
         </span>
-        {dirty && <span className="text-xs text-amber-600 dark:text-amber-400">{t("apiCatalog.unsavedChanges")}</span>}
+        {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
         <Button type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
         </Button>

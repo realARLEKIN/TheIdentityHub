@@ -66,8 +66,8 @@ function useKept<T>(envId: string, key: string, init: T): [T, (v: T | ((prev: T)
 
 const KNOWN_PALETTE: Record<string, number> = { accountAggregation: 0, groupAggregation: 1, workflow: 2, scheduledSearch: 3, campaign: 4, otherAggregation: 5 };
 const SEVERITY_TONE: Record<Severity, string> = {
-  high: "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100",
-  medium: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100",
+  high: "border-destructive/40 bg-destructive/10 text-destructive",
+  medium: "border-warning/40 bg-warning/10 text-warning",
   low: "border-border bg-muted/40 text-muted-foreground",
 };
 
@@ -197,9 +197,9 @@ function SetupCard({ readiness, installing, onInstall }: { readiness: ScheduleRe
       <ul className="space-y-1 text-xs">
         {readiness.items.map((i) => (
           <li key={i.cle} className="flex flex-wrap items-center gap-2">
-            {i.status === "ready" ? <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden /> : <XCircle className={cn("size-3.5", i.required ? "text-destructive" : "text-muted-foreground")} aria-hidden />}
+            {i.status === "ready" ? <CheckCircle2 className="size-3.5 text-success" aria-hidden /> : <XCircle className={cn("size-3.5", i.required ? "text-destructive" : "text-muted-foreground")} aria-hidden />}
             <span className="font-medium">{i.label}</span>
-            <code className="text-[10px] text-muted-foreground">
+            <code className="text-[11px] text-muted-foreground">
               {i.expected.method} {i.expected.path}
             </code>
             <span className="text-muted-foreground">— {i18n.language.startsWith("fr") ? i.usage.fr : i.usage.en}</span>
@@ -228,7 +228,7 @@ function SetupCard({ readiness, installing, onInstall }: { readiness: ScheduleRe
               <Copy /> {t("visualizer.schedules.setup.copySql")}
             </Button>
           </div>
-          <pre className="max-h-64 overflow-auto rounded bg-background p-2 text-[10px] leading-snug">{readiness.setup.sql}</pre>
+          <pre className="max-h-64 overflow-auto rounded bg-background p-2 text-[11px] leading-snug">{readiness.setup.sql}</pre>
         </div>
       )}
     </section>
@@ -246,12 +246,12 @@ function LoadStatus({ summary }: { summary: ScheduleLoadSummary }) {
   return (
     <div className="space-y-1.5 text-xs">
       {summary.timeZoneSource === "fallback" && (
-        <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+        <p className="flex items-center gap-1.5 text-warning">
           <AlertTriangle className="size-3.5" aria-hidden /> {t("visualizer.schedules.tzFallback")}
         </p>
       )}
       {problems.map((s: ScheduleCallStatus) => (
-        <details key={s.cle} className={cn("rounded-md border px-2 py-1", s.status === "error" ? "border-destructive/40" : "border-amber-300 dark:border-amber-800")}>
+        <details key={s.cle} className={cn("rounded-md border px-2 py-1", s.status === "error" ? "border-destructive/40" : "border-warning/40")}>
           <summary className="cursor-pointer">
             <code className="text-[11px]">{s.cle}</code> — {t(`visualizer.schedules.callStatus.${s.status}`)}
             {s.failures?.length ? ` · ${t("visualizer.schedules.failures", { count: s.failures.length })}` : ""}
@@ -401,7 +401,7 @@ function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: S
             <TabsTrigger value="list">{t("visualizer.schedules.tabs.list")}</TabsTrigger>
             <TabsTrigger value="overlaps">
               {t("visualizer.schedules.tabs.overlaps")}
-              {conflicts.some((c) => c.severity === "high") && <span className="ml-1 size-1.5 rounded-full bg-red-500" aria-hidden />}
+              {conflicts.some((c) => c.severity === "high") && <span className="ml-1 size-1.5 rounded-full bg-destructive" aria-hidden />}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="agenda">
@@ -440,7 +440,7 @@ function Stats({ plan, visible, load, conflicts }: { plan: WeekPlan; visible: Pl
           </div>
         </div>
       )}
-      {(high > 0 || medium > 0) && <div className="col-span-2 rounded-md border border-amber-300 p-2 text-left text-xs dark:border-amber-800">{t("visualizer.schedules.stats.overlaps", { high, medium })}</div>}
+      {(high > 0 || medium > 0) && <div className="col-span-2 rounded-md border border-warning/40 p-2 text-left text-xs">{t("visualizer.schedules.stats.overlaps", { high, medium })}</div>}
       {unread > 0 && <div className="col-span-2 rounded-md border border-destructive/40 p-2 text-left text-xs text-destructive">{t("visualizer.schedules.stats.unread", { count: unread })}</div>}
     </section>
   );
@@ -480,13 +480,13 @@ function ListView({ items, paletteOf, selected, onSelect }: { items: PlannedItem
                   <span className={cn("size-2.5 shrink-0 rounded-full", PALETTE[paletteOf(i.category) % PALETTE.length].dot)} aria-hidden />
                   <span className="font-medium">{i.name}</span>
                   {i.status !== "active" && <Badge variant="outline">{t(`visualizer.schedules.status.${i.status}`)}</Badge>}
-                  {(i.conflict === "high" || i.conflict === "medium") && <AlertTriangle className={cn("size-3", i.conflict === "high" ? "text-red-600" : "text-amber-600")} aria-label={t(`visualizer.schedules.severity.${i.conflict}`)} />}
+                  {(i.conflict === "high" || i.conflict === "medium") && <AlertTriangle className={cn("size-3", i.conflict === "high" ? "text-destructive" : "text-warning")} aria-label={t(`visualizer.schedules.severity.${i.conflict}`)} />}
                 </div>
                 <div className="pl-4.5 text-muted-foreground">{i.target}</div>
               </td>
               <td className={cn("p-2", i.error && "text-destructive")}>
                 <div>{describe(i)}</div>
-                <code className="text-[10px] break-all text-muted-foreground">
+                <code className="text-[11px] break-all text-muted-foreground">
                   {i.schedule.kind === "cron" ? `${i.schedule.text} · ` : ""}
                   {i.timeZone}
                 </code>
@@ -541,11 +541,11 @@ function ConflictsView({ conflicts, byId, days, onSelect }: { conflicts: Conflic
             <div className="mt-1 opacity-80">{t(`visualizer.schedules.overlaps.explain.${c.kind}`)}</div>
             <div className="mt-1 flex flex-wrap gap-1">
               {c.windows.slice(0, 6).map((w, i) => (
-                <code key={i} className="rounded bg-background/60 px-1 text-[10px]">
+                <code key={i} className="rounded bg-background/60 px-1 text-[11px]">
                   {windowLabel(w, days, i18n.language)}
                 </code>
               ))}
-              {c.count > 6 && <span className="text-[10px] opacity-70">…</span>}
+              {c.count > 6 && <span className="text-[11px] opacity-70">…</span>}
             </div>
           </li>
         ))}
@@ -650,8 +650,8 @@ function Detail({ item, plan, paletteOf, onClose, onSelect }: { item: PlannedIte
       )}
       <details className="text-xs">
         <summary className="cursor-pointer font-medium">{t("visualizer.schedules.field.origin")}</summary>
-        <code className="mt-1 block text-[10px] break-words text-muted-foreground">{item.origin}</code>
-        <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-[10px] leading-snug">{JSON.stringify(item.raw, null, 2)}</pre>
+        <code className="mt-1 block text-[11px] break-words text-muted-foreground">{item.origin}</code>
+        <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-[11px] leading-snug">{JSON.stringify(item.raw, null, 2)}</pre>
       </details>
     </div>
   );

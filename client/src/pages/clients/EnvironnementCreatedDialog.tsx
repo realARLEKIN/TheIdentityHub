@@ -59,8 +59,8 @@ export function EnvironnementCreatedDialog({
           <div
             className={
               verifie
-                ? "flex size-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                : "flex size-11 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                ? "flex size-11 items-center justify-center rounded-full bg-success/10 text-success"
+                : "flex size-11 items-center justify-center rounded-full bg-warning/10 text-warning"
             }
           >
             {verifie ? <Check className="size-6" /> : <CircleHelp className="size-6" />}

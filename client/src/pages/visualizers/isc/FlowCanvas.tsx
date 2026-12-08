@@ -65,7 +65,7 @@ type AttrData = {
 };
 
 /** Couleur d'un statut de valeur sur le canevas. */
-const VALUE_DOT: Record<IscDataStatus, string> = { ok: "bg-emerald-500", bad: "bg-red-500", drift: "bg-amber-500", calc: "bg-violet-500", none: "bg-muted-foreground/40" };
+const VALUE_DOT: Record<IscDataStatus, string> = { ok: "bg-success", bad: "bg-destructive", drift: "bg-warning", calc: "bg-violet-500", none: "bg-muted-foreground/40" };
 
 const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
   const { t } = useTranslation();
@@ -121,8 +121,8 @@ const AttrNode = memo(function AttrNode({ data }: NodeProps<Node<AttrData>>) {
                 {(r.mechanisms ?? []).filter((m) => layers.has(m)).map((m) => (
                   <MechBadge key={m} m={m} />
                 ))}
-                {r.roundTrip && <span className="rounded border border-amber-600 px-0.5 font-sans text-[11px] leading-3.5 text-amber-600">↻</span>}
-                {r.unknown && <span className="font-sans text-[11px] text-amber-600">?</span>}
+                {r.roundTrip && <span className="rounded border border-warning px-0.5 font-sans text-[11px] leading-3.5 text-warning">↻</span>}
+                {r.unknown && <span className="font-sans text-[11px] text-warning">?</span>}
               </span>
               {outPorts.has(p) && <Handle type="source" position={Position.Right} id={`out:${r.name}`} className="!size-2 !border-muted-foreground !bg-card" style={{ right: -9 }} />}
             </li>

@@ -47,7 +47,7 @@ export function RunProgressPanel({
         ) : progress.failedRows > 0 ? (
           <CircleX className="size-4 text-destructive" />
         ) : (
-          <CircleCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+          <CircleCheck className="size-4 text-success" />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{t(`bulk.run.status.${progress.status}`)}</span>
         {progress.simulate && <Badge variant="outline">{t("bulk.run.simulateBadge")}</Badge>}
@@ -66,7 +66,7 @@ export function RunProgressPanel({
       <dl className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-md border p-2">
           <dt className="text-muted-foreground">{t("bulk.run.okRows")}</dt>
-          <dd className="text-base font-semibold text-emerald-600 dark:text-emerald-400">{progress.okRows}</dd>
+          <dd className="text-base font-semibold text-success">{progress.okRows}</dd>
         </div>
         <div className="rounded-md border p-2">
           <dt className="text-muted-foreground">{t("bulk.run.failedRows")}</dt>
@@ -92,7 +92,7 @@ export function RunProgressPanel({
       </p>
 
       {progress.stoppedByCircuitBreaker && (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
           {t("bulk.run.circuitBreakerTripped")}
         </p>
       )}
@@ -107,7 +107,7 @@ export function RunProgressPanel({
             {[...progress.failures].reverse().map((f, i) => (
               <li
                 key={`${f.row}-${f.stepIndex}-${i}`}
-                className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs"
+                className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs"
               >
                 <div className="flex items-center gap-2">
                   <Badge variant="destructive" className="shrink-0">

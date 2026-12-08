@@ -176,7 +176,7 @@ export function WidgetEntityEditor({
             onChange={(e) => setDraft({ ...draft, titre: e.target.value })}
           />
           {dirty && (
-            <span className="shrink-0 text-xs text-amber-600 dark:text-amber-400">
+            <span className="shrink-0 text-xs text-warning">
               {t("apiCatalog.unsavedChanges")}
             </span>
           )}

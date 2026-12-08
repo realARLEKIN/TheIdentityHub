@@ -88,8 +88,8 @@ export function AgendaGrid({
                     </button>
                   ))}
                   {day === now?.day && (
-                    <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500" style={{ top: (now.minute / 60) * HOUR_PX }}>
-                      <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-red-500" />
+                    <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-destructive" style={{ top: (now.minute / 60) * HOUR_PX }}>
+                      <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-destructive" />
                     </div>
                   )}
                 </div>
@@ -152,7 +152,7 @@ function Block({ e, gutter, palette, dimmed, active, onSelect }: { e: Entry; gut
       }}
     >
       <div className="flex items-center gap-0.5">
-        {warn && <AlertTriangle className={cn("size-2.5 shrink-0", warn === "high" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} aria-label={t(`visualizer.schedules.severity.${warn}`)} />}
+        {warn && <AlertTriangle className={cn("size-2.5 shrink-0", warn === "high" ? "text-destructive" : "text-warning")} aria-label={t(`visualizer.schedules.severity.${warn}`)} />}
         <span className="truncate font-medium">{e.item.name}</span>
       </div>
       {height > 24 && <div className="truncate opacity-75 tabular-nums">{e.cont ? `↳ ${time}` : time}</div>}

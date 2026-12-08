@@ -42,11 +42,11 @@ export function PlatformKitCards() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{kit.label}</span>
                   {state === "ready" ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-xs text-success">
                       <CheckCircle2 aria-hidden className="size-3.5" /> {t("kits.state.ready")}
                     </span>
                   ) : state === "partial" ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                    <span className="inline-flex items-center gap-1 text-xs text-warning">
                       <AlertTriangle aria-hidden className="size-3.5" /> {t("kits.state.partial")}
                     </span>
                   ) : (
@@ -64,7 +64,7 @@ export function PlatformKitCards() {
                     {s.legacyPackCalls > 0 && ` · ${t("kits.legacyPack", { count: s.legacyPackCalls })}`}
                   </p>
                 )}
-                {s && s.legacyOwnCalls > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{t("kits.legacyOwn", { count: s.legacyOwnCalls })}</p>}
+                {s && s.legacyOwnCalls > 0 && <p className="text-xs text-warning">{t("kits.legacyOwn", { count: s.legacyOwnCalls })}</p>}
                 <div className="mt-auto pt-1">
                   <Button size="sm" variant={state === "none" ? "default" : "outline"} onClick={() => setOpen(kit)}>
                     {state === "none" ? <PackagePlus /> : <RefreshCw />}
@@ -183,7 +183,7 @@ function KitResult({ result }: { result: KitInstallResult }) {
   const sharedCreated = result.shared.filter((s) => s.outcome === "created").length;
   return (
     <div className="space-y-2 text-sm" role="status">
-      <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+      <p className="flex items-center gap-1.5 font-medium text-success">
         <CheckCircle2 aria-hidden className="size-4" /> {t(result.solution.created ? "kits.result.created" : "kits.result.updated", { name: result.solution.nom })}
       </p>
       <ul className="list-disc space-y-1 pl-5 text-xs">
@@ -200,7 +200,7 @@ function KitResult({ result }: { result: KitInstallResult }) {
         {result.merged.kept.length > 0 && <li>{t("kits.result.kept", { names: result.merged.kept.join(", ") })}</li>}
       </ul>
       {errors.length > 0 && (
-        <p role="alert" className="rounded-md border border-red-500/50 bg-red-500/10 p-2 text-xs">
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs">
           {t("kits.result.errors")} {errors.join(" · ")}
         </p>
       )}

@@ -215,7 +215,7 @@ function TargetAnswer({ nodes, edges, port, row, onPick }: { nodes: Map<string, 
         {row.staticValue !== undefined && <p className="text-xs">{t("visualizer.isc.panel.static", { value: row.staticValue })}</p>}
       </Section>
       {row.roundTrip && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
           {t("visualizer.isc.panel.roundTripTarget")} <Chip nodes={nodes} port={row.roundTrip} onPick={onPick} />
         </p>
       )}
@@ -236,9 +236,9 @@ function SourceAnswer({ nodes, edges, port, row, onPick }: { nodes: Map<string, 
       <Section title={t("visualizer.isc.panel.reachesTargets")}>
         <div className="flex flex-wrap gap-1">{tgts.length ? tgts.map((p) => <Chip key={p} nodes={nodes} port={p} onPick={onPick} />) : <span className="text-xs text-muted-foreground">—</span>}</div>
       </Section>
-      {row.unknown && <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs">{t("visualizer.isc.panel.notInSchema")}</p>}
+      {row.unknown && <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">{t("visualizer.isc.panel.notInSchema")}</p>}
       {row.roundTrip && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
           {t("visualizer.isc.panel.roundTripSource")} <Chip nodes={nodes} port={row.roundTrip} onPick={onPick} />
         </p>
       )}

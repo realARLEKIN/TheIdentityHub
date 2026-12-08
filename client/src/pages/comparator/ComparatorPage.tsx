@@ -321,7 +321,7 @@ function EnvBox({ side, production, children }: { side: "left" | "right"; produc
       </span>
       <div className="min-w-0 flex-1">{children}</div>
       {production && (
-        <span className="mr-1.5 rounded border border-red-500 px-1 text-[11px] font-semibold text-red-700 dark:text-red-400" title={t("comparator.production")}>
+        <span className="mr-1.5 rounded border border-destructive px-1 text-[11px] font-semibold text-destructive" title={t("comparator.production")}>
           PROD<span className="sr-only"> — {t("comparator.production")}</span>
         </span>
       )}

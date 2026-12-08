@@ -225,7 +225,7 @@ function ApplyTemplateDialog({
             />
 
             {!estVide && (
-              <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                 {t("flowMatrixTemplates.applyWarning")}
               </p>
             )}

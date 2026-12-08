@@ -25,6 +25,8 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -69,6 +71,10 @@
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
+    /* États sémantiques (succès / avertissement) : teintes emerald-700 / amber-700, 4.5:1 sur fond clair.
+       À utiliser à la place des couleurs brutes amber/emerald, qui dérivaient d'une page à l'autre. */
+    --success: oklch(0.508 0.118 165.612);
+    --warning: oklch(0.555 0.163 48.998);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -105,6 +111,8 @@
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.765 0.177 163.223);
+    --warning: oklch(0.828 0.189 84.429);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
@@ -126,6 +134,13 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    }
+  /* Focus clavier visible partout (3:1 minimum, WCAG 2.4.7 / 1.4.11) : l'ancien contour
+     ring/50 tombait sous 2:1. Les composants qui posent leur propre anneau (outline-none +
+     ring) restent prioritaires : une classe utilitaire l'emporte sur la couche base. */
+  :focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--foreground) 70%, transparent);
+    outline-offset: 2px;
     }
   body {
     @apply bg-background text-foreground;

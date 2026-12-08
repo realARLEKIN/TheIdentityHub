@@ -44,20 +44,20 @@ function StatusIcon({ status }: { status: IscDataStatus }) {
   return <Icon aria-hidden className="inline size-3.5 shrink-0 align-[-2px]" />;
 }
 const STATUS_TEXT: Record<IscDataStatus, string> = {
-  ok: "text-emerald-600 dark:text-emerald-400",
-  bad: "text-red-600 dark:text-red-400",
-  drift: "text-amber-600 dark:text-amber-400",
+  ok: "text-success",
+  bad: "text-destructive",
+  drift: "text-warning",
   calc: "text-violet-600 dark:text-violet-400",
   none: "text-muted-foreground",
 };
 const STATUS_BG: Record<IscDataStatus, string> = {
-  ok: "bg-emerald-500",
-  bad: "bg-red-500",
-  drift: "bg-amber-500",
+  ok: "bg-success",
+  bad: "bg-destructive",
+  drift: "bg-warning",
   calc: "bg-violet-500",
   none: "bg-muted-foreground/40",
 };
-const STATUS_EDGE: Partial<Record<IscDataStatus, string>> = { bad: "shadow-[inset_3px_0_0_var(--color-red-500)]", drift: "shadow-[inset_3px_0_0_var(--color-amber-500)]" };
+const STATUS_EDGE: Partial<Record<IscDataStatus, string>> = { bad: "shadow-[inset_3px_0_0_var(--color-destructive)]", drift: "shadow-[inset_3px_0_0_var(--color-warning)]" };
 
 export function formatValue(v: unknown): string {
   if (v === null || v === undefined) return "";
@@ -77,8 +77,8 @@ function Diff({ from, to }: { from: unknown; to: unknown }) {
   return (
     <span className="font-mono text-xs break-all">
       {a.slice(0, i)}
-      <del className="bg-red-500/10 text-red-600 dark:text-red-400">{a.slice(i, a.length - j)}</del>
-      <ins className="bg-emerald-500/10 text-emerald-700 no-underline dark:text-emerald-400">{b.slice(i, b.length - j)}</ins>
+      <del className="bg-destructive/10 text-destructive">{a.slice(i, a.length - j)}</del>
+      <ins className="bg-success/10 text-success no-underline">{b.slice(i, b.length - j)}</ins>
       {a.slice(a.length - j)}
     </span>
   );
@@ -314,7 +314,7 @@ function OneIdentity({
                     <span className="truncate">{it.name}</span>
                     {it.issues !== null && (
                       <span
-                        className={cn("rounded-full px-1.5 text-[11px] font-semibold", it.issues ? "bg-red-500/15 text-red-600 dark:text-red-400" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400")}
+                        className={cn("rounded-full px-1.5 text-[11px] font-semibold", it.issues ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success")}
                         title={t("visualizer.isc.data.issuesTitle")}
                       >
                         {it.issues || "✓"}
@@ -760,7 +760,7 @@ function RawAccounts({ a }: { a: IscIdentityAnalysis }) {
                       {k}
                       {used.has(k) && <span className="text-primary"> ●</span>}
                     </dt>
-                    <dd className={cn("font-mono text-[11.5px] break-all", !used.has(k) && "text-muted-foreground")}>{formatValue(v) || <span className="italic">{t("visualizer.isc.data.empty")}</span>}</dd>
+                    <dd className={cn("font-mono text-xs break-all", !used.has(k) && "text-muted-foreground")}>{formatValue(v) || <span className="italic">{t("visualizer.isc.data.empty")}</span>}</dd>
                   </div>
                 ))}
               </dl>
@@ -823,7 +823,7 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
       <Fold title={t("visualizer.isc.data.why")} count={issues.length || undefined} warn={issues.length > 0}>
         {issues.length ? (
           issues.map((x, i) => (
-            <div key={i} className="rounded-md bg-muted/60 px-2.5 py-2 text-[12.5px]">
+            <div key={i} className="rounded-md bg-muted/60 px-2.5 py-2 text-xs">
               <b className={STATUS_TEXT[x.st]}>
                 <StatusIcon status={x.st} /> {x.title}
               </b>
@@ -836,7 +836,7 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
             </div>
           ))
         ) : (
-          <div className="rounded-md bg-muted/60 px-2.5 py-2 text-[12.5px]">
+          <div className="rounded-md bg-muted/60 px-2.5 py-2 text-xs">
             <b className={STATUS_TEXT.ok}>✓ {t("visualizer.isc.data.consistent")}</b>
             <p className="mt-0.5">{t("visualizer.isc.data.consistentHint")}</p>
           </div>
@@ -1087,7 +1087,7 @@ function ProfileScanView({
 
 function IssueCount({ n }: { n: number }) {
   const { t } = useTranslation();
-  return <span className={cn("shrink-0 text-xs", n ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground")}>{n ? t("visualizer.isc.data.scan.issuesShort", { count: n }) : t("visualizer.isc.data.scan.noIssueShort")}</span>;
+  return <span className={cn("shrink-0 text-xs", n ? "text-warning" : "text-muted-foreground")}>{n ? t("visualizer.isc.data.scan.issuesShort", { count: n }) : t("visualizer.isc.data.scan.noIssueShort")}</span>;
 }
 
 function ScanCellView({ c, active, onClick }: { c: IscScanCell; active: boolean; onClick: () => void }) {

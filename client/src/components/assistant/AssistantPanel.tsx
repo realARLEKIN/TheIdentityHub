@@ -343,7 +343,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
                   {e.name === "WebSearch" ? (
                     <Search className="size-3.5 shrink-0" />
                   ) : e.name === "auto-apply" ? (
-                    <Zap className="size-3.5 shrink-0 text-amber-600" />
+                    <Zap className="size-3.5 shrink-0 text-warning" />
                   ) : (
                     <Globe className="size-3.5 shrink-0" />
                   )}
@@ -439,7 +439,7 @@ export function AssistantErrorBox({ code, message, onNavigate }: { code: Assista
   const prefix = settings?.fournisseur === "openai" ? "assistant.errors.openai" : settings?.fournisseur === "codex" ? "assistant.errors.codex" : "assistant.errors";
   if (code === "aborted") return null;
   return (
-    <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+    <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
       <p className="font-medium text-destructive">{t(`${prefix}.${code}`, { defaultValue: t(`assistant.errors.${code}`, { defaultValue: t("assistant.errors.failed") }) })}</p>
       {(code === "cli_not_found" || code === "not_logged_in" || (settings?.fournisseur === "codex" && code === "rate_limited") || (settings?.fournisseur === "openai" && code === "failed")) && (
         <p className="text-muted-foreground">

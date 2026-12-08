@@ -282,11 +282,11 @@ export function CapabilityFieldDetection({
       {/* 428 : la requête exige une confirmation. On ne contourne pas le garde-fou —
           l'utilisateur confirme explicitement, et on relance avec `confirmed`. */}
       {confirmation && (
-        <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs dark:border-amber-800 dark:bg-amber-950">
-          <div className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-300">
+        <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
+          <div className="flex items-center gap-1.5 font-medium text-warning">
             <AlertTriangle className="size-3.5" /> {t("apiCapabilities.detect.confirmTitle")}
           </div>
-          <p className="text-amber-700 dark:text-amber-400">
+          <p className="text-warning">
             {confirmation.method} {confirmation.url}
           </p>
           <Button type="button" size="sm" variant="outline" onClick={() => lancer(true)} disabled={detecter.isPending}>

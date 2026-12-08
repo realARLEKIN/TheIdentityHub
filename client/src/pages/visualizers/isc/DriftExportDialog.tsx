@@ -147,8 +147,8 @@ export function DriftExportDialog({
           </span>
         </label>
 
-        <p className="flex items-start gap-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-2.5 text-xs">
-          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+        <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs">
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           {includeValues ? t("visualizer.isc.data.export.privacyValues") : t("visualizer.isc.data.export.privacyNames")}
         </p>
 

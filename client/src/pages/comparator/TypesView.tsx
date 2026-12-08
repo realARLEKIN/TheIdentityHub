@@ -89,8 +89,8 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
           ))}
         </header>
         {foreignTypes.length > 0 && foreignPack && platform && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
-            <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+          <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-warning/10 px-3 py-1.5 text-xs">
+            <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-warning" />
             <span className="min-w-0 flex-1">
               {t("comparator.types.foreign", { types: foreignTypes.map((x) => x.label).join(", "), pack: t(`comparator.types.pack.${foreignPack}`), platform: t(`comparator.types.platform.${platform}`) })}
             </span>
@@ -100,8 +100,8 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
           </div>
         )}
         {missing.length > 0 && (
-          <p className="flex items-start gap-1.5 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
-            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" /> {t("comparator.types.missingCalls", { calls: missing.join(", ") })}
+          <p className="flex items-start gap-1.5 border-b bg-warning/10 px-3 py-1.5 text-xs">
+            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" /> {t("comparator.types.missingCalls", { calls: missing.join(", ") })}
           </p>
         )}
         <div className="min-h-0 flex-1 overflow-auto">
@@ -137,7 +137,7 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
                       {x.listCapability}
                       {x.missingCalls.length > 0 && (
                         <>
-                          <AlertTriangle aria-hidden className="ml-1 inline size-3.5 text-amber-700 dark:text-amber-400" />
+                          <AlertTriangle aria-hidden className="ml-1 inline size-3.5 text-warning" />
                           <span className="sr-only"> — {t("comparator.types.callsMissing")}</span>
                         </>
                       )}
@@ -146,7 +146,7 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
                     <td className="px-3 py-1.5 text-xs text-foreground/70">{x.ignore.length + x.resolve.length}</td>
                     <td className="px-3 py-1.5">
                       {foreignTypes.includes(x) && x.pack ? (
-                        <span className="rounded border border-amber-600 px-1 text-[11px] font-semibold whitespace-nowrap text-amber-800 dark:text-amber-400">{t(`comparator.types.pack.${x.pack}`)}</span>
+                        <span className="rounded border border-warning px-1 text-[11px] font-semibold whitespace-nowrap text-warning">{t(`comparator.types.pack.${x.pack}`)}</span>
                       ) : (
                         <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
                       )}

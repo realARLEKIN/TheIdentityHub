@@ -378,7 +378,7 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
 function StatusLine({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-2">
-      {ok ? <CheckCircle2 className="size-4 text-emerald-600" /> : <XCircle className="size-4 text-destructive" />}
+      {ok ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-destructive" />}
       <span>{label}</span>
     </div>
   );
@@ -431,7 +431,7 @@ function SettingsCard() {
           onChange={(v) => save({ actionsActives: v })}
         />
         {settings.actionsActives && (
-          <div className="border-l-2 border-amber-500/60 pl-3">
+          <div className="border-l-2 border-warning/60 pl-3">
             <ToggleRow
               label={t("assistant.admin.actionsAuto")}
               hint={t("assistant.admin.actionsAutoHint")}

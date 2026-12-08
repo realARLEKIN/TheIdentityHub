@@ -4,10 +4,10 @@ import type { HealthStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const CONFIG: Record<HealthStatus, { icon: typeof CheckCircle2; className: string }> = {
-  ok: { icon: CheckCircle2, className: "text-emerald-600 dark:text-emerald-400" },
+  ok: { icon: CheckCircle2, className: "text-success" },
   auth_failed: { icon: XCircle, className: "text-destructive" },
   unreachable: { icon: WifiOff, className: "text-destructive" },
-  unverified: { icon: CircleHelp, className: "text-amber-600 dark:text-amber-500" },
+  unverified: { icon: CircleHelp, className: "text-warning" },
   error: { icon: TriangleAlert, className: "text-destructive" },
 };
 

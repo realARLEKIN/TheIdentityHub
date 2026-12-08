@@ -112,7 +112,7 @@ export function Fold({
         <ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {count !== undefined && (
-          <span className={cn("rounded-full bg-muted px-1.5 font-mono text-[11px] font-medium tracking-normal normal-case", warn && "text-amber-600 dark:text-amber-400")}>{count}</span>
+          <span className={cn("rounded-full bg-muted px-1.5 font-mono text-[11px] font-medium tracking-normal normal-case", warn && "text-warning")}>{count}</span>
         )}
       </summary>
       <div className="space-y-2 px-3 pb-3">{children}</div>

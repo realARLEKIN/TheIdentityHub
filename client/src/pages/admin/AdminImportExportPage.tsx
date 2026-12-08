@@ -682,7 +682,7 @@ function ImportPanel() {
                         {item.status === "new" ? (
                           <Badge variant="secondary">{t("admin.importExport.import.statusNew")}</Badge>
                         ) : (
-                          <Badge className="bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                          <Badge className="bg-warning/10 text-warning">
                             {t("admin.importExport.import.statusConflict")}
                           </Badge>
                         )}

@@ -129,7 +129,7 @@ export function ProcedureEditor({
           placeholder={t("procedures.namePlaceholder")}
           onChange={(e) => setDraft({ ...draft, nom: e.target.value })}
         />
-        {dirty && <span className="text-xs text-amber-600 dark:text-amber-400">{t("apiCatalog.unsavedChanges")}</span>}
+        {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
         <Button type="button" size="sm" disabled={enCours || !draft.nom.trim()} onClick={onSave}>
           {isEdit ? t("common.save") : t("common.create")}
         </Button>

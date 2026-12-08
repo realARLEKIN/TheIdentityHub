@@ -335,7 +335,7 @@ export function EnvironnementForm({
           vient corriger. Les étapes de la vérification sont reprises telles quelles : savoir
           que c'est le jeton qui a été refusé, et non le réseau, désigne le champ fautif. */}
       {echecTest && (
-        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-3">
           <p className="flex items-center gap-2 text-sm font-medium text-destructive">
             <TriangleAlert className="size-4 shrink-0" />
             {t("environnementForm.testFailedTitle")}
@@ -346,7 +346,7 @@ export function EnvironnementForm({
               <li key={index} className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 {/* Même vert que HealthStatusBadge : il n'existe pas de jeton « success »
                     dans ce thème, la convention du projet est emerald + variante sombre. */}
-                <span className={step.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                <span className={step.ok ? "text-success" : "text-destructive"}>
                   {step.ok ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
                   <span className="sr-only">{t(step.ok ? "a11y.passed" : "a11y.failed")}</span>
                 </span>

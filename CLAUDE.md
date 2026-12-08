@@ -13,6 +13,7 @@
 
 ## Rules
 - Every user-facing string goes through i18next, in both `client/src/i18n/locales/en.json` and `fr.json`.
+- Status colours use the semantic tokens `success`, `warning`, `destructive` (`text-warning`, `bg-success/10`…), never raw `amber`/`emerald`/`red` classes; state callouts are `rounded-md border border-<state>/40 bg-<state>/10`. Raw hues stay only for categorical palettes (HTTP methods, schedule colours, node kinds).
 - Platform calls (SailPoint ISC, Saviynt) go through the API catalog (`installCall` / `runCapability`), never called directly from a feature. Calls used by several features go in the "Shared calls" folder; a feature's pack is registered as a kit feature in `server/src/services/kits/definitions.ts`.
 - Secrets (credentials, `MASTER_KEY`, API keys) are never returned to the browser, logged, or passed to CLIs.
 - Code comments are in French; commit messages and README in English.

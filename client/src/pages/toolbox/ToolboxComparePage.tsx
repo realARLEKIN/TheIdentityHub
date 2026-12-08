@@ -144,7 +144,7 @@ export function ToolboxComparePage() {
                 <div className="flex items-center gap-2 text-xs">
                   <Badge variant="secondary">{t("toolbox.compare.summary.equalLines", { count: textSummary.equal })}</Badge>
                   <Badge variant="destructive">{t("toolbox.compare.summary.removedLines", { count: textSummary.removed })}</Badge>
-                  <Badge className="border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  <Badge className="border-transparent bg-success/15 text-success">
                     {t("toolbox.compare.summary.addedLines", { count: textSummary.added })}
                   </Badge>
                 </div>

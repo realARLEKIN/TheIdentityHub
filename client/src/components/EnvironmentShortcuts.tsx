@@ -47,7 +47,7 @@ export function EnvironmentShortcuts({
         {viz && VizIcon && (
           <Button render={<Link to={visualizerLink(key!, env.id, availability!.ready)} />} variant="outline" size="sm" className="whitespace-nowrap" title={vizLabel}>
             <VizIcon /> {t(viz.labelKey)}
-            {!availability!.ready && <span aria-hidden="true" className="size-2 rounded-full bg-amber-500" />}
+            {!availability!.ready && <span aria-hidden="true" className="size-2 rounded-full bg-warning" />}
           </Button>
         )}
       </div>
@@ -83,7 +83,7 @@ function IconLink({ to, label, dot, children }: { to: string; label: string; dot
         }
       >
         {children}
-        {dot && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full border border-card bg-amber-500" />}
+        {dot && <span aria-hidden="true" className="absolute top-1 right-1 size-2 rounded-full border border-card bg-warning" />}
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>

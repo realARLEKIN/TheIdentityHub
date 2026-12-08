@@ -238,7 +238,7 @@ function FieldTable({
   const { t } = useTranslation();
   if (bothSides && !fields.length)
     return (
-      <p className="flex items-center gap-1.5 p-6 text-sm text-emerald-700 dark:text-emerald-400">
+      <p className="flex items-center gap-1.5 p-6 text-sm text-success">
         <CheckCircle2 aria-hidden className="size-4" /> {t("comparator.compare.identical")}
       </p>
     );
@@ -391,8 +391,8 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">{t("comparator.align.requestTo", { target: plan.target.label })}</p>
           <pre tabIndex={0} aria-label={t("comparator.align.requestTo", { target: plan.target.label })} className={cn("max-h-64 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all", FOCUS_RING)}>{plan.body === null ? `${plan.method} ${plan.url}` : `${plan.method} ${plan.url}\n\n${JSON.stringify(plan.body, null, 2)}`}</pre>
-          {plan.missingSecrets.length > 0 && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs">{t("comparator.align.secretsNotCopied", { fields: plan.missingSecrets.join(", ") })}</p>}
-          <p className={cn("rounded-md border p-2 text-xs", plan.target.production || del ? "border-red-500/50 bg-red-500/10" : "border-emerald-500/40 bg-emerald-500/10")}>
+          {plan.missingSecrets.length > 0 && <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">{t("comparator.align.secretsNotCopied", { fields: plan.missingSecrets.join(", ") })}</p>}
+          <p className={cn("rounded-md border p-2 text-xs", plan.target.production || del ? "border-destructive/40 bg-destructive/10" : "border-success/40 bg-success/10")}>
             {del
               ? t(plan.target.production ? "comparator.align.deleteWarningProduction" : "comparator.align.deleteWarning", { name: plan.objectName, target: plan.target.label })
               : t(plan.target.production ? "comparator.align.productionWarning" : "comparator.align.savedFirst")}

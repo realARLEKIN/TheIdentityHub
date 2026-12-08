@@ -105,7 +105,7 @@ export function DeleteWithDependentsButton({
         </AlertDialogHeader>
 
         {dependents !== null && (
-          <div className="space-y-3 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+          <div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-3">
             <div className="flex items-start gap-2 text-sm">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
               <ul className="list-disc space-y-0.5 pl-4">

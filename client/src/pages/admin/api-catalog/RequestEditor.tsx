@@ -356,7 +356,7 @@ export function RequestEditor({
         {/* Statut effectif, pas la surcharge brute : c'est ce qui se passera réellement à
             l'exécution, config globale comprise. */}
         {effectiveConfirmation && <Badge variant="destructive">{t("apiCatalog.confirmBadge")}</Badge>}
-        {dirty && <span className="text-xs text-amber-600 dark:text-amber-400">{t("apiCatalog.unsavedChanges")}</span>}
+        {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
         <Button type="submit" form="request-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
         </Button>
@@ -962,7 +962,7 @@ export function RequestEditor({
                   <>
                     <p className="text-xs text-muted-foreground">{t("apiCatalog.extraction.contractHint")}</p>
                     {missingRequired.length > 0 && (
-                      <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                      <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                         {t("apiCatalog.extraction.missingRequired", { fields: missingRequired.join(", ") })}
                       </p>
                     )}

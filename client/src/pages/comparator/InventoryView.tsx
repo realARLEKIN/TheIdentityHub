@@ -13,12 +13,12 @@ import type { CompareTarget } from "./CompareView";
 type Filter = "changes" | "all" | InventoryStatus;
 const FILTERS: Filter[] = ["changes", "diff", "onlyLeft", "onlyRight", "all"];
 export const STATUS_TEXT: Record<InventoryStatus, string> = {
-  same: "text-emerald-700 dark:text-emerald-400",
-  diff: "text-amber-800 dark:text-amber-400",
+  same: "text-success",
+  diff: "text-warning",
   onlyLeft: "text-teal-700 dark:text-teal-400",
   onlyRight: "text-indigo-700 dark:text-indigo-400",
 };
-const STATUS_BG: Record<InventoryStatus, string> = { same: "bg-emerald-500", diff: "bg-amber-500", onlyLeft: "bg-teal-600", onlyRight: "bg-indigo-600" };
+const STATUS_BG: Record<InventoryStatus, string> = { same: "bg-success", diff: "bg-warning", onlyLeft: "bg-teal-600", onlyRight: "bg-indigo-600" };
 const ORDER: InventoryStatus[] = ["same", "diff", "onlyLeft", "onlyRight"];
 
 export function WriteBadge({ status, enabled }: { status: WriteStatus; enabled: boolean }) {
@@ -28,7 +28,7 @@ export function WriteBadge({ status, enabled }: { status: WriteStatus; enabled: 
     <span
       className={cn(
         "shrink-0 rounded border px-1 text-[11px] font-semibold whitespace-nowrap",
-        key === "canAlign" ? "border-emerald-600 text-emerald-700 dark:text-emerald-400" : key === "toVerify" ? "border-amber-600 text-amber-700 dark:text-amber-400" : "border-border text-muted-foreground"
+        key === "canAlign" ? "border-success text-success" : key === "toVerify" ? "border-warning text-warning" : "border-border text-muted-foreground"
       )}
     >
       {t(`comparator.write.${key}`)}
@@ -160,7 +160,7 @@ export function InventoryView({
                   <>
                     <Stack counts={x.counts} />
                     {x.warnings?.length ? (
-                      <span className="flex items-center gap-1 text-xs text-amber-800 dark:text-amber-400">
+                      <span className="flex items-center gap-1 text-xs text-warning">
                         <AlertTriangle aria-hidden className="size-3 shrink-0" /> {t("comparator.inventory.partialRead")}
                       </span>
                     ) : null}
@@ -218,10 +218,10 @@ export function InventoryView({
           </div>
         </header>
         {current?.warnings?.length ? (
-          <ul role="status" className="space-y-0.5 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
+          <ul role="status" className="space-y-0.5 border-b bg-warning/10 px-3 py-1.5 text-xs">
             {current.warnings.map((w, i) => (
               <li key={i} className="flex items-start gap-1.5">
-                <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
                 <span>
                   <b className={w.side === "left" ? "text-teal-700 dark:text-teal-400" : "text-indigo-700 dark:text-indigo-400"}>{t(`comparator.${w.side}`)}</b> · {i18n(w.i18n) || w.message}
                 </span>

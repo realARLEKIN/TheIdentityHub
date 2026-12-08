@@ -8,7 +8,7 @@ export function StatusBadge({ actif }: { actif: boolean }) {
       variant="secondary"
       className={
         actif
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+          ? "bg-success/10 text-success"
           : "bg-muted text-muted-foreground"
       }
     >

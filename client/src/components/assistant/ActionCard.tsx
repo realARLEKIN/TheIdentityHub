@@ -108,13 +108,13 @@ export function ActionCard({
           <p className="text-xs text-muted-foreground">{t("assistant.actions.count", { count: lot.actions.length })}</p>
         </div>
         {toutApplique ? (
-          <Badge variant="secondary" className={cn("shrink-0 gap-1", b.etat?.auto && "bg-amber-500/15 text-amber-700 dark:text-amber-400")}>
+          <Badge variant="secondary" className={cn("shrink-0 gap-1", b.etat?.auto && "bg-warning/15 text-warning")}>
             {b.etat?.auto ? <Zap className="size-3" /> : <Check className="size-3" />} {t(b.etat?.auto ? "assistant.actions.autoDone" : "assistant.actions.done")}
           </Badge>
         ) : null}
       </div>
       {b.etat?.autoIgnore && !resultats.length && (
-        <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+        <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {t("assistant.actions.autoSkipped", { reason: t(`assistant.actions.autoSkip_${b.etat.autoIgnore}`) })}
         </p>
@@ -223,11 +223,11 @@ function LigneAction({
           </span>
         ) : resultat?.statut === "ok" &&
           (resultat.lien ? (
-            <Link to={resultat.lien} onClick={onNavigate} className="flex shrink-0 items-center gap-1 text-xs text-emerald-600 hover:underline">
+            <Link to={resultat.lien} onClick={onNavigate} className="flex shrink-0 items-center gap-1 text-xs text-success hover:underline">
               <Check className="size-3.5" /> {t("assistant.actions.open")}
             </Link>
           ) : (
-            <Check className="size-3.5 shrink-0 text-emerald-600" />
+            <Check className="size-3.5 shrink-0 text-success" />
           ))}
         {resultat?.statut === "erreur" && <X className="size-3.5 shrink-0 text-destructive" />}
         {resultat?.statut === "ignore" && <CircleSlash className="size-3.5 shrink-0 text-muted-foreground" />}
@@ -261,7 +261,7 @@ function LigneAction({
             })}
           </p>
           {a.decouverte.confirmation && (
-            <p className="flex items-center gap-1 text-amber-600">
+            <p className="flex items-center gap-1 text-warning">
               <AlertTriangle className="size-3" /> {t("assistant.actions.discoverConfirm")}
             </p>
           )}
@@ -345,7 +345,7 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
         {d.implementeurNom} · {d.environnement} · {t("assistant.actions.discoverSampled", { count: d.sampledItems })}
       </p>
       {d.nouveaux.length === 0 ? (
-        <p className="flex items-center gap-1 text-emerald-600">
+        <p className="flex items-center gap-1 text-success">
           <Check className="size-3.5" /> {t("assistant.actions.discoverNone")}
         </p>
       ) : (
@@ -356,7 +356,7 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
               <li key={f.cle}>
                 <label className="flex items-center gap-2">
                   {ajoutes.has(f.cle) ? (
-                    <Check className="size-3.5 text-emerald-600" />
+                    <Check className="size-3.5 text-success" />
                   ) : (
                     <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.cle)} onChange={() => basculer(f.cle)} />
                   )}
@@ -401,7 +401,7 @@ function Dependances({ liste }: { liste: Dependency[] }) {
   const groupes = [
     { effet: "supprime", titre: t("assistant.actions.depDeleted"), classe: "text-destructive" },
     { effet: "detache", titre: t("assistant.actions.depUnlinked"), classe: "text-muted-foreground" },
-    { effet: "casse", titre: t("assistant.actions.depBroken"), classe: "text-amber-700 dark:text-amber-400" },
+    { effet: "casse", titre: t("assistant.actions.depBroken"), classe: "text-warning" },
   ] as const;
   return (
     <div className="mt-1.5 space-y-1 text-xs">

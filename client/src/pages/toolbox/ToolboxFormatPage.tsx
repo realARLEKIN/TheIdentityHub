@@ -204,18 +204,18 @@ export function ToolboxFormatPage() {
           <div className="space-y-3">
             {result?.kind === "validate" &&
               (result.valid ? (
-                <div className="flex items-center gap-2 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-300">
+                <div className="flex items-center gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success">
                   <CheckCircle2 className="size-4 shrink-0" />
                   {t("toolbox.format.validDocument", { format: (effectiveFormat ?? "").toUpperCase() })}
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                  <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                     <XCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{t("toolbox.format.invalidDocument", { format: (effectiveFormat ?? "").toUpperCase(), message: result.message })}</span>
                   </div>
                   {result.issues && result.issues.length > 0 && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                    <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
                       <p className="font-medium">{t("toolbox.format.otherIssuesDetected")}</p>
                       <ul className="mt-1 list-disc space-y-0.5 pl-5">
                         {result.issues.map((issue, i) => (
@@ -231,12 +231,12 @@ export function ToolboxFormatPage() {
 
             {result?.kind === "autofix" &&
               (result.ok ? (
-                <div className="flex items-start gap-2 rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-300">
+                <div className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                   <span>{t("toolbox.format.autoFixSuccess")}</span>
                 </div>
               ) : (
-                <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
                   <XCircle className="mt-0.5 size-4 shrink-0" />
                   <span>{t("toolbox.format.autoFixFailure", { message: result.message })}</span>
                 </div>

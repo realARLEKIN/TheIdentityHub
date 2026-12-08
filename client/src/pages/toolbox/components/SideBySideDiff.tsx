@@ -44,8 +44,8 @@ function Cellule({
       className={cn(
         "flex min-w-0",
         bordure,
-        ton === "retire" && "bg-red-500/10",
-        ton === "ajoute" && "bg-emerald-500/10"
+        ton === "retire" && "bg-destructive/10",
+        ton === "ajoute" && "bg-success/10"
       )}
     >
       <span
@@ -64,7 +64,7 @@ function Cellule({
                   key={i}
                   className={cn(
                     "rounded-[2px] text-inherit",
-                    ton === "retire" ? "bg-red-500/35" : "bg-emerald-500/35"
+                    ton === "retire" ? "bg-destructive/35" : "bg-success/35"
                   )}
                 >
                   {s.text}
@@ -178,7 +178,7 @@ export function SideBySideDiff({
               titre: t("toolbox.compare.diff.removedCount", { count: resume.removed }),
               lignes: lignesGauche,
               texte: leftText,
-              couleur: "text-red-700 dark:text-red-400",
+              couleur: "text-destructive",
             },
             {
               cote: "droite",
@@ -186,7 +186,7 @@ export function SideBySideDiff({
               titre: t("toolbox.compare.diff.addedCount", { count: resume.added }),
               lignes: lignesDroite,
               texte: rightText,
-              couleur: "text-emerald-700 dark:text-emerald-400",
+              couleur: "text-success",
             },
           ] as const
         ).map(({ cote, Icone, titre, lignes, texte, couleur }) => (

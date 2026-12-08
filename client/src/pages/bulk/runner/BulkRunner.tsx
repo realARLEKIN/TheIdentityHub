@@ -556,7 +556,7 @@ export function BulkRunner({
                   </ul>
                 )}
                 {fichiersManquants.length > 0 && (
-                  <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
+                  <p className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
                     <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
                     {t("bulk.run.attachMissing", {
                       count: fichiersManquants.length,

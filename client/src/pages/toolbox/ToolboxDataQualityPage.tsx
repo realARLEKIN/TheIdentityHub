@@ -407,7 +407,7 @@ export function ToolboxDataQualityPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-amber-600 dark:text-amber-500" /> {t("toolbox.dataQuality.largeRunTitle")}
+              <AlertTriangle className="size-4 text-warning" /> {t("toolbox.dataQuality.largeRunTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("toolbox.dataQuality.largeRunDescription", { count: distinctValues.length, seconds: estimatedSeconds })}

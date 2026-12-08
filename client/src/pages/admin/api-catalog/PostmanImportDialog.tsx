@@ -463,7 +463,7 @@ export function PostmanImportDialog({
             {warnings.list.length > 0 && (
               <div
                 role="status"
-                className="max-h-36 shrink-0 space-y-1 overflow-y-auto rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-sm text-amber-900 dark:text-amber-200"
+                className="max-h-36 shrink-0 space-y-1 overflow-y-auto rounded-md border border-warning/40 bg-warning/10 p-2.5 text-sm text-warning"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="flex items-center gap-1.5 font-medium">
@@ -512,7 +512,7 @@ export function PostmanImportDialog({
                     {prefix} = {prefixValue}
                   </p>
                 )}
-                <p className={cn("text-xs", prefixWarning ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+                <p className={cn("text-xs", prefixWarning ? "text-warning" : "text-muted-foreground")}>
                   {prefixWarning
                     ? t("apiCatalog.postmanImport.prefixOtherDomain", { url: solutionApiUrl })
                     : t("apiCatalog.postmanImport.prefixHint", { url: solutionApiUrl })}
@@ -610,11 +610,11 @@ const RequestRow = memo(function RequestRow({
       )}
       {node.status === "partial" && (
         <>
-          <span className="shrink-0 rounded bg-amber-500/15 px-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+          <span className="shrink-0 rounded bg-warning/15 px-1.5 text-[11px] text-warning">
             {t("apiCatalog.postmanImport.partial")}
           </span>
           {/* Le premier motif, lisible sans survol ; les autres restent dans l'info-bulle. */}
-          <span className="min-w-0 shrink truncate text-xs text-amber-700 dark:text-amber-400">{tooltip.split("\n")[0]}</span>
+          <span className="min-w-0 shrink truncate text-xs text-warning">{tooltip.split("\n")[0]}</span>
         </>
       )}
       {unsupported && (

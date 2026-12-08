@@ -7,15 +7,15 @@ import { cn } from "@/lib/utils";
 
 const LEVEL_DOT: Record<ConsoleLevel, string> = {
   info: "bg-muted-foreground",
-  success: "bg-emerald-500",
-  warn: "bg-amber-500",
+  success: "bg-success",
+  warn: "bg-warning",
   error: "bg-destructive",
 };
 
 const LEVEL_TEXT: Record<ConsoleLevel, string> = {
   info: "text-foreground",
-  success: "text-emerald-600 dark:text-emerald-400",
-  warn: "text-amber-600 dark:text-amber-500",
+  success: "text-success",
+  warn: "text-warning",
   error: "text-destructive",
 };
 
