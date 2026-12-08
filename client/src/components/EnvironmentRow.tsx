@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
-import { Activity } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Activity, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/EntityAvatar";
-import { EnvironmentShortcuts } from "@/components/EnvironmentShortcuts";
+import { EnvironmentShortcuts, IconLink } from "@/components/EnvironmentShortcuts";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
 import type { Environnement, HealthReport } from "@/lib/types";
 import type { VisualizerAvailability } from "@/lib/visualizers";
@@ -43,9 +42,9 @@ export function EnvironmentRow({
         <div className="truncate font-mono text-xs text-muted-foreground">{env.nomTenant}</div>
       </div>
       {onCheck && env.actif && (
-        <Button type="button" variant="ghost" size="icon-xs" title={t("healthCheck.checkOne")} aria-label={t("healthCheck.checkOne")} disabled={checking} onClick={onCheck}>
-          <Activity />
-        </Button>
+        <IconLink onClick={onCheck} disabled={checking} label={t("healthCheck.checkOne")}>
+          {checking ? <Loader2 className="animate-spin" /> : <Activity />}
+        </IconLink>
       )}
       <EnvironmentShortcuts env={env} availability={availability} variant="icons" />
     </li>

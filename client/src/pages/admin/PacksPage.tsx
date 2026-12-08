@@ -16,7 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
-import { ApiError, getPackRegistry, getRegistryPack } from "@/lib/api";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
+import { getPackRegistry, getRegistryPack } from "@/lib/api";
 import { SOLUTIONS_TABS } from "@/lib/navigation";
 import type { PackIndexEntry } from "@/lib/types";
 
@@ -35,6 +36,7 @@ const plusRecente = (a: string, b: string) => {
  */
 export function PacksPage() {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.packs") }]);
   const navigate = useNavigate();
   const registry = useQuery({ queryKey: ["pack-registry"], queryFn: getPackRegistry, retry: false });
@@ -56,7 +58,7 @@ export function PacksPage() {
       const pack = await getRegistryPack(entry.key);
       navigate("/admin/import-export", { state: { pack } });
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("packs.openFailed"));
+      toast.error(apiError(err, "packs.openFailed"));
     } finally {
       setOpening(null);
     }
@@ -104,7 +106,7 @@ export function PacksPage() {
           <Skeleton className="h-32 w-full" />
         ) : registry.isError ? (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {registry.error instanceof ApiError ? registry.error.message : t("packs.openFailed")}
+            {apiError(registry.error, "packs.openFailed")}
           </p>
         ) : !registry.data?.url ? null : registry.data.packs.length === 0 ? (
           <EmptyState icon={Store} title={t("packs.emptyRegistry")} />
@@ -190,6 +192,7 @@ function PackCard({ pack, installedVersion, busy, onOpen }: { pack: PackIndexEnt
 /** Adresse du registre (index.json d'un dépôt public), enregistrée dans les réglages. */
 function RegistryAddress() {
   const { t } = useTranslation();
+  const apiError = useApiErrorMessage();
   const { data: settings } = useSettings();
   const update = useUpdateSettings();
   const [url, setUrl] = useState("");
@@ -201,7 +204,7 @@ function RegistryAddress() {
       await update.mutateAsync({ packRegistryUrl: url.trim() || null });
       toast.success(t("packs.addressSaved"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("packs.addressInvalid"));
+      toast.error(apiError(err, "packs.addressInvalid"));
     }
   }
 

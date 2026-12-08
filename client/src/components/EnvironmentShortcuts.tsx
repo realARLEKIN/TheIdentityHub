@@ -68,18 +68,34 @@ export function EnvironmentShortcuts({
   );
 }
 
-function IconLink({ to, label, dot, children }: { to: string; label: string; dot?: boolean; children: React.ReactNode }) {
+/** Bouton-icône des lignes d'environnement : lien (`to`) ou action (`onClick`), libellé en infobulle. */
+export function IconLink({
+  to,
+  onClick,
+  disabled,
+  label,
+  dot,
+  children,
+}: {
+  to?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  label: string;
+  dot?: boolean;
+  children: React.ReactNode;
+}) {
+  const className = cn(
+    "relative grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4"
+  );
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Link
-            to={to}
-            aria-label={label}
-            className={cn(
-              "relative grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [&_svg]:size-4"
-            )}
-          />
+          to ? (
+            <Link to={to} aria-label={label} className={className} />
+          ) : (
+            <button type="button" onClick={onClick} disabled={disabled} aria-label={label} className={className} />
+          )
         }
       >
         {children}

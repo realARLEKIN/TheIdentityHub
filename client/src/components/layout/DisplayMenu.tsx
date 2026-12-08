@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { useSettings } from "@/hooks/useSettings";
 import { FlagIcon } from "@/components/FlagIcon";
 import { APP_THEMES, THEME_PRESETS, setAppTheme, useAppTheme, type AppTheme } from "@/lib/appTheme";
 import { appliquerZoom, enPourcentage, lireZoom, palierSuivant, ZOOM_DEFAUT } from "@/lib/zoom";
@@ -23,8 +24,9 @@ type Theme = (typeof THEMES)[number];
 const ICONS: Record<Theme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 /** Aperçu de chaque style : ses deux teintes de dégradé (Minuit suit la couleur principale). */
-const SWATCH: Record<AppTheme, string> = {
-  midnight: "linear-gradient(135deg, var(--primary), oklch(from var(--primary) l c calc(h + 45)))",
+const swatch = (id: AppTheme, brand: string) =>
+  id === "midnight" ? `linear-gradient(135deg, ${brand}, oklch(from ${brand} l c calc(h + 45)))` : SWATCH[id];
+const SWATCH: Record<Exclude<AppTheme, "midnight">, string> = {
   aurora: "linear-gradient(135deg, #14b8a6, #8b5cf6)",
   terminal: "linear-gradient(135deg, #052e16, #22c55e)",
   synthwave: "linear-gradient(135deg, #d946ef, #22d3ee)",
@@ -85,6 +87,8 @@ export function DisplayMenu() {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { facteur, regler } = useZoom();
   const style = useAppTheme();
+  // Minuit montre la couleur du Branding, pas la couleur principale du style actif.
+  const brand = useSettings().data?.primaryColor ?? "#2563eb";
   // `theme` vient de localStorage, indisponible au premier rendu : évite un scintillement d'icône.
   const [monte, setMonte] = useState(false);
   useEffect(() => setMonte(true), []);
@@ -133,7 +137,7 @@ export function DisplayMenu() {
           >
             {APP_THEMES.map((id) => (
               <DropdownMenuRadioItem key={id} value={id} closeOnClick={false}>
-                <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundImage: SWATCH[id] }} />
+                <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundImage: swatch(id, brand) }} />
                 {t(`appTheme.${id}`)}
               </DropdownMenuRadioItem>
             ))}
