@@ -8,7 +8,7 @@
 
 ## Project
 - `server/`: Express + Prisma (SQLite) + zod. `npm test` (node test runner via `tsx --test`; new test files must be added to the `test` script), `npx tsc --noEmit -p .`.
-- `client/`: React 19 + Vite + TypeScript + Tailwind v4 + TanStack Query + i18next. `npx tsc -b`, `npm run lint`, `npm run build`.
+- `client/`: React 19 + Vite + TypeScript + Tailwind v4 + TanStack Query + i18next. `npm test` (same runner as the server; new test files must be added to the `test` script), `npx tsc -b`, `npm run lint`, `npm run build`.
 - Run all of these before committing a change.
 
 ## Rules

@@ -170,7 +170,8 @@ It builds client and server, applies pending migrations and serves everything on
 ### Tests and a fake ISC tenant
 
 ```bash
-npm --prefix server test                 # model builder, rule source analysis, performance
+npm --prefix server test                 # server: API executor, access guard, migrations, visualizers, comparator…
+npm --prefix client test                 # client: Postman collection import
 npm --prefix server run dev:fake-isc     # fake SailPoint ISC tenant on http://127.0.0.1:4010
 ```
 

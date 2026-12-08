@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { prisma } from "./prisma";
+import { PrismaClient } from "@prisma/client";
 
 /**
  * Applique les migrations Prisma sans dépendre du CLI `prisma`.
@@ -26,7 +26,7 @@ function resolveMigrationsDir(): string {
  * Nos migrations ne contiennent que du DDL : aucun littéral chaîne ne peut contenir
  * de `;` ou de `--`, ce découpage est donc sûr ici.
  */
-function splitSqlStatements(sql: string): string[] {
+export function splitSqlStatements(sql: string): string[] {
   /*
    * Fins de ligne ramenées à `\n` AVANT tout le reste.
    *
@@ -54,8 +54,8 @@ function splitSqlStatements(sql: string): string[] {
     .filter((statement) => statement.length > 0);
 }
 
-async function ensureMigrationsTable(): Promise<void> {
-  await prisma.$executeRawUnsafe(`
+async function ensureMigrationsTable(db: PrismaClient): Promise<void> {
+  await db.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
       "id"                    TEXT PRIMARY KEY NOT NULL,
       "checksum"              TEXT NOT NULL,
@@ -69,8 +69,8 @@ async function ensureMigrationsTable(): Promise<void> {
   `);
 }
 
-async function listAppliedMigrations(): Promise<Set<string>> {
-  const rows = await prisma.$queryRawUnsafe<{ migration_name: string }[]>(
+async function listAppliedMigrations(db: PrismaClient): Promise<Set<string>> {
+  const rows = await db.$queryRawUnsafe<{ migration_name: string }[]>(
     `SELECT "migration_name" FROM "_prisma_migrations" WHERE "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL`
   );
   return new Set(rows.map((row) => row.migration_name));
@@ -83,8 +83,24 @@ export async function runMigrations(): Promise<string[]> {
     throw new Error(`Dossier de migrations introuvable : ${migrationsDir}`);
   }
 
-  await ensureMigrationsTable();
-  const applied = await listAppliedMigrations();
+  /*
+   * UNE SEULE connexion, comme le CLI Prisma. Les `PRAGMA foreign_keys=OFF` des migrations ne
+   * valent que pour la connexion qui les exécute : avec le pool du client partagé, un `DROP TABLE`
+   * et le `RENAME` qui le suit pouvaient partir sur deux connexions différentes, et la migration
+   * échouait à mi-chemin (« there is already another table … solutions »), base à moitié migrée.
+   */
+  const url = process.env.DATABASE_URL;
+  const db = new PrismaClient(url ? { datasources: { db: { url: `${url}${url.includes("?") ? "&" : "?"}connection_limit=1` } } } : undefined);
+  try {
+    return await applyPending(db, migrationsDir);
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+async function applyPending(db: PrismaClient, migrationsDir: string): Promise<string[]> {
+  await ensureMigrationsTable(db);
+  const applied = await listAppliedMigrations(db);
 
   // Les noms de migration Prisma sont préfixés d'un timestamp : l'ordre alphabétique
   // est l'ordre chronologique.
@@ -108,10 +124,10 @@ export async function runMigrations(): Promise<string[]> {
     // Hors transaction : certaines migrations Prisma/SQLite pilotent `PRAGMA foreign_keys`,
     // qui est ignoré à l'intérieur d'une transaction.
     for (const statement of statements) {
-      await prisma.$executeRawUnsafe(statement);
+      await db.$executeRawUnsafe(statement);
     }
 
-    await prisma.$executeRawUnsafe(
+    await db.$executeRawUnsafe(
       `INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "started_at", "applied_steps_count")
        VALUES (?, ?, current_timestamp, ?, current_timestamp, ?)`,
       crypto.randomUUID(),
