@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { applyContrast } from "@/lib/branding";
+import { THEME_PRESETS, useAppTheme } from "@/lib/appTheme";
 import { UI_CONTRAST_LEVELS, type UiContrast } from "@/lib/types";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 
@@ -28,6 +29,7 @@ export function BrandingSection() {
   const { data: settings, isLoading } = useSettings();
   const updateSettings = useUpdateSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const appTheme = useAppTheme();
 
   const [primaryColor, setPrimaryColor] = useState("#2563eb");
   const [uploading, setUploading] = useState(false);
@@ -91,6 +93,11 @@ export function BrandingSection() {
           <CardTitle className="text-base">{t("admin.branding.primaryColorTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {THEME_PRESETS[appTheme].primary && (
+            <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+              {t("admin.branding.themeOverrides", { name: t(`appTheme.${appTheme}`) })}
+            </p>
+          )}
           {/* Les propositions d'abord : c'est le chemin court, et elles montrent d'emblée le
               registre de couleurs qui fonctionne dans les deux thèmes. La saisie libre reste
               juste en dessous, sans être reléguée. */}

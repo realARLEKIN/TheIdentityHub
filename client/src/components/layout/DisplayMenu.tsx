@@ -15,11 +15,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { FlagIcon } from "@/components/FlagIcon";
+import { APP_THEMES, THEME_PRESETS, setAppTheme, useAppTheme, type AppTheme } from "@/lib/appTheme";
 import { appliquerZoom, enPourcentage, lireZoom, palierSuivant, ZOOM_DEFAUT } from "@/lib/zoom";
 
 const THEMES = ["light", "dark", "system"] as const;
 type Theme = (typeof THEMES)[number];
 const ICONS: Record<Theme, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
+
+/** Aperçu de chaque style : ses deux teintes de dégradé (Minuit suit la couleur principale). */
+const SWATCH: Record<AppTheme, string> = {
+  midnight: "linear-gradient(135deg, var(--primary), oklch(from var(--primary) l c calc(h + 45)))",
+  aurora: "linear-gradient(135deg, #14b8a6, #8b5cf6)",
+  terminal: "linear-gradient(135deg, #052e16, #22c55e)",
+  synthwave: "linear-gradient(135deg, #d946ef, #22d3ee)",
+};
 
 /**
  * Zoom de l'interface : valeur courante et raccourcis (`Ctrl + molette`, `Ctrl +`, `Ctrl -`,
@@ -75,6 +84,7 @@ export function DisplayMenu() {
   const { t, i18n } = useTranslation();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { facteur, regler } = useZoom();
+  const style = useAppTheme();
   // `theme` vient de localStorage, indisponible au premier rendu : évite un scintillement d'icône.
   const [monte, setMonte] = useState(false);
   useEffect(() => setMonte(true), []);
@@ -108,6 +118,25 @@ export function DisplayMenu() {
                 </DropdownMenuRadioItem>
               );
             })}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("appTheme.label")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={style}
+            onValueChange={(value: AppTheme) => {
+              setAppTheme(value);
+              // Terminal et Synthwave sont pensés pour le sombre : on y bascule, l'utilisateur peut revenir.
+              if (THEME_PRESETS[value].dark) setTheme("dark");
+            }}
+          >
+            {APP_THEMES.map((id) => (
+              <DropdownMenuRadioItem key={id} value={id} closeOnClick={false}>
+                <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/10" style={{ backgroundImage: SWATCH[id] }} />
+                {t(`appTheme.${id}`)}
+              </DropdownMenuRadioItem>
+            ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

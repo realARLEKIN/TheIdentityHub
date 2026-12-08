@@ -86,6 +86,13 @@
     "fr": "French",
     "en": "English"
   },
+  "appTheme": {
+    "label": "Style",
+    "midnight": "Midnight",
+    "aurora": "Aurora",
+    "terminal": "Terminal",
+    "synthwave": "Synthwave"
+  },
   "theme": {
     "label": "Theme",
     "light": "Light",
@@ -225,6 +232,7 @@
       "logoReplace": "Replace",
       "logoRemove": "Remove",
       "colorUpdateSuccess": "Primary color updated",
+      "themeOverrides": "The {{name}} style (Display menu) replaces this colour on this computer.",
       "updateFailed": "Update failed",
       "logoUpdateSuccess": "Logo updated",
       "uploadFailed": "Upload failed",

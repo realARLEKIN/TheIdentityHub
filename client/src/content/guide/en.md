@@ -190,7 +190,7 @@ How the application looks and behaves, the assistant, and the import / export of
 - **Appearance**: five suggested colours or your own (it also tints the sidebar and the Home banner), three contrast levels, logo.
 - **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.
 - “Reset” at the top of the page restores ALL of these settings to their original values.
-- Light / dark theme, language and **zoom** are set in the **Display** menu at the bottom of the sidebar. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
+- Light / dark theme, **style**, language and **zoom** are set in the **Display** menu at the bottom of the sidebar. Styles are a personal choice on this computer: **Midnight** follows the primary colour, **Aurora** (teal to violet, animated banner), **Terminal** (near-black, phosphor green, monospaced titles) and **Synthwave** (magenta to cyan, neon glow) bring their own colour — the last two switch to dark mode. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
 
 ## Duplicating an object
 <!-- guide: id=duplicate -->

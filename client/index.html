@@ -22,6 +22,9 @@
             ((!choix || choix === "system") &&
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           if (sombre) document.documentElement.classList.add("dark");
+          // Style d'ambiance (lib/appTheme.ts), même raison : pas de flash au lancement.
+          var style = localStorage.getItem("ih.appTheme");
+          if (style) document.documentElement.dataset.appTheme = style;
         } catch (e) {
           /* localStorage indisponible (mode privé strict) : on reste en clair. */
         }
