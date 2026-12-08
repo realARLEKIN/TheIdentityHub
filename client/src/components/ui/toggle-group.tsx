@@ -7,28 +7,34 @@ import { cn } from "@/lib/utils"
 /*
  * Commutateur segmenté à choix unique (même rendu que la liste d'onglets).
  * Base UI raisonne en tableau de valeurs et autorise de tout désélectionner :
- * ici la valeur est une chaîne, et recliquer l'élément actif ne vide pas le choix.
+ * ici la valeur est une chaîne, et recliquer l'élément actif ne vide pas le choix,
+ * sauf avec `allowEmpty` (valeur `null` = rien de choisi).
  */
 type Size = "sm" | "default"
 const SizeContext = createContext<Size>("default")
 
+type Choice<Value> =
+  | { allowEmpty?: false; value: Value; onValueChange: (value: Value) => void }
+  | { allowEmpty: true; value: Value | null; onValueChange: (value: Value | null) => void }
+
 function ToggleGroup<Value extends string>({
   value,
   onValueChange,
+  allowEmpty,
   size = "default",
   className,
   ...props
-}: Omit<ToggleGroupPrimitive.Props<Value>, "value" | "defaultValue" | "onValueChange" | "multiple"> & {
-  value: Value
-  onValueChange: (value: Value) => void
-  size?: Size
-}) {
+}: Omit<ToggleGroupPrimitive.Props<Value>, "value" | "defaultValue" | "onValueChange" | "multiple"> &
+  Choice<Value> & { size?: Size }) {
   return (
     <SizeContext.Provider value={size}>
       <ToggleGroupPrimitive<Value>
         data-slot="toggle-group"
-        value={[value]}
-        onValueChange={(v) => v[0] !== undefined && onValueChange(v[0])}
+        value={value === null ? [] : [value]}
+        onValueChange={(v) => {
+          const next = v[0] ?? null
+          if (next !== null || allowEmpty) (onValueChange as (value: Value | null) => void)(next)
+        }}
         className={cn(
           "inline-flex w-fit items-center rounded-lg bg-muted p-[3px] text-muted-foreground",
           size === "sm" ? "h-7" : "h-8",

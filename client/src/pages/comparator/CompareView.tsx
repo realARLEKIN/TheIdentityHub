@@ -272,14 +272,20 @@ function FieldTable({
                       <span className="sr-only"> — {t("comparator.compare.protectedHint")}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex rounded-md border" role="group" aria-label={f.path}>
-                      <button type="button" aria-pressed={direction === "toRight" && picked.has(f.path)} onClick={() => onPick(f.path, "toRight")} title={t("comparator.compare.toRight")} aria-label={t("comparator.compare.toRightField", { field: f.path })} className={cn("inline-flex size-7 items-center justify-center rounded-l-md", FOCUS_RING, direction === "toRight" && picked.has(f.path) ? "bg-indigo-600 text-white dark:bg-indigo-500" : "text-muted-foreground hover:bg-muted")}>
+                    <ToggleGroup<"toRight" | "toLeft">
+                      size="sm"
+                      allowEmpty
+                      value={picked.has(f.path) ? direction : null}
+                      onValueChange={(v) => onPick(f.path, v ?? direction)}
+                      aria-label={f.path}
+                    >
+                      <ToggleGroupItem value="toRight" title={t("comparator.compare.toRight")} aria-label={t("comparator.compare.toRightField", { field: f.path })} className="data-pressed:bg-indigo-600 data-pressed:text-white dark:data-pressed:bg-indigo-500 dark:data-pressed:text-white">
                         <ArrowRight aria-hidden className="size-4" />
-                      </button>
-                      <button type="button" aria-pressed={direction === "toLeft" && picked.has(f.path)} onClick={() => onPick(f.path, "toLeft")} title={t("comparator.compare.toLeft")} aria-label={t("comparator.compare.toLeftField", { field: f.path })} className={cn("inline-flex size-7 items-center justify-center rounded-r-md border-l", FOCUS_RING, direction === "toLeft" && picked.has(f.path) ? "bg-teal-600 text-white dark:bg-teal-500" : "text-muted-foreground hover:bg-muted")}>
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="toLeft" title={t("comparator.compare.toLeft")} aria-label={t("comparator.compare.toLeftField", { field: f.path })} className="data-pressed:bg-teal-600 data-pressed:text-white dark:data-pressed:bg-teal-500 dark:data-pressed:text-white">
                         <ArrowLeft aria-hidden className="size-4" />
-                      </button>
-                    </span>
+                      </ToggleGroupItem>
+                    </ToggleGroup>
                   )}
                 </td>
               )}
