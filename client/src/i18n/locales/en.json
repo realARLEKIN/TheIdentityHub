@@ -3412,6 +3412,7 @@
       "sourceMissing": "The object to copy was not found.",
       "alignRefused": "Not possible: {{reason}}",
       "confirmRequired": "Confirm the write to {{target}}.",
+      "writeUnknown": "No response from {{target}}: the change may have been applied. Refresh the comparison to check; it is kept in the history so it can be undone.",
       "writeFailed": "The write failed ({{status}}){{detail}}. Nothing was changed.",
       "alreadyUndone": "This change was already undone.",
       "cannotUndoCreate": "This change cannot be undone here: the type has no call to reverse it.",

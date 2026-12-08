@@ -24,6 +24,14 @@ function parseAuthDefinition(raw: string): AuthDefinition {
   return authDefinitionSchema.parse(JSON.parse(raw));
 }
 
+function decryptOrNull<T>(decrypt: () => T): T | null {
+  try {
+    return decrypt();
+  } catch {
+    return null;
+  }
+}
+
 async function toApi(env: {
   id: string;
   clientId: string;
@@ -42,7 +50,9 @@ async function toApi(env: {
 
   if (solution && credential) {
     const authDefinition = parseAuthDefinition(solution.authMethod.definition);
-    credentials = decryptAndMaskCredentials(authDefinition, credential.valeurs);
+    // Indéchiffrable (MASTER_KEY changée, base restaurée ailleurs) : l'environnement reste listé,
+    // sans credentials, pour que l'utilisateur puisse les ressaisir au lieu d'un écran en erreur.
+    credentials = decryptOrNull(() => decryptAndMaskCredentials(authDefinition, credential.valeurs));
   }
 
   return {
@@ -179,7 +189,8 @@ environnementsRouter.patch(
       let credential = existing.credential;
       if (credentials !== undefined) {
         const authDefinition = parseAuthDefinition(existing.solution!.authMethod.definition);
-        const current = existing.credential ? decryptCredentials(existing.credential.valeurs) : {};
+        // Anciennes valeurs illisibles : on repart de zéro, la saisie doit alors être complète.
+        const current = (existing.credential && decryptOrNull(() => decryptCredentials(existing.credential!.valeurs))) || {};
         const merged = { ...current, ...credentials };
         const encrypted = validateAndEncryptCredentials(authDefinition, merged);
         credential = await tx.credential.upsert({

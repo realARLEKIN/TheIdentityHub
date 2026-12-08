@@ -3412,6 +3412,7 @@
       "sourceMissing": "L'objet à copier est introuvable.",
       "alignRefused": "Impossible : {{reason}}",
       "confirmRequired": "Confirmez l'écriture sur {{target}}.",
+      "writeUnknown": "Pas de réponse de {{target}} : la modification a peut-être été appliquée. Actualisez la comparaison pour vérifier ; elle est gardée dans l'historique pour pouvoir être annulée.",
       "writeFailed": "L'écriture a échoué ({{status}}){{detail}}. Rien n'a été modifié.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "cannotUndoCreate": "Cette modification ne s'annule pas ici : le type n'a pas d'appel pour la défaire.",

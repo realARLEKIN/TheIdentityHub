@@ -5,7 +5,7 @@ import { getAllByPath, getByPath, hasListMarker } from "../../lib/objectPath";
 import { env as appEnv } from "../../config/env";
 import { authDefinitionSchema, type AuthDefinition } from "../../schemas/authDefinition.schema";
 import { decryptCredentials } from "../credential.service";
-import { fetchWithTimeout, ProxyTimeoutError } from "../httpClient";
+import { fetchWithTimeout, isAbortError } from "../httpClient";
 import { buildAuthHeaders } from "../proxyAuth.service";
 import { parseFormBody } from "./formUrlEncoded";
 import {
@@ -401,11 +401,14 @@ async function fetchPage(
 ): Promise<PageOutcome> {
   const start = Date.now();
   let response: Response;
+  let text: string;
   try {
     response = await fetchWithTimeout(url, { method, headers, body }, timeoutMs);
+    // Dans le try : le délai couvre aussi la lecture du corps.
+    text = await response.text();
   } catch (err) {
     const durationMs = Date.now() - start;
-    const detail = err instanceof ProxyTimeoutError
+    const detail = isAbortError(err)
       ? msg("console.detail.timeout")
       : msg("console.detail.networkError", { message: (err as Error).message });
     return {
@@ -415,7 +418,6 @@ async function fetchPage(
   }
   const durationMs = Date.now() - start;
 
-  const text = await response.text();
   let json: unknown;
   try {
     json = text.length > 0 ? JSON.parse(text) : null;

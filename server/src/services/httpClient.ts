@@ -1,5 +1,10 @@
 export class ProxyTimeoutError extends Error {}
 
+/** Délai écoulé : levé par `fetch`, ou par la lecture du corps (`text()`, `json()`) après coup. */
+export function isAbortError(err: unknown): boolean {
+  return err instanceof ProxyTimeoutError || (err instanceof Error && err.name === "AbortError");
+}
+
 const MAX_REDIRECTIONS = 5;
 const STATUTS_REDIRECTION = new Set([301, 302, 303, 307, 308]);
 
@@ -16,8 +21,11 @@ const EN_TETES_INTER_ORIGINES = new Set(["accept", "accept-language", "user-agen
 
 export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
-  // Un seul délai pour toute la chaîne de redirections.
+  // Un seul délai pour toute la chaîne de redirections ET la lecture du corps par l'appelant :
+  // un serveur qui envoie ses en-têtes puis se tait ne doit pas bloquer l'appel indéfiniment.
+  // Laissé armé après le retour (sans effet une fois le corps lu) ; `unref` ne retient pas le process.
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref();
   try {
     let urlCourante = new URL(url);
     let method = (init.method ?? "GET").toUpperCase();
@@ -52,11 +60,8 @@ export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs
       urlCourante = suivante;
     }
   } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new ProxyTimeoutError(`Timeout après ${timeoutMs}ms`);
-    }
-    throw err;
-  } finally {
     clearTimeout(timer);
+    if (isAbortError(err)) throw new ProxyTimeoutError(`Timeout après ${timeoutMs}ms`);
+    throw err;
   }
 }

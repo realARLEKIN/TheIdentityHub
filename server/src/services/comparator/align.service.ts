@@ -298,6 +298,11 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
   if (outcome.confirmationRequired) throw new HttpError(428, "Confirmation requise");
   const r = outcome.result;
   invalidate(input.leftId, input.rightId, t.id);
+  // Pas de réponse (délai dépassé, coupure) : le tenant a pu appliquer l'écriture. L'instantané
+  // est GARDÉ, pour que la modification reste dans l'historique et puisse être annulée.
+  if (r.status === "unreachable") {
+    throw new HttpError(504, "Pas de réponse du tenant : l'écriture a peut-être été appliquée", msg("comparator.errors.writeUnknown", { target: p.target.label }));
+  }
   // Erreur HTTP, ou refus métier renvoyé en 200 (Saviynt errorCode ≠ "0") : rien n'a été écrit.
   if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     await prisma.comparatorSnapshot.delete({ where: { id: snapshot.id } });
