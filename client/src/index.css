@@ -84,12 +84,15 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
-    /* Barre latérale bleu nuit dans les deux thèmes : l'identité « produit tech » de l'application. */
-    --sidebar: oklch(0.21 0.045 266);
+    /* Seconde teinte des dégradés : la couleur principale décalée de 45° (bleu → violet). */
+    --brand-second: oklch(from var(--primary) l c calc(h + 45));
+    /* Barre latérale sombre dans les deux thèmes, teintée par la couleur principale (chroma plafonnée :
+       une couleur principale grise donne une barre neutre). */
+    --sidebar: oklch(from var(--primary) 0.21 min(c, 0.045) h);
     --sidebar-foreground: oklch(0.93 0.015 265);
     --sidebar-primary: oklch(0.488 0.243 264.376);
     --sidebar-primary-foreground: oklch(0.985 0.006 265);
-    --sidebar-accent: oklch(0.29 0.05 266);
+    --sidebar-accent: oklch(from var(--primary) 0.29 min(c, 0.05) h);
     --sidebar-accent-foreground: oklch(0.985 0.006 265);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0.02 265);
@@ -122,11 +125,11 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.17 0.035 266);
+    --sidebar: oklch(from var(--primary) 0.17 min(c, 0.035) h);
     --sidebar-foreground: oklch(0.93 0.015 265);
     --sidebar-primary: oklch(0.488 0.243 264.376);
     --sidebar-primary-foreground: oklch(0.985 0.006 265);
-    --sidebar-accent: oklch(0.26 0.045 266);
+    --sidebar-accent: oklch(from var(--primary) 0.26 min(c, 0.045) h);
     --sidebar-accent-foreground: oklch(0.985 0.006 265);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0.02 265);
@@ -137,14 +140,14 @@
  * accents — bandeau d'accueil, pastilles d'icône. Jamais en fond de contenu à lire.
  */
 @utility bg-brand-gradient {
-  background-image: linear-gradient(135deg, var(--primary), color-mix(in oklch, var(--primary) 40%, oklch(0.6 0.22 300)));
+  background-image: linear-gradient(135deg, var(--primary), var(--brand-second));
 }
 /* Halo du bandeau d'accueil : deux lueurs très diluées sur la carte, lisible dans les deux thèmes. */
 @utility bg-hero {
   background-color: var(--card);
   background-image:
     radial-gradient(60rem 18rem at 0% 0%, color-mix(in oklch, var(--primary) 16%, transparent), transparent 70%),
-    radial-gradient(40rem 16rem at 100% 100%, color-mix(in oklch, oklch(0.6 0.22 300) 14%, transparent), transparent 70%);
+    radial-gradient(40rem 16rem at 100% 100%, color-mix(in oklch, var(--brand-second) 14%, transparent), transparent 70%);
 }
 /* Trame de points discrète (surfaces « techniques » : bandeau, états vides). */
 @utility bg-dot-grid {

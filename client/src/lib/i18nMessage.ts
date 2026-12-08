@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import type { I18nMessage } from "./types";
@@ -27,11 +28,15 @@ export function useI18nMessage() {
  */
 export function useApiErrorMessage() {
   const { t } = useTranslation();
-  return (err: unknown, fallbackKey: string): string => {
-    if (err instanceof ApiError) {
-      if (err.i18n) return t(err.i18n.key, err.i18n.params ?? {});
-      return err.message;
-    }
-    return t(fallbackKey);
-  };
+  // Stable tant que la langue ne change pas : utilisable dans les dépendances d'un useCallback.
+  return useCallback(
+    (err: unknown, fallbackKey: string): string => {
+      if (err instanceof ApiError) {
+        if (err.i18n) return t(err.i18n.key, err.i18n.params ?? {});
+        return err.message;
+      }
+      return t(fallbackKey);
+    },
+    [t]
+  );
 }

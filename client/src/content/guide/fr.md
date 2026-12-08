@@ -187,7 +187,7 @@ Un onglet du menu **Paramètres**.
 <!-- guide: id=branding; route=/admin/settings; tour=nav-settings -->
 L'apparence et le comportement de l'application, l'assistant, et l'import / export des configurations : un menu, trois onglets.
 
-- **Apparence** : cinq couleurs proposées ou la vôtre, trois niveaux de contraste, logo.
+- **Apparence** : cinq couleurs proposées ou la vôtre (elle teinte aussi la barre latérale et le bandeau de l'accueil), trois niveaux de contraste, logo.
 - **Exécution** : méthodes HTTP qui demandent une confirmation, plafond d'items récupérés, lignes par page, parallélisme de la supervision et des opérations en masse.
 - « Réinitialiser » en haut de page remet TOUS ces réglages à leur valeur d'origine.
 - Le thème clair / sombre, la langue et le **zoom** se règlent dans le menu **Affichage**, en bas de la barre latérale. Le zoom s'ajuste aussi au clavier et à la souris : `Ctrl + molette`, `Ctrl +`, `Ctrl -`, et `Ctrl 0` pour revenir à 100 %.

@@ -51,6 +51,8 @@ function NavLinks({ entries, pathname }: { entries: NavEntry[]; pathname: string
           <SidebarMenuButton
             render={<Link to={item.href} aria-current={isActiveEntry(pathname, item) ? "page" : undefined} />}
             isActive={isActiveEntry(pathname, item)}
+            // Entrée active à la couleur principale : la barre suit le Branding.
+            className="data-active:bg-sidebar-primary/25 data-active:shadow-[inset_3px_0_0_var(--sidebar-primary)]"
             tooltip={t(item.labelKey)}
             data-tour={item.tour}
           >

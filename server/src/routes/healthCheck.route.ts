@@ -50,6 +50,13 @@ async function checkOne(environnement: EnvWithRelations): Promise<HealthReport> 
   if (!environnement.solution) return configError(environnement, "healthCheck.configError.noSolution");
   if (!environnement.actif) return configError(environnement, "healthCheck.configError.disabled");
   if (!environnement.credential) return configError(environnement, "healthCheck.configError.noCredential");
+  let credentials: Record<string, string>;
+  try {
+    credentials = decryptCredentials(environnement.credential.valeurs);
+  } catch {
+    // MASTER_KEY changée ou donnée corrompue : cet environnement échoue, les autres sont vérifiés.
+    return configError(environnement, "healthCheck.configError.undecryptable");
+  }
 
   // L'orchestration (URL, sonde, exécution) est partagée avec le test « Créer et tester »
   // du formulaire d'environnement — voir healthCheckTarget.service.ts.
@@ -57,7 +64,7 @@ async function checkOne(environnement: EnvWithRelations): Promise<HealthReport> 
     solution: environnement.solution,
     nomTenant: environnement.nomTenant,
     demoTenant: environnement.demoTenant,
-    credentials: decryptCredentials(environnement.credential.valeurs),
+    credentials,
     tokenCacheKey: environnement.id,
   });
 

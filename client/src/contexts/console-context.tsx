@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ApiError, runEnvHealthCheck, runGlobalHealthCheck } from "@/lib/api";
-import { useI18nMessage } from "@/lib/i18nMessage";
+import { runEnvHealthCheck, runGlobalHealthCheck } from "@/lib/api";
+import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
 import type { DashboardSource, HealthReport, HealthStatus } from "@/lib/types";
 
 export type ConsoleLevel = "info" | "success" | "warn" | "error";
@@ -54,6 +54,7 @@ const MAX_ENTRIES = 500;
 export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
+  const apiErrorMessage = useApiErrorMessage();
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [unreadErrors, setUnreadErrors] = useState(0);
@@ -156,7 +157,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         logReport(report);
         return report;
       } catch (err) {
-        const message = err instanceof ApiError ? err.message : t("healthCheck.runFailed");
+        const message = apiErrorMessage(err, "healthCheck.runFailed");
         push({ level: "error", message });
         toast.error(message);
         return null;
@@ -164,7 +165,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         setRunningEnvIds((prev) => prev.filter((id) => id !== environnementId));
       }
     },
-    [logReport, push, t]
+    [apiErrorMessage, logReport, push, t]
   );
 
   const runGlobalCheck = useCallback(
@@ -187,7 +188,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         else toast.success(t("healthCheck.globalAllOk", { total: reports.length }));
         return reports;
       } catch (err) {
-        const message = err instanceof ApiError ? err.message : t("healthCheck.runFailed");
+        const message = apiErrorMessage(err, "healthCheck.runFailed");
         push({ level: "error", message });
         toast.error(message);
         return [];
@@ -195,7 +196,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         setIsGlobalRunning(false);
       }
     },
-    [logReport, push, t]
+    [apiErrorMessage, logReport, push, t]
   );
 
   const value = useMemo(

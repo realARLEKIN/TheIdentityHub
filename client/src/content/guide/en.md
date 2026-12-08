@@ -187,7 +187,7 @@ A tab of the **Settings** menu.
 <!-- guide: id=branding; route=/admin/settings; tour=nav-settings -->
 How the application looks and behaves, the assistant, and the import / export of configurations: one menu, three tabs.
 
-- **Appearance**: five suggested colours or your own, three contrast levels, logo.
+- **Appearance**: five suggested colours or your own (it also tints the sidebar and the Home banner), three contrast levels, logo.
 - **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.
 - “Reset” at the top of the page restores ALL of these settings to their original values.
 - Light / dark theme, language and **zoom** are set in the **Display** menu at the bottom of the sidebar. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.

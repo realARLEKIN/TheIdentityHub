@@ -55,6 +55,7 @@
     "saveBeforeDuplicate": "Enregistrez avant de dupliquer : la copie reprend la version enregistrée.",
     "duplicateUnbound": "Copie créée : {{name}}. Elle n’implémente aucune capability — liez-la si besoin.",
     "showingOf": "{{shown}} sur {{total}} affichés — faites défiler pour la suite",
+    "internalError": "Erreur interne du serveur : voir le journal du serveur.",
     "dbOutdated": "La base de données n'est pas à jour : redémarrez le serveur pour appliquer la dernière mise à jour."
   },
   "statusBadge": {
@@ -651,6 +652,7 @@
     "configError": {
       "noSolution": "Aucune solution associée",
       "disabled": "Environnement désactivé",
+      "undecryptable": "Les identifiants enregistrés ne peuvent pas être déchiffrés (clé de chiffrement changée ?) : saisissez-les à nouveau sur l'environnement.",
       "noCredential": "Aucun credential configuré",
       "invalidAuthDefinition": "Définition d'authentification invalide",
       "probeNeedsConfirmation": "Sonde health.probe soumise à confirmation : marquez-la « ne jamais demander » pour l’exécuter en vérification automatique."

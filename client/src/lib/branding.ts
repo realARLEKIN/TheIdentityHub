@@ -44,10 +44,10 @@ export function readableOn(hex: string, against: number[], towards: 0 | 255, tar
   return towards === 0 ? "#000000" : "#ffffff";
 }
 // Luminances des surfaces par thème (oklch L³ pour ces gris neutres) : blanc, puis la plus foncée
-// des surfaces claires (accent du thème contrasté, L 0.91) ; en sombre, du fond le plus noir
-// (L 0.11) à l'accent le plus clair (L 0.305).
-const LIGHT_SURFACES = [1, 0.91 ** 3];
-const DARK_SURFACES = [0.11 ** 3, 0.305 ** 3];
+// des surfaces claires (accent du thème contrasté, L 0.9) ; en sombre, du fond le plus noir
+// (L 0.095) à l'accent le plus clair (L 0.32).
+const LIGHT_SURFACES = [1, 0.9 ** 3];
+const DARK_SURFACES = [0.095 ** 3, 0.32 ** 3];
 const PRIMARY_TEXT_STYLE_ID = "branding-primary-text";
 
 export function applyPrimaryColor(hex: string): void {
@@ -101,46 +101,46 @@ type ContrastTheme = { light: SurfaceVars; dark: SurfaceVars };
 const CONTRAST_THEMES: Record<"soft" | "strong", ContrastTheme> = {
   soft: {
     light: {
-      "--background": "oklch(0.985 0.006 265)",
+      "--background": "oklch(0.97 0.006 265)",
       "--card": "oklch(1 0 0)",
       "--popover": "oklch(1 0 0)",
-      "--muted": "oklch(0.955 0.006 265)",
-      "--secondary": "oklch(0.955 0.006 265)",
-      "--accent": "oklch(0.945 0.006 265)",
-      "--border": "oklch(0.9 0.006 265)",
-      "--input": "oklch(0.9 0.006 265)",
+      "--muted": "oklch(0.95 0.006 265)",
+      "--secondary": "oklch(0.95 0.006 265)",
+      "--accent": "oklch(0.94 0.006 265)",
+      "--border": "oklch(0.89 0.006 265)",
+      "--input": "oklch(0.89 0.006 265)",
     },
     dark: {
-      "--background": "oklch(0.13 0.02 265)",
-      "--card": "oklch(0.215 0.02 265)",
-      "--popover": "oklch(0.215 0.02 265)",
-      "--muted": "oklch(0.265 0.02 265)",
-      "--secondary": "oklch(0.265 0.02 265)",
-      "--accent": "oklch(0.285 0.02 265)",
-      "--border": "oklch(1 0 0 / 14%)",
+      "--background": "oklch(0.125 0.02 265)",
+      "--card": "oklch(0.22 0.02 265)",
+      "--popover": "oklch(0.22 0.02 265)",
+      "--muted": "oklch(0.27 0.02 265)",
+      "--secondary": "oklch(0.27 0.02 265)",
+      "--accent": "oklch(0.29 0.02 265)",
+      "--border": "oklch(1 0 0 / 16%)",
       "--input": "oklch(1 0 0 / 18%)",
     },
   },
   strong: {
     light: {
-      "--background": "oklch(0.96 0.006 265)",
+      "--background": "oklch(0.935 0.006 265)",
       "--card": "oklch(1 0 0)",
       "--popover": "oklch(1 0 0)",
-      "--muted": "oklch(0.93 0.006 265)",
-      "--secondary": "oklch(0.93 0.006 265)",
-      "--accent": "oklch(0.91 0.006 265)",
-      "--border": "oklch(0.86 0.006 265)",
-      "--input": "oklch(0.86 0.006 265)",
+      "--muted": "oklch(0.92 0.006 265)",
+      "--secondary": "oklch(0.92 0.006 265)",
+      "--accent": "oklch(0.9 0.006 265)",
+      "--border": "oklch(0.82 0.006 265)",
+      "--input": "oklch(0.82 0.006 265)",
     },
     dark: {
-      "--background": "oklch(0.11 0.02 265)",
-      "--card": "oklch(0.225 0.02 265)",
-      "--popover": "oklch(0.225 0.02 265)",
-      "--muted": "oklch(0.28 0.02 265)",
-      "--secondary": "oklch(0.28 0.02 265)",
-      "--accent": "oklch(0.305 0.02 265)",
-      "--border": "oklch(1 0 0 / 20%)",
-      "--input": "oklch(1 0 0 / 24%)",
+      "--background": "oklch(0.095 0.02 265)",
+      "--card": "oklch(0.24 0.02 265)",
+      "--popover": "oklch(0.24 0.02 265)",
+      "--muted": "oklch(0.3 0.02 265)",
+      "--secondary": "oklch(0.3 0.02 265)",
+      "--accent": "oklch(0.32 0.02 265)",
+      "--border": "oklch(1 0 0 / 24%)",
+      "--input": "oklch(1 0 0 / 28%)",
     },
   },
 };
