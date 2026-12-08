@@ -214,3 +214,20 @@ test("auth « basic » : un 401 n'est pas rejoué (aucun jeton à renouveler)", 
   assert.equal(r.httpStatus, 401);
   assert.equal(received.length, 1);
 });
+
+test("429 : la page est rejouée après une attente ; au-delà des reprises, le 429 est rendu", async () => {
+  executor.BACKOFF_429_MS.splice(0, Infinity, 1, 1, 1); // attentes réduites pour le test
+  let appels = 0;
+  respond = () => (++appels === 1 ? { status: 429, json: {} } : { json: { ok: true } });
+  const r = await run({});
+  assert.equal(r.status, "ok");
+  assert.equal(r.throttled, 1);
+  assert.equal(received.length, 2);
+
+  respond = () => ({ status: 429, json: {} });
+  const bloque = await run({});
+  assert.equal(bloque.status, "http_error");
+  assert.equal(bloque.httpStatus, 429);
+  assert.equal(bloque.throttled, 3);
+  assert.equal(received.length, 4);
+});

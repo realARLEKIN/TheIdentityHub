@@ -138,9 +138,14 @@ export type ExecutionResult = {
   itemCount?: number;
   /** Plafond de pagination atteint : la sortie est tronquée. */
   truncated: boolean;
+  /** Pages rejouées après un 429 (limitation de débit du tenant). */
+  throttled?: number;
   message: I18nMessage;
   steps: ExecutionStep[];
 };
+
+/** Attente progressive après un 429, plafonnée : au-delà, le 429 devient le résultat. */
+export const BACKOFF_429_MS = [1000, 3000, 8000];
 
 export type PreparedRequest = {
   method: string;
@@ -530,7 +535,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
    * on en redemande un et on rejoue la page — un 401 signifie que rien n'a été traité.
    */
   let jetonRenouvele = false;
-  const fetchAuthed = async (url: string, body: string | Buffer | undefined): Promise<PageOutcome> => {
+  const fetchAvecJeton = async (url: string, body: string | Buffer | undefined): Promise<PageOutcome> => {
     const outcome = await fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
     if (outcome.kind !== "http_error" || outcome.httpStatus !== 401 || jetonRenouvele || prepared.context.authDefinition.mode !== "token_request") {
       return outcome;
@@ -549,6 +554,21 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
     steps.push(outcome.step);
     return fetchPage(url, prepared.method, headers, body, timeoutMs, prepared.expectedStatus);
   };
+
+  // Limitation de débit : un 429 signifie que rien n'a été traité, on ralentit et on rejoue la page
+  // (POST compris) au lieu de faire échouer la ligne de séquence, le widget ou la comparaison.
+  let throttled = 0;
+  const fetchAuthed = async (url: string, body: string | Buffer | undefined): Promise<PageOutcome> => {
+    let outcome = await fetchAvecJeton(url, body);
+    for (const attente of BACKOFF_429_MS) {
+      if (outcome.kind !== "http_error" || outcome.httpStatus !== 429) break;
+      steps.push(outcome.step);
+      throttled += 1;
+      await new Promise((r) => setTimeout(r, attente));
+      outcome = await fetchAvecJeton(url, body);
+    }
+    return outcome;
+  };
   const pages: unknown[] = [];
   const items: unknown[] = [];
   let truncated = false;
@@ -560,6 +580,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
     rawBody: errorBody !== undefined ? errorBody : pages.length === 1 ? pages[0] : pages,
     extracted: null,
     truncated,
+    throttled,
     steps,
   });
 
@@ -586,6 +607,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
       extracted,
       itemCount,
       truncated: false,
+      throttled,
       message: msg("console.detail.http", { status: outcome.httpStatus }),
       steps,
     };
@@ -692,6 +714,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
     extracted: items.map((item) => mapItem(item, prepared.extraction.mapping)),
     itemCount: items.length,
     truncated,
+    throttled,
     message: truncated
       ? msg("apiCatalog.message.itemsTruncated", { count: items.length, cap: maxItems })
       : msg("apiCatalog.message.items", { count: items.length }),

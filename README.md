@@ -36,6 +36,7 @@ Supporting several customers on several identity platforms usually means jugglin
 - **Postman collection import** (v2.0/v2.1): pick the folders and requests to bring over; `{{variables}}` become declared parameters, no token, authentication header or clear-text password is ever imported, form-data bodies become multipart bodies (file fields become File parameters supplied at run time — also in bulk operations, one file per CSV row), a warning panel says what cannot be imported exactly and why, and saved example responses suggest capability contracts.
 - **Sequences** chaining a list call with a per-item detail call.
 - **Capabilities**: named output contracts (e.g. `sources.list`) that dashboards consume, whatever the platform. Field detection samples a real response (names and types only, never values).
+- **Rate limits**: when a tenant answers `429 Too Many Requests`, every catalog call (single requests, sequences, dashboards, comparator, bulk operations) waits and retries the page up to 3 times (1 s, 3 s, 8 s) before reporting the error.
 - Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.
 
 ### Bulk operations

@@ -158,6 +158,8 @@ export async function executeSequence(input: {
   }
 
   let totalErrors = 0;
+  // Total des pages rejouées après un 429, source comprise : remonté au compteur des traitements de masse.
+  let throttled = sourceResult.throttled ?? 0;
 
   for (const step of iterateSteps) {
     let stepErrors = 0;
@@ -173,6 +175,7 @@ export async function executeSequence(input: {
           context,
         });
         const res = await executePreparedRequest(prepared);
+        throttled += res.throttled ?? 0;
         if (res.status !== "ok") {
           rows[index] = { ...row, [ROW_STATUS_KEY]: "error", [ROW_ERROR_KEY]: res.httpStatus ?? res.status };
           stepErrors += 1;
@@ -214,6 +217,7 @@ export async function executeSequence(input: {
       itemCount: rows.length,
       itemErrors: totalErrors,
       truncated,
+      throttled,
       message: truncated
         ? msg("apiCatalog.sequence.doneTruncated", { total: rows.length, ok: okCount, errors: totalErrors, cap: maxItems })
         : msg("apiCatalog.sequence.done", { total: rows.length, ok: okCount, errors: totalErrors }),

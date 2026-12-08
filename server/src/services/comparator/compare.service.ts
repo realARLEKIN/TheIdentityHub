@@ -103,9 +103,13 @@ async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: Environnem
   const spec = t.referenceLookup;
   let compared: Json[] | undefined;
   if (spec && side.objects.some((o) => needsNames(o, spec))) {
+    // En parallèle comme la lecture des détails : le Directory partage les recherches en cours.
     const dir = new Directory(spec);
-    compared = [];
-    for (const o of side.objects) compared.push(needsNames(o, spec) ? await namedView(o, spec, envId, dir) : o);
+    const vues: Json[] = [...side.objects];
+    await mapBounded(side.objects, concurrency, async (o, i) => {
+      if (needsNames(o, spec)) vues[i] = await namedView(o, spec, envId, dir);
+    });
+    compared = vues;
   }
   // Valeurs propres à l'environnement (hôte d'API de DEV / de PROD…) : remplacées par `{{nom}}`.
   const values = await loadEnvValues(envId);

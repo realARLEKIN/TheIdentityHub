@@ -126,9 +126,6 @@ function publier(state: RunState) {
 /** Méthodes sûres : seules celles-là peuvent être mémoïsées (rejouer un POST créerait un doublon). */
 const METHODES_SURES = new Set(["GET", "HEAD"]);
 
-/** Attente progressive après un 429, plafonnée. */
-const BACKOFF_MS = [1000, 3000, 8000];
-
 /**
  * Préfixe des valeurs que seule une exécution réelle pourrait connaître (sortie d'une étape
  * précédente). Visible à dessein dans l'aperçu : l'utilisateur doit voir OÙ la valeur se
@@ -424,7 +421,7 @@ async function jouerEtape(args: {
   return { ok: false, httpStatus: execution.httpStatus, message: messageDe(execution), i18n: execution.message };
 }
 
-/** Exécute la cible, en ralentissant et rejouant tant que le tenant répond 429. */
+/** Exécute la cible ; l'exécuteur ralentit et rejoue lui-même les 429, on en tient le compte. */
 async function executerAvecReprise(args: {
   state: RunState;
   step: BulkStep;
@@ -433,23 +430,14 @@ async function executerAvecReprise(args: {
   context: EnvironnementExecutionContext;
 }): Promise<ExecutionResult> {
   const { state, ...cible } = args;
-  let execution: ExecutionResult | null = null;
-
-  for (let tentative = 0; tentative <= BACKOFF_MS.length; tentative++) {
-    execution = await executerCible(cible);
-    state.progress.callsMade += 1;
-
-    // Limitation de débit : on ralentit et on rejoue, au lieu de faire échouer la ligne.
-    if (execution.httpStatus === 429 && tentative < BACKOFF_MS.length) {
-      state.progress.throttled += 1;
-      publier(state);
-      await new Promise((r) => setTimeout(r, BACKOFF_MS[tentative]));
-      continue;
-    }
-    break;
+  const execution = await executerCible(cible);
+  const ralentis = execution.throttled ?? 0;
+  state.progress.callsMade += 1 + ralentis;
+  if (ralentis) {
+    state.progress.throttled += ralentis;
+    publier(state);
   }
-
-  return execution!;
+  return execution;
 }
 
 /**
