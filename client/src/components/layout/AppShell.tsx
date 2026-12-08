@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { ChevronRight, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Sidebar,
@@ -20,9 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppBreadcrumbs } from "./AppBreadcrumbs";
 import { GlobalSearch } from "./GlobalSearch";
-import { LanguageSwitcher } from "./LanguageSwitcher";
-import { ThemeSwitcher } from "./ThemeSwitcher";
-import { ZoomControl } from "./ZoomControl";
+import { DisplayMenu } from "./DisplayMenu";
 import { ConsoleFooter } from "./ConsoleFooter";
 import { AssistantLauncher } from "@/components/assistant/AssistantPanel";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
@@ -30,11 +29,72 @@ import { ConsoleProvider } from "@/contexts/console-context";
 import { AppLogo } from "@/components/AppLogo";
 import { bienvenueFaite } from "@/lib/firstRun";
 import { TourProvider } from "@/components/tour/TourProvider";
-import { ADMIN_NAV, API_NAV, GUIDE_NAV, MAIN_NAV, VISUALIZERS_NAV } from "@/lib/navigation";
+import { CONFIG_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, SETTINGS_NAV, type NavEntry } from "@/lib/navigation";
 
 function isActivePath(current: string, target: string) {
   if (target === "/") return current === "/";
   return current === target || current.startsWith(`${target}/`);
+}
+
+function NavLinks({ entries, pathname }: { entries: NavEntry[]; pathname: string }) {
+  const { t } = useTranslation();
+  return (
+    <SidebarMenu>
+      {entries.map((item) => (
+        <SidebarMenuItem key={item.href}>
+          <SidebarMenuButton
+            render={<Link to={item.href} aria-current={isActivePath(pathname, item.href) ? "page" : undefined} />}
+            isActive={isActivePath(pathname, item.href)}
+            tooltip={t(item.labelKey)}
+            data-tour={item.tour}
+          >
+            <item.icon />
+            <span>{t(item.labelKey)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
+const CLE_CONFIG = "nav.config.open";
+
+/**
+ * Section « Configuration », repliée par défaut. Un <details> natif plutôt qu'un état React seul :
+ * la visite guidée peut l'ouvrir de façon synchrone avant de mesurer sa cible, et l'élément
+ * annonce déjà son état ouvert/fermé aux lecteurs d'écran.
+ */
+function ConfigSection({ pathname }: { pathname: string }) {
+  const { t } = useTranslation();
+  const dedans = CONFIG_NAV.some((e) => isActivePath(pathname, e.href));
+  const [ouverte, setOuverte] = useState(() => dedans || localStorage.getItem(CLE_CONFIG) === "1");
+  // Arriver sur un écran de configuration (raccourci, recherche) déplie la section : l'entrée active reste visible.
+  useEffect(() => {
+    if (dedans) setOuverte(true);
+  }, [dedans]);
+
+  return (
+    <SidebarGroup>
+      <details
+        open={ouverte}
+        onToggle={(e) => {
+          const open = e.currentTarget.open;
+          setOuverte(open);
+          localStorage.setItem(CLE_CONFIG, open ? "1" : "0");
+        }}
+        className="group/config"
+      >
+        <summary className="flex h-8 list-none items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 [&::-webkit-details-marker]:hidden">
+          <Settings2 aria-hidden className="hidden size-4 shrink-0 group-data-[collapsible=icon]:block" />
+          <span className="flex-1 group-data-[collapsible=icon]:sr-only">{t("nav.configuration")}</span>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-open/config:rotate-90 group-data-[collapsible=icon]:hidden" />
+        </summary>
+        <SidebarGroupContent className="pt-1">
+          <NavLinks entries={CONFIG_NAV} pathname={pathname} />
+        </SidebarGroupContent>
+      </details>
+    </SidebarGroup>
+  );
 }
 
 export function AppShell() {
@@ -53,12 +113,6 @@ export function AppShell() {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
-
-  // Entrées décrites une seule fois (lib/navigation.ts), partagées avec l'accueil et la visite.
-  const mainNav = MAIN_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
-  const apiNav = API_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
-  const visualizersNav = VISUALIZERS_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
-  const adminNav = ADMIN_NAV.map((e) => ({ ...e, label: t(e.labelKey) }));
 
   // Premier lancement : langue et thème d'abord (après les hooks, qui ne doivent pas être
   // appelés conditionnellement).
@@ -90,118 +144,34 @@ export function AppShell() {
               </span>
             </div>
           </SidebarHeader>
+          {/* Entrées décrites une seule fois (lib/navigation.ts), partagées avec l'accueil et la visite. */}
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupContent>
-                <SidebarMenu>
-                  {mainNav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
-                        isActive={isActivePath(location.pathname, item.href)}
-                        tooltip={item.label}
-                        data-tour={item.tour}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
+                <NavLinks entries={MAIN_NAV} pathname={location.pathname} />
               </SidebarGroupContent>
             </SidebarGroup>
 
             <SidebarGroup>
-              <SidebarGroupLabel>{t("nav.apis")}</SidebarGroupLabel>
+              <SidebarGroupLabel>{t("nav.explore")}</SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
-                  {apiNav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
-                        isActive={isActivePath(location.pathname, item.href)}
-                        tooltip={item.label}
-                        data-tour={item.tour}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
+                <NavLinks entries={EXPLORE_NAV} pathname={location.pathname} />
               </SidebarGroupContent>
             </SidebarGroup>
 
-            <SidebarGroup>
-              <SidebarGroupLabel>{t("nav.visualizers")}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {visualizersNav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
-                        isActive={isActivePath(location.pathname, item.href)}
-                        tooltip={item.label}
-                        data-tour={item.tour}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-
-            <SidebarGroup>
-              <SidebarGroupLabel>{t("nav.administration")}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {adminNav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        render={<Link to={item.href} aria-current={isActivePath(location.pathname, item.href) ? "page" : undefined} />}
-                        isActive={isActivePath(location.pathname, item.href)}
-                        tooltip={item.label}
-                        data-tour={item.tour}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <ConfigSection pathname={location.pathname} />
           </SidebarContent>
           </nav>
-          <section aria-label={t("nav.preferences")} className="contents">
+          <nav aria-label={t("nav.footerLabel")} className="contents">
           <SidebarFooter>
+            <NavLinks entries={[GUIDE_NAV, SETTINGS_NAV]} pathname={location.pathname} />
             <SidebarMenu>
-              {/* Guide d'aide : au-dessus du thème, toujours à portée quel que soit l'écran. */}
               <SidebarMenuItem>
-                <SidebarMenuButton
-                  render={<Link to={GUIDE_NAV.href} aria-current={isActivePath(location.pathname, GUIDE_NAV.href) ? "page" : undefined} />}
-                  isActive={isActivePath(location.pathname, GUIDE_NAV.href)}
-                  tooltip={t(GUIDE_NAV.labelKey)}
-                  data-tour={GUIDE_NAV.tour}
-                >
-                  <GUIDE_NAV.icon />
-                  <span>{t(GUIDE_NAV.labelKey)}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <ZoomControl />
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <ThemeSwitcher />
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <LanguageSwitcher />
+                <DisplayMenu />
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarFooter>
-          </section>
+          </nav>
         </Sidebar>
         {/* `min-w-0` est indispensable : SidebarInset est `w-full` dans un flex en ligne,
             donc sans lui il réclame 100% de la largeur EN PLUS de la sidebar et déborde.

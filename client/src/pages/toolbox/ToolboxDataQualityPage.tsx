@@ -47,7 +47,7 @@ function inferColumnType(rows: Record<string, string>[], column: string): "text"
 
 export function ToolboxDataQualityPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.dataQuality.title") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.dataQuality.title") }]);
 
   const [parsed, setParsed] = useState<ParsedCsv | null>(null);
   const [hasHeader, setHasHeader] = useState(true);

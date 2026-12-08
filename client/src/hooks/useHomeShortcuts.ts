@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
-import { ADMIN_NAV, API_NAV, GUIDE_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
+import { CONFIG_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, SETTINGS_NAV, type NavEntry } from "@/lib/navigation";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
 
 const CLE = "home.shortcuts.v1";
 const DEFAUT = ["/supervision", "/clients", "/toolbox", "/guide"];
 
-export type ShortcutGroup = { key: "main" | "apis" | "admin" | "toolbox" | "other"; entries: NavEntry[] };
+export type ShortcutGroup = { key: "main" | "explore" | "configuration" | "toolbox" | "other"; entries: NavEntry[] };
 
 /**
  * Cibles proposées comme raccourcis : la navigation (hors accueil, où l'on se trouve déjà),
@@ -15,8 +15,8 @@ export type ShortcutGroup = { key: "main" | "apis" | "admin" | "toolbox" | "othe
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { key: "main", entries: MAIN_NAV.filter((e) => e.href !== "/") },
   // Mêmes sections que la barre latérale : on y retrouve un menu là où on l'a vu.
-  { key: "apis", entries: API_NAV },
-  { key: "admin", entries: ADMIN_NAV },
+  { key: "explore", entries: EXPLORE_NAV },
+  { key: "configuration", entries: [...CONFIG_NAV, SETTINGS_NAV] },
   {
     key: "toolbox",
     entries: TOOLBOX_TOOLS.map((tool) => ({ href: tool.href, labelKey: tool.titleKey, icon: tool.icon })),

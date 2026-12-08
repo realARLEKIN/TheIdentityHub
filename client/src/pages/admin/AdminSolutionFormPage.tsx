@@ -50,7 +50,7 @@ export function AdminSolutionFormPage() {
   }, [solution]);
 
   useSetBreadcrumb([
-    { label: t("nav.administration") },
+    { label: t("nav.configuration") },
     { label: t("nav.solutions"), href: "/admin/solutions" },
     { label: isEdit ? solution?.nom ?? "…" : t("admin.solutions.form.titleNew") },
   ]);

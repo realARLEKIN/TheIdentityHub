@@ -18,7 +18,7 @@ import type { ApiCapability } from "@/lib/types";
 export function ApiCapabilitiesPage() {
   const { t } = useTranslation();
   const getErrorMessage = useApiErrorMessage();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.apiCapabilities") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.apiCapabilities") }]);
   const { data: capabilities, isLoading } = useCapabilities();
   const deleteCapability = useDeleteCapability();
   const duplicateCapability = useDuplicateCapability();

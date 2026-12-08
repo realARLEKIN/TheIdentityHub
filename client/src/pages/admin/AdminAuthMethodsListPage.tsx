@@ -22,7 +22,7 @@ export function AdminAuthMethodsListPage() {
     custom: t("admin.authMethods.modes.custom"),
   };
 
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.authMethods") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.authMethods") }]);
   const { data: authMethods, isLoading } = useAuthMethods();
   const deleteAuthMethod = useDeleteAuthMethod();
   const duplicateAuthMethod = useDuplicateAuthMethod();

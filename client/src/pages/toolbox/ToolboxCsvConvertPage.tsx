@@ -19,7 +19,7 @@ const PREVIEW_ROWS = 20;
 
 export function ToolboxCsvConvertPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.csv.title") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.csv.title") }]);
 
   const [source, setSource] = useState("");
   const [formatOverride, setFormatOverride] = useState<ToolboxFormat | "auto">("auto");

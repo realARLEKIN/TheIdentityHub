@@ -18,7 +18,7 @@ import { SortableTableHead, useTableSort } from "@/components/SortableTableHead"
 
 export function AdminSolutionsListPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.solutions") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.solutions") }]);
   const { data: solutions, isLoading } = useSolutions();
   const deleteSolution = useDeleteSolution();
   const [kits, setKits] = useState(false);

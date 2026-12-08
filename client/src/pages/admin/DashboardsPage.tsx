@@ -25,7 +25,7 @@ const DASHBOARD_GROUP = "dashboards";
 
 export function DashboardsPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.dashboards") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.dashboards") }]);
 
   const { data: solutions } = useSolutions();
   const { data: capabilities } = useCapabilities();

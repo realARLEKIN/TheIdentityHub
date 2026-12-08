@@ -731,7 +731,7 @@ function ImportPanel() {
 
 export function AdminImportExportPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.importExport") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.importExport") }]);
 
   return (
     // Pleine largeur : la page était bridée à `max-w-3xl`, ce qui laissait la moitié de

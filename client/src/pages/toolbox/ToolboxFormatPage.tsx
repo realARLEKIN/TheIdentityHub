@@ -36,7 +36,7 @@ type RunResult =
 
 export function ToolboxFormatPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.format.title") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.format.title") }]);
 
   const [source, setSource] = useState("");
   const [sourceName, setSourceName] = useState<string | undefined>();

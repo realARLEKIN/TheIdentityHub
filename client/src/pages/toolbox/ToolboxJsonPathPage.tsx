@@ -10,7 +10,7 @@ import { JsonPathField } from "./components/JsonPathField";
 
 export function ToolboxJsonPathPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.jsonPath.title") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.jsonPath.title") }]);
 
   const [source, setSource] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);

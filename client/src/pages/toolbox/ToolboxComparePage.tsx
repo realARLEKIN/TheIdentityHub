@@ -54,7 +54,7 @@ function buildTextReport(rows: SideBySideRow[]): string {
 
 export function ToolboxComparePage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.compare.title") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox"), href: "/toolbox" }, { label: t("toolbox.compare.title") }]);
 
   const [leftSide, setLeftSide] = useState<CompareSideState | null>(null);
   const [rightSide, setRightSide] = useState<CompareSideState | null>(null);

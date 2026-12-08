@@ -30,45 +30,41 @@ import {
  */
 export type NavEntry = { href: string; labelKey: string; icon: LucideIcon; tour?: string };
 
+/** Travail courant, toujours visible et sans titre de section : le cœur de l'application. */
 export const MAIN_NAV: NavEntry[] = [
   { href: "/", labelKey: "nav.home", icon: House, tour: "nav-home" },
   { href: "/clients", labelKey: "nav.clients", icon: Building2, tour: "nav-clients" },
   { href: "/supervision", labelKey: "nav.supervision", icon: Activity, tour: "nav-supervision" },
-  { href: "/procedures", labelKey: "nav.procedures", icon: BookText, tour: "nav-procedures" },
   { href: "/bulk-operations", labelKey: "nav.bulkOperations", icon: Layers, tour: "nav-bulk" },
   { href: "/comparator", labelKey: "nav.comparator", icon: GitCompareArrows, tour: "nav-comparator" },
+  { href: "/procedures", labelKey: "nav.procedures", icon: BookText, tour: "nav-procedures" },
+];
+
+/** « Explorer » : lectures d'ensemble d'une plateforme et outils autonomes. */
+export const EXPLORE_NAV: NavEntry[] = [
+  { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network, tour: "nav-isc-identity" },
+  { href: "/visualizers/schedules", labelKey: "nav.schedules", icon: CalendarClock },
   { href: "/toolbox", labelKey: "nav.toolbox", icon: Wrench, tour: "nav-toolbox" },
 ];
 
 /**
- * Section « APIs » : les quatre écrans qui décrivent une plateforme et ses appels — une
- * solution porte ses URL et sa méthode d'authentification, le catalogue ses requêtes, les
- * capabilities leur contrat de sortie. On ne travaille jamais sur l'un sans les autres, d'où
- * leur propre section, au même titre qu'Administration.
+ * « Configuration » : ce qu'on met en place une fois (plateformes, appels, tableaux de bord,
+ * modèles) et qu'on retouche rarement. Section repliable, repliée par défaut, pour que le
+ * travail courant ne se noie pas dans les écrans de paramétrage.
  */
-export const API_NAV: NavEntry[] = [
+export const CONFIG_NAV: NavEntry[] = [
   { href: "/admin/solutions", labelKey: "nav.solutions", icon: Puzzle },
   { href: "/admin/auth-methods", labelKey: "nav.authMethods", icon: KeyRound },
   { href: "/admin/api-catalog", labelKey: "nav.apiCatalog", icon: Send, tour: "nav-api-catalog" },
   { href: "/admin/api-capabilities", labelKey: "nav.apiCapabilities", icon: Blocks },
-];
-
-export const ADMIN_NAV: NavEntry[] = [
-  { href: "/admin/settings", labelKey: "nav.settings", icon: SlidersHorizontal },
-  { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot },
   { href: "/admin/dashboards", labelKey: "nav.dashboards", icon: LayoutDashboard, tour: "nav-dashboards" },
   { href: "/admin/flow-matrix-templates", labelKey: "nav.flowMatrixTemplates", icon: LayoutTemplate },
+  { href: "/admin/assistant", labelKey: "nav.assistant", icon: Bot },
   { href: "/admin/import-export", labelKey: "nav.importExport", icon: PackageOpen, tour: "nav-import-export" },
 ];
 
-/**
- * Section « Visualiseurs » : des lectures d'ensemble d'une plateforme (le modèle d'identité
- * SailPoint ISC d'abord), construites à partir des capabilities du catalogue.
- */
-export const VISUALIZERS_NAV: NavEntry[] = [
-  { href: "/visualizers/isc-identity", labelKey: "nav.iscIdentity", icon: Network, tour: "nav-isc-identity" },
-  { href: "/visualizers/schedules", labelKey: "nav.schedules", icon: CalendarClock },
-];
-
-/** Guide d'aide : en bas de la barre latérale, au-dessus du thème. */
+/** Pied de la barre latérale : réglages de l'application et guide, toujours à portée. */
+export const SETTINGS_NAV: NavEntry = { href: "/admin/settings", labelKey: "nav.settings", icon: SlidersHorizontal };
 export const GUIDE_NAV: NavEntry = { href: "/guide", labelKey: "nav.guide", icon: LifeBuoy, tour: "nav-guide" };
+
+export const ALL_NAV: NavEntry[] = [...MAIN_NAV, ...EXPLORE_NAV, ...CONFIG_NAV, SETTINGS_NAV, GUIDE_NAV];

@@ -21,7 +21,7 @@ type CatalogMode = "requests" | "sequences";
 
 export function ApiCatalogPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.apiCatalog") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.apiCatalog") }]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: solutions } = useSolutions();

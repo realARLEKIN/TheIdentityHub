@@ -30,6 +30,9 @@ export function QuickTour({ etapes, onClose }: { etapes: GuideSection[]; onClose
 
   useLayoutEffect(() => {
     const cible = document.querySelector<HTMLElement>(`[data-tour="${etape.tourTarget}"]`);
+    // Cible dans une section repliée de la barre latérale (Configuration) : on la déplie d'abord.
+    const section = cible?.closest("details");
+    if (section) section.open = true;
     cible?.scrollIntoView({ block: "nearest" });
 
     const mesurer = () => {

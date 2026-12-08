@@ -91,7 +91,7 @@ function NewTemplateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 
 export function AdminFlowMatrixTemplatesPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("flowMatrixTemplates.title") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("flowMatrixTemplates.title") }]);
   const { data: templates, isLoading } = useFlowMatrixTemplates();
   const deleteTemplate = useDeleteFlowMatrixTemplate();
   const duplicateTemplate = useDuplicateFlowMatrixTemplate();

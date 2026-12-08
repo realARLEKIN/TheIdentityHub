@@ -82,7 +82,7 @@ const shiftIso = (iso: string, days: number) => {
 
 export function SchedulesVisualizerPage() {
   const { t, i18n } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.visualizers") }, { label: t("nav.schedules") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.schedules") }]);
   const apiError = useApiErrorMessage();
   const qc = useQueryClient();
 

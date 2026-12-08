@@ -65,7 +65,7 @@ function ToolCard({
 
 export function ToolboxIndexPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.toolbox") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.toolbox") }]);
   const { favorites, usage, sortMode, toggleFavorite, setSortMode } = useToolboxPreferences();
 
   // Le compteur d'usage n'est jamais affiché tel quel (demande explicite) : il ne sert qu'à trier.

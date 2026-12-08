@@ -34,7 +34,7 @@ import { ExecutionSection } from "./settings/ExecutionSection";
  */
 export function AdminSettingsPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.settings") }]);
+  useSetBreadcrumb([{ label: t("nav.settings") }]);
 
   const resetSettings = useResetSettings();
   const [resetDialogOpen, setResetDialogOpen] = useState(false);

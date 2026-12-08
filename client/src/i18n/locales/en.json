@@ -4,9 +4,8 @@
   },
   "nav": {
     "clients": "Clients",
-    "administration": "Administration",
     "solutions": "Solutions",
-    "authMethods": "Authentication Methods",
+    "authMethods": "Authentication methods",
     "importExport": "Import / Export",
     "apiCatalog": "API catalog",
     "apiCapabilities": "API capabilities",
@@ -14,20 +13,21 @@
     "supervision": "Supervision",
     "procedures": "Procedures",
     "toolbox": "Toolbox",
-    "flowMatrixTemplates": "Matrix templates",
+    "flowMatrixTemplates": "Flow matrix templates",
     "home": "Home",
     "guide": "Help guide",
     "bulkOperations": "Bulk operations",
     "settings": "Settings",
-    "apis": "APIs",
     "assistant": "Assistant",
-    "visualizers": "Visualizers",
     "iscIdentity": "ISC identity model",
-    "comparator": "Comparator",
+    "comparator": "Environment comparator",
     "mainLabel": "Main navigation",
-    "preferences": "Display preferences",
     "skipToContent": "Skip to content",
-    "schedules": "Background schedules"
+    "schedules": "Background schedules",
+    "explore": "Explore",
+    "configuration": "Configuration",
+    "display": "Display",
+    "footerLabel": "Help and settings"
   },
   "common": {
     "save": "Save",
@@ -128,7 +128,7 @@
       "updateFailed": "Update failed",
       "logoUpdateSuccess": "Logo updated",
       "uploadFailed": "Upload failed",
-      "dialogDescription": "Name, description and logo of this customer."
+      "dialogDescription": "Name, description and logo of this client."
     },
     "environments": {
       "title": "Environments",
@@ -147,8 +147,8 @@
       "suggestLater": "Later",
       "runSupervision": "Run supervision"
     },
-    "deleteTitle": "Delete customer \"{{name}}\"?",
-    "deleteDescription": "The customer will be permanently deleted.",
+    "deleteTitle": "Delete client \"{{name}}\"?",
+    "deleteDescription": "The client will be permanently deleted.",
     "matrices": {
       "title": "Flow matrices",
       "new": "New matrix",
@@ -161,7 +161,7 @@
       "createFailed": "Creation failed",
       "deleteSuccess": "Matrix deleted",
       "deleteFailed": "Deletion failed",
-      "alreadyExists": "A \"{{classification}}\" matrix already exists for this customer",
+      "alreadyExists": "A \"{{classification}}\" matrix already exists for this client",
       "newTitle": "New flow matrix",
       "newDescription": "A matrix describes the architecture of one environment classification.",
       "classificationLabel": "Environment classification",
@@ -186,7 +186,7 @@
     "updateFailed": "Update failed",
     "createSuccess": "Environment created",
     "createFailed": "Failed to create environment",
-    "dialogDescription": "Attach a solution to this customer and fill in its access details.",
+    "dialogDescription": "Attach a solution to this client and fill in its access details.",
     "demoTenantLabel": "Demo tenant",
     "demoTenantHint": "Replaces {demo} with \"-demo\" in the solution URLs, for every call made by this environment.",
     "createAndTest": "Create and test environment",
@@ -643,7 +643,7 @@
     }
   },
   "apiCatalog": {
-    "title": "API call catalog",
+    "title": "API catalog",
     "description": "Library of reusable requests, attached to a Solution and runnable against any of its environments.",
     "solutionLabel": "Solution",
     "solutionPlaceholder": "Pick a solution",
@@ -1771,7 +1771,7 @@
   },
   "flowMatrixTemplates": {
     "title": "Flow matrix templates",
-    "description": "Reusable reference architectures that can be applied to any customer’s flow matrix.",
+    "description": "Reusable reference architectures that can be applied to any client’s flow matrix.",
     "new": "New template",
     "newTitle": "New template",
     "newDescription": "Create an empty template, then compose its architecture.",
@@ -1815,8 +1815,8 @@
     "openGuide": "Help guide",
     "groups": {
       "main": "Main menu",
-      "apis": "APIs",
-      "admin": "Administration",
+      "explore": "Explore",
+      "configuration": "Configuration",
       "toolbox": "Toolbox",
       "other": "Help"
     },
@@ -1829,8 +1829,8 @@
       "sequences_other": "{{count}} sequences",
       "widgets_one": "{{count}} widget",
       "widgets_other": "{{count}} widgets",
-      "flowMatrices_one": "{{count}} customer matrix",
-      "flowMatrices_other": "{{count}} customer matrices",
+      "flowMatrices_one": "{{count}} client matrix",
+      "flowMatrices_other": "{{count}} client matrices",
       "tools": "local tools"
     }
   },
@@ -1860,7 +1860,7 @@
     "subtitle": "A few quick settings before you start.",
     "language": "Language",
     "theme": "Theme",
-    "changeLater": "You can change the language and theme at any time, at the bottom of the sidebar.",
+    "changeLater": "You can change the language and theme at any time, in the Display menu at the bottom of the sidebar.",
     "continue": "Continue",
     "platforms": "Platforms you work with (optional)",
     "platformsHint": "Each one is set up with its authentication method, solution and API calls. You can do it later from the home page.",
@@ -1931,12 +1931,12 @@
       "step2": "2. Where",
       "step3": "3. What will happen",
       "step4": "4. The file",
-      "clientLabel": "Customer",
-      "clientPlaceholder": "Pick a customer…",
+      "clientLabel": "Client",
+      "clientPlaceholder": "Pick a client…",
       "scenarioLabel": "Scenario",
       "scenarioPlaceholder": "Pick a scenario…",
       "notAvailable": "unavailable",
-      "unavailableReason": "This customer has no environment for: {{reason}}",
+      "unavailableReason": "This client has no environment for: {{reason}}",
       "pickServingSolution": "Step {{step}} — which solution should serve “{{key}}”?",
       "pickSolutionPlaceholder": "Pick a solution…",
       "stepMissingSolution": "No environment selected for {{name}}.",
@@ -2101,7 +2101,7 @@
       "enabled": "Assistant enabled",
       "enabledHint": "When off, the header button disappears and the activity log is no longer recorded.",
       "includeConfig": "Share the configuration",
-      "includeConfigHint": "Attaches to each message a summary of solutions, authentication methods, catalog, capabilities, dashboards, procedures and customers (never credentials).",
+      "includeConfigHint": "Attaches to each message a summary of solutions, authentication methods, catalog, capabilities, dashboards, procedures and clients (never credentials).",
       "journal": "Activity log",
       "journalHint": "Records what you create, change and run (route and object name only) and shares it with the assistant.",
       "model": "Model",
@@ -2181,7 +2181,7 @@
       }
     },
     "knowledge": {
-      "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, customer specifics, proven methods). Add them here or from an answer with “Remember”.",
+      "intro": "Active notes are sent to the assistant with every message: this is how it learns your practices (naming conventions, client specifics, proven methods). Add them here or from an answer with “Remember”.",
       "add": "New note",
       "empty": "No notes yet. Write down your practices, or remember a useful answer from the assistant.",
       "newTitle": "New note",
@@ -2287,11 +2287,11 @@
   },
   "visualizer": {
     "isc": {
-      "title": "SailPoint ISC identity model",
+      "title": "ISC identity model",
       "description": "How each identity attribute is computed, from which sources, and where it is provisioned.",
       "environment": "Environment",
       "pickEnvironment": "Pick an environment",
-      "noEnvironment": "No active environment on a solution tied to this visualizer. Tie the SailPoint ISC solution in Administration › Solutions (“Visualizer” field).",
+      "noEnvironment": "No active environment on a solution tied to this visualizer. Tie the SailPoint ISC solution in Configuration › Solutions (“Visualizer” field).",
       "tabs": {
         "flow": "Flow",
         "matrix": "Matrix",
@@ -3496,7 +3496,7 @@
   },
   "kits": {
     "title": "Platform kits",
-    "hint": "Set up a platform in one step: authentication method, solution, and every API call the visualizer and the comparator use, in their folders. Your customers' environments are then added as usual.",
+    "hint": "Set up a platform in one step: authentication method, solution, and every API call the visualizer and the comparator use, in their folders. Your clients' environments are then added as usual.",
     "state": {
       "none": "Not set up",
       "partial": "To complete",
@@ -3550,7 +3550,7 @@
       "merged": "Duplicates merged: {{removed}} removed, {{moved}} moved to “Shared calls”",
       "kept": "Duplicates kept (your own or referenced): {{names}}",
       "errors": "Some calls could not be installed:",
-      "next": "Next: add an environment for a customer (tenant name and credentials), then open the visualizer or the comparator.",
+      "next": "Next: add an environment for a client (tenant name and credentials), then open the visualizer or the comparator.",
       "refreshed_one": "{{count}} pack call rewritten to the current definition",
       "refreshed_other": "{{count}} pack calls rewritten to the current definition"
     },

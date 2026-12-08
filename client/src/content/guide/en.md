@@ -1,6 +1,6 @@
 # User guide — Identity Hub
 
-Identity Hub brings together, in a single local tool, the configuration of your identity platforms (IAM/IGA), the execution of their APIs and the supervision of your customers. This guide describes each menu; the **guided tour** walks through them in a minute and can be restarted from the home page or from this page.
+Identity Hub brings together, in a single local tool, the configuration of your identity platforms (IAM/IGA), the execution of their APIs and the supervision of your clients. This guide describes each menu; the **guided tour** walks through them in a minute and can be restarted from the home page or from this page.
 
 > No account, no remote server: your data stays on your computer, in the `data/` folder next to the executable.
 
@@ -8,16 +8,16 @@ Identity Hub brings together, in a single local tool, the configuration of your 
 <!-- guide: id=home; route=/; tour=nav-home -->
 The starting point: a count of your objects, your shortcuts and the guided tour.
 
-- **At a glance**: the number of customers, environments, requests, dashboards… Each card opens its menu.
+- **At a glance**: the number of clients, environments, requests, dashboards… Each card opens its menu.
 - **Shortcuts**: pin the menus and tools you use most with “Customize”.
 - **Most used tools**: the Toolbox tools you open most often.
 
-## Customers and environments
+## Clients and environments
 <!-- guide: id=clients; route=/clients; tour=nav-clients -->
-Your customers, their environments (one tenant per platform) and their credentials, encrypted on your computer.
+Your clients, their environments (one tenant per platform) and their credentials, encrypted on your computer.
 
-- **Customer cards**: each card lists the customer’s environments (health from the last check) with two shortcuts on hover: **run supervision** and, when the solution is tied to a visualizer, **open the identity model** — loaded straight away (orange dot: calls to add to the catalog first).
-- **Creating a customer** opens its page directly; “Edit” changes its name, logo and description.
+- **Client cards**: each card lists the client’s environments (health from the last check) with two shortcuts on hover: **run supervision** and, when the solution is tied to a visualizer, **open the identity model** — loaded straight away (orange dot: calls to add to the catalog first).
+- **Creating a client** opens its page directly; “Edit” changes its name, logo and description.
 - **New environment**: pick the solution, the classification (production, test…), the tenant name, then enter the credentials. Tick **demo tenant** if the solution offers it (`-demo` URLs).
 - **Create and test** checks authentication before saving: nothing is created if it fails, and a success offers to run a health check in Supervision.
 - **Check all** tests the connection of every environment; the details appear in the console.
@@ -27,7 +27,7 @@ Your customers, their environments (one tenant per platform) and their credentia
 
 ## Supervision
 <!-- guide: id=supervision; route=/supervision; tour=nav-supervision -->
-Pick a customer and an environment, run: every dashboard of its solution executes at once.
+Pick a client and an environment, run: every dashboard of its solution executes at once.
 
 - Widgets are grouped by family: figures, charts, tables.
 - A **compliance level** colours a tile green, amber or red according to its thresholds.
@@ -49,7 +49,7 @@ Your operating procedures in Markdown, organised by solution and tags, printable
 <!-- guide: id=bulk; route=/bulk-operations; tour=nav-bulk -->
 Replay a chain of calls for every row of a CSV file: create hundreds of accounts, revoke a list of accesses, open tickets. One menu, two tabs: **Run** and **Scenarios**.
 
-- **Run**: pick the customer — only the scenarios its environments can serve are offered. The tenant is selected for you when there is only one. The screen then shows the steps that will fire, and asks for the file.
+- **Run**: pick the client — only the scenarios its environments can serve are offered. The tenant is selected for you when there is only one. The screen then shows the steps that will fire, and asks for the file.
 - **Without a file**: a scenario that reads no column — say, a first step that lists the accounts to process itself — runs straight away, once. The file section is then marked “(optional)”. The preview and the guard-rails, which work row by row, need a file.
 - **Your file never leaves the page**: it is read in the browser, and only the retained rows are sent at launch. They are released once processing ends.
 - **Headers are checked before any call**: a required parameter with nothing feeding it blocks the launch, and the screen names it.
@@ -72,7 +72,7 @@ Standalone tools for your data: format, convert to CSV, test a JSON path, dedupl
 
 ## Global search
 <!-- guide: id=search; tour=header-search -->
-Find a customer, solution, environment, request, procedure or tool from any screen.
+Find a client, solution, environment, request, procedure or tool from any screen.
 
 Type a few letters: results starting with what you typed come first. Move with the keyboard and press Enter.
 
@@ -122,7 +122,7 @@ A named output contract (for example `sources.list`) that dashboards and tools c
 <!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
 How each identity attribute is computed, from which sources, and where it is provisioned — read straight from a SailPoint ISC tenant.
 
-- **Tie**: in Administration › Solutions, set the visualizer “ISC identity model” on your SailPoint ISC solution. Its environments then offer the shortcut from the client cards and page, and the visualizer lists only them.
+- **Tie**: in Configuration › Solutions, set the visualizer “ISC identity model” on your SailPoint ISC solution. Its environments then offer the shortcut from the client cards and page, and the visualizer lists only them.
 - **Prepare**: pick the environment, then the **API calls** tab. The visualizer reads the tenant only through the API catalog; **Add the missing calls** creates them in the solution (“Identity model (visualizer)” folder), editable afterwards like any request. Calls you already had are kept.
 - **Load the model** reads sources, schemas, identity profiles, identity attributes, transforms, provisioning policies (every usage type), attribute sync and rules. Cloud rule source comes from an SP-Config export (`sp:config:read` scope). Nothing is written to the tenant or to disk: the model stays in memory until you quit.
 - **Flow**: five lanes, from the source account attribute to the target account. Click an attribute, a transform or a rule: its lineage stays lit and the panel explains how it is computed (per identity profile) and where it is provisioned. Filters: identity profile, and one layer per usage type (create, update, enable, disable…, attribute sync).
@@ -143,7 +143,7 @@ Build widgets (tile, gauge, pie, bars, table), then assemble them into dashboard
 
 ## Matrix templates
 <!-- guide: id=matrixTemplates; route=/admin/flow-matrix-templates -->
-Reusable reference architectures to start a customer's flow matrix.
+Reusable reference architectures to start a client's flow matrix.
 
 Create them here, or from an existing matrix with “Define as template”. Applying a template replaces the matrix content.
 
@@ -163,7 +163,7 @@ How the application looks and how it behaves when it runs, on a single screen.
 - **Appearance**: five suggested colours or your own, three contrast levels, logo.
 - **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.
 - “Reset” at the top of the page restores ALL of these settings to their original values.
-- Light / dark theme, language and **zoom** are set at the bottom of the sidebar. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
+- Light / dark theme, language and **zoom** are set in the **Display** menu at the bottom of the sidebar. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
 
 ## Duplicating an object
 <!-- guide: id=duplicate -->

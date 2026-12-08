@@ -15,7 +15,7 @@ import { PlatformKitCards } from "@/components/PlatformKits";
 import { useGuide } from "@/hooks/useGuide";
 import { SHORTCUT_GROUPS, useHomeShortcuts } from "@/hooks/useHomeShortcuts";
 import { getHomeSummary, type HomeSummary } from "@/lib/api";
-import { ADMIN_NAV, API_NAV, MAIN_NAV, type NavEntry } from "@/lib/navigation";
+import { ALL_NAV, type NavEntry } from "@/lib/navigation";
 import { getToolUsageCount } from "@/lib/toolbox/preferences";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
 
@@ -27,7 +27,7 @@ type CarteObjet = {
   detail?: (s: HomeSummary) => string;
 };
 
-const nav = (href: string) => [...MAIN_NAV, ...API_NAV, ...ADMIN_NAV].find((e) => e.href === href)!;
+const nav = (href: string) => ALL_NAV.find((e) => e.href === href)!;
 
 /**
  * Accueil : ce que contient l'outil, où aller, et comment s'y retrouver.

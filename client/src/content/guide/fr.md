@@ -122,7 +122,7 @@ Un contrat de sortie nommé (par exemple `sources.list`) que tableaux de bord et
 <!-- guide: id=iscIdentity; route=/visualizers/isc-identity; tour=nav-isc-identity -->
 Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné — lu directement sur un tenant SailPoint ISC.
 
-- **Rattacher** : dans Administration › Solutions, choisissez le visualiseur « Modèle d’identité ISC » pour votre solution SailPoint ISC. Ses environnements proposent alors le raccourci depuis les cartes et la fiche du client, et le visualiseur ne liste qu’eux.
+- **Rattacher** : dans Configuration › Solutions, choisissez le visualiseur « Modèle d’identité ISC » pour votre solution SailPoint ISC. Ses environnements proposent alors le raccourci depuis les cartes et la fiche du client, et le visualiseur ne liste qu’eux.
 - **Préparer** : choisissez l’environnement, puis l’onglet **Appels API**. Le visualiseur lit le tenant uniquement par le catalogue d’API ; **Ajouter les appels manquants** les crée dans la solution (dossier « Identity model (visualizer) »), modifiables ensuite comme toute requête. Les appels que vous aviez déjà sont conservés.
 - **Charger le modèle** lit sources, schémas, profils d’identité, attributs d’identité, transforms, politiques de provisioning (tous les usages), synchronisation d’attributs et règles. Le code des règles cloud vient d’un export SP-Config (droit `sp:config:read`). Rien n’est écrit sur le tenant ni sur le poste : le modèle reste en mémoire jusqu’à la fermeture.
 - **Flux** : cinq couloirs, de l’attribut de compte source au compte cible. Cliquez un attribut, un transform ou une règle : son lignage reste éclairé, le panneau explique en clair comment il est calculé (par profil d’identité) et où il est provisionné. Filtres : profil d’identité, et une couche par usage (création, mise à jour, activation, désactivation…, synchronisation).
@@ -163,7 +163,7 @@ L'apparence de l'application et son comportement à l'exécution, sur un seul é
 - **Apparence** : cinq couleurs proposées ou la vôtre, trois niveaux de contraste, logo.
 - **Exécution** : méthodes HTTP qui demandent une confirmation, plafond d'items récupérés, lignes par page, parallélisme de la supervision et des opérations en masse.
 - « Réinitialiser » en haut de page remet TOUS ces réglages à leur valeur d'origine.
-- Le thème clair / sombre, la langue et le **zoom** se règlent en bas de la barre latérale. Le zoom s'ajuste aussi au clavier et à la souris : `Ctrl + molette`, `Ctrl +`, `Ctrl -`, et `Ctrl 0` pour revenir à 100 %.
+- Le thème clair / sombre, la langue et le **zoom** se règlent dans le menu **Affichage**, en bas de la barre latérale. Le zoom s'ajuste aussi au clavier et à la souris : `Ctrl + molette`, `Ctrl +`, `Ctrl -`, et `Ctrl 0` pour revenir à 100 %.
 
 ## Dupliquer un objet
 <!-- guide: id=duplicate -->

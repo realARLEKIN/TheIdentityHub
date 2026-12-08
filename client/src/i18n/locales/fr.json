@@ -4,7 +4,6 @@
   },
   "nav": {
     "clients": "Clients",
-    "administration": "Administration",
     "solutions": "Solutions",
     "authMethods": "Méthodes d'authentification",
     "importExport": "Import / Export",
@@ -14,20 +13,21 @@
     "supervision": "Supervision",
     "procedures": "Procédures",
     "toolbox": "Toolbox",
-    "flowMatrixTemplates": "Modèles de matrice",
+    "flowMatrixTemplates": "Modèles de matrice de flux",
     "home": "Accueil",
     "guide": "Guide d’aide",
     "bulkOperations": "Opérations en masse",
     "settings": "Paramètres",
-    "apis": "APIs",
     "assistant": "Assistant",
-    "visualizers": "Visualiseurs",
     "iscIdentity": "Modèle d’identité ISC",
-    "comparator": "Comparateur",
+    "comparator": "Comparateur d'environnements",
     "mainLabel": "Navigation principale",
-    "preferences": "Préférences d'affichage",
     "skipToContent": "Aller au contenu",
-    "schedules": "Planifications de fond"
+    "schedules": "Planifications de fond",
+    "explore": "Explorer",
+    "configuration": "Configuration",
+    "display": "Affichage",
+    "footerLabel": "Aide et réglages"
   },
   "common": {
     "save": "Enregistrer",
@@ -643,7 +643,7 @@
     }
   },
   "apiCatalog": {
-    "title": "Catalogue d'appels API",
+    "title": "Catalogue d'API",
     "description": "Bibliothèque de requêtes réutilisables, rattachées à une Solution et exécutables sur n'importe lequel de ses environnements.",
     "solutionLabel": "Solution",
     "solutionPlaceholder": "Choisir une solution",
@@ -1815,8 +1815,8 @@
     "openGuide": "Guide d’aide",
     "groups": {
       "main": "Menu principal",
-      "apis": "APIs",
-      "admin": "Administration",
+      "explore": "Explorer",
+      "configuration": "Configuration",
       "toolbox": "Toolbox",
       "other": "Aide"
     },
@@ -1860,7 +1860,7 @@
     "subtitle": "Quelques réglages rapides avant de commencer.",
     "language": "Langue",
     "theme": "Thème",
-    "changeLater": "Vous pourrez modifier la langue et le thème à tout moment, en bas de la barre latérale.",
+    "changeLater": "Vous pourrez modifier la langue et le thème à tout moment, dans le menu Affichage, en bas de la barre latérale.",
     "continue": "Continuer",
     "platforms": "Plateformes avec lesquelles vous travaillez (facultatif)",
     "platformsHint": "Chacune est préparée avec sa méthode d'authentification, sa Solution et ses appels d'API. Vous pourrez le faire plus tard depuis l'accueil.",
@@ -2287,11 +2287,11 @@
   },
   "visualizer": {
     "isc": {
-      "title": "Modèle d’identité SailPoint ISC",
+      "title": "Modèle d’identité ISC",
       "description": "Comment chaque attribut d’identité est calculé, depuis quelles sources, et où il est provisionné.",
       "environment": "Environnement",
       "pickEnvironment": "Choisir un environnement",
-      "noEnvironment": "Aucun environnement actif sur une solution rattachée à ce visualiseur. Rattachez la solution SailPoint ISC dans Administration › Solutions (champ « Visualiseur »).",
+      "noEnvironment": "Aucun environnement actif sur une solution rattachée à ce visualiseur. Rattachez la solution SailPoint ISC dans Configuration › Solutions (champ « Visualiseur »).",
       "tabs": {
         "flow": "Flux",
         "matrix": "Matrice",

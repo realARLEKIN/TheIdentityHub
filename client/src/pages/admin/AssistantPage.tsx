@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
  */
 export function AssistantPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.administration") }, { label: t("nav.assistant") }]);
+  useSetBreadcrumb([{ label: t("nav.configuration") }, { label: t("nav.assistant") }]);
 
   return (
     <div className="max-w-4xl">

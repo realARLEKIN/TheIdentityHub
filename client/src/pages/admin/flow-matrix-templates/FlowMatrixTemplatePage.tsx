@@ -77,7 +77,7 @@ export function FlowMatrixTemplatePage() {
   }, [template, charge]);
 
   useSetBreadcrumb([
-    { label: t("nav.administration") },
+    { label: t("nav.configuration") },
     { label: t("flowMatrixTemplates.title"), href: "/admin/flow-matrix-templates" },
     { label: template?.nom ?? "…" },
   ]);

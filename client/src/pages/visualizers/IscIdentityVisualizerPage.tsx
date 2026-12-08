@@ -41,7 +41,7 @@ const pageMemory: { env?: string; tabs: Record<string, string> } = { tabs: {} };
 
 export function IscIdentityVisualizerPage() {
   const { t } = useTranslation();
-  useSetBreadcrumb([{ label: t("nav.visualizers") }, { label: t("nav.iscIdentity") }]);
+  useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.iscIdentity") }]);
 
   const [params, setParams] = useSearchParams();
   const environnementId = params.get("env") ?? "";

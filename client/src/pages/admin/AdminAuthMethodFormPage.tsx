@@ -114,7 +114,7 @@ export function AdminAuthMethodFormPage() {
   }, [authMethod]);
 
   useSetBreadcrumb([
-    { label: t("nav.administration") },
+    { label: t("nav.configuration") },
     { label: t("nav.authMethods"), href: "/admin/auth-methods" },
     { label: isEdit ? authMethod?.nom ?? "…" : t("admin.authMethods.form.titleNew") },
   ]);
