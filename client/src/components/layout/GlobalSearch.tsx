@@ -1,56 +1,95 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueries } from "@tanstack/react-query";
-import { Building2, FileText, KeyRound, Puzzle, Search, Send, Server, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  Building2,
+  Clock,
+  FileText,
+  KeyRound,
+  Play,
+  Puzzle,
+  Search,
+  Send,
+  Server,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react";
 import { useClients } from "@/hooks/useClients";
 import { useSolutions } from "@/hooks/useSolutions";
 import { useAuthMethods } from "@/hooks/useAuthMethods";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useProcedures } from "@/hooks/useProcedures";
+import { useActiveClient } from "@/hooks/useActiveClient";
+import { useConsole } from "@/contexts/console-context";
 import { listApiRequests } from "@/lib/api";
+import { ALL_NAV } from "@/lib/navigation";
 import { TOOLBOX_TOOLS } from "@/lib/toolbox/tools";
+import { ajouterRecent, filtrerRecherche, type SearchGroup, type Searchable } from "@/lib/globalSearch";
 import { EntityAvatar } from "@/components/EntityAvatar";
+import { HealthStatusBadge } from "@/components/HealthStatusBadge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import type { HealthStatus } from "@/lib/types";
 
-type SearchResult = {
-  type: "client" | "solution" | "authMethod" | "environnement" | "apiRequest" | "procedure" | "toolboxTool";
-  id: string;
-  title: string;
-  subtitle?: string;
-  href: string;
+type RowAction = { label: string; icon: LucideIcon; run: () => void };
+
+type Entry = Searchable & {
+  /** Ouvrir = naviguer vers `href`, ou exécuter `run` (entrées du groupe « Actions »). */
+  href?: string;
+  run?: () => void;
   logo?: string | null;
-  /** Icône propre au résultat (ex. un outil Toolbox précis) — sinon, celle de son `type`. */
+  /** Nom d'où tirer les initiales de l'avatar, quand le titre n'en donne pas de lisibles. */
+  avatarName?: string;
   icon?: LucideIcon;
+  health?: HealthStatus;
+  checking?: boolean;
+  /** Actions directes sur le résultat, atteintes à la souris ou par Tab. */
+  actions?: RowAction[];
 };
 
-const TYPE_ICONS: Record<SearchResult["type"], LucideIcon> = {
+const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
   client: Building2,
-  solution: Puzzle,
-  authMethod: KeyRound,
   environnement: Server,
+  page: FileText,
+  action: Activity,
+  solution: Puzzle,
   apiRequest: Send,
   procedure: FileText,
   toolboxTool: Search,
+  authMethod: KeyRound,
 };
 
+const CLE_RECENTS = "ih.search.recents";
+
+function lireRecents(): string[] {
+  try {
+    const brut = JSON.parse(localStorage.getItem(CLE_RECENTS) ?? "[]");
+    return Array.isArray(brut) ? brut.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Palette de recherche (Ctrl K, ou « / » hors d'un champ) : clients, environnements, écrans,
+ * actions et contenus de configuration, groupés par type. Les résultats portent leurs propres
+ * actions (lancer la supervision, vérifier la santé, rendre un client actif) pour agir sans
+ * ouvrir la fiche d'abord. Vide, elle propose les dernières entrées ouvertes.
+ */
 export function GlobalSearch() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const typeLabels: Record<SearchResult["type"], string> = {
-    client: t("search.types.client"),
-    solution: t("search.types.solution"),
-    authMethod: t("search.types.authMethod"),
-    environnement: t("search.types.environnement"),
-    apiRequest: t("search.types.apiRequest"),
-    procedure: t("search.types.procedure"),
-    toolboxTool: t("search.types.toolboxTool"),
-  };
   const { data: clients } = useClients();
   const { data: solutions } = useSolutions();
   const { data: authMethods } = useAuthMethods();
   const { data: environnements } = useEnvironnements();
   const { data: procedures } = useProcedures();
+  const { clientId, client: activeClient, setClientId } = useActiveClient();
+  const { results: health, runningEnvIds, isGlobalRunning, runEnvCheck, runGlobalCheck } = useConsole();
 
   // Les requêtes du catalogue sont cadrées par Solution : on interroge chaque Solution
   // pour les rendre cherchables globalement (mêmes clés de cache que useApiRequests).
@@ -61,10 +100,12 @@ export function GlobalSearch() {
     })),
   });
 
-  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
+  /** -1 = ouvrir le résultat ; sinon, l'index de l'action de la ligne active choisie par Tab. */
+  const [actionIndex, setActionIndex] = useState(-1);
+  const [recents, setRecents] = useState(lireRecents);
   const listId = useId();
 
   // Ctrl+K (⌘K) partout, et « / » hors d'un champ de saisie : la recherche au clavier.
@@ -73,31 +114,74 @@ export function GlobalSearch() {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey)) {
         e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
+        setOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const allResults = useMemo<SearchResult[]>(() => {
-    const results: SearchResult[] = [];
+  const entries = useMemo<Entry[]>(() => {
+    const out: Entry[] = [];
+    const envCount = new Map<string, number>();
+    for (const env of environnements ?? []) envCount.set(env.clientId, (envCount.get(env.clientId) ?? 0) + 1);
 
     for (const c of clients ?? []) {
-      results.push({
-        type: "client",
-        id: c.id,
+      out.push({
+        group: "client",
+        key: `client:${c.id}`,
         title: c.nom,
-        subtitle: c.description ?? undefined,
+        subtitle: [c.description, t("search.envCount", { count: envCount.get(c.id) ?? 0 })].filter(Boolean).join(" · "),
         href: `/clients/${c.id}`,
         logo: c.logo,
+        actions: c.id === clientId ? [] : [{ label: t("search.makeActive"), icon: UserCheck, run: () => setClientId(c.id) }],
       });
     }
+    for (const env of environnements ?? []) {
+      const status = health[env.id]?.result.status;
+      out.push({
+        group: "environnement",
+        key: `environnement:${env.id}`,
+        // Lisible d'un coup d'œil : la solution et la classe d'abord, le tenant et la santé ensuite.
+        title: `${env.solution?.nom ?? ""} · ${env.classification}`,
+        subtitle: [
+          env.nomTenant,
+          env.client?.nom,
+          status ? t(`healthCheck.status.${status}`) : t("search.neverChecked"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/clients/${env.clientId}/environnements/${env.id}`,
+        logo: env.solution?.logo,
+        avatarName: env.solution?.nom,
+        health: status,
+        checking: isGlobalRunning || runningEnvIds.includes(env.id),
+        actions: env.actif
+          ? [
+              {
+                label: t("search.runSupervision"),
+                icon: Play,
+                run: () => navigate(`/supervision?clientId=${env.clientId}&environnementId=${env.id}&autorun=1`),
+              },
+              { label: t("search.check"), icon: Activity, run: () => void runEnvCheck(env.id) },
+            ]
+          : [],
+      });
+    }
+    for (const nav of ALL_NAV) {
+      out.push({ group: "page", key: `page:${nav.href}`, title: t(nav.labelKey), href: nav.href, icon: nav.icon });
+    }
+    out.push({
+      group: "action",
+      key: "action:checkAll",
+      title: activeClient ? t("search.checkClient", { client: activeClient.nom }) : t("search.checkEverything"),
+      run: () => void runGlobalCheck(clientId || undefined),
+      icon: Activity,
+    });
     for (const s of solutions ?? []) {
-      results.push({
-        type: "solution",
-        id: s.id,
+      out.push({
+        group: "solution",
+        key: `solution:${s.id}`,
         title: s.nom,
         subtitle: s.authMethod?.nom,
         href: `/admin/solutions/${s.id}`,
@@ -105,171 +189,280 @@ export function GlobalSearch() {
       });
     }
     for (const am of authMethods ?? []) {
-      results.push({
-        type: "authMethod",
-        id: am.id,
-        title: am.nom,
-        href: `/admin/auth-methods/${am.id}`,
-      });
-    }
-    for (const env of environnements ?? []) {
-      results.push({
-        type: "environnement",
-        id: env.id,
-        title: `${env.classification} (${env.nomTenant})`,
-        subtitle: `${env.client?.nom ?? ""} · ${env.solution?.nom ?? ""}`,
-        href: `/clients/${env.clientId}/environnements/${env.id}`,
-        logo: env.solution?.logo,
-      });
+      out.push({ group: "authMethod", key: `authMethod:${am.id}`, title: am.nom, href: `/admin/auth-methods/${am.id}` });
     }
     (solutions ?? []).forEach((s, i) => {
       for (const r of apiRequestQueries[i]?.data ?? []) {
-        results.push({
-          type: "apiRequest",
-          id: r.id,
+        out.push({
+          group: "apiRequest",
+          key: `apiRequest:${r.id}`,
           title: r.nom,
           subtitle: `${s.nom}${r.capability ? ` · ${r.capability.cle}` : ""}`,
           href: `/admin/api-catalog?solution=${s.id}&request=${r.id}`,
           logo: s.logo,
+          avatarName: s.nom,
         });
       }
     });
     for (const p of procedures ?? []) {
-      results.push({
-        type: "procedure",
-        id: p.id,
+      out.push({
+        group: "procedure",
+        key: `procedure:${p.id}`,
         title: p.nom,
         subtitle: [p.solution?.nom, ...p.tags].filter(Boolean).join(" · ") || undefined,
         href: `/procedures?procedure=${p.id}`,
       });
     }
-    // Outils Toolbox : statiques (pas d'entité en base), cherchables au même titre que le
-    // reste par cohérence — cf. lib/toolbox/tools.ts.
+    // Outils Toolbox : statiques (pas d'entité en base), cherchables au même titre que le reste.
     for (const tool of TOOLBOX_TOOLS) {
-      results.push({
-        type: "toolboxTool",
-        id: tool.href,
+      out.push({
+        group: "toolboxTool",
+        key: `toolboxTool:${tool.href}`,
         title: t(tool.titleKey),
         subtitle: t(tool.descKey),
         href: tool.href,
         icon: tool.icon,
       });
     }
-
-    return results;
+    return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clients, solutions, authMethods, environnements, procedures, apiRequestQueries.map((q) => q.dataUpdatedAt).join(",")]);
+  }, [
+    clients,
+    solutions,
+    authMethods,
+    environnements,
+    procedures,
+    health,
+    runningEnvIds,
+    isGlobalRunning,
+    clientId,
+    activeClient,
+    t,
+    apiRequestQueries.map((q) => q.dataUpdatedAt).join(","),
+  ]);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
+  // Saisie vide : les dernières entrées ouvertes, puis les actions — jamais une palette muette.
+  const groups = useMemo<{ group: SearchGroup | "recent"; items: Entry[] }[]>(() => {
+    if (query.trim()) return filtrerRecherche(entries, query);
+    const parCle = new Map(entries.map((e) => [e.key, e]));
+    const recentes = recents.map((k) => parCle.get(k)).filter((e): e is Entry => !!e);
+    return [
+      ...(recentes.length ? [{ group: "recent" as const, items: recentes }] : []),
+      { group: "action" as const, items: entries.filter((e) => e.group === "action") },
+    ];
+  }, [entries, query, recents]);
 
-    return allResults
-      .map((r) => {
-        const haystack = `${r.title} ${r.subtitle ?? ""}`.toLowerCase();
-        if (!haystack.includes(q)) return null;
-        const score = r.title.toLowerCase().startsWith(q) ? 0 : 1;
-        return { ...r, score };
-      })
-      .filter((r): r is SearchResult & { score: number } => r !== null)
-      .sort((a, b) => a.score - b.score || a.title.localeCompare(b.title))
-      .slice(0, 8);
-  }, [allResults, query]);
+  const flat = groups.flatMap((g) => g.items);
+  const active = flat[activeIndex];
 
-  function goTo(result: SearchResult) {
-    navigate(result.href);
-    setQuery("");
+  function close() {
     setOpen(false);
-    inputRef.current?.blur();
+    setQuery("");
+    setActiveIndex(0);
+    setActionIndex(-1);
+  }
+
+  function execute(entry: Entry, action = -1) {
+    const suivants = ajouterRecent(recents, entry.key);
+    setRecents(suivants);
+    localStorage.setItem(CLE_RECENTS, JSON.stringify(suivants));
+    close();
+    const a = entry.actions?.[action];
+    if (a) a.run();
+    else if (entry.run) entry.run();
+    else if (entry.href) navigate(entry.href);
+  }
+
+  function move(index: number) {
+    setActiveIndex(index);
+    setActionIndex(-1);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!open || matches.length === 0) return;
+    if (flat.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => (i + 1) % matches.length);
+      move((activeIndex + 1) % flat.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActiveIndex((i) => (i - 1 + matches.length) % matches.length);
-    } else if (e.key === "Enter") {
+      move((activeIndex - 1 + flat.length) % flat.length);
+    } else if (e.key === "Tab") {
+      // Tab parcourt les actions de la ligne active, puis revient à « ouvrir ».
+      const n = active?.actions?.length ?? 0;
       e.preventDefault();
-      goTo(matches[activeIndex]);
-    } else if (e.key === "Escape") {
-      setOpen(false);
-      inputRef.current?.blur();
+      if (n) setActionIndex((i) => ((i + 1 + (e.shiftKey ? n : 1)) % (n + 1)) - 1);
+    } else if (e.key === "Enter" && active) {
+      e.preventDefault();
+      execute(active, actionIndex);
     }
   }
 
+  const groupLabel = (g: SearchGroup | "recent") => t(`search.groups.${g}`);
+
+  let index = -1;
   return (
-    <div className="relative w-80 shrink-0">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        ref={inputRef}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setActiveIndex(0);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={onKeyDown}
-        placeholder={t("search.placeholder")}
+    <>
+      <Button
+        variant="outline"
+        onClick={() => setOpen(true)}
         aria-label={t("search.label")}
         aria-keyshortcuts="Control+K"
-        role="combobox"
-        aria-expanded={open && query.trim() !== ""}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open && matches.length ? `${listId}-${activeIndex}` : undefined}
-        className="h-8 pr-14 pl-8"
-      />
-      <kbd aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border bg-muted px-1.5 font-sans text-[11px] text-muted-foreground">
-        Ctrl K
-      </kbd>
+        className="h-8 w-9 justify-start gap-2 px-2.5 font-normal text-muted-foreground sm:w-64"
+      >
+        <Search aria-hidden className="size-4" />
+        <span className="hidden flex-1 truncate text-left sm:inline">{t("search.placeholder")}</span>
+        <kbd aria-hidden className="hidden rounded border bg-muted px-1.5 font-sans text-[11px] sm:inline">
+          Ctrl K
+        </kbd>
+      </Button>
 
-      {open && query.trim() !== "" && (
-        <div className="absolute top-full z-50 mt-1 w-full overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md">
-          {matches.length === 0 ? (
-            <p className="px-3 py-4 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>
-          ) : (
-            <ul id={listId} role="listbox" aria-label={t("search.label")} className="max-h-96 overflow-y-auto py-1">
-              {matches.map((result, index) => {
-                const Icon = result.icon ?? TYPE_ICONS[result.type];
-                return (
-                  <li key={`${result.type}-${result.id}`} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex}>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => goTo(result)}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm ${
-                        index === activeIndex ? "bg-accent text-accent-foreground" : ""
-                      }`}
-                    >
-                      {result.logo !== undefined ? (
-                        <EntityAvatar logo={result.logo} name={result.title} size="sm" />
-                      ) : (
-                        <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted">
-                          <Icon aria-hidden className="size-3.5 text-muted-foreground" />
-                        </div>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{result.title}</span>
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          {result.subtitle && <span className="truncate">{result.subtitle}</span>}
-                          <span className="shrink-0">· {typeLabels[result.type]}</span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
+        <DialogContent showCloseButton={false} className="top-[12vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+          <DialogTitle className="sr-only">{t("search.label")}</DialogTitle>
+          <div className="flex items-center gap-2 border-b px-3">
+            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                move(0);
+              }}
+              onKeyDown={onKeyDown}
+              placeholder={t("search.palettePlaceholder")}
+              aria-label={t("search.label")}
+              role="combobox"
+              aria-expanded
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
+              className="h-11 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            />
+            <kbd aria-hidden className="rounded border bg-muted px-1.5 font-sans text-[11px] text-muted-foreground">Esc</kbd>
+          </div>
+
+          <div id={listId} role="listbox" aria-label={t("search.label")} className="max-h-[60vh] overflow-y-auto p-1">
+            {flat.length === 0 ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>
+            ) : (
+              groups.map((g) => (
+                <div key={g.group} role="group" aria-label={groupLabel(g.group)} className="py-1">
+                  <p aria-hidden className="px-2 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    {groupLabel(g.group)}
+                  </p>
+                  {g.items.map((entry) => {
+                    index += 1;
+                    const i = index;
+                    const isActive = i === activeIndex;
+                    return (
+                      <Row
+                        key={entry.key}
+                        id={`${listId}-${i}`}
+                        entry={entry}
+                        recent={g.group === "recent"}
+                        typeLabel={g.group === "recent" ? t(`search.types.${entry.group}`) : undefined}
+                        active={isActive}
+                        actionIndex={isActive ? actionIndex : -1}
+                        onHover={() => i !== activeIndex && move(i)}
+                        onRun={(a) => execute(entry, a)}
+                      />
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <Hint keys="↑↓">{t("search.hints.move")}</Hint>
+            <Hint keys="↵">{t("search.hints.open")}</Hint>
+            <Hint keys="Tab">{t("search.hints.actions")}</Hint>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function Hint({ keys, children }: { keys: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <kbd className="rounded border bg-background px-1.5 font-sans text-[11px]">{keys}</kbd>
+      {children}
+    </span>
+  );
+}
+
+function Row({
+  id,
+  entry,
+  recent,
+  typeLabel,
+  active,
+  actionIndex,
+  onHover,
+  onRun,
+}: {
+  id: string;
+  entry: Entry;
+  recent: boolean;
+  typeLabel?: string;
+  active: boolean;
+  actionIndex: number;
+  onHover: () => void;
+  onRun: (action: number) => void;
+}) {
+  const Icon = recent ? Clock : (entry.icon ?? GROUP_ICONS[entry.group]);
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={active}
+      onMouseMove={onHover}
+      // `mousedown` empêché : le champ garde le focus, et donc le clavier.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => onRun(-1)}
+      className={cn(
+        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm",
+        active && "bg-accent text-accent-foreground",
+        active && actionIndex === -1 && "ring-1 ring-primary/40"
+      )}
+    >
+      {entry.logo !== undefined && !recent ? (
+        <EntityAvatar logo={entry.logo} name={entry.avatarName ?? entry.title} size="sm" />
+      ) : (
+        <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted">
+          <Icon aria-hidden className="size-3.5 text-muted-foreground" />
         </div>
       )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{entry.title}</span>
+        {(entry.subtitle || typeLabel) && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {(entry.health || entry.checking) && (
+              <HealthStatusBadge status={entry.health} loading={entry.checking} showLabel={false} />
+            )}
+            <span className="truncate">{[typeLabel, entry.subtitle].filter(Boolean).join(" · ")}</span>
+          </span>
+        )}
+      </span>
+      {/* Actions visibles sur la ligne active seulement : la liste reste calme au survol. */}
+      {active &&
+        entry.actions?.map((a, n) => (
+          <Button
+            key={a.label}
+            type="button"
+            size="xs"
+            variant={actionIndex === n ? "default" : "outline"}
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRun(n);
+            }}
+          >
+            <a.icon aria-hidden /> {a.label}
+          </Button>
+        ))}
     </div>
   );
 }

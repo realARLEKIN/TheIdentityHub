@@ -79,7 +79,33 @@
       "procedure": "Procedure",
       "toolboxTool": "Toolbox tool"
     },
-    "label": "Search the app (Ctrl+K)"
+    "label": "Search the app (Ctrl+K)",
+    "palettePlaceholder": "Search clients, environments, pages, actions…",
+    "envCount_one": "{{count}} environment",
+    "envCount_other": "{{count}} environments",
+    "makeActive": "Make active",
+    "runSupervision": "Run supervision",
+    "check": "Check",
+    "neverChecked": "never checked",
+    "checkClient": "Check all {{client}} environments",
+    "checkEverything": "Check all environments",
+    "groups": {
+      "recent": "Recent",
+      "client": "Clients",
+      "environnement": "Environments",
+      "page": "Pages",
+      "action": "Actions",
+      "solution": "Solutions",
+      "apiRequest": "API requests",
+      "procedure": "Procedures",
+      "toolboxTool": "Toolbox",
+      "authMethod": "Auth methods"
+    },
+    "hints": {
+      "move": "move",
+      "open": "open",
+      "actions": "actions"
+    }
   },
   "language": {
     "label": "Language",
@@ -1440,14 +1466,16 @@
     "runningHint": "Calls in progress for the whole set of dashboards…",
     "pickHint": "Choose a client and an environment to start.",
     "readyHint": "Click «Run» to execute this environment’s dashboards.",
-    "noDashboards": "No dashboard defined for the {{solution}} solution.",
+    "noDashboards": "{{solution}} has no dashboard yet",
     "noWidgets": "The dashboards of this solution contain no widget.",
     "sourcesHint": "Sources called once for the whole set of dashboards.",
     "runFailed": "Run failed",
     "ranAt": "Ran at {{time}}",
     "refreshFailed": "Refresh failed",
     "editDashboards": "Edit dashboards",
-    "defineDashboard": "Define a dashboard"
+    "defineDashboard": "Define a dashboard",
+    "noDashboardsHint": "Install its pack to get ready-made dashboards, or build your own.",
+    "installPack": "Install the {{solution}} pack"
   },
   "procedures": {
     "title": "Procedures",

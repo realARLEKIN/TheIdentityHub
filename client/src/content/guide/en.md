@@ -36,6 +36,7 @@ Pick a client and an environment, run: every dashboard of its solution executes 
 - Click a tile to see its rows in detail.
 - Each source is called only once, even when several widgets use it.
 - **The last supervision is kept**: go to another menu and come back, the results are still there and nothing is re-run. The time it ran is shown above them. They are cleared when you quit the application, and never written to disk.
+- **No dashboard yet** for the environment's solution: the page says so before anything runs and offers to **install the solution's pack** (ready-made dashboards) or define a dashboard.
 - A tile's **refresh** icon re-runs its source only: every widget using it updates, everything else stays put. Handy to follow one change without re-running everything.
 
 ## Procedures
@@ -82,9 +83,12 @@ Pick the client you are working on once, at the top of the screen: Home, Supervi
 
 ## Global search
 <!-- guide: id=search; tour=header-search -->
-Find a client, solution, environment, request, procedure or tool from any screen.
+Find a client, environment, screen, solution, request, procedure or tool from any screen: press `Ctrl K` (or `/`) or click the search box.
 
-Type a few letters: results starting with what you typed come first. Move with the keyboard and press Enter.
+- Results are **grouped** (Clients, Environments, Pages, Actions, then configuration content); those starting with what you typed come first.
+- Environments read as *Solution · class*, with the tenant, the client and the last health status underneath.
+- **Act without opening**: the highlighted result shows its actions — *Run supervision* and *Check* on an environment, *Make active* on a client. `Tab` moves through them, `Enter` runs the chosen one (or opens the result).
+- With an empty box, the palette lists your **recent** items and the actions, such as checking every environment of the active client.
 
 ## Activity console
 <!-- guide: id=console; tour=console -->

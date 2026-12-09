@@ -36,6 +36,7 @@ Choisissez un client et un environnement, lancez : tous les tableaux de bord de 
 - Cliquez sur une tuile pour voir le détail ligne à ligne.
 - Chaque source n'est appelée qu'une fois, même si plusieurs widgets l'utilisent.
 - **La dernière supervision est conservée** : passez par un autre menu et revenez, les résultats sont toujours là, sans rien relancer. L'heure d'exécution s'affiche au-dessus. Ils sont effacés en quittant l'application, et jamais écrits sur le disque.
+- **Pas encore de tableau de bord** pour la solution de l'environnement : la page le dit avant toute exécution et propose d'**installer le pack de la solution** (tableaux de bord prêts à l'emploi) ou de définir un tableau de bord.
 - L'icône **d'actualisation** d'une tuile relance uniquement sa source : tous les widgets qui l'utilisent se mettent à jour, le reste ne bouge pas. Pratique pour suivre un changement sans tout réexécuter.
 
 ## Procédures
@@ -82,9 +83,12 @@ Choisissez une fois, en haut de l'écran, le client sur lequel vous travaillez :
 
 ## Recherche globale
 <!-- guide: id=search; tour=header-search -->
-Trouvez un client, une solution, un environnement, une requête, une procédure ou un outil depuis n'importe quel écran.
+Trouvez un client, un environnement, un écran, une solution, une requête, une procédure ou un outil depuis n'importe quel écran : `Ctrl K` (ou `/`), ou un clic sur la zone de recherche.
 
-Tapez quelques lettres : les résultats qui commencent par votre saisie remontent en premier. Naviguez au clavier et validez avec Entrée.
+- Les résultats sont **groupés** (Clients, Environnements, Écrans, Actions, puis les contenus de configuration) ; ceux qui commencent par votre saisie remontent en premier.
+- Un environnement se lit *Solution · classe*, avec le tenant, le client et le dernier état de santé en dessous.
+- **Agir sans ouvrir** : le résultat en surbrillance affiche ses actions — *Lancer la supervision* et *Vérifier* sur un environnement, *Rendre actif* sur un client. `Tab` les parcourt, `Entrée` exécute celle choisie (ou ouvre le résultat).
+- Zone vide, la palette liste vos éléments **récents** et les actions, comme vérifier tous les environnements du client actif.
 
 ## Console d'activité
 <!-- guide: id=console; tour=console -->
