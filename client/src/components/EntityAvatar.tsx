@@ -4,8 +4,10 @@ function initials(name: string): string {
   return name
     .trim()
     .split(/\s+/)
+    // Première lettre ou chiffre du mot : « DEV (globex-dev) » donne « DG », pas « D( ».
+    .map((w) => w.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? "")
+    .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
 }
 

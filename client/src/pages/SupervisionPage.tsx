@@ -4,11 +4,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { useActiveClient } from "@/hooks/useActiveClient";
-import { Activity, Clock, LayoutDashboard, Loader2, Play, TriangleAlert } from "lucide-react";
+import { Activity, Clock, LayoutDashboard, Loader2, Package, Play, TriangleAlert } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useClients } from "@/hooks/useClients";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
-import { useRefreshSupervisionSource, useRunSupervision } from "@/hooks/useDashboards";
+import { useDashboards, useRefreshSupervisionSource, useRunSupervision } from "@/hooks/useDashboards";
 import {
   fusionnerRafraichissement,
   lireDerniereSupervision,
@@ -202,6 +202,26 @@ export function SupervisionPage() {
 
   const selectedEnv = clientEnvironnements.find((e) => e.id === environnementId) ?? null;
   const dashboardsHref = selectedEnv ? `/admin/dashboards?solutionId=${encodeURIComponent(selectedEnv.solutionId)}` : "/admin/dashboards";
+  // Sans tableau de bord pour la solution, une exécution ne produirait rien : on le dit AVANT de lancer.
+  const { data: dashboardsSolution } = useDashboards(selectedEnv?.solutionId);
+  const sansDashboard = dashboardsSolution?.length === 0;
+  const aucunDashboard = (
+    <EmptyState
+      icon={LayoutDashboard}
+      title={t("supervision.noDashboards", { solution: selectedEnv?.solution?.nom ?? "" })}
+      description={t("supervision.noDashboardsHint")}
+      className="h-full"
+    >
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="sm" render={<Link to="/admin/packs" />}>
+          <Package /> {t("supervision.installPack", { solution: selectedEnv?.solution?.nom ?? "" })}
+        </Button>
+        <Button variant="outline" size="sm" render={<Link to={dashboardsHref} />}>
+          {t("supervision.defineDashboard")}
+        </Button>
+      </div>
+    </EmptyState>
+  );
 
   /*
    * Le résultat affiché DÉCOULE de la mémoire et de la sélection ; il n'est pas recopié dans un
@@ -212,7 +232,7 @@ export function SupervisionPage() {
   const result = derniere && selectedEnv && derniere.environnementId === selectedEnv.id ? derniere.result : null;
 
   async function onRun(confirmed = false) {
-    if (!environnementId) return;
+    if (!environnementId || sansDashboard) return;
     const envLabel = selectedEnv
       ? `${selectedEnv.solution?.nom ?? ""} · ${selectedEnv.classification} (${selectedEnv.nomTenant})`
       : environnementId;
@@ -349,7 +369,7 @@ export function SupervisionPage() {
             }))}
           />
         </div>
-        <Button type="button" disabled={!environnementId || runSupervision.isPending} onClick={() => onRun(false)}>
+        <Button type="button" disabled={!environnementId || sansDashboard || runSupervision.isPending} onClick={() => onRun(false)}>
           {runSupervision.isPending ? <Loader2 className="animate-spin" /> : <Play />}
           {runSupervision.isPending ? t("supervision.running") : t("supervision.run")}
         </Button>
@@ -358,22 +378,14 @@ export function SupervisionPage() {
       <div className="@container min-h-0 flex-1 overflow-y-auto">
         {runSupervision.isPending ? (
           <RunningSkeleton />
+        ) : sansDashboard || result?.dashboards.length === 0 ? (
+          aucunDashboard
         ) : !result ? (
           <EmptyState
             icon={environnementId ? Play : Activity}
             title={environnementId ? t("supervision.readyHint") : t("supervision.pickHint")}
             className="h-full"
           />
-        ) : result.dashboards.length === 0 ? (
-          <EmptyState
-            icon={LayoutDashboard}
-            title={t("supervision.noDashboards", { solution: selectedEnv?.solution?.nom ?? "" })}
-            className="h-full"
-          >
-            <Button variant="outline" size="sm" render={<Link to={dashboardsHref} />}>
-              {t("supervision.defineDashboard")}
-            </Button>
-          </EmptyState>
         ) : (
           <div className="space-y-6">
             {/*

@@ -79,7 +79,33 @@
       "procedure": "Procédure",
       "toolboxTool": "Outil Toolbox"
     },
-    "label": "Rechercher dans l'application (Ctrl+K)"
+    "label": "Rechercher dans l'application (Ctrl+K)",
+    "palettePlaceholder": "Chercher clients, environnements, écrans, actions…",
+    "envCount_one": "{{count}} environnement",
+    "envCount_other": "{{count}} environnements",
+    "makeActive": "Rendre actif",
+    "runSupervision": "Lancer la supervision",
+    "check": "Vérifier",
+    "neverChecked": "jamais vérifié",
+    "checkClient": "Vérifier tous les environnements de {{client}}",
+    "checkEverything": "Vérifier tous les environnements",
+    "groups": {
+      "recent": "Récents",
+      "client": "Clients",
+      "environnement": "Environnements",
+      "page": "Écrans",
+      "action": "Actions",
+      "solution": "Solutions",
+      "apiRequest": "Requêtes d'API",
+      "procedure": "Procédures",
+      "toolboxTool": "Boîte à outils",
+      "authMethod": "Méthodes d'authentification"
+    },
+    "hints": {
+      "move": "naviguer",
+      "open": "ouvrir",
+      "actions": "actions"
+    }
   },
   "language": {
     "label": "Langue",
@@ -1442,14 +1468,16 @@
     "runningHint": "Appels en cours pour l’ensemble des tableaux de bord…",
     "pickHint": "Choisissez un client et un environnement pour démarrer.",
     "readyHint": "Cliquez sur « Lancer » pour exécuter les tableaux de bord de cet environnement.",
-    "noDashboards": "Aucun tableau de bord défini pour la solution {{solution}}.",
+    "noDashboards": "{{solution}} n'a pas encore de tableau de bord",
     "noWidgets": "Les tableaux de bord de cette solution ne contiennent aucun widget.",
     "sourcesHint": "Sources appelées une seule fois pour l’ensemble des tableaux de bord.",
     "runFailed": "Échec de l’exécution",
     "ranAt": "Exécutée à {{time}}",
     "refreshFailed": "Échec de l’actualisation",
     "editDashboards": "Modifier les tableaux de bord",
-    "defineDashboard": "Définir un tableau de bord"
+    "defineDashboard": "Définir un tableau de bord",
+    "noDashboardsHint": "Installez son pack pour obtenir des tableaux de bord prêts à l'emploi, ou créez le vôtre.",
+    "installPack": "Installer le pack {{solution}}"
   },
   "procedures": {
     "title": "Procédures",
