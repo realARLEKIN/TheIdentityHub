@@ -30,7 +30,27 @@ import { ConsoleProvider } from "@/contexts/console-context";
 import { AppLogo } from "@/components/AppLogo";
 import { bienvenueFaite } from "@/lib/firstRun";
 import { TourProvider } from "@/components/tour/TourProvider";
-import { CONFIG_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, SETTINGS_NAV, type NavEntry } from "@/lib/navigation";
+import { CONFIG_NAV, EXPLORE_NAV, GUIDE_NAV, MAIN_NAV, SETTINGS_NAV, pageTransitionKey, type NavEntry } from "@/lib/navigation";
+
+/** Délai avant d'afficher le squelette d'attente d'une page chargée à la demande. */
+const DELAI_SQUELETTE_MS = 200;
+
+/**
+ * Squelette d'attente différé : un morceau de page qui arrive en moins de 200 ms ne fait
+ * jamais clignoter un grand bloc gris avant le contenu ; au-delà, l'attente reste signalée.
+ */
+function PageFallback() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const minuteur = window.setTimeout(() => setVisible(true), DELAI_SQUELETTE_MS);
+    return () => window.clearTimeout(minuteur);
+  }, []);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {visible && <Skeleton className="h-full min-h-64 w-full duration-(--motion-base) ease-standard animate-in fade-in-0" />}
+    </div>
+  );
+}
 
 function isActivePath(current: string, target: string) {
   if (target === "/") return current === "/";
@@ -213,7 +233,10 @@ export function AppShell() {
              * min-h-0`) : une quinzaine d'écrans s'appuient sur cette chaîne pour leurs zones de
              * défilement internes, qu'un simple <div> intercalé ferait s'effondrer.
              *
-             * Durée courte (200 ms) : les pages enchaînent ensuite sur leurs propres squelettes
+             * Les onglets d'une même section (Solutions, Catalogue d'API, Réglages) partagent une clé
+             * (`pageTransitionKey`) : changer d'onglet ne fait pas glisser la barre d'onglets.
+             *
+             * Durée courte (jeton « base », 180 ms) : les pages enchaînent ensuite sur leurs propres squelettes
              * de chargement, et une entrée plus longue donnerait deux mouvements successifs.
              */}
             {/*
@@ -228,16 +251,10 @@ export function AppShell() {
              * a plus de suspension). Ici le conteneur ne naît qu'avec la page : l'animation
              * accompagne toujours du contenu réel, chargé ou non.
              */}
-            <Suspense
-              fallback={
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <Skeleton className="h-full min-h-64 w-full" />
-                </div>
-              }
-            >
+            <Suspense fallback={<PageFallback />}>
               <div
-                key={location.pathname}
-                className="flex min-h-0 flex-1 flex-col duration-200 ease-out animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none"
+                key={pageTransitionKey(location.pathname)}
+                className="flex min-h-0 flex-1 flex-col duration-(--motion-base) ease-standard animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none"
               >
                 <Outlet />
               </div>

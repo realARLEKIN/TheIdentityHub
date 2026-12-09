@@ -118,13 +118,13 @@ function SystemeNode({ data }: NodeProps) {
             id={`${side}-tgt`}
             type="target"
             position={side}
-            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
+            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-[width,height,background-color,opacity] group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
           />
           <Handle
             id={`${side}-src`}
             type="source"
             position={side}
-            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-all group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
+            className="!size-2 !border-2 !border-card !bg-muted-foreground/60 opacity-0 transition-[width,height,background-color,opacity] group-hover/sys:!size-3 group-hover/sys:!bg-primary group-hover/sys:opacity-100"
           />
         </Fragment>
       ))}

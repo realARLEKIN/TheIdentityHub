@@ -56,7 +56,7 @@ export function RunProgressPanel({
       {/* Barre de progression : la seule information utile pendant plusieurs minutes d'attente. */}
       <div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pourcent}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-(--motion-base) ease-standard" style={{ width: `${pourcent}%` }} />
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {t("bulk.run.processed", { done: progress.processedRows, total: progress.totalRows, percent: pourcent })}

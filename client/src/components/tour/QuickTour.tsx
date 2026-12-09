@@ -92,7 +92,7 @@ export function QuickTour({ etapes, onClose }: { etapes: GuideSection[]; onClose
       {rect ? (
         <div
           aria-hidden
-          className="pointer-events-none fixed rounded-lg ring-2 ring-primary transition-all duration-200"
+          className="pointer-events-none fixed rounded-lg ring-2 ring-primary transition-[left,top,width,height] duration-(--motion-base) ease-standard"
           style={{
             left: rect.left - HALO,
             top: rect.top - HALO,

@@ -5,7 +5,22 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Jetons de mouvement : trois durées et une seule courbe pour toute l'application.
+ * - rapide (120 ms) : menus, listes déroulantes, info-bulles, voiles de dialogue ;
+ * - base (180 ms) : panneaux latéraux, barre latérale, entrée de page ;
+ * - lente (260 ms) : grands éléments qui parcourent une distance (écran de bienvenue).
+ * Courbe « ease-out » marquée : le mouvement démarre vite et se pose en douceur, ce qui
+ * donne une réponse immédiate sans à-coup final. S'éteint avec « Réduire les animations ».
+ */
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 260ms;
+}
+
 @theme inline {
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);

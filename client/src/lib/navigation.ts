@@ -71,6 +71,16 @@ export const API_TABS: NavEntry[] = [API_CATALOG, API_CAPABILITIES];
 export const SETTINGS_TABS: NavEntry[] = [GENERAL_SETTINGS, ASSISTANT, IMPORT_EXPORT];
 
 /**
+ * Clé de l'animation d'entrée de page (AppShell). Les onglets d'une même section partagent une
+ * seule clé : changer d'onglet n'est pas changer de page, la barre d'onglets doit rester immobile
+ * au lieu de rejouer le glissement avec le contenu. Toute autre adresse est sa propre clé.
+ */
+export function pageTransitionKey(pathname: string): string {
+  const groupe = [SOLUTIONS_TABS, API_TABS, SETTINGS_TABS].find((onglets) => onglets.some((o) => o.href === pathname));
+  return groupe ? groupe[0].href : pathname;
+}
+
+/**
  * « Configuration » : ce qu'on met en place une fois (plateformes, appels, tableaux de bord,
  * modèles) et qu'on retouche rarement. Section repliable, repliée par défaut, pour que le
  * travail courant ne se noie pas dans les écrans de paramétrage.

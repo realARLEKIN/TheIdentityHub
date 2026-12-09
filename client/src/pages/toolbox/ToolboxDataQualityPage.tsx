@@ -451,7 +451,7 @@ export function ToolboxDataQualityPage() {
                   <div className="space-y-1">
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full bg-primary transition-all"
+                        className="h-full bg-primary transition-[width] duration-(--motion-base) ease-standard"
                         style={{ width: `${Math.min(100, (progress.processed / progress.total) * 100)}%` }}
                       />
                     </div>

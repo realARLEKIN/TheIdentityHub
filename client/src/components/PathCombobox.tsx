@@ -94,7 +94,7 @@ export function PathCombobox({
       />
       <Autocomplete.Portal>
         <Autocomplete.Positioner className="isolate z-50 outline-none" sideOffset={4} align="start">
-          <Autocomplete.Popup className="relative isolate z-50 flex max-h-[min(20rem,var(--available-height))] w-max max-w-[32rem] min-w-(--anchor-width) origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+          <Autocomplete.Popup className="relative isolate z-50 flex max-h-[min(20rem,var(--available-height))] w-max max-w-[32rem] min-w-(--anchor-width) origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-(--motion-fast) ease-standard data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
             <Autocomplete.Empty className="px-2 py-2 text-xs text-muted-foreground empty:hidden">
               {t("common.noFilterResult")}
             </Autocomplete.Empty>

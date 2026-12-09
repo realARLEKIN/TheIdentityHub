@@ -115,7 +115,7 @@ export function WelcomePage() {
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-6 text-foreground">
-      <div className="w-full max-w-lg space-y-8 duration-300 animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
+      <div className="w-full max-w-lg space-y-8 duration-(--motion-slow) ease-standard animate-in fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none">
         <div className="flex flex-col items-center gap-3 text-center">
           <AppLogo className="size-24 rounded-2xl shadow-lg" brandable={false} />
           <div className="space-y-1">
