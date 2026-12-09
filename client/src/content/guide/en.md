@@ -118,6 +118,10 @@ URLs are templates: `{tenant}` is replaced by the environment's tenant, and `{de
 <!-- guide: id=apiCatalog; route=/admin/api-catalog; tour=nav-api-catalog -->
 Your library of requests and sequences, runnable on any environment of the solution.
 
+- **Pick the solution** at the top right: the picker searches every solution and shows how many requests each has.
+- **Empty catalog**: when the solution has a platform kit (SailPoint ISC, Saviynt), the page offers to **set it up** — it lists the features it unlocks and previews its folders in the tree. Without a kit, browse the packs; you can also import a Postman collection or start from a blank request.
+- **New** (next to the filter) creates a request or a folder, or imports a Postman collection.
+
 - **Requests**: method, path, parameters, body, pagination and **extraction** (the fields to keep, including `list[].field` inside a list of objects).
 - **Sequences**: chain a list, then one request per item (list → detail).
 - **Capability**: bind a request to an output contract; “+” creates it without leaving the screen.
@@ -193,7 +197,9 @@ How the application looks and behaves, the assistant, and the import / export of
 
 - **Appearance**: five suggested colours or your own (it also tints the sidebar and the Home banner), three contrast levels, logo.
 - **Execution**: the HTTP methods that ask for confirmation, the cap on fetched items, rows per page, supervision and bulk-operation parallelism.
-- “Reset” at the top of the page restores ALL of these settings to their original values.
+- One row per setting, with an **index on the left**: type in *Find a setting* to narrow the list, click an entry to jump to it. The ⓘ next to a setting explains it in full.
+- Changes wait in a **save bar** that lists them: **Save** or **Discard**. The colour shows in a **live preview**, the contrast applies straight away and reverts if you discard or leave. The logo is saved as soon as it is uploaded.
+- **Reset to defaults** (last section) restores the colour, contrast, logo and execution settings; the assistant and the pack registry are not affected.
 - Light / dark theme, **style**, language and **zoom** are set in the **Display** menu at the bottom of the sidebar. Styles are a personal choice on this computer: **Midnight** follows the primary colour, **Aurora** (teal to violet, animated banner) brings its own colour. Zoom also responds to `Ctrl + wheel`, `Ctrl +`, `Ctrl -`, and `Ctrl 0` to return to 100%.
 
 ## Duplicating an object

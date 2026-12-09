@@ -520,7 +520,45 @@
       "title": "Settings",
       "description": "How the application looks, and how it behaves when it runs.",
       "appearance": "Appearance",
-      "execution": "Execution"
+      "execution": "Execution",
+      "data": "Data",
+      "find": "Find a setting",
+      "indexLabel": "Settings index",
+      "noMatch": "No setting matches “{{query}}”.",
+      "livePreview": "Live preview",
+      "parallelism": "Parallelism",
+      "supervision": "Supervision",
+      "bulk": "Bulk",
+      "resetTitle": "Reset to defaults",
+      "resetDialogTitle": "Reset all settings?",
+      "resetSuccess": "Settings reset to their defaults",
+      "unsaved_one": "{{count}} unsaved change",
+      "unsaved_other": "{{count}} unsaved changes",
+      "unsavedRegion": "Unsaved changes",
+      "discard": "Discard",
+      "saved": "Settings saved",
+      "saveFailed": "Saving failed",
+      "hexInvalid": "Enter a colour as #RRGGBB.",
+      "nav": {
+        "primaryColor": "Primary color",
+        "uiContrast": "Contrast",
+        "logo": "Logo",
+        "confirmMethods": "Confirmation",
+        "maxIterationItems": "Items cap",
+        "defaultPageSize": "Rows per page",
+        "parallelism": "Parallelism",
+        "reset": "Reset to defaults"
+      },
+      "rows": {
+        "primaryColor": "Buttons, links, the sidebar tint and the Home banner.",
+        "uiContrast": "Separation between the page background and components.",
+        "logo": "Shown at the top of the sidebar. PNG, JPG, SVG or WebP — saved as soon as it is uploaded.",
+        "confirmMethods": "HTTP methods that ask for a confirmation before a catalog request runs.",
+        "maxIterationItems": "Items a paginated request retrieves, or rows a sequence iterates over. 0 = unlimited.",
+        "defaultPageSize": "Starting value for the paginated tables.",
+        "parallelism": "Simultaneous calls for Supervision, concurrent rows for Bulk operations.",
+        "reset": "Puts the colour, contrast, logo and execution settings back to their original values. The assistant and the pack registry are not affected."
+      }
     }
   },
   "flowMatrix": {
@@ -1143,6 +1181,24 @@
       "newCapability": "+ New capability",
       "keyLabel": "Key",
       "missing": "The example lacks this capability's required fields: {{fields}}"
+    },
+    "new": "New",
+    "requestCount_one": "{{count}} request",
+    "requestCount_other": "{{count}} requests",
+    "noSolutionHint": "Use the picker at the top right: it searches every solution.",
+    "start": {
+      "title": "{{solution}} has no request yet",
+      "kitDescription": "The {{kit}} kit adds the calls the app needs for this solution, ready to run and editable afterwards.",
+      "noKitDescription": "Install a pack from the marketplace, import a Postman collection, or start from a blank request.",
+      "unlocks": "What the kit unlocks",
+      "needsCalls_one": "needs {{count}} call",
+      "needsCalls_other": "needs {{count}} calls",
+      "setUpKit": "Set up the {{kit}} kit",
+      "browsePacks": "Browse packs",
+      "or": "or",
+      "blank": "start from a blank request",
+      "preview": "Added by the {{kit}} kit",
+      "sharedFolder": "Shared calls"
     }
   },
   "apiCapabilities": {
@@ -3693,5 +3749,9 @@
       "noRegistry": "No registry address is set."
     },
     "installedVersion": "installed: {{version}}"
+  },
+  "stepper": {
+    "decrease": "Decrease {{label}}",
+    "increase": "Increase {{label}}"
   }
 }

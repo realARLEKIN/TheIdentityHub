@@ -9,6 +9,8 @@ export type SearchableSelectOption = {
   label: string;
   /** Rendu personnalisé dans la liste (pastille de couleur, logo…) ; le filtre porte toujours sur label. */
   render?: React.ReactNode;
+  /** Précision discrète à droite du libellé (un compteur…), dans la liste comme dans le champ. */
+  hint?: string;
 };
 
 /** Insensible à la casse et aux accents ("prod" matche "Pré-Production"). */
@@ -48,7 +50,7 @@ export function SearchableSelect({
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
 
-  const labelByValue = useMemo(() => new Map(options.map((o) => [o.value, o.label])), [options]);
+  const byValue = useMemo(() => new Map(options.map((o) => [o.value, o])), [options]);
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     if (!q) return options;
@@ -66,7 +68,18 @@ export function SearchableSelect({
     >
       <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder}>
-          {(v: string) => labelByValue.get(v) ?? placeholder}
+          {(v: string) => {
+            const o = byValue.get(v);
+            if (!o) return placeholder;
+            return o.hint ? (
+              <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <span className="truncate">{o.label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{o.hint}</span>
+              </span>
+            ) : (
+              o.label
+            );
+          }}
         </SelectValue>
       </SelectTrigger>
       {/*
@@ -103,6 +116,7 @@ export function SearchableSelect({
         {filtered.map((o) => (
           <SelectItem key={o.value} value={o.value} className={cn(o.render && "gap-2")}>
             {o.render ?? o.label}
+            {o.hint && <span className="ml-auto pl-3 text-xs text-muted-foreground">{o.hint}</span>}
           </SelectItem>
         ))}
       </SelectContent>

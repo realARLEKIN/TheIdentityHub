@@ -118,6 +118,10 @@ Les URL sont des modèles : `{tenant}` est remplacé par le tenant de l'environn
 <!-- guide: id=apiCatalog; route=/admin/api-catalog; tour=nav-api-catalog -->
 Votre bibliothèque de requêtes et de séquences, exécutables sur n'importe quel environnement de la solution.
 
+- **Choisissez la solution** en haut à droite : le sélecteur cherche parmi toutes les solutions et indique le nombre de requêtes de chacune.
+- **Catalogue vide** : si la solution a un kit de plateforme (SailPoint ISC, Saviynt), la page propose de **l'installer** — elle liste les fonctionnalités qu'il débloque et montre ses dossiers dans l'arbre. Sans kit, parcourez les packs ; vous pouvez aussi importer une collection Postman ou partir d'une requête vierge.
+- **Nouveau** (à côté du filtre) crée une requête ou un dossier, ou importe une collection Postman.
+
 - **Requêtes** : méthode, chemin, paramètres, corps, pagination et **extraction** (les champs à garder, y compris `liste[].champ` dans une liste d'objets).
 - **Séquences** : enchaînez une liste puis une requête par élément (liste → détail).
 - **Capability** : liez une requête à un contrat de sortie ; « + » la crée sans quitter l'écran.
@@ -193,7 +197,9 @@ L'apparence et le comportement de l'application, l'assistant, et l'import / expo
 
 - **Apparence** : cinq couleurs proposées ou la vôtre (elle teinte aussi la barre latérale et le bandeau de l'accueil), trois niveaux de contraste, logo.
 - **Exécution** : méthodes HTTP qui demandent une confirmation, plafond d'items récupérés, lignes par page, parallélisme de la supervision et des opérations en masse.
-- « Réinitialiser » en haut de page remet TOUS ces réglages à leur valeur d'origine.
+- Une ligne par réglage, avec un **index à gauche** : tapez dans *Trouver un réglage* pour filtrer, cliquez une entrée pour y aller. Le ⓘ à côté d'un réglage l'explique en détail.
+- Les modifications attendent dans une **barre d'enregistrement** qui les liste : **Enregistrer** ou **Annuler**. La couleur s'affiche dans un **aperçu**, le contraste s'applique aussitôt et revient en arrière si vous annulez ou quittez. Le logo s'enregistre dès le téléversement.
+- **Rétablir les valeurs par défaut** (dernière section) remet la couleur, le contraste, le logo et les réglages d'exécution à leur valeur d'origine ; l'assistant et le registre de packs ne sont pas touchés.
 - Le thème clair / sombre, le **style**, la langue et le **zoom** se règlent dans le menu **Affichage**, en bas de la barre latérale. Le style est un choix personnel, propre à ce poste : **Minuit** suit la couleur principale, **Aurore** (sarcelle vers violet, bandeau animé) apporte sa propre couleur. Le zoom s'ajuste aussi au clavier et à la souris : `Ctrl + molette`, `Ctrl +`, `Ctrl -`, et `Ctrl 0` pour revenir à 100 %.
 
 ## Dupliquer un objet

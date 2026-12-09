@@ -2,6 +2,7 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { API_TABS } from "@/lib/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useSolutions } from "@/hooks/useSolutions";
@@ -17,9 +18,11 @@ import { PostmanImportDialog } from "./api-catalog/PostmanImportDialog";
 import { RequestEditor } from "./api-catalog/RequestEditor";
 import { SequenceList } from "./api-catalog/SequenceList";
 import { SequenceEditor } from "./api-catalog/SequenceEditor";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
+import { KITS_QUERY, KitDialog } from "@/components/PlatformKits";
+import { listApiRequests, listPlatformKits } from "@/lib/api";
 import { Library } from "lucide-react";
+import { CatalogStart, KitTreePreview } from "./api-catalog/CatalogStart";
 
 type CatalogMode = "requests" | "sequences";
 
@@ -43,6 +46,18 @@ export function ApiCatalogPage() {
   const { data: folders } = useApiFolders(solutionId || undefined);
   const { data: requests } = useApiRequests(solutionId || undefined);
   const { data: sequences } = useApiSequences(solutionId || undefined);
+  const [postmanOpen, setPostmanOpen] = useState(false);
+  const [kitOpen, setKitOpen] = useState(false);
+
+  // Le kit de la plateforme de cette Solution, s'il y en a un : c'est le premier chemin proposé
+  // quand son catalogue est vide.
+  const { data: kits } = useQuery({ queryKey: KITS_QUERY, queryFn: listPlatformKits });
+  const kit = kits?.find((k) => k.solutions.some((s) => s.id === solutionId));
+
+  // Nombre de requêtes par Solution, affiché dans le sélecteur (mêmes clés de cache que useApiRequests).
+  const requestCounts = useQueries({
+    queries: (solutions ?? []).map((s) => ({ queryKey: ["api-requests", s.id], queryFn: () => listApiRequests(s.id) })),
+  });
 
   // Deep-link depuis la recherche globale : sélectionne solution + requête.
   useEffect(() => {
@@ -82,6 +97,7 @@ export function ApiCatalogPage() {
 
   const showRequestEditor = mode === "requests" && (creating || !!selectedRequest);
   const showSequenceEditor = mode === "sequences" && (creating || !!selectedSequence);
+  const catalogEmpty = mode === "requests" && !!folders && !!requests && folders.length === 0 && requests.length === 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -100,27 +116,18 @@ export function ApiCatalogPage() {
               onValueChange={onSelectSolution}
               placeholder={t("apiCatalog.solutionPlaceholder")}
               className="w-full"
-              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.nom }))}
+              options={(solutions ?? []).map((s, i) => {
+                const count = requestCounts[i]?.data?.length;
+                return { value: s.id, label: s.nom, hint: count === undefined ? undefined : t("apiCatalog.requestCount", { count }) };
+              })}
             />
           </div>
         }
       />
 
       {!solutionId ? (
-        // État vide actionnable : les Solutions se choisissent ici même, pas seulement dans le sélecteur en haut à droite.
-        <EmptyState icon={Library} title={t("apiCatalog.noSolutionSelected")} className="flex-1">
-          {(solutions ?? []).length > 0 && (
-            <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("apiCatalog.solutionLabel")}>
-              {(solutions ?? []).map((s) => (
-                <li key={s.id}>
-                  <Button type="button" variant="outline" size="sm" onClick={() => onSelectSolution(s.id)}>
-                    {s.nom}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </EmptyState>
+        // Le sélecteur en haut à droite cherche parmi toutes les Solutions : pas de liste répétée ici.
+        <EmptyState icon={Library} title={t("apiCatalog.noSolutionSelected")} description={t("apiCatalog.noSolutionHint")} className="flex-1" />
       ) : (
         <div className="flex min-h-0 flex-1 gap-4">
           <div className="flex w-56 shrink-0 flex-col gap-2 lg:w-72 xl:w-80">
@@ -154,15 +161,8 @@ export function ApiCatalogPage() {
                       setCreating(true);
                     }}
                     revealFolderId={revealFolderId}
-                    toolbarExtra={
-                      <PostmanImportDialog
-                        solutionId={solutionId}
-                        solutionApiUrl={selectedSolution?.formatUrlApi ?? ""}
-                        folders={folders}
-                        requests={requests}
-                        onImported={setRevealFolderId}
-                      />
-                    }
+                    onImportPostman={() => setPostmanOpen(true)}
+                    emptyState={kit ? <KitTreePreview kit={kit} /> : undefined}
                   />
                 )
               ) : !sequences ? (
@@ -223,6 +223,17 @@ export function ApiCatalogPage() {
                   setCreating(false);
                 }}
               />
+            ) : catalogEmpty ? (
+              <CatalogStart
+                solutionNom={selectedSolution?.nom ?? ""}
+                kit={kit}
+                onSetUpKit={() => setKitOpen(true)}
+                onImportPostman={() => setPostmanOpen(true)}
+                onNewRequest={() => {
+                  setSelectedRequestId(null);
+                  setCreating(true);
+                }}
+              />
             ) : (
               <div className="flex h-full items-center justify-center">
                 <p className="text-sm text-muted-foreground">
@@ -233,6 +244,18 @@ export function ApiCatalogPage() {
           </div>
         </div>
       )}
+      {solutionId && (
+        <PostmanImportDialog
+          solutionId={solutionId}
+          solutionApiUrl={selectedSolution?.formatUrlApi ?? ""}
+          folders={folders ?? []}
+          requests={requests ?? []}
+          onImported={setRevealFolderId}
+          open={postmanOpen}
+          setOpen={setPostmanOpen}
+        />
+      )}
+      {kitOpen && kit && <KitDialog kit={kit} solutionId={solutionId} onClose={() => setKitOpen(false)} />}
     </div>
   );
 }

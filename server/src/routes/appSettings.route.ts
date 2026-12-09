@@ -2,10 +2,12 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
 import {
+  DEFAULT_BULK_CONCURRENCY,
   DEFAULT_CONFIRM_METHODS,
   DEFAULT_MAX_ITERATION_ITEMS,
   DEFAULT_PAGE_SIZE,
   DEFAULT_PRIMARY_COLOR,
+  DEFAULT_SUPERVISION_CONCURRENCY,
   DEFAULT_UI_CONTRAST,
   updateAppSettingsSchema,
 } from "../schemas/appSettings.schema";
@@ -76,6 +78,8 @@ appSettingsRouter.post(
       confirmMethods: JSON.stringify(DEFAULT_CONFIRM_METHODS),
       maxIterationItems: DEFAULT_MAX_ITERATION_ITEMS,
       defaultPageSize: DEFAULT_PAGE_SIZE,
+      supervisionConcurrency: DEFAULT_SUPERVISION_CONCURRENCY,
+      bulkConcurrency: DEFAULT_BULK_CONCURRENCY,
     };
     const settings = await prisma.appSettings.upsert({
       where: { id: SETTINGS_ID },

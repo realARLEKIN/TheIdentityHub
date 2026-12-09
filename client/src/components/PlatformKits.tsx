@@ -82,14 +82,14 @@ export function PlatformKitCards() {
 }
 
 /** Ce que le kit va faire, puis ce qu'il a fait, avec les étapes suivantes. */
-function KitDialog({ kit, onClose }: { kit: PlatformKit; onClose: () => void }) {
+export function KitDialog({ kit, onClose, solutionId: initialSolutionId }: { kit: PlatformKit; onClose: () => void; solutionId?: string }) {
   const { t } = useTranslation();
   const apiError = useApiErrorMessage();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<KitInstallResult | null>(null);
   // Plusieurs Solutions de la même plateforme : l'utilisateur choisit celle à compléter.
-  const [solutionId, setSolutionId] = useState(kit.solutions[0]?.id ?? "");
+  const [solutionId, setSolutionId] = useState(initialSolutionId ?? kit.solutions[0]?.id ?? "");
   const existing = kit.solutions.find((s) => s.id === solutionId);
 
   async function run() {
@@ -129,7 +129,7 @@ function KitDialog({ kit, onClose }: { kit: PlatformKit; onClose: () => void }) 
         <DialogFooter>
           {result ? (
             <>
-              <Button variant="outline" render={<Link to="/admin/api-catalog" />} onClick={onClose}>
+              <Button variant="outline" render={<Link to={`/admin/api-catalog?solution=${result.solution.id}`} />} onClick={onClose}>
                 {t("kits.next.catalog")}
               </Button>
               <Button render={<Link to="/clients" />} onClick={onClose}>

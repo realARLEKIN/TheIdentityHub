@@ -520,7 +520,45 @@
       "title": "Paramètres",
       "description": "L'apparence de l'application et son comportement à l'exécution.",
       "appearance": "Apparence",
-      "execution": "Exécution"
+      "execution": "Exécution",
+      "data": "Données",
+      "find": "Trouver un réglage",
+      "indexLabel": "Index des réglages",
+      "noMatch": "Aucun réglage ne correspond à « {{query}} ».",
+      "livePreview": "Aperçu",
+      "parallelism": "Parallélisme",
+      "supervision": "Supervision",
+      "bulk": "En masse",
+      "resetTitle": "Rétablir les valeurs par défaut",
+      "resetDialogTitle": "Réinitialiser tous les réglages ?",
+      "resetSuccess": "Réglages rétablis à leurs valeurs par défaut",
+      "unsaved_one": "{{count}} modification non enregistrée",
+      "unsaved_other": "{{count}} modifications non enregistrées",
+      "unsavedRegion": "Modifications non enregistrées",
+      "discard": "Annuler",
+      "saved": "Réglages enregistrés",
+      "saveFailed": "Échec de l'enregistrement",
+      "hexInvalid": "Saisissez une couleur au format #RRVVBB.",
+      "nav": {
+        "primaryColor": "Couleur principale",
+        "uiContrast": "Contraste",
+        "logo": "Logo",
+        "confirmMethods": "Confirmation",
+        "maxIterationItems": "Plafond d'items",
+        "defaultPageSize": "Lignes par page",
+        "parallelism": "Parallélisme",
+        "reset": "Valeurs par défaut"
+      },
+      "rows": {
+        "primaryColor": "Boutons, liens, teinte de la barre latérale et bandeau de l'accueil.",
+        "uiContrast": "Séparation entre le fond de page et les composants.",
+        "logo": "Affiché en haut de la barre latérale. PNG, JPG, SVG ou WebP — enregistré dès le téléversement.",
+        "confirmMethods": "Méthodes HTTP qui demandent une confirmation avant d'exécuter une requête du catalogue.",
+        "maxIterationItems": "Items récupérés par une requête paginée, ou lignes parcourues par une séquence. 0 = illimité.",
+        "defaultPageSize": "Valeur de départ des tableaux paginés.",
+        "parallelism": "Appels simultanés de la Supervision, lignes traitées en parallèle par les opérations en masse.",
+        "reset": "Remet la couleur, le contraste, le logo et les réglages d'exécution à leurs valeurs d'origine. L'assistant et le registre de packs ne sont pas touchés."
+      }
     }
   },
   "flowMatrix": {
@@ -1143,6 +1181,24 @@
       "newCapability": "+ Nouvelle capability",
       "keyLabel": "Clé",
       "missing": "L'exemple ne contient pas les champs obligatoires de cette capability : {{fields}}"
+    },
+    "new": "Nouveau",
+    "requestCount_one": "{{count}} requête",
+    "requestCount_other": "{{count}} requêtes",
+    "noSolutionHint": "Utilisez le sélecteur en haut à droite : il cherche parmi toutes les solutions.",
+    "start": {
+      "title": "{{solution}} n'a pas encore de requête",
+      "kitDescription": "Le kit {{kit}} ajoute les appels dont l'application a besoin pour cette solution, prêts à exécuter et modifiables ensuite.",
+      "noKitDescription": "Installez un pack depuis le marché, importez une collection Postman, ou partez d'une requête vierge.",
+      "unlocks": "Ce que le kit débloque",
+      "needsCalls_one": "{{count}} appel nécessaire",
+      "needsCalls_other": "{{count}} appels nécessaires",
+      "setUpKit": "Installer le kit {{kit}}",
+      "browsePacks": "Parcourir les packs",
+      "or": "ou",
+      "blank": "partir d'une requête vierge",
+      "preview": "Ajouté par le kit {{kit}}",
+      "sharedFolder": "Shared calls"
     }
   },
   "apiCapabilities": {
@@ -3693,5 +3749,9 @@
       "noRegistry": "Aucune adresse de registre n'est définie."
     },
     "installedVersion": "installée : {{version}}"
+  },
+  "stepper": {
+    "decrease": "Diminuer : {{label}}",
+    "increase": "Augmenter : {{label}}"
   }
 }

@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, ChevronRight, FileJson, Folder, Info, Upload } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, FileJson, Folder, Info } from "lucide-react";
 import { useImportPostmanCollection } from "@/hooks/useApiCatalog";
 import { useConsole } from "@/contexts/console-context";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/SearchableSelect";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { flattenFolderTree } from "@/lib/apiCatalog/folderTree";
@@ -65,19 +65,23 @@ export function PostmanImportDialog({
   folders,
   requests,
   onImported,
+  open,
+  setOpen,
 }: {
   solutionId: string;
   solutionApiUrl: string;
   folders: ApiRequestFolder[];
   requests: ApiRequest[];
   onImported: (arrivalFolderId: string | null) => void;
+  /** Ouverture pilotée par la page : le menu « Nouveau » et l'état vide l'ouvrent tous deux. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { push } = useConsole();
   const importMutation = useImportPostmanCollection(solutionId);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [open, setOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -376,13 +380,6 @@ export function PostmanImportDialog({
         if (!next) reset();
       }}
     >
-      <DialogTrigger
-        render={
-          <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 basis-full">
-            <Upload /> {t("apiCatalog.postmanImport.button")}
-          </Button>
-        }
-      />
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("apiCatalog.postmanImport.title")}</DialogTitle>

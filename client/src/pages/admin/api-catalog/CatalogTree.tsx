@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, Folder, FolderPlus, Pencil, Plus, Search, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, FolderPlus, Pencil, Plus, Search, Sparkles, Upload } from "lucide-react";
 import {
   useCreateApiFolder,
   useDeleteApiFolder,
@@ -10,6 +10,7 @@ import {
   useUpdateApiFolder,
 } from "@/hooks/useApiCatalog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
@@ -47,16 +48,26 @@ function FolderDialog({
   folder,
   parent,
   trigger,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
 }: {
   solutionId: string;
   folder?: ApiRequestFolder;
   /** Création d'un sous-dossier : le dossier qui le contiendra. */
   parent?: ApiRequestFolder;
-  trigger: React.ReactElement;
+  /** Absent quand l'ouverture est pilotée de l'extérieur (menu « Nouveau »). */
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const isEdit = !!folder;
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChangeProp?.(next);
+  };
   const [nom, setNom] = useState(folder?.nom ?? "");
   const createFolder = useCreateApiFolder(solutionId);
   const updateFolder = useUpdateApiFolder(solutionId);
@@ -85,7 +96,7 @@ function FolderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={trigger} />
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -201,7 +212,8 @@ export function CatalogTree({
   selectedRequestId,
   onSelectRequest,
   onNewRequest,
-  toolbarExtra,
+  onImportPostman,
+  emptyState,
   revealFolderId,
 }: {
   solutionId: string;
@@ -210,13 +222,15 @@ export function CatalogTree({
   selectedRequestId: string | null;
   onSelectRequest: (id: string) => void;
   onNewRequest: () => void;
-  /** Action supplémentaire dans la barre du catalogue (ex. import d'une collection Postman). */
-  toolbarExtra?: React.ReactNode;
+  onImportPostman: () => void;
+  /** Contenu de l'arbre quand le catalogue est vide (aperçu de ce qu'un kit ajouterait). */
+  emptyState?: React.ReactNode;
   /** Dossier à déplier et mettre en évidence (ex. dossier d'arrivée d'un import). */
   revealFolderId?: string | null;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [collapsed, setCollapsed] = useCollapsedFolders(solutionId);
   const deleteFolder = useDeleteApiFolder(solutionId);
   const apiErrorMessage = useApiErrorMessage();
@@ -383,41 +397,45 @@ export function CatalogTree({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* `flex-wrap` + `basis-32` : côte à côte quand la colonne est large, empilés quand
-          elle se rétrécit. Sans cela, le `whitespace-nowrap` des boutons les empêche de
-          se réduire et ils débordent sur le panneau d'édition. */}
-      <div className="flex flex-wrap items-center gap-1 px-1 pb-2">
-        <FolderDialog
-          solutionId={solutionId}
-          trigger={
-            <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 basis-32">
+      {/* Filtre et UN menu « Nouveau » (requête, dossier, import Postman) : la barre tient sur
+          une ligne, même dans une colonne étroite. */}
+      <div className="flex items-center gap-1.5 px-1 pb-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("apiCatalog.searchPlaceholder")}
+            aria-label={t("apiCatalog.searchPlaceholder")}
+            className="h-8 pl-8"
+          />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button type="button" size="sm" />}>
+            <Plus /> {t("apiCatalog.new")} <ChevronDown aria-hidden className="size-3.5 opacity-70" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={onNewRequest}>
+              <Plus /> {t("apiCatalog.newRequest")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setNewFolderOpen(true)}>
               <FolderPlus /> {t("apiCatalog.newFolder")}
-            </Button>
-          }
-        />
-        <Button type="button" size="sm" className="min-w-0 flex-1 basis-32" onClick={onNewRequest}>
-          <Plus /> {t("apiCatalog.newRequest")}
-        </Button>
-        {toolbarExtra}
-      </div>
-
-      <div className="relative px-1 pb-2">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("apiCatalog.searchPlaceholder")}
-          className="h-8 pl-8"
-        />
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onImportPostman}>
+              <Upload /> {t("apiCatalog.postmanImport.button")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <FolderDialog solutionId={solutionId} open={newFolderOpen} onOpenChange={setNewFolderOpen} />
       </div>
 
       <SortableProvider onDrop={handleDrop}>
         {/* Racine = zone de dépôt englobante : un dépôt qu'aucun élément intérieur n'accepte
             range l'élément en fin de racine. */}
         <SortableZone groupId={ROOT_GROUP} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-6" activeClassName="bg-primary/5">
-          {requests.length === 0 && folders.length === 0 && (
-            <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t("apiCatalog.emptyRequests")}</p>
-          )}
+          {requests.length === 0 &&
+            folders.length === 0 &&
+            (emptyState ?? <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t("apiCatalog.emptyRequests")}</p>)}
           {requests.length > 0 && filtered.length === 0 && (
             <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t("apiCatalog.noSearchResult")}</p>
           )}
