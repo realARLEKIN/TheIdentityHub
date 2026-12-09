@@ -22,7 +22,7 @@ function stringifyValue(value: unknown): string {
 /**
  * Une ligne d'expression JSONPath : saisie + évaluation en direct (debounce) contre un JSON donné.
  * Partagé entre le testeur de chemin (Lot D, liste de lignes) et le convertisseur CSV (Lot C,
- * sélection du tableau à aplatir) — voir docs/archive/PLAN-toolbox.md §Ordre de livraison.
+ * sélection du tableau à aplatir) — voir SPECIFICATION.md §6.9.
  */
 export function JsonPathField({
   json,

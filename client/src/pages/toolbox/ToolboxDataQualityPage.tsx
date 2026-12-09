@@ -32,7 +32,7 @@ import { flattenRows } from "@/lib/toolbox/flatten";
 import type { ClusterWorkerInput, ClusterWorkerMessage } from "@/lib/toolbox/workers/levenshteinCluster.worker";
 
 /** Au-delà de ce nombre de valeurs distinctes, confirmation requise avant de lancer le calcul
- *  (docs/archive/PLAN-toolbox.md Lot E.2 — garde-fou de performance, seuil en dur). */
+ *  (SPECIFICATION.md §6.9 — garde-fou de performance, seuil en dur). */
 const PERFORMANCE_GUARD_THRESHOLD = 3000;
 /** Vitesse indicative pour l'estimation de durée affichée dans l'avertissement (mesurée à la louche). */
 const ESTIMATED_COMPARISONS_PER_SECOND = 500_000;

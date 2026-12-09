@@ -3,7 +3,7 @@ import type { ApiExecutionResult, ApiMethod, SequenceRunResult } from "@/lib/typ
 
 /**
  * Modèle d'un côté (gauche ou droite) du comparateur générique de la Toolbox (Lot G du plan).
- * Chaque côté se configure indépendamment — voir docs/archive/PLAN-toolbox.md §Lot G.
+ * Chaque côté se configure indépendamment — voir SPECIFICATION.md §6.9.
  */
 export type CompareSourceKind = "paste" | "upload" | "api";
 
@@ -65,7 +65,7 @@ export function buildPasteCompareSide(raw: string, kind: "paste" | "upload", lab
 
 /**
  * Dérivation pour un appel API : `result.extracted` s'il est défini et non vide, sinon tentative
- * `JSON.parse(result.rawBody)`, sinon `result.rawBody` tel quel — cf. docs/archive/PLAN-toolbox.md §G.1.
+ * `JSON.parse(result.rawBody)`, sinon `result.rawBody` tel quel — cf. SPECIFICATION.md §6.9.
  */
 export function buildApiCompareSide(
   result: ApiExecutionResult | SequenceRunResult,

@@ -1,35 +1,56 @@
 # Identity Hub — Specification
 
-The single, current specification of the application: what it does, how it is built, and the decisions behind it.
+This is the single, current specification of the application: what it does, how it is built, and the decisions behind it.
 
-- **User-facing feature detail** (every option, screen by screen) is in [`README.md`](README.md) › *Main features*. This document summarises each module and gives the rules that the code must keep.
-- **The data model** is defined by [`server/prisma/schema.prisma`](server/prisma/schema.prisma). Section 4 summarises it. If the two disagree, the schema is correct.
+- **User-facing feature detail** (every option, screen by screen) is in [`README.md`](README.md). This document gives the rules the code must keep, and the reasons for them.
+- **The data model** is defined by [`server/prisma/schema.prisma`](server/prisma/schema.prisma). Section 4 summarises it; if the two disagree, the schema is correct.
 - **Working conventions** for contributors are in [`CLAUDE.md`](CLAUDE.md).
-- **Earlier planning documents** are kept in [`docs/archive/`](docs/archive/) and describe the project at the time they were written. **Proposals** not built yet are in [`docs/proposals/`](docs/proposals/).
+- **Proposals** that are not built yet are in [`docs/proposals/`](docs/proposals/). Design documents of delivered features are in [`docs/archive/`](docs/archive/).
 
-Keep this file up to date when a module, a rule or a decision changes.
+Update this file in the same change as any module, rule or decision it describes. The French specification and implementation plans this file replaces are still in the git history (removed in the change that closed issue 7).
+
+---
+
+## Contents
+
+1. [Purpose](#1-purpose)
+2. [Principles](#2-principles)
+3. [Architecture](#3-architecture)
+4. [Data model](#4-data-model)
+5. [Authentication and outbound calls](#5-authentication-and-outbound-calls)
+6. [Modules](#6-modules)
+7. [API surface](#7-api-surface)
+8. [Security](#8-security)
+9. [Delivery and configuration](#9-delivery-and-configuration)
+10. [Known limits](#10-known-limits)
+11. [Design decisions](#11-design-decisions)
 
 ---
 
 ## 1. Purpose
 
-Identity Hub is a **local, single-user workbench** for identity-governance (IAM / IGA) consultants and administrators. In one tool, it brings together:
+Identity Hub is a **local, single-user workbench** for identity-governance (IAM / IGA) consultants and administrators. It brings together, in one tool:
 
-- the configuration of the identity platforms you work with (SailPoint ISC, Saviynt EIC, or any REST platform);
+- the configuration of the identity platforms you work with: SailPoint ISC, Saviynt EIC, or any REST platform;
 - the execution of their APIs;
 - the supervision and comparison of each client's tenants;
 - the documentation that goes with them: procedures and flow matrices.
 
-The application needs no scripts, and no data leaves the computer apart from the API calls you make to your own tenants.
+You don't need to write scripts, and no data leaves the computer except the API calls you make to your own tenants.
 
 ## 2. Principles
 
 1. **Local and trusted.** There is no login and no user model. The server listens on loopback by default. Only third-party secrets are protected (encrypted at rest); the tool itself is not.
-2. **Describe once, reuse everywhere.** An authentication method, a solution (platform type) and its API catalog are described once. Every client environment of that solution reuses them.
-3. **Every platform call goes through the API catalog.** Features never call a platform directly. They use catalog requests or *capabilities* (named output contracts). This lets a user see, fix and share every call.
-4. **Secrets never travel.** Credentials, `MASTER_KEY` and API keys are never returned to the browser, logged, exported in a package, passed to a CLI, or reachable from a catalog template.
-5. **Nothing tenant-side is stored.** API responses, supervision results, comparisons, identity values and bulk files are held in memory only, never written to disk. The only exception is the comparator's undo snapshots of the objects it changed (section 6.6).
-6. **The user owns the configuration.** Capabilities, catalog requests, dashboards and comparator types are all editable and deletable. Built-in kits and packs only seed them, and updating a kit never touches the user's own calls.
+2. **Describe once, reuse everywhere.** An authentication method, a solution (platform type) and its API catalog are each described once. Every client environment of that solution reuses them.
+3. **Every platform call goes through the API catalog.** Features never call a platform directly. They use catalog requests or *capabilities* (named output contracts), so every call can be seen, fixed and shared.
+4. **Secrets never travel.** Credentials, `MASTER_KEY` and API keys are never:
+   - returned to the browser;
+   - logged;
+   - exported in a package;
+   - passed to a CLI;
+   - reachable from a catalog template.
+5. **Nothing from a tenant is stored.** API responses, supervision results, comparisons, identity values and bulk files are held in memory only. The one exception is the comparator's undo snapshots of the objects it changed (section 6.7).
+6. **The user owns the configuration.** Capabilities, requests, dashboards and comparator types are all editable and deletable. Kits and packs only seed them, and updating a kit never touches the user's own calls.
 
 ## 3. Architecture
 
@@ -45,153 +66,292 @@ server/     Express API, Prisma schema and migrations, services
 electron/   Portable desktop bootstrap (embedded server, data folder, splash)
 build/      Application icon and splash screen for packaging
 scripts/    Build helpers
-docs/       Mock-ups, archived plans, proposals
+docs/       Mock-ups, delivered design documents, proposals
 ```
 
-- **One process, one port in production.** The server serves the built client and the API under `/api`. In development, Vite on port 5173 proxies to the API on port 3000.
-- **Third-party calls are made by the server** (`services/httpClient.ts`, `services/apiCatalog/`), never by the browser. The server resolves templates, injects authentication and follows redirects. When a redirect goes to another origin, it drops the auth headers first. It relays the platform's status and body.
-- **Tokens** from `token_request` authentication are cached in process memory, per environment. A restart simply asks for a new token.
-- **i18n is client-side only.** The server sends console messages as an i18n key with non-sensitive parameters. English and French are maintained side by side in `client/src/i18n/locales/`.
+- **One process, one port in production.** The server serves both the built client and the API under `/api`. In development, Vite on port 5173 proxies to the API on port 3000.
+- **Third-party calls are made by the server**, never by the browser (section 5).
+- **Migrations run through our own runner** (`server/src/lib/migrate.ts`) in both delivery modes. It replays Prisma's generated SQL and fills `_prisma_migrations` in Prisma's exact format, so the `prisma` CLI stays a dev dependency.
+- **i18n is client-side only.** English and French resources live in `client/src/i18n/locales/`. The server sends console messages as an i18n key plus non-sensitive parameters. Every user-facing string exists in both languages.
 - **Search is client-side.** It filters data already cached by TanStack Query; there is no search endpoint.
-- **Routes load lazily.** Each page is its own chunk, and `elkjs` loads only when a diagram is opened.
+- **Routes are code-split.** Each page loads on demand, and `elkjs` loads only when a diagram is opened.
+- **Interface preferences** are stored in `localStorage`; they are UI preferences, not business data. In the portable exe they follow the `data/` folder. They cover:
+  - language, theme and zoom;
+  - home shortcuts and Toolbox favourites;
+  - whether the welcome screen and the tour have been done;
+  - the active client.
 
 ## 4. Data model
 
-SQLite through Prisma. Column names are snake_case, and field names are French where the domain was first written in French. Main entities and their relations:
+The database is SQLite, accessed through Prisma. Column names are snake_case. Field names are in French where the domain was first written in French. JSON values are stored as `String` columns (a SQLite constraint).
 
-| Entity | Purpose | Key fields / relations |
+| Entity | Purpose | Key fields and relations |
 |---|---|---|
 | `Client` | A customer | `nom`, `logo?`, `description?` |
 | `AuthMethod` | Reusable authentication recipe | `nom`, `definition` (JSON, section 5) |
-| `Solution` | A platform type | `nom`, `logo?`, `formatUrlTenant`, `formatUrlApi` (templates with `{tenant}`, `{demo}`), `authMethodId` (restrict), `visualizer?` |
+| `Solution` | A platform type | `nom`, `logo?`, `formatUrlTenant`, `formatUrlApi` (templates with `{tenant}` and `{demo}`), `authMethodId` (restrict), `visualizer?` |
 | `Environnement` | One tenant of a solution for a client | `clientId`, `solutionId` (both restrict), `classification`, `nomTenant`, `actif`, `demoTenant`, `comparatorValues` |
-| `Credential` | Encrypted secrets of one environment | `environnementId` (unique, cascade), `valeurs` (AES-256-GCM), `dateMaj` |
-| `AppSettings` | Singleton (`id = "default"`) | `primaryColor`, `logo?`, `uiContrast`, `confirmMethods`, `maxIterationItems` (0 = no cap), `defaultPageSize`, `supervisionConcurrency`, `bulkConcurrency`, `packRegistryUrl?` |
-| `ApiCapability` | Named output contract (e.g. `sources.list`) | `cle`, `label`, `kind`, `contract` |
-| `ApiRequestFolder` | Catalog folder tree per solution | `solutionId`, `parentId?`, `nom`, `ordre` |
-| `ApiRequest` | One catalog call | `solutionId`, `folderId?`, `capabilityId?`, `method`, `pathTemplate`, `headers`, `queryParams`, `bodyType`, `bodyTemplate?`, `params`, `pagination`, `extraction`, `requiresConfirmation?`, `expectedStatus?` |
-| `ApiSequence` | List call chained with a per-item call | `solutionId`, `capabilityId?`, `steps` |
-| `Dashboard` / `DashboardWidget` | Supervision views per solution | widgets: `type`, `capabilityKey`, `aggregation`, `filter?`, `valueMappings`, `layout`, `compliance?` |
-| `Procedure` | Markdown runbook per solution | `nom`, `contenu`, `tags` |
-| `BulkScenario` | Chain of steps replayed per CSV row (no solution of its own) | `nom`, `steps` |
-| `FlowMatrix` | Architecture map per client and classification (unique pair) | `clientId`, `classification` |
-| `Zone` / `Systeme` / `Connexion` | Matrix content | zones nest through `parentId` (set null on delete); connexion: `sourceId`, `destinationId`, `protocole`, `port` |
-| `FlowMatrixTemplate` | Reusable matrix content | `nom` (unique), `contenu` |
-| `ComparatorType` | One comparable object type per solution | list / detail / update / create / delete capabilities, `matchPath`, `idPath`, `ignore`, `resolve`, `secrets`, `protectedPaths`, `parent?`, `writeEnabled`… |
-| `ComparatorSnapshot` | Undo record of an align action | `environnementId`, `typeId`, `objectName`, `action`, `before?`, `applied`, `undoneAt?` |
+| `Credential` | Encrypted secrets of one environment (optional) | `environnementId` (unique, cascade), `valeurs` (AES-256-GCM), `dateMaj` |
+| `AppSettings` | Singleton (`id = "default"`) | `primaryColor`, `logo?`, `uiContrast` (`flat` / `soft` / `strong`), `confirmMethods`, `maxIterationItems` (0 = no cap), `defaultPageSize`, `supervisionConcurrency`, `bulkConcurrency`, `packRegistryUrl?` |
+| `ApiCapability` | Named output contract, e.g. `sources.list` | `cle` (unique, `a-z0-9._-`), `label`, `kind`, `contract` (`{ fields: [{ cle, type, required }] }`) |
+| `ApiRequestFolder` | Catalog folder tree per solution | `solutionId`, `parentId?`, `nom` (unique per parent), `ordre` |
+| `ApiRequest` | One catalog call | `solutionId`, `folderId?`, `capabilityId?`, `method`, `pathTemplate`, `headers`, `queryParams`, `bodyType`, `bodyTemplate?`, `params`, `pagination`, `extraction`, `requiresConfirmation?` (tri-state), `expectedStatus?` |
+| `ApiSequence` | A source call, then a call per item | `solutionId`, `capabilityId?`, `steps` |
+| `DashboardWidget` | Reusable widget per solution | `type`, `capabilityKey`, `aggregation`, `filter?`, `valueMappings`, `layout`, `severityField?`, `compliance?` |
+| `Dashboard` | Ordered selection of widgets | `solutionId`, `nom` (unique per solution), `widgetIds` |
+| `Procedure` | Markdown runbook per solution | `nom` (unique per solution), `contenu`, `tags` |
+| `BulkScenario` | Ordered steps replayed per CSV row (belongs to no solution) | `nom` (unique), `steps` |
+| `FlowMatrix` | Architecture map per client and classification | `clientId` (cascade), `classification` (unique per client) |
+| `Zone` / `Systeme` / `Connexion` | Matrix content | zones nest through `parentId` (set null on delete); `Systeme`: `ip?`, `domaine?`, `zoneId?`; `Connexion`: `sourceId`, `destinationId`, `protocole`, `port` |
+| `FlowMatrixTemplate` | Reusable matrix, independent of any client | `nom` (unique), `contenu` (references by name) |
+| `ComparatorType` | One comparable object type per solution | list, detail, update, create and delete capabilities; `matchPath`, `idPath`, `ignore`, `resolve`, `secrets`, `protectedPaths`, `parent?`, `referenceLookup?`, `writeEnabled`… |
+| `ComparatorSnapshot` | Undo record of one align action | `environnementId`, `typeId`, `objectName`, `action`, `before?`, `applied`, `undoneAt?` |
 | `AssistantSettings` | Singleton for the assistant | provider (`fournisseur`), models, CLI paths, `openaiCle?` (encrypted), action switches, `consignes`, web domains |
 | `AssistantConversation` / `AssistantMessage` / `AssistantKnowledge` | Assistant history and knowledge base | |
-| `ActivityLog` | Write requests journal | `methode`, `route`, `libelle?`, `statut` |
+| `ActivityLog` | Journal of write requests | `methode`, `route`, `libelle?`, `statut` |
 | `InstalledPack` | Version of each installed registry pack | `key`, `name`, `version`, `installedAt` |
 
-**Deletion contract.** By default, deleting an object is blocked while other objects depend on it. Cascading is explicit: the user is shown the dependents and confirms. The exceptions:
+### Deleting objects
 
-- Zones, systems and connections are deleted with a simple confirmation.
-- Environments can be **deactivated** (`actif`), which keeps them, or deleted together with their credentials.
+The rule is **blocked by default, cascade on request**. `DELETE /api/<type>/:id` answers `409` with a count of dependents when other objects depend on the target. The UI then lists what would be destroyed and asks for an explicit confirmation before deleting with cascade. There are two exceptions:
 
-## 5. Authentication methods
+- Zones, systems and connections are drawing elements. They are deleted with a simple confirmation.
+- An environment can be **deactivated** (`actif`), which keeps it, or **deleted** together with its credentials. These are two separate actions.
 
-An `AuthMethod.definition` is validated by `server/src/schemas/authDefinition.schema.ts`. It always declares the credential fields (`champs`) the environment form asks for. Each method has one of three modes:
+### Duplicating objects
+
+`POST …/:id/duplicate` is available for these objects:
+
+- widget and dashboard;
+- request, sequence and capability;
+- procedure and matrix template;
+- bulk scenario;
+- authentication method and solution.
+
+How a copy is made:
+
+- **Name:** `Name (copy)`, then `(copy 2)`, and so on. A capability key becomes `key-copy`.
+- **Unsaved changes:** an object with unsaved edits can't be duplicated until it is saved.
+- **Capabilities:** a copied request or sequence implements **no capability**. Otherwise it could silently become the source of the dashboards when the original is deleted.
+- **Dashboards:** a copied widget belongs to no dashboard.
+- **Solutions:** the user chooses whether the copy shares the original's authentication method or gets its own copy of it.
+- **Not duplicable:** clients and environments, because they hold client data and credentials.
+
+## 5. Authentication and outbound calls
+
+### Authentication methods
+
+`AuthMethod.definition` is validated by `server/src/schemas/authDefinition.schema.ts`. Every definition declares the credential fields (`champs`) that the environment form asks for; fields marked `secret` are never shown back in clear (`••••1234`). The definition then uses one of three modes:
 
 | Mode | Behaviour |
 |---|---|
-| `token_request` | A fully configurable token call: method, path, headers, body template (`none`, JSON or form), the token extracted from a response path with its expiry, then injection into a header or query parameter. Covers OAuth2 client credentials and JSON logins (ISC, Saviynt). |
-| `basic` | `Authorization: Basic` built from two fields. |
+| `token_request` | A fully configurable token call: method, path, headers, a body template (`none`, `json` or `form_urlencoded`), the token and its expiry read from response paths, and injection into a header or query parameter. Covers OAuth2 client credentials and JSON logins (ISC, Saviynt). Tokens are cached in memory per environment, with a 30-second safety margin before expiry. |
+| `basic` | `Authorization: Basic`, built from two fields. |
 | `custom` | One or more headers or query parameters filled from the fields. |
 
-Any mode can add a `health_check` (path, `GET`/`HEAD`/`POST`, expected status). An environment is tested before it is saved. Secret field values are never shown back: the form only shows whether each is set.
+Template values are escaped for their context (JSON or form-urlencoded), so a secret containing `"`, `&` or `=` can't break the request.
+
+### The outbound call pipeline
+
+Every outbound call shares one execution context (`loadEnvironnementExecutionContext`) and one HTTP client (`services/httpClient.ts`). That covers catalog requests, sequences, dashboards, health checks, the comparator, bulk operations and the visualizers. For each call, the pipeline:
+
+1. resolves the URL from `Solution.formatUrlApi`, `Environnement.nomTenant` and the `{demo}` marker;
+2. decrypts the environment's credential, and fails explicitly if there is none (for example, an imported environment);
+3. gets or refreshes the token, or builds the auth headers;
+4. **follows redirects itself.**
+   - To the same origin, the request is replayed as it was.
+   - To another origin, only `accept`, `accept-language` and `user-agent` are kept, so a custom header such as `X-API-Key` never reaches a third party.
+   - At most 5 redirects are followed;
+5. applies a single timeout to the whole chain (`PROXY_TIMEOUT_MS`, default 30 s). A timeout returns `504`; a network error returns `502`;
+6. relays the platform's status and body as they are, and logs sanitised steps only: method, URL, status and duration.
+
+There is no generic proxy route. Every call is a catalog request with its confirmation gate.
+
+### Health check
+
+- **What it checks:** authentication always (for `token_request`, getting a token proves both connectivity and credentials), then an optional API probe.
+- **Which probe:** the request carrying the `health.probe` capability on the solution. Failing that, the method's legacy `health_check` (deprecated, migrated to `health.probe` requests at start-up). Otherwise the environment is `unverified`.
+- **Statuses:** `ok`, `auth_failed`, `unreachable`, `unverified`, `error`.
+- **Endpoints:** `POST /api/environnements/:id/healthcheck` and `POST /api/healthcheck` (every active environment, optionally `?clientId=`).
+- A probe that needs confirmation is never run in the background. It reports an error that asks the user to set the request to "never ask".
 
 ## 6. Modules
 
-The README describes each module's details; the rules below are the ones the code must keep.
-
 ### 6.1 Clients & environments
-- Each client lists its environments, one tenant per solution and classification.
-- The **active client** (chosen in the top bar) filters Home, Supervision, Bulk operations and the visualizers.
-- The environment form tests authentication before saving.
+
+- Creating a client opens its page. The client's own details are edited in a dialog.
+- **Environments** are created and edited in a dialog. **Create and test** authenticates before anything is written. If it succeeds, the dialog offers to run a supervision straight away (`/supervision?clientId=…&environnementId=…&autorun=1`).
+- **Demo tenants:** when a solution's URL templates contain `{demo}`, an environment's *demo tenant* switch replaces it with `-demo` for every call.
+- The **active client**, chosen in the top bar, filters Home, Supervision, Bulk operations and the visualizers.
+- A dialog that holds unsaved input asks before it closes on an outside click or `Esc`.
 
 ### 6.2 Solutions, kits and packs
-- **Platform kits** (built-in, `server/src/services/kits/definitions.ts`; `/api/kits`) set up SailPoint ISC or Saviynt EIC in one action. A kit creates the authentication method, the solution, every catalog call its features use (in named folders, with calls used by several features in *Shared calls*) and the comparator types.
-  - Re-running a kit only adds what is missing.
-  - **Update** rewrites the calls the kit placed, but never the user's own calls.
-- **Registry packs** (`/api/packs`, registry URL in settings) are configuration packages installed through import. `InstalledPack` records their versions.
+
+- **Platform kits** are built in (`server/src/services/kits/definitions.ts`, served at `/api/kits`). A kit sets up SailPoint ISC or Saviynt EIC in one action. It creates:
+  - the authentication method and the solution;
+  - every catalog call its features use, in named folders, with calls used by several features in *Shared calls*;
+  - the comparator types.
+- Re-running a kit only adds what is missing. **Update** rewrites the calls the kit placed, but never the user's own calls.
+- **Registry packs** (`/api/packs`; the registry URL is in settings) are configuration packages installed through import. `InstalledPack` keeps their versions.
 
 ### 6.3 API catalog
-- Requests belong to a **solution**, never to an environment: the environment is only an execution context injected at run time, so the same request can run on two tenants.
-- Templates resolve against `inputs` and `env` only, and an unknown reference fails. **Credentials are mechanically out of reach of any template**, including one from an imported package.
-- Pagination modes: none, offset/limit (in the query or the JSON body), and next link/token. The cap is `maxIterationItems`, and a truncated result is flagged.
-- Field extraction supports lists of objects (`items[].field`).
-- On `429`, every catalog call waits and retries up to 3 times (1 s, 3 s, 8 s).
-- Confirmation before a call is a setting (`confirmMethods`, which can be overridden per request), not a property of the HTTP method.
-- **Capabilities** decouple features from requests. A feature asks for `sources.list`, and the resolver finds each solution's implementation. When a solution doesn't cover a capability, the screen shows it as a state, not an error.
-- A catalog run is never stored. The last status is held in memory and the call is logged to the activity console.
-- **Postman import** (v2.0/v2.1) creates requests, not capabilities. It never imports tokens, auth headers or clear-text passwords. A request whose name already exists in the solution is renamed.
+
+- **Requests belong to a solution, never to an environment.** The environment is only the execution context, injected at run time, so the same request can run on two tenants.
+- **Organisation:** folders nest to any depth (`parentId`). A name is unique within its parent folder. Loops are refused. Deleting a folder moves its content up one level, never deleting it with the folder. Requests, sequences and folders are reordered by drag and drop; moving an item to another folder saves the move and the new order in one transaction.
+- **Templates** resolve against `inputs` (the declared parameters) and `env` (`tenant`, `classification`, `clientNom`, `solutionNom`), and nothing else. A reference to an unknown key fails. **Credentials are mechanically out of reach of any template.** The same check runs on package import.
+- **Body:** `form_urlencoded` bodies are edited as key/value pairs, never as free text, because a stray newline would become data.
+- **`file` parameters** take a file supplied at run time, which is never stored. The total size is limited to 50 MB.
+- **Pagination modes:** `none`, `offset_limit` (in the query or in the JSON body) and `next_link`/token. The cap is `maxIterationItems`; a truncated result is flagged. **Extraction** is `{ rootPath, mapping }` with dotted paths; `items[].field` reaches into lists of objects.
+- **Rate limits:** on `429`, every catalog call waits and retries the page up to 3 times (1 s, 3 s, 8 s).
+- **Confirmation** is a setting, not a property of the HTTP method. `AppSettings.confirmMethods` holds the global list (POST, PUT, PATCH, DELETE by default), and `requiresConfirmation` overrides it per request in either direction. It applies wherever a capability is used: `runCapability` returns `confirmationRequired` without sending anything, and the interactive screens answer `428` with what needs confirming. One confirmation covers one action: a comparison, a dashboard run or a bulk run.
+- **Capabilities** decouple features from requests. A feature asks for a key such as `sources.list`, and the resolver finds each solution's implementation. Saving an extraction mapping requires every required field of the contract. A solution that doesn't implement a capability is shown as *not covered*, never as an error. Field detection (`POST /api/api-catalog/detect-fields`) runs one real call and keeps only field names and types, never values.
+- **Sequences** compose existing requests. A source step produces rows, and the iteration steps replay their request once per row, binding a field to a declared parameter (`inputBindings: { param, fromPath }`).
+- **Runs are never stored.** The last status is kept in memory, and the call is logged to the activity console.
+- **Postman import** (v2.0 and v2.1, 10 MB maximum) is converted in the browser (`client/src/lib/apiCatalog/postman.ts`). The decisions it follows:
+  - It creates requests, not capabilities.
+  - A request whose name already exists in the solution is renamed (qualified by its folder), and the rename is announced before import.
+  - The values of Postman variables are never imported, nor are tokens, auth headers or clear-text passwords. `{{variables}}` become declared parameters.
+  - Grouping under a folder named after the collection is selected by default.
+  - Postman folder descriptions are ignored, and a message says so.
 
 ### 6.4 Bulk operations
-- A scenario replays catalog steps for each row of a CSV file. Each step carries its own solution or capability, so one row can read on one platform and write on another.
-- **The file never leaves the browser.** It is read client-side, only the retained rows are sent when the run starts, and nothing is kept after the run.
-- The run is blocked before it starts if a required parameter is fed neither by a column nor by an earlier step's output.
-- Safeguards:
-  - simulate mode;
-  - one confirmation naming the methods, the row count and the tenants;
-  - a pilot run on the first rows;
-  - a circuit breaker after repeated failures;
-  - read-only lookups memoised per distinct value;
-  - concurrency set by `bulkConcurrency`.
-- To resume a run, the user downloads the failed rows as a CSV and runs that file again.
-- Out of scope: per-step conditions or branches, scheduling, and automatic resume.
 
-### 6.5 Visualizers
-- **SailPoint ISC identity model.** A lineage view from source attributes through identity profile mappings and transforms to provisioning. It can also show real identity values along the lineage, run a profile scan, and export drifts to Excel or CSV.
+- A **scenario** is an ordered list of steps. It belongs to no solution. Each step has:
+  - a **target**: a request, a sequence or a capability key (a capability step can pin its solution);
+  - **mappings**: CSV column → declared parameter, written out explicitly (names don't need to match);
+  - **outputs**: alias ← response path, for later steps to use;
+  - **onError**: `stopRow` (the default) or `continue`.
+- Within a row, steps run in order. Rows are independent and run in parallel, with the number in flight set by `bulkConcurrency` (1–16, default 4). The run uses async I/O, never threads.
+- **A run takes at most one environment per solution.** Running the same file on another tenant is a second, explicit run.
+- **The CSV never leaves the browser.** It is parsed in the page (`papaparse`). Only the rows kept are sent when the run starts, and they are released when it ends. A scenario that reads no column needs no file and runs once. Files for `file` parameters are attached at launch: 50 MB in total, one per row or one shared by every row.
+- **Validation is done by the server** (`POST /api/bulk-operations/plan`) and repeated at launch. The run is blocked when:
+  - a required parameter is fed neither by a column, nor by an earlier step's output, nor by a fixed value;
+  - a column the scenario uses is missing from the file;
+  - a step's solution has no environment in the run;
+  - a capability could be served by several solutions in the run.
+- **Safeguards:**
+  - The preview resolves each row into its exact method, URL and body. Headers are shown by name only.
+  - In simulate mode nothing is sent; values that only a real run would produce are shown as `«alias»`.
+  - One confirmation names the methods, the row count and every tenant.
+  - A pilot run can be limited to the first N rows.
+  - A circuit breaker stops the run after repeated failures.
+  - The run can be cancelled.
+- **Memoisation:** a safe step (`GET`/`HEAD`) is called once per distinct set of inputs, per tenant. The call in flight is memoised, not just its result, so rows running in parallel join it.
+- On `429`, the run slows down (waits of 1 s, 3 s and 8 s); after that, the row fails.
+- **Progress** is streamed with server-sent events (`/runs/:runId/events`).
+- To resume a run, the user downloads the failed rows as a CSV and runs that file again. Results and failures download as CSV. Cells starting with `=`, `+`, `-` or `@` are neutralised.
+- Out of scope: per-step conditions or branches, scheduling, automatic resume, and two tenants of one solution in one run.
+
+### 6.5 Dashboards & supervision
+
+- A **widget** is a catalog object of a solution, reusable across several dashboards. A **dashboard** is an ordered selection of widgets. Widgets consume a capability key, never a request id.
+- **Types × aggregations:** `stat`, `gauge`, `pie`, `bar` and `table`, combined with `count`, `countBy`, `sum`, `ratio` and `raw`. The schema checks that the combination is compatible.
+- **Filters** are combined with `all` or `any`. There are 15 operators:
+  - 10 value operators;
+  - 5 explicit date operators (`date_before`, `date_after`, `date_on_or_before`, `date_on_or_after`, `date_on`).
+
+  `gt` and `lt` stay numeric, so existing widgets never change result.
+  - **Date formats:** `auto`, `dmy`, `mdy`, `ymd`, `unix_s` and `unix_ms`. ISO 8601 is always accepted. In `auto`, an ambiguous day/month date is refused rather than guessed.
+  - **References:** `today`, `now` or a literal date, plus offsets such as `today - 30d` or `now - 12h` (units `min`, `h`, `d`, `w`, `mo`, `y`; months and years are calendar months and years). Dates are compared in local time; a day reference compares calendar days.
+  - **List criteria** (`kind: "list"`, with *at least one*, *all* or *none*) evaluate their sub-criteria on the **same** item of the list.
+- **Value mappings** (`"1"` → *OK*, with a colour role) apply at display time only. The extracted data is never rewritten.
+- **Compliance:** `stat`, `gauge` and `table` widgets can have a direction and two thresholds (good, warning, critical), evaluated on the server. A ratio of a zero total gives no verdict.
+- **Calls are shared:** all the capability keys of a run are de-duplicated, then called in parallel up to `supervisionConcurrency` (1–16, default 4). The confirmation gate is checked before any call is sent.
+- **Supervision** runs every dashboard of the environment's solution. The last result stays **in memory only**, never in `localStorage` or `sessionStorage`, and is cleared when the app quits. Refreshing a widget re-runs its **source** and updates every widget fed by it.
+- **Rendering:** hand-written SVG and CSS, with no chart dependency. Categorical palettes are capped at 4 hues, and the rest is grouped as *Other*.
+- **Export:** a dashboard is selected explicitly. It takes its solution and the capabilities it uses with it, but not that solution's catalog.
+
+### 6.6 Visualizers
+
+- **SailPoint ISC identity model.** The visualizer shows lineage: source attributes → identity profile mappings → transforms and rules → identity attributes → provisioning. It can also:
+  - show real identity values along the lineage;
+  - scan a profile (200 to 5,000 identities);
+  - export the drifts to Excel or CSV.
+
+  Rules it keeps:
   - All 13 of its calls come from the catalog.
-  - The model is built server-side and kept in memory per environment.
+  - The model is built on the server and kept in memory per environment.
   - Identity values are read for the screen only: never stored, logged or sent to the assistant.
-- **Background schedules** (ISC, Saviynt). A weekly agenda of aggregations, workflows, searches, campaigns and job triggers, with graded overlaps, time-zone handling and an Excel export.
-  - Saviynt exposes no API for job triggers, so the agenda reads them through one standard SQL analytics control.
+  - It is read-only towards the tenant.
 
-### 6.6 Environment comparator
-- Two environments of the same solution are read live through the catalog. The comparator shows an inventory of every configured type and a field-by-field diff. With *Ignore formatting*, JSON is normalised without being reinterpreted: only whitespace and key order are ignored.
-- Objects are paired by name, then by a looser name, then by hand. References are compared by name, so tenant ids don't create false differences.
-- **Environment values** name the settings that differ by design, so they don't show up as differences.
-- **Align** (copy fields, create or delete) shows the exact request before it is sent. It asks for confirmation when the target is production and for every deletion. Secrets and protected paths are never written. Each write leaves a `ComparatorSnapshot` that can be undone.
+  Its design document is [`docs/archive/isc-identity-visualizer-SPEC.md`](docs/archive/isc-identity-visualizer-SPEC.md).
+- **Background schedules** (ISC and Saviynt). A weekly agenda of aggregations, workflows, searches, campaigns and job triggers, with graded overlaps and time-zone handling. It exports to Excel: the *Agenda* sheet laid out like the screen, plus a list.
+  - Saviynt has no API for job triggers, so they are read through one standard SQL analytics control, *IdentityHub - Job schedules*.
+  - Cron rules understood: Quartz, Unix, and ISC structured schedules.
 
-### 6.7 Dashboards & supervision
-- Widgets (tile, gauge, pie, bar, table) are built on capabilities. Each has an aggregation (`count`, `countBy`, `sum`, `ratio`, `raw`), filters, value mappings and compliance thresholds.
-- Date filters use explicit `date_*` operators and relative expressions (`today - 30d`), in local time. An ambiguous date such as `03/04/2026` is refused rather than guessed.
-- **Supervision** runs every dashboard of the environment's solution at once, sharing calls between widgets. Concurrency is set by `supervisionConcurrency`.
-- The last result stays **in memory only**, cleared when the app quits. It is never in `localStorage` or `sessionStorage`.
-- Refreshing a widget re-runs its *source*, which updates every widget fed by that source.
+### 6.7 Environment comparator
+
+- It compares two environments of the same solution, read live through the catalog. It shows:
+  - an inventory of every configured type: identical, different, only on the left, only on the right;
+  - a field-by-field or side-by-side diff;
+  - a refresh per type.
+
+  The last comparison is kept while the app is open.
+- **Pairing:** objects are paired by name, then by a looser name, then by hand. References (owner, source, ids in lists…) are compared by name, so tenant-specific ids don't show up as differences.
+- **Ignore formatting** (on by default) normalises JSON without reinterpreting it (section 11), and also compares JSON held inside text fields. **Environment values** name the settings that differ by design.
+- **Align** can copy fields, create an object, or delete one that exists on one side only. It shows the exact request first, and asks for confirmation for production targets and for every deletion. Secrets and protected paths are never written. Each write leaves a `ComparatorSnapshot` that can be undone.
+- **Configured per solution (*Object types*):** list, detail, update, create and delete calls, an optional parent, and reference lookups. The starter packs for ISC and Saviynt come from the platform kits; only the pack that matches the solution's platform is offered.
+- **Errors** show the status and the platform's own message (Saviynt `msg`, ISC `messages`), including Saviynt errors returned with HTTP 200. A partial read is flagged.
 
 ### 6.8 Procedures & flow matrices
-- **Procedures** are Markdown documents per solution, with tags, a live preview and printing.
-- **Flow matrices** are kept per client and classification. They contain nested zones, systems and connections, laid out automatically by ELK with orthogonal routing (computed, so no link crosses a box).
-- A connection's colour is derived from its protocol name, never chosen. Matrices can be exported to and imported from Excel; an import replaces the whole matrix.
-- There is no manual node positioning, and no connection between two different clients.
+
+- **Procedures** are Markdown, one set per solution.
+  - Tags are free text: they are normalised (spaces trimmed, case-insensitive de-duplication) and auto-completed from the tags already in use.
+  - There are three editing modes: edit, side by side and preview.
+  - Rendering is **always sanitised** (`marked` + `DOMPurify` in `MarkdownView`), because a procedure can arrive in an imported package.
+  - Printing renders the procedure in an off-screen A4 iframe (`lib/printDocument.ts`).
+- **Flow matrices** are kept per client and classification.
+  - **Content:** zones nest through `parentId` (loops are refused). A connection links two different systems of the same matrix.
+  - **Diagram:** laid out automatically by ELK, with the whole tree and orthogonal routing. The ELK route is reused as it is, so no link crosses a box. Labels are drawn above the nodes.
+  - **Colours:** a connection's colour is derived from a hash of its protocol name, never chosen.
+  - **Editing:** clicking a system or a label edits it; dragging from one system to another creates a connection.
+  - **Excel export and import:** three sheets (Zones, Systems, Connections), with cross-references by name. An import replaces the whole matrix.
+  - **Matrix templates** are independent of any client. A template can be built from scratch or saved from a matrix, and can be applied to a matrix. Templates have the same Excel and editing features; renaming a zone or a system updates the references to it.
 
 ### 6.9 Toolbox
-- Toolbox processing is **100 % in the browser**:
-  - JSON/XML formatter and auto-fix;
-  - JSON/XML → CSV;
-  - JSONPath tester;
-  - data-quality deduplication (connected components, run in a Web Worker);
-  - output comparator;
-  - branding generator.
-- An input file is capped at 20 MB, and nothing is persisted between sessions.
+
+- The Toolbox is an **independent area**: its data is not linked to clients, solutions or credentials. Processing happens **in the browser**, with no backend endpoint and nothing persisted. There is one exception: the *API call* source of the comparator and of data quality runs a capability through the server, with the usual confirmation gate.
+- **Common input and output:** paste text or drop a file (20 MB maximum, BOM removed); copy the result or download it.
+- **Tools:**
+  - **Formatter** (JSON / XML): beautify, minify and auto-fix. XML keeps the order of elements, attributes and comments.
+  - **Converter** (JSON / XML → CSV): nested objects become dotted columns, and nested arrays become indexed columns. The headers are the union of all keys.
+  - **JSONPath tester:** standard JSONPath (`jsonpath-plus`). A permanent banner explains that this is **not** the dotted-path language the catalog uses (`server/src/lib/objectPath.ts`).
+  - **Data quality:** de-duplication by Levenshtein similarity, on one column at a time (default threshold 85 %). Groups are built as connected components with union-find, so A~B~C can group A with C. The calculation runs in a Web Worker and asks for confirmation above 3,000 distinct values. Every substituted value keeps its original form.
+  - **Compare:** each side is pasted, a file, or an API call. *Structured* mode compares JSON key by key; *text* mode is a side-by-side line diff with character highlights. Common leading and trailing lines are trimmed before the LCS, and above 250,000 cells the diff falls back to whole-line marking.
+  - **Branding generator:** removes a logo's background and trims it, in the browser.
 
 ### 6.10 Assistant
-- A chat panel on every screen (`Ctrl + J`). It has three providers:
-  - **Claude** through the Claude Code CLI;
-  - **ChatGPT** through the Codex CLI;
-  - **OpenAI** through an API key, stored encrypted.
+
+- A chat panel is available on every screen (`Ctrl + J`). There are three providers:
+  - **Claude**, through the Claude Code CLI;
+  - **ChatGPT**, through the Codex CLI;
+  - **OpenAI**, with an API key that is stored encrypted and never returned to the browser.
 - Each message carries a summary of the configuration (never credentials) and the knowledge base. For the two CLI providers, nothing secret is passed to the CLI.
-- Changes are proposed as action cards (**Propose → Apply**) that are validated like the UI's own forms.
-  - Auto-apply, deletions (shown with their dependents plan) and web documentation lookups (restricted to an allow-list of domains) are each off by default.
+- Changes are proposed as action cards (**Propose → Apply**) and validated like the UI's own forms. These options are each off by default:
+  - auto-apply;
+  - deletions, shown with their dependents;
+  - web documentation lookups, restricted to an allow-list of domains.
 
 ### 6.11 Settings, import/export, navigation
-- **Settings** has three parts: General (appearance and execution behaviour), Assistant, and Import/Export.
-- **Import/Export** packages hold configuration only, **never credentials**. The export cart adds dependencies automatically. On import, each conflict is skipped, overwritten or duplicated.
-- **Navigation** is a single-page app with a permanent sidebar (Work / Explore / Configuration) and breadcrumbs. The search palette opens with `Ctrl K` or `/`.
-- The help guide is Markdown in English and French (`client/src/content/guide/`). It is the single source for the guide, the home page and the quick tour.
+
+- **Settings** has three parts:
+  - **General:** appearance (primary colour, contrast, logo) and execution (confirmation methods, item cap, rows per page, the two concurrency settings), with a reset.
+  - **Assistant.**
+  - **Import / Export.**
+
+  The colours are applied at run time through CSS variables. The text drawn on the primary colour switches between light and dark to keep its contrast.
+- **Import / Export** packages are JSON envelopes (`format: "identityhub-package"`, `formatVersion` 16). They hold configuration only, **never credentials**; environments travel as skeletons.
+  - **Export:** objects are added to a cart, and their dependencies are added automatically. Selecting a solution brings its catalog and procedures.
+  - **Import:** shows a preview. Each conflict is skipped, replaced or duplicated (`(import)`, `(import 2)`…). The import is applied in one transaction.
+  - **Format changes:** a change that an older exe would silently misread increases `formatVersion`, so that the older exe refuses the package instead.
+- **Navigation:**
+  - Single-page app with a permanent sidebar in three sections: Work, Explore and Configuration.
+  - Breadcrumbs, and a display menu for theme, language and zoom.
+  - The search palette opens with `Ctrl K` or `/`.
+  - Zoom changes the base font size, from 50 % to 200 %.
+- **Tables** sort by column (`useTableSort`) on the displayed value, with a locale-aware, numeric-aware comparison. They are not sortable where order is meaningful: sequence steps and the comparator's paired values.
+- **Help:** the guide is Markdown in English and French (`client/src/content/guide/`). Each section starts with `<!-- guide: id=…; route=…; tour=… -->` and a summary sentence. That sentence also feeds the home cards and the quick tour, which is offered once after the welcome screen and never forced.
+- The collapsible **activity console** logs sanitised steps of every call.
 
 ## 7. API surface
 
@@ -199,8 +359,8 @@ All routes are under `/api` (`server/src/app.ts`):
 
 | Area | Mounts |
 |---|---|
-| Core | `clients`, `solutions`, `environnements`, `auth-methods`, `settings`, `uploads`, `home`, health check |
-| Catalog | `api-catalog` (folders, requests, sequences, capabilities, runs) |
+| Core | `clients`, `solutions`, `environnements`, `auth-methods`, `settings`, `uploads`, `home`, `healthcheck` |
+| Catalog | `api-catalog` (folders, requests, sequences, capabilities, runs, field detection) |
 | Features | `dashboards`, `dashboard-widgets`, `procedures`, `bulk-operations`, `comparator`, `visualizers` |
 | Flow matrices | `flow-matrices`, `flow-matrix-templates`, `zones`, `systemes`, `connexions` |
 | Platform setup | `kits`, `packs` |
@@ -212,13 +372,25 @@ Request bodies are validated with zod at the route boundary. Write requests are 
 ## 8. Security
 
 - **Credentials** are encrypted with AES-256-GCM under `MASTER_KEY` (64 hex characters). If the key is lost, the stored credentials can no longer be read.
-- **Request guard** (`server/src/middleware/requestGuard.ts`):
-  - The `Host` header must be local or listed in `ALLOWED_HOSTS` (blocks DNS rebinding).
-  - Writes from another `Origin` are refused (blocks CSRF).
-  - When `HOST` is not loopback, an `ACCESS_TOKEN` (at least 32 characters) is required: sent as a cookie set from `?access_token=` or as `Authorization: Bearer`. The server refuses to start without it.
-- **Content-Security-Policy** (Helmet) with sha256 hashes for inline scripts. Uploaded files are served sandboxed and as attachments, so an SVG cannot run scripts.
-- **Electron**: only `http`, `https` and `mailto` links open, and only in the system browser. The window never navigates away from the app, and permission requests are denied.
-- **Dependency hygiene**: `npm audit` is kept at 0 for `client/` and `server/`. The remaining root advisories come from build-time Electron tooling only; the README gives the details.
+- **Request guard** (`server/src/middleware/requestGuard.ts`) runs in front of every route (API, files, SPA):
+  - The `Host` header must be `localhost`, `127.0.0.1`, `::1` or listed in `ALLOWED_HOSTS`. This blocks DNS rebinding.
+  - On writes, `Origin` must be the server's own origin, and `Sec-Fetch-Site: cross-site` is refused. This blocks CSRF from forms and multipart uploads.
+  - When `HOST` is not loopback, the server refuses to start without an `ACCESS_TOKEN` (at least 32 characters). The token is accepted:
+    - once in `?access_token=`, which sets an `HttpOnly; SameSite=Strict` cookie and removes the token from the URL;
+    - or as `Authorization: Bearer`.
+
+    It is compared in constant time. The portable exe listens on `127.0.0.1` and needs no token.
+- **Content-Security-Policy:** `default-src 'self'`. Inline scripts are allowed by `sha256` hashes, computed at start-up from the file actually served.
+- **Uploads** are served with `default-src 'none'; sandbox`, `Content-Disposition: attachment` and `nosniff`, so an SVG can't run scripts.
+- **Markdown** from procedures and the guide is sanitised (section 6.8).
+- **Electron:**
+  - Only `http`, `https` and `mailto` links open, and only in the system browser.
+  - The window never navigates away from the app.
+  - Permission requests are denied.
+- **Dependency hygiene:** a dependency is judged by what it actually runs on the user's machine, not by the advisory's label.
+  - `npm audit` is kept at 0 for `client/` and `server/`.
+  - The remaining root advisories come only from build-time Electron tooling; the README gives the details.
+  - The shadcn theme CSS is vendored rather than installed.
 
 ## 9. Delivery and configuration
 
@@ -226,42 +398,65 @@ Request bodies are validated with zod at the route boundary. Write requests are 
 |---|---|---|
 | `PORT` | `3000` | HTTP port |
 | `HOST` | `127.0.0.1` | Listen address. Anything other than loopback requires `ACCESS_TOKEN` |
-| `ACCESS_TOKEN` | — | At least 32 characters, required off loopback |
+| `ACCESS_TOKEN` | — | At least 32 characters; required off loopback |
 | `ALLOWED_HOSTS` | — | Extra accepted host names, comma-separated |
-| `MASTER_KEY` | — | 64 hex characters, encrypts credentials and the OpenAI key |
+| `MASTER_KEY` | — | 64 hex characters; encrypts credentials and the OpenAI key |
 | `DATABASE_URL` | — (required) | SQLite file, e.g. `file:../data/app.db` |
 | `UPLOAD_DIR` | `./data/uploads` | Logos and other uploads |
+| `PROXY_TIMEOUT_MS` | `30000` | Timeout of an outbound call, redirects included |
 
-- **Docker**: data lives in `/data`, and migrations run at start.
-- **Portable exe** (`npm run build:exe`): the database, key and uploads go in a `data/` folder next to the exe. No installation or admin rights are needed.
-- **Checks before each commit**:
+- **Docker:** a single multi-stage image. Data lives in `/data`, and migrations run at start-up.
+- **Portable exe** (`npm run build:exe`, Electron with the `portable` target):
+  - **Data folder:** a `data/` folder next to the exe holds `app.db`, `uploads/`, `master.key` (generated at first launch) and `app-profile/` (the Electron profile, so nothing is written to `%APPDATA%`).
+  - **Port:** fixed at `127.0.0.1:47823`, so the origin (and with it `localStorage`) stays stable. If the port is taken, the app falls back to a free one.
+  - **Single instance:** a single-instance lock protects the SQLite file. The folder is checked for write access at start-up, with a clear message if it is read-only (for example under *Program Files*).
+  - **Packaging:** `asar` is used, with the native modules unpacked, and Chromium locales are trimmed to `en-US` and `fr`. The HTTP cache is capped at 32 MB and cleared at start-up; `localStorage` is never cleared.
+  - **Signing:** the exe is not code-signed, so SmartScreen may warn about it.
+- **Checks before each commit:**
   - client: `npx tsc -b`, `npm run lint`, `npm test`, `npm run build`;
   - server: `npx tsc --noEmit -p .`, `npm test`.
 
 ## 10. Known limits
 
-- Single user, no roles. Every call is made with the environment's credentials.
-- English and French only. Adding a language means adding a JSON locale and translating the guide.
-- No history of catalog runs. The comparator compares two environments at one moment, never two moments of the same environment.
-- Date filters only filter: there is no aggregation over time, and two-digit years and month names are not recognised.
-- Toolbox deduplication works on one column at a time and keeps nothing between sessions.
+- **Users:** single user, with no roles. Every call is made with the environment's credentials.
+- **Languages:** English and French only. Adding a language means adding a JSON locale and translating the guide.
+- **Catalog:** no history of runs. The comparator compares two environments at one moment, never two moments of the same environment.
+- **Date filters:** they only filter. There is no aggregation over time, and two-digit years and month names are not recognised.
+- **Toolbox:** de-duplication works on one column at a time, with no composite key, and nothing is kept between sessions. Files are limited to 20 MB, with no streaming.
+- **Flow matrices:** nodes can't be placed by hand, and there are no connections between clients.
+- **Tokens:** cached in process memory, so a restart asks for a new one.
 
 ## 11. Design decisions
 
-Each decision below is still in force. The full dated journal, in French, is in [`docs/archive/spec-projet-gouvernance-identites.md`](docs/archive/spec-projet-gouvernance-identites.md).
+These decisions are still in force.
 
 - **No application login.** It is a trusted local tool; only third-party secrets are protected.
-- **`AuthMethod` is a reusable catalogue item.** It is not embedded in each solution, so several similar solutions can share one. `token_request` is fully configurable, which also covers non-standard flows.
-- **Logos are uploaded files**, not base64 in the database or external URLs. Avatars use `object-contain`.
-- **Proxy passthrough**: the platform's status and body are relayed as they are.
-- **Requests belong to solutions; features depend on capabilities**, never on request ids.
-- **Template context without credentials.** This is a security guarantee, not a style choice.
-- **No built-in or locked capabilities.** Defaults are seeded once, and the user owns them after that.
+- **`AuthMethod` is a reusable catalogue entry**, not embedded in each solution, so several similar solutions can share one. `token_request` is fully configurable, which also covers non-standard flows.
+- **Logos are uploaded files**, not base64 in the database and not external URLs. Avatars use `object-contain` and fall back to initials.
+- **Proxy passthrough:** the platform's status and body are relayed as they are.
+- **Requests belong to solutions, and features depend on capabilities.** Neither the comparator nor the health check references a request id.
+- **The template context has no credentials.** This is a security guarantee, not a style choice.
+- **No built-in or locked capabilities.** Defaults are seeded once, and from then on the user owns them.
 - **Confirmation is a setting**, because many APIs use POST just to read (for example ISC search).
-- **Bulk scenarios belong to no solution.** The run asks for the client first and the file last. Columns are mapped to parameters explicitly. Steps are an ordered list rather than a graph editor.
-- **Supervision results live in memory**, because they hold client tenant data. A refresh re-runs a source rather than a widget.
-- **Flow matrix**: auto-layout only, nesting through a self-referencing `parentId` (not path strings), the colour derived from the protocol, and an Excel import that replaces the whole matrix.
-- **Zoom by base font size**, not CSS `zoom`, so that popups stay anchored.
-- **Dropdowns always open downwards** and support a "contains" search (`SearchableSelect`).
+- **No run history.** The same reasoning as the token cache: a local tool shouldn't store API responses that may be sensitive.
+- **Bulk operations:**
+  - Scenarios belong to no solution, so one row can span two platforms.
+  - The run asks for the client first and the file last.
+  - Columns are mapped to parameters explicitly.
+  - Steps are an ordered list rather than a graph editor.
+  - The CSV is read in the browser.
+  - Resuming a run goes through the downloadable CSV of failures.
+- **Supervision results live in memory**, because they hold client tenant data. A refresh re-runs a source, not a widget. Parallel calls are bounded and use no threads, because the time is spent waiting on the network.
+- **Dates use explicit operators, never guess an ambiguous date, and use local time.**
+- **JSON is normalised without being reinterpreted.** Re-printing the original tokens guarantees that only whitespace is ignored: a `parse`/`stringify` round trip would merge duplicate keys and round numbers.
+- **Flow matrix:**
+  - The layout is automatic only.
+  - Nesting uses a self-referencing `parentId`, not path strings.
+  - The ELK route is reused as computed.
+  - The colour comes from the protocol.
+  - An Excel import replaces the whole matrix: the workbook *is* the matrix, unlike a package, which is merged.
+- **Zoom uses the base font size**, not CSS `zoom`, so popups stay anchored.
+- **Dropdowns always open downwards** and support a *contains* search (`SearchableSelect`). Grid children in dialogs can shrink (`min-w-0`), so a long label can't overflow.
 - **The guide's Markdown is the single source** for help, home and the tour. The tour is built in-house, without a dependency.
-- **Platform calls only through the catalog**, so kits can install, update and de-duplicate them, and the user can see every call.
+- **Platform calls go only through the catalog**, so kits can install, update and de-duplicate them, and the user can see every call.
+- **Console messages are an i18n key plus parameters**, because the server doesn't know the user's language.

@@ -36,7 +36,7 @@ export function similarityScore(a: string, b: string): number {
 }
 
 /** Normalisation appliquée UNIQUEMENT au calcul du score — la valeur affichée/substituée reste
- *  toujours la forme originale de chaque variante (docs/archive/PLAN-toolbox.md Lot E.1). */
+ *  toujours la forme originale de chaque variante (SPECIFICATION.md §6.9). */
 export function normalizeForComparison(value: string, options: { ignoreCase: boolean; ignorePunctuation: boolean }): string {
   let result = value.trim();
   if (options.ignorePunctuation) result = result.replace(/[\s\p{P}]+/gu, " ").trim();

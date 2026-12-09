@@ -1,268 +1,358 @@
-# IGA Onboarding Toolkit — Spécification
+# IGA Onboarding Toolkit — Specification
 
-> Document de cadrage et de trace contextuelle.
-> Objet : outiller l'embarquement d'applications au sein d'une plateforme IGA (SailPoint, Saviynt, Usercube, Memority) lors des ateliers de cadrage avec le client.
-> Statut : v0.4 — brouillon de travail. Mise à jour : 2026-08-26.
-
----
-
-## 1. Objet & contexte
-
-Lors de l'intégration d'une solution d'Identity Governance & Administration (IGA), les consultants doivent **embarquer les applications** du client : les interconnecter à la plateforme et gérer le cycle de vie des comptes rattachés aux identités (réconciliation, provisioning, JML). En amont, cet embarquement passe par des **ateliers de cadrage** avec le client. À l'issue de ces ateliers, on connaît les prérequis d'interface (application connectée ou non, droits portés par un annuaire, ports et flux à ouvrir, compte de service, etc.).
-
-Le **IGA Onboarding Toolkit** vise à outiller et homogénéiser cet exercice. Il se compose de trois volets, restitués dans l'outil sous forme de trois onglets :
-
-1. **Démarche** — le pourquoi de l'embarquement, les gains, les principes, et le cycle d'embarquement étape par étape.
-2. **Atelier** — le référentiel des questions à poser et la logique de branchement (l'arbre de décision), jouable en séance, qui pré-remplit la fiche.
-3. **Fiche récapitulative** — synthèse normée qui vaut **contrat d'interface** (rendue à côté de l'atelier, exportable).
-
-À cela s'ajoute une **brique de configuration** (§8) qui rend l'ensemble paramétrable par l'équipe.
+> A scoping document that also records the context behind the decisions.
+> Purpose: tooling for onboarding applications into an IGA platform (SailPoint, Saviynt, Usercube, Memority) during scoping workshops with the client.
+> Status: v0.4 — working draft, **not built**. Last updated: 2026-08-26.
 
 ---
 
-## 2. Principes directeurs
+## 1. Purpose & context
 
-- **Le fond avant le contenant.** Le vrai actif réutilisable n'est pas l'outil mais le **référentiel structuré** : la taxonomie des questions, la logique décisionnelle, le schéma de la fiche. Le format reste interchangeable.
-- **Trois volets, trois natures.** La démarche est un contenu de référence *stable*. L'atelier est le cœur *interactif*. La fiche est un *livrable de sortie* normé, versionné, validé humainement.
-- **Réutilisation de l'existant d'abord.** Avant de spécifier une nouvelle interface, vérifier si un **connecteur ou un compte de service existant** peut être réutilisé/étendu (premier levier d'économie).
-- **Branchement souple, pas verrou.** L'outil *recommande* les questions pertinentes selon les réponses ; le consultant garde la main, saute ou parque une question. Un atelier n'est jamais linéaire.
-- **Assumer l'incomplétude.** Une part importante des réponses est « à confirmer ». La fiche intègre une section **Hypothèses & points ouverts** de premier plan.
-- **Configurable par l'équipe.** Le référentiel (questions, cheminement, options, conséquences) est éditable sans développement, et exportable pour réintégration dans le SI / l'application interne (§7).
-- **Cohérence avec l'outil hôte.** Le toolkit a vocation à être **intégré dans l'application interne existante**. Il doit donc adopter la **charte graphique et visuelle de cet outil** (design system, tokens de couleur, typographie, composants) plutôt qu'introduire une palette parallèle qui fragmenterait l'expérience globale (§9).
+When integrating an Identity Governance & Administration (IGA) solution, consultants must **onboard the client's applications**: connect them to the platform and manage the lifecycle of the accounts tied to identities (reconciliation, provisioning, JML).
+
+Onboarding starts with **scoping workshops** with the client. By the end of these workshops, the interface prerequisites are known:
+
+- whether the application is connected or not;
+- whether rights are held in a directory;
+- which ports and flows must be opened;
+- which service account to use, and so on.
+
+The **IGA Onboarding Toolkit** aims to support this exercise and make it consistent. It has three parts, shown in the tool as three tabs:
+
+1. **Approach** — why onboard, what it brings, the principles, and the onboarding cycle step by step.
+2. **Workshop** — the set of questions to ask and the branching logic (the decision tree). It can be played live in a session, and it pre-fills the summary sheet.
+3. **Summary sheet** — a standard summary that serves as the **interface contract**. It is shown next to the workshop and can be exported.
+
+A **configuration module** (§7) lets the team adjust the whole thing.
 
 ---
 
-## 3. Décisions de cadrage
+## 2. Guiding principles
 
-| Sujet | Décision | Portée |
+- **Substance before container.** The truly reusable asset is not the tool but the **structured content**: the taxonomy of questions, the decision logic and the sheet schema. The format can change.
+- **Three parts, three natures.** The approach is *stable* reference content. The workshop is the *interactive* core. The sheet is a standard *output*: versioned and validated by a person.
+- **Reuse what exists first.** Before specifying a new interface, check whether an **existing connector or service account** can be reused or extended. This is the first source of savings.
+- **Flexible branching, not a lock.** The tool *recommends* relevant questions from the answers given so far. The consultant stays in control and can skip or park a question. A workshop is never linear.
+- **Accept incompleteness.** Many answers are "to be confirmed". The sheet has a prominent **Assumptions & open points** section.
+- **Configurable by the team.** Questions, paths, options and consequences can be edited without development, and exported for re-use in the internal application (§7).
+- **Consistency with the host tool.** The toolkit is meant to be **integrated into the existing internal application**. It must use **that tool's visual identity** (design system, colour tokens, typography, components) rather than a parallel palette that would fragment the experience (§9).
+
+---
+
+## 3. Scoping decisions
+
+| Topic | Decision | Scope |
 |---|---|---|
-| Niveau d'ambition v1 | **Hybride ciblé** : référentiel + arbre interactif pré-remplissant une fiche exportable + modèle de fiche | Interactivité concentrée là où elle compte |
-| Périmètre produit | **Générique d'abord** : tronc commun agnostique | Spécialisation par produit ultérieure |
-| Usage cible | **En direct face client** pendant l'atelier | Fluidité, navigation libre, synthèse temps réel, parcage |
-| Section « Hypothèses & points ouverts » | **Confirmée**, de premier plan | — |
-| **Brique de configuration** | **Ajoutée** : questions, cheminement, options et conséquences éditables par l'équipe (§8) | Piloté par un fichier de configuration JSON |
-| Onglet **Démarche** | **Ajouté** : pourquoi, gains, principes, étapes a→f (§4) | — |
-| **Génération spécifique par produit** | **Reportée** (à traiter ultérieurement) | Après tests réels |
+| v1 ambition | **Targeted hybrid**: the question set, an interactive tree that pre-fills an exportable sheet, and a sheet template | Interactivity only where it matters |
+| Product scope | **Generic first**: a common, product-agnostic core | Product-specific variants later |
+| Target use | **Live, in front of the client**, during the workshop | Smooth, free navigation; live summary; parking |
+| "Assumptions & open points" section | **Confirmed**, given prominence | — |
+| **Configuration module** | **Added**: questions, paths, options and consequences editable by the team (§7) | Driven by a JSON configuration file |
+| **Approach** tab | **Added**: why, benefits, principles, steps a→f (§4) | — |
+| **Product-specific generation** | **Postponed** | After real-world tests |
 
-**Trajectoire.** Socle (référentiel + schéma de fiche + configuration) → prototype jouable → test sur 1-2 embarquements réels → décision d'industrialisation / spécialisation produit.
+**Path:**
 
----
-
-## 4. Volet 1 — La démarche d'embarquement
-
-> **Clarification (challenge).** On distingue désormais deux échelles de temps à ne pas confondre :
-> - le **cycle d'embarquement** (ci-dessous, étapes a→f) : le déroulé *projet*, de la qualification à l'hypercare ;
-> - la **trame de l'atelier** (§5) : l'ordre des *blocs de questions* posés pendant l'atelier de qualification (étape a).
-> L'atelier de qualification (a) est donc *une* étape du cycle ; c'est celle qu'outille l'onglet Atelier.
-
-### 4.1 Pourquoi embarquer une application dans l'IGA
-
-Centraliser et maîtriser le cycle de vie des comptes rattachés aux identités, plutôt que le laisser éclaté et géré à la main application par application. On y gagne en **maîtrise du risque d'accès**, en **automatisation** (JML), en **traçabilité** et en **conformité**.
-
-### 4.2 Gains associés (renforcés si l'application est connectable)
-
-- **Provisioning / déprovisioning automatique** : les comptes sont créés, modifiés et surtout **désactivés à temps** (départs), réduisant les comptes orphelins.
-- **Réconciliation continue** : détection des écarts entre l'état réel de l'application et l'état attendu.
-- **Moindre privilège** appliqué et vérifiable : on n'attribue que les accès nécessaires, et on peut le prouver.
-- **Revue périodique des accès** (certification) : campagnes de recertification par les propriétaires, obligation récurrente rendue tenable.
-- **Self-service des demandes d'accès** avec workflow d'approbation, et **règles d'attribution automatiques** pour les accès de base.
-- **Conformité & audit** : piste d'audit centralisée, réponse facilitée aux exigences réglementaires.
-
-Point de vigilance : si l'application n'est **pas connectable**, une partie de ces gains (provisioning automatique, réconciliation continue) n'est pas atteignable ; on vise alors un mode semi-automatique (demande + geste manuel outillé, ou fichier).
-
-### 4.3 Principes structurants
-
-- **Moindre privilège** : n'attribuer que le strict nécessaire ; privilégier des rôles/paquets d'accès plutôt que des permissions au cas par cas.
-- **Revue périodique des accès** : toute application embarquée entre dans le périmètre des campagnes de recertification.
-- **Traçabilité & séparation des tâches** : qui a demandé, approuvé, provisionné ; séparation des rôles sensibles.
-
-### 4.4 Le cycle d'embarquement — étapes a→f
-
-- **a. Atelier de qualification technico-fonctionnelle** de l'application (c'est l'onglet Atelier : nature, droits, connectivité, comptes de service, échanges, JML, gouvernance).
-- **b. Démarrage de l'intégration** : fourniture des prérequis (par le client) et définition du **modèle de permissions** — pour les demandes d'accès et les **règles d'attribution automatiques**.
-- **c. Intégration en environnement de développement** : réalisation des **tests usine**.
-- **d. Phase de recette** : recette fonctionnelle et **ajustements**.
-- **e. Préparation au déploiement** : mise en production, **ouverture de service**.
-- **f. Hypercare** post go-live : accompagnement rapproché et stabilisation.
+1. Foundation: question set, sheet schema and configuration.
+2. Playable prototype.
+3. Test on one or two real onboardings.
+4. Decide on industrialisation and product specialisation.
 
 ---
 
-## 5. Volet 2 — Référentiel de questions & arbre de décision
+## 4. Part 1 — The onboarding approach
 
-Présenté par blocs (= la trame de l'atelier de qualification, étape a). Pour chaque bloc : **questions clés** puis **logique de branchement / conséquences**. Cette logique alimente les *prérequis client* et les *ateliers à planifier* de la fiche.
+> **Clarification.** Two timescales must not be confused:
+> - the **onboarding cycle** (below, steps a→f) is the *project* timeline, from qualification to hypercare;
+> - the **workshop outline** (§5) is the order of the *question blocks* asked during the qualification workshop (step a).
+>
+> The qualification workshop is therefore *one* step of the cycle, and it is the step the Workshop tab supports.
 
-### 5.1 Axe pivot : le mode de gestion actuel des droits
+### 4.1 Why onboard an application into IGA
 
-C'est l'aiguillage principal, posé tôt car il commande le mode d'interconnexion.
+Onboarding centralises and controls the lifecycle of the accounts tied to identities, instead of leaving it scattered and handled by hand, one application at a time. It brings:
 
-Questions clés :
-- Comment sont créés/attribués aujourd'hui les comptes et les droits dans cette application ?
-- Si la gestion est manuelle (via demande), **que fait concrètement le propriétaire de la tâche ensuite** ? (groupe AD ? création en base ? saisie d'un formulaire applicatif ?)
+- **control of access risk**;
+- **automation** (JML);
+- **traceability**;
+- **compliance**.
 
-| Réponse « qui/comment » | Mode d'interconnexion cible |
+### 4.2 Benefits (greater when the application can be connected)
+
+- **Automatic provisioning and de-provisioning:** accounts are created, changed and, above all, **disabled on time** when people leave, which reduces orphan accounts.
+- **Continuous reconciliation:** detects gaps between the application's actual state and the expected state.
+- **Least privilege**, applied and provable: only the access needed is granted, and this can be shown.
+- **Periodic access review** (certification): recertification campaigns run by owners make a recurring obligation manageable.
+- **Self-service access requests** with an approval workflow, and **automatic assignment rules** for basic access.
+- **Compliance & audit:** a central audit trail makes regulatory requirements easier to answer.
+
+Caveat: if the application **cannot be connected**, some of these benefits (automatic provisioning, continuous reconciliation) are out of reach. The target is then a semi-automatic mode: a request followed by a supported manual action, or a file.
+
+### 4.3 Core principles
+
+- **Least privilege:** grant only what is strictly needed; prefer roles or access bundles over case-by-case permissions.
+- **Periodic access review:** every onboarded application enters the scope of recertification campaigns.
+- **Traceability & separation of duties:** record who requested, approved and provisioned; separate sensitive roles.
+
+### 4.4 The onboarding cycle — steps a→f
+
+- **a. Technical and functional qualification workshop** for the application. This is the Workshop tab: nature, rights, connectivity, service accounts, exchanges, JML, governance.
+- **b. Integration start:** the client provides the prerequisites, and the **permission model** is defined for access requests and **automatic assignment rules**.
+- **c. Integration in the development environment:** **factory tests**.
+- **d. Acceptance:** functional acceptance testing and **adjustments**.
+- **e. Deployment preparation:** go-live and **service opening**.
+- **f. Hypercare** after go-live: close support and stabilisation.
+
+---
+
+## 5. Part 2 — Question set & decision tree
+
+The questions are grouped in blocks, which form the outline of the qualification workshop (step a). Each block lists **key questions**, then the **branching logic and its consequences**. This logic feeds the sheet's *client prerequisites* and *workshops to schedule*.
+
+### 5.1 Pivot axis: how rights are managed today
+
+This is the main switch. Ask it early, because it decides the connection mode.
+
+Key questions:
+
+- How are accounts and rights created or granted in this application today?
+- If management is manual (through a request), **what does the task owner actually do next**? Add an AD group? Create a database record? Fill in an application form?
+
+| "Who / how" answer | Target connection mode |
 |---|---|
-| Ajout de groupe dans l'annuaire (AD/Entra/LDAP) | Connecteur **annuaire** |
-| Action directe en base | Connecteur **base de données** |
-| Appel d'API / webservice | Connecteur **API/webservice** (REST/SOAP) |
-| Traitement via ticket / service desk | Connecteur **Ticketing** |
-| Aucun moyen d'interconnexion | **Extraction / import de fichier** (S3, répertoire, import manuel) |
+| A group is added in the directory (AD / Entra / LDAP) | **Directory** connector |
+| A direct action in the database | **Database** connector |
+| An API or web-service call | **API / web-service** connector (REST / SOAP) |
+| Handled through a ticket / service desk | **Ticketing** connector |
+| No way to connect | **File extract / import** (S3, folder, manual import) |
 
-### 5.2 Nature de l'application
+### 5.2 Nature of the application
 
-- SaaS ou on-premise ? Connectable (API, DB, LDAP, SCIM, fichier) ou non ?
-- Éditeur du marché ? **Connecteur standard** existant ? **API** exposées ?
+- SaaS or on-premise? Connectable (API, DB, LDAP, SCIM, file) or not?
+- A market product? Is there a **standard connector**? Are **APIs** exposed?
 
-Branchement :
-- **Non connectable** → mode manuel / semi-automatique → fichier (cf. 5.1).
-- **SaaS** → a priori pas d'ouverture de flux entrante ; chercher d'abord un connecteur standard, sinon interroger les API.
-  > **Challenge.** « SaaS = pas de flux » n'est vrai que si le point d'accès IGA est joignable publiquement. Réserves : IGA on-premise devant sortir vers le SaaS (egress) ; et **allow-listing de l'IP d'égress** de l'IGA côté SaaS. À vérifier.
-- **API existantes** → le client fournit **documentation + point de contact**. **Sinon**, rapprochement éditeur pour développer/mettre à disposition des API.
+Branching:
 
-### 5.3 Gestion & modèle des droits
+- **Not connectable** → manual or semi-automatic mode → file (see 5.1).
+- **SaaS** → in principle, no inbound flow to open. Look for a standard connector first; otherwise, ask about the APIs.
+  > **Caveat.** "SaaS = no flow" only holds if the IGA access point is publicly reachable. Check two cases: an on-premise IGA that must reach out to the SaaS (egress), and **allow-listing of the IGA's egress IP** on the SaaS side.
+- **APIs exist** → the client provides **documentation and a contact**. **Otherwise**, engage the vendor to develop or expose APIs.
 
-- Droits portés par un **annuaire** (AD/LDAP) ou en propre ?
-- Modèle **RBAC / rôles applicatifs** ? Granularité (comptes, groupes, rôles, permissions fines) ?
-- **Attribution des permissions : manuelle, automatique (par règles) ou mixte ?** *(nouveau)*
-- **Un modèle de rôles / règles d'affectation est-il déjà défini ?** *(nouveau)*
+### 5.3 Rights management & model
 
-> **Conséquence (nouveau).** Dès qu'une part d'attribution **automatique** est visée (ou un modèle RBAC) **sans modèle de rôles déjà défini**, il faut **planifier un atelier de modélisation** : co-construire avec le client le *rôle model* et les **règles d'affectation automatiques**, qui serviront aux demandes d'accès et au provisioning. Cet atelier devient un prérequis de l'étape b du cycle. Le mode manuel n'échappe pas au sujet : il faut alors documenter le geste réalisé et les paquets de droits demandables.
+- Are rights held in a **directory** (AD / LDAP) or in the application itself?
+- Is there an **RBAC / application role** model? At what granularity (accounts, groups, roles, fine-grained permissions)?
+- **Are permissions assigned manually, automatically (by rules), or both?**
+- **Is a role model or assignment rule set already defined?**
 
-### 5.4 Sources & réconciliation
+> **Consequence.** As soon as some **automatic** assignment (or an RBAC model) is targeted **without an existing role model**, **schedule a modelling workshop**. In it, the role model and the **automatic assignment rules** are built with the client; access requests and provisioning will use them. This workshop becomes a prerequisite of cycle step b. The manual mode doesn't avoid the topic: you must then document the action performed and the bundles of rights that can be requested.
 
-- Application **autoritative** sur certaines données ? Fréquence, **format d'export**, **clé de corrélation** identité ↔ compte.
+### 5.4 Sources & reconciliation
 
-### 5.5 Connectivité & prérequis techniques
+- Is the application **authoritative** for some data?
+- What is the export frequency and **format**?
+- What is the **correlation key** between identity and account?
 
-> Le type de connecteur **découle** des blocs amont ; ce bloc en **détaille les prérequis**, par mode résolu.
+### 5.5 Connectivity & technical prerequisites
 
-**a) Annuaire (AD / Entra / LDAP)** — Le connecteur est-il déjà en place ? *Oui* → **extension des permissions du compte de service existant**. *Non* → interface complète (port, éventuel composant de provisioning, compte de service, certificat machine). Prérequis client : droits de gestion des groupes AD pour le compte de service ; **liste des groupes AD cibles + Distinguished Names**.
+> The connector type **follows from** the earlier blocks. This block **details the prerequisites** of each resolved mode.
 
-**b) On-premise** — Ouverture de flux IGA ↔ SI client (VPN, appliance, SaviyntConnect, VPC Peering…). Client fournit : IP cible, protocole (API : HTTPS/443), compte de service, certificats, **preuve de connectivité point à point**.
+**a) Directory (AD / Entra / LDAP)**
+- Is the connector already in place?
+  - *Yes* → **extend the permissions of the existing service account**.
+  - *No* → full interface: port, possibly a provisioning component, service account, machine certificate.
+- Client prerequisites: group-management rights in AD for the service account, and the **list of target AD groups with their Distinguished Names**.
 
-**c) Webservices** — Compte de service + API. SOAP → **WSDL** ; REST → **endpoints** d'autorisation (+ méthode : Basic / OAuth2 / JWT), de lecture et d'écriture.
+**b) On-premise**
+- Open a flow between the IGA and the client's network (VPN, appliance, SaviyntConnect, VPC peering…).
+- The client provides: target IP, protocol (API: HTTPS/443), service account, certificates, and **proof of point-to-point connectivity**.
 
-**d) Base de données** — Flux vers la base ; URL, port, nom, **type de SGBD** (driver à importer), certificat, compte de service.
+**c) Web services**
+- Service account and API.
+- SOAP → **WSDL**.
+- REST → authorisation **endpoints** with their method (Basic / OAuth2 / JWT), plus read and write endpoints.
 
-**e) Ticketing / Service Desk** — Exemple de ticket + informations à renseigner.
+**d) Database**
+- Flow to the database.
+- URL, port, name, **DBMS type** (driver to import), certificate, service account.
 
-**f) Fichier** — Bucket S3 / dépôt sur répertoire / import manuel.
+**e) Ticketing / service desk**
+- A sample ticket and the information to fill in.
 
-### 5.6 Compte de service — existe-t-il ? Privilèges, rotation du secret, coffre-fort, propriétaire.
+**f) File**
+- S3 bucket, folder drop or manual import.
 
-### 5.7 Cycle de vie (JML) — Déclencheurs arrivée / mobilité / départ ; délais ; workflow ; comptes **orphelins / non corrélés** ; **statut** des comptes (utile hors AD/manuel) ; **date de dernière connexion** → politique de **dormance** (désactivation après X semaines).
+### 5.6 Service account
 
-### 5.8 Provisioning — Sens (lecture / réconciliation / provisioning complet) ; synchrone / lot / fichier ; **opérations** (create/update/enable/disable/delete).
+Does one exist? What are its privileges? How is its secret rotated, which vault holds it, and who owns it?
 
-### 5.9 Gouvernance — Propriétaire applicatif, **campagnes de revue**, criticité / classification.
+### 5.7 Lifecycle (JML)
 
----
+- Joiner / mover / leaver triggers, lead times and workflow.
+- **Orphan / uncorrelated** accounts.
+- Account **status** (useful outside AD or manual management).
+- **Last login date**, for a **dormancy** policy (disable after X weeks).
 
-## 6. Volet 3 — Fiche récapitulative / Contrat d'interface
+### 5.8 Provisioning
 
-Champs normés pré-remplis par l'atelier ; document contractuel validé humainement.
+- Direction: read / reconciliation / full provisioning.
+- Synchronous, batch or file.
+- **Operations**: create, update, enable, disable, delete.
 
-Sections : **Identité & gouvernance** · **Mode d'intégration** (connecté/non, mode résolu, connecteur/compte réutilisé) · **Architecture & flux** (source, cible, IP, port, sens, chiffrement, composants, preuve de connectivité) · **Compte de service & secrets** · **Données & échanges** (réconciliation, clé de corrélation, sens et opérations de provisioning) · **Cycle de vie (JML)** · **Prérequis à la charge du client** *(check-list actionnable — sortie principale)* · **Ateliers à planifier** *(dont l'atelier de modélisation des rôles/règles)* · **Hypothèses & points ouverts** *(confirmée, de premier plan)* · **Validation** (rédacteur, date, version, signature client).
+### 5.9 Governance
 
----
-
-## 7. Brique de configuration *(nouveau — §ajouté à la demande)*
-
-Objectif : **donner la main à l'équipe** pour configurer l'embarquement applicatif sans développement — les **questions**, le **cheminement** (branchement), les **options** et les **conséquences** (prérequis / ateliers déclenchés).
-
-### 7.1 Modèle piloté par configuration
-
-L'outil ne code plus le référentiel « en dur » : il lit un objet de **configuration JSON** unique qui décrit tout. Éditer la configuration reconfigure l'atelier, l'arbre et les conséquences.
-
-Structure de la configuration :
-
-- **`blocks`** — les blocs de l'atelier : `id`, numéro, phase, titre, indicateur *pivot*, description.
-- **`questions`** — pour chaque question : `id`, bloc de rattachement, libellé, aide, **type** (`single` / `multi` / `yesno` / `text`), **options** (valeur → libellé), **branchement** `showIf` (n'afficher que si telle question vaut telle(s) valeur(s)), indicateur `derive` (la réponse résout le *mode d'interconnexion*).
-- **`modes`** — la table des modes d'interconnexion (clé → libellé), pour l'étiquette affichée dans la fiche.
-- **`rules`** — les **conséquences** : chaque règle porte un texte (prérequis ou atelier) et une liste de **conditions** (`question = valeurs`) combinées en ET ; la règle se déclenche quand toutes ses conditions sont satisfaites, et son texte s'ajoute à la check-list de la fiche.
-- **`demarche`** — le contenu de l'onglet Démarche (pourquoi, gains, principes, étapes a→f), lui aussi éditable.
-
-### 7.2 Ce qui est éditable, et comment
-
-Dans l'onglet **Configuration** : ajouter / modifier / supprimer des **blocs** et des **questions** ; définir les **options** ; poser le **cheminement** (question conditionnée par une réponse) ; écrire les **règles de conséquence** (conditions → prérequis/atelier). Un mode **JSON brut** sert d'échappatoire et de format d'échange.
-
-### 7.3 Portabilité
-
-La configuration s'**exporte / s'importe en JSON**, indépendamment des réponses d'un atelier. C'est le format pivot destiné à être **réintégré dans l'application interne en cours de développement** : la page HTML autonome sert de référence exécutable du modèle, et le JSON en est le contrat de données.
+Application owner, **review campaigns**, criticality / classification.
 
 ---
 
-## 8. Points de vigilance (synthèse des challenges)
+## 6. Part 3 — Summary sheet / interface contract
 
-- **« SaaS = pas de flux »** : nuance selon la localisation de l'IGA et l'allow-listing d'IP côté SaaS.
-- **Mode de gestion actuel des droits = axe pivot** : à poser tôt.
-- **Réutilisation avant création** : tester l'existence d'un connecteur / compte de service réutilisable avant de spécifier une interface complète.
-- **Cycle projet ≠ trame d'atelier** : les étapes a→f (projet) ne sont pas les blocs de questions (atelier de qualification) ; l'atelier n'est que l'étape a.
-- **Attribution automatique = atelier de modélisation** : viser des règles d'affectation sans rôle model défini crée une dépendance amont (étape b) à ne pas sous-estimer.
-- **Générique d'abord** : composants nommés (IIQ/ISC, SaviyntConnect…) = exemples produit, traités comme points de variation.
+The sheet has standard fields pre-filled by the workshop. It is a contractual document, validated by a person. Its sections:
 
----
-
-## 9. Design de l'application
-
-Le rendu est un livrable à part entière : l'outil est manipulé **en direct devant le client**, il doit donc inspirer le sérieux d'un instrument technique, rester lisible et fluide, et éviter l'esthétique « générée par IA » (cartes toutes arrondies et ombrées, tout au même poids visuel, décor gratuit).
-
-> **Priorité — intégration dans l'outil hôte.** Cette brique n'est pas une application isolée : elle s'inclut dans l'application interne déjà en place. La règle qui prime sur tout ce qui suit est donc de **respecter la charte graphique et visuelle de l'outil hôte** — ses tokens de couleur, sa typographie, ses composants et ses règles d'espacement. Les choix ci-dessous (palette pétrole/ardoise, IBM Plex, etc.) décrivent la **version standalone de référence** ; à l'intégration, ils sont **subordonnés à la charte hôte** et servent uniquement de repli/documentation. On **mappe** les rôles (fond, surface, accent, sémantique d'état) sur les tokens de l'application plutôt que d'introduire une palette parallèle qui réduirait la cohérence de l'ensemble. Voir §9.7.
-
-### 9.1 Parti pris « standalone »
-
-- **Un seul fichier HTML autonome**, sans backend ni build : ouvrable par double-clic, **fonctionnel hors-ligne** (essentiel en clientèle où le réseau est restreint). Seules les polices sont chargées en ligne, avec repli sur la pile système si indisponibles.
-- **Aucune donnée envoyée** : tout reste dans le navigateur. La configuration et l'état d'un atelier sont conservés localement (localStorage) et **exportables / importables en JSON**.
-- **Portable** : la logique est pilotée par l'objet `CONFIG` (§7), pensé comme contrat de données réintégrable dans l'application interne.
-
-### 9.2 Identité visuelle *(version standalone — subordonnée à la charte hôte, cf. 9.7)*
-
-- **Traitement « instrument technique »** : sobre, précis, professionnel, sans grand hero ni fioritures.
-- **Palette pétrole / ardoise** : neutres choisis avec un léger biais chromatique (pas de gris par défaut), un **accent unique** (pétrole/teal), et des **couleurs sémantiques distinctes de l'accent** pour encoder l'état — répondu / à confirmer (ambre) / manquant, prérequis vs atelier.
-- **Choix anti-template** : cartes de questions **allégées en filets fins** plutôt qu'en ombres marquées, réservant l'élévation à la fiche (le document). Hiérarchie typographique affirmée. Rayons et espacements resserrés pour un ressenti plus « outil » que « landing page ».
-- **La structure encode le sens** : numérotation des blocs, marqueur *pivot* sur le bloc déterminant (léger filet d'accent), frise réellement séquentielle pour le cycle a→f (l'ordre y porte de l'information).
-
-### 9.3 Typographie *(version standalone — cf. 9.7)*
-
-- **IBM Plex Sans** pour l'interface et les titres ; **IBM Plex Mono** pour les données techniques (identifiants de questions, ports, DN, endpoints), les étiquettes en petites capitales espacées et les valeurs de la fiche. Échelle de type définie et tenue ; repli système déclaré.
-
-### 9.4 Information design & ergonomie
-
-- **Outil qu'on opère, pas un document qu'on lit** : la **synthèse (fiche) est placée à côté du détail** et se construit en temps réel.
-- **État encodé par la forme** : pastilles de complétude par bloc sur le rail (vide / partiel / complet / à confirmer), question parquée virée à l'ambre, badges de comptage.
-- **Navigation libre et non-linéaire** ; le rail permet de sauter d'un bloc à l'autre.
-- **Mise à jour en place, sans re-render global** : sélectionner une réponse ne reconstruit pas la page — les questions conditionnelles **apparaissent / disparaissent** là où il faut, ce qui supprime le « saut » visuel et préserve le focus et le défilement.
-- **Affordances de saisie** : halo de focus (`focus-within`) sur la question active, états de focus clavier visibles.
-
-### 9.5 Animations — fluides et restreintes
-
-- **Une seule courbe d'accélération partagée** (`ease-out` maison) pour la cohérence.
-- Mouvements utiles uniquement : **apparition/disparition douce des questions conditionnelles**, transition d'onglet, **barre de progression** animée, micro-interactions discrètes au survol et au clic (léger enfoncement des options).
-- **Pas de sur-animation** : l'excès de mouvement est l'un des marqueurs d'un rendu généré par IA — on privilégie la fluidité à la profusion.
-- **`prefers-reduced-motion` respecté** : toutes les transitions et animations sont désactivées pour les utilisateurs concernés.
-
-### 9.6 Thème & accessibilité
-
-- **Thème clair / sombre** géré au niveau des tokens de couleur, avec les trois états (système, clair forcé, sombre forcé).
-- Contrastes tenus dans les deux thèmes, focus clavier visibles, cibles cliquables confortables.
-
-### 9.7 Intégration dans l'outil hôte & cohérence visuelle
-
-L'intégration prime sur l'identité standalone. À la reprise dans l'application interne :
-
-- **Adopter la charte de l'hôte, pas une palette à part.** Réutiliser le design system existant (tokens, échelle typographique, composants, rayons, espacements). Aucune couleur ni police « maison » du prototype ne doit survivre à l'intégration si l'outil hôte en fournit l'équivalent.
-- **Mapper les rôles, pas les valeurs.** Le prototype expose des rôles clairs à raccorder aux tokens de l'hôte : fond / surface / surface secondaire, bordures, texte principal / atténué, **accent unique**, et **sémantique d'état** (répondu, à confirmer/ambre, manquant ; prérequis vs atelier). On branche ces rôles sur les variables de l'application ; c'est facilité par le fait que le prototype est déjà écrit en **variables CSS** (`--bg`, `--surface`, `--accent`, `--warn`…) : il suffit de les alimenter avec les tokens hôtes.
-- **Conserver les invariants fonctionnels, pas le pixel.** Ce qui doit être préservé, ce sont les principes d'ergonomie (§9.4) et le comportement (mise à jour en place, cheminement conditionnel, parcage, sémantique d'état), pas l'apparence exacte du standalone.
-- **Cohérence globale.** Le but est que l'utilisateur ne perçoive pas une « application dans l'application » : mêmes en-têtes, mêmes boutons, mêmes états, même densité que le reste de l'outil.
-- **Typographie & icônes** alignées sur celles de l'hôte ; IBM Plex n'est qu'un repli si l'application n'impose pas de police.
-
-En résumé : la version standalone est la **référence de comportement et de structure** ; son habillage est **remplacé** par la charte de l'outil hôte à l'intégration.
+- **Identity & governance.**
+- **Integration mode:** connected or not, the resolved mode, and any connector or account reused.
+- **Architecture & flows:** source, target, IP, port, direction, encryption, components, proof of connectivity.
+- **Service account & secrets.**
+- **Data & exchanges:** reconciliation, correlation key, provisioning direction and operations.
+- **Lifecycle (JML).**
+- **Client prerequisites** — an actionable checklist, and the main output.
+- **Workshops to schedule**, including the role and rule modelling workshop.
+- **Assumptions & open points** (confirmed, prominent).
+- **Validation:** author, date, version, client signature.
 
 ---
 
-## 10. Prochaines étapes
+## 7. Configuration module
 
-1. Éprouver le référentiel et les règles sur 1-2 embarquements réels via l'outil.
-2. Amender questions / cheminement / conséquences directement dans l'onglet Configuration.
-3. Réintégrer la configuration JSON dans l'application interne.
-4. **Habiller l'intégration aux tokens de la charte graphique de l'outil hôte** (§9.7) — remplacer la palette standalone.
-5. Décider ultérieurement de la **génération spécifique par produit** (SailPoint / Saviynt / Usercube / Memority).
+Goal: **let the team configure application onboarding without development**: the **questions**, the **paths** (branching), the **options** and the **consequences** (prerequisites and workshops triggered).
+
+### 7.1 A configuration-driven model
+
+The question set is no longer hard-coded. The tool reads a single **JSON configuration** object that describes everything. Editing the configuration reshapes the workshop, the tree and the consequences.
+
+Configuration structure:
+
+- **`blocks`** — the workshop blocks: `id`, number, phase, title, a *pivot* flag, description.
+- **`questions`** — for each question:
+  - `id`, the block it belongs to, label and help text;
+  - **type**: `single`, `multi`, `yesno` or `text`;
+  - **options** (value → label);
+  - **`showIf`** branching: show the question only if another question has a given value or values;
+  - a `derive` flag: the answer resolves the *connection mode*.
+- **`modes`** — the table of connection modes (key → label), for the label shown in the sheet.
+- **`rules`** — the **consequences**. Each rule has a text (a prerequisite or a workshop) and a list of **conditions** (`question = values`), combined with AND. When all its conditions are met, the rule fires and its text is added to the sheet's checklist.
+- **`demarche`** — the content of the Approach tab (why, benefits, principles, steps a→f), which can also be edited.
+
+### 7.2 What can be edited, and how
+
+In the **Configuration** tab you can:
+
+- add, edit or delete **blocks** and **questions**;
+- define **options**;
+- set the **path**: a question conditioned by an answer;
+- write **consequence rules**: conditions → a prerequisite or workshop.
+
+A **raw JSON** mode is the escape hatch, and also the exchange format.
+
+### 7.3 Portability
+
+The configuration **exports and imports as JSON**, separately from the answers of any workshop. It is the pivot format meant to be **re-used in the internal application** (Identity Hub). The standalone HTML page is the runnable reference of the model, and the JSON is its data contract.
+
+---
+
+## 8. Points of attention
+
+- **"SaaS = no flow"** depends on where the IGA runs and on IP allow-listing on the SaaS side.
+- **How rights are managed today is the pivot**: ask it early.
+- **Reuse before creating**: check for a reusable connector or service account before specifying a full interface.
+- **Project cycle ≠ workshop outline**: steps a→f (project) are not the question blocks (qualification workshop). The workshop is only step a.
+- **Automatic assignment means a modelling workshop**: aiming for assignment rules without a defined role model creates an upstream dependency (step b) that is easy to underestimate.
+- **Generic first**: named components (IIQ/ISC, SaviyntConnect…) are product examples, treated as variation points.
+
+---
+
+## 9. Application design
+
+The look is a deliverable in its own right. The tool is used **live in front of the client**, so it must feel like a serious technical instrument, stay readable and smooth, and avoid the "AI-generated" look: every card rounded and shadowed, everything at the same visual weight, decoration for its own sake.
+
+> **Priority — integration into the host tool.** This module is not a standalone application; it goes into the existing internal application. The rule above everything else is to **follow the host tool's visual identity**: its colour tokens, typography, components and spacing rules.
+>
+> The choices below (petrol/slate palette, IBM Plex, etc.) describe the **standalone reference version**. Once integrated, they **give way to the host's identity** and serve only as a fallback and documentation. Map the roles (background, surface, accent, state semantics) onto the application's tokens rather than adding a parallel palette. See §9.7.
+
+### 9.1 Standalone approach
+
+- **A single self-contained HTML file**, with no backend and no build. It opens with a double-click and **works offline**, which is essential at client sites with restricted networks. Only the fonts load online, falling back to the system stack.
+- **No data is sent anywhere**: everything stays in the browser. The configuration and the state of a workshop are kept locally (`localStorage`) and can be **exported and imported as JSON**.
+- **Portable:** the logic is driven by the `CONFIG` object (§7), designed as a data contract that can be re-used in the internal application.
+
+### 9.2 Visual identity (standalone version — gives way to the host identity, see 9.7)
+
+- **"Technical instrument" treatment:** sober, precise and professional, with no large hero or flourishes.
+- **Petrol / slate palette:**
+  - neutrals with a slight colour bias (not default greys);
+  - a **single accent** (petrol / teal);
+  - **semantic colours distinct from the accent** to encode state: answered, to confirm (amber), missing; prerequisite vs workshop.
+- **No template look:** question cards use **thin rules** rather than heavy shadows, keeping elevation for the sheet (the document). The typographic hierarchy is strong. Radii and spacing are tight, so it feels like a tool rather than a landing page.
+- **Structure carries meaning:**
+  - blocks are numbered;
+  - a *pivot* marker (a thin accent rule) highlights the decisive block;
+  - the a→f cycle is drawn as a truly sequential timeline, because its order carries information.
+
+### 9.3 Typography (standalone version — see 9.7)
+
+- **IBM Plex Sans** for the interface and headings.
+- **IBM Plex Mono** for technical data (question ids, ports, DNs, endpoints), for small-caps spaced labels, and for the sheet's values.
+- A defined type scale, applied consistently, with a declared system fallback.
+
+### 9.4 Information design & ergonomics
+
+- **A tool you operate, not a document you read:** the **summary (the sheet) sits next to the detail** and builds up in real time.
+- **State is shown by shape:** completeness dots per block on the rail (empty, partial, complete, to confirm), a parked question turning amber, count badges.
+- **Free, non-linear navigation:** the rail jumps from block to block.
+- **In-place updates, no full re-render:** choosing an answer doesn't rebuild the page. Conditional questions **appear and disappear** where they belong, which removes visual jumps and keeps focus and scroll position.
+- **Input affordances:** a focus halo (`focus-within`) on the active question, and visible keyboard focus.
+
+### 9.5 Animation — smooth and restrained
+
+- **One shared easing curve** (a custom `ease-out`) for consistency.
+- Only useful motion:
+  - **soft appearance and disappearance of conditional questions**;
+  - tab transitions;
+  - an animated **progress bar**;
+  - discreet hover and click micro-interactions (options press in slightly).
+- **No over-animation:** too much motion is one of the signs of an AI-generated look. Smoothness wins over abundance.
+- **`prefers-reduced-motion` is respected:** every transition and animation is disabled for those users.
+
+### 9.6 Theme & accessibility
+
+- **Light and dark themes**, handled at the colour-token level, with three settings: system, forced light and forced dark.
+- Contrast holds in both themes, keyboard focus is visible, and click targets are comfortable.
+
+### 9.7 Integration into the host tool & visual consistency
+
+Integration comes before the standalone identity. When the toolkit is brought into the internal application:
+
+- **Use the host's identity, not a separate palette.** Re-use the existing design system: tokens, type scale, components, radii and spacing. No colour or font from the prototype should survive integration if the host provides an equivalent.
+- **Map roles, not values.** The prototype exposes clear roles to connect to the host's tokens:
+  - background, surface and secondary surface;
+  - borders;
+  - main and muted text;
+  - a **single accent**;
+  - **state semantics**: answered, to confirm (amber), missing; prerequisite vs workshop.
+
+  The prototype is already written with **CSS variables** (`--bg`, `--surface`, `--accent`, `--warn`…), so these only need to be fed with the host's tokens.
+- **Keep the functional invariants, not the pixels.** What must be preserved is the ergonomics (§9.4) and the behaviour: in-place updates, conditional paths, parking and state semantics. The standalone's exact look is not.
+- **Overall consistency.** The user must not feel an "app inside the app": same headers, buttons, states and density as the rest of the tool.
+- **Typography and icons** follow the host's. IBM Plex is only a fallback if the application imposes no font.
+
+In short: the standalone version is the **reference for behaviour and structure**. At integration, the host tool's visual identity **replaces** its styling.
+
+---
+
+## 10. Next steps
+
+1. Try the question set and the rules on one or two real onboardings, using the tool.
+2. Amend questions, paths and consequences directly in the Configuration tab.
+3. Bring the JSON configuration into the internal application.
+4. **Style the integration with the host tool's design tokens** (§9.7), replacing the standalone palette.
+5. Decide later on **product-specific generation** (SailPoint / Saviynt / Usercube / Memority).

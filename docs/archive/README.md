@@ -1,13 +1,7 @@
-# Archive
+# Delivered design documents
 
-Planning and design documents written while the features were built. They describe the project **at the time they were written** and are no longer maintained; some details are out of date.
+Design documents written while a feature was built. They describe the feature **as it was designed**; the current rules are in [`SPECIFICATION.md`](../../SPECIFICATION.md).
 
-The current specification is [`SPECIFICATION.md`](../../SPECIFICATION.md).
-
-| File | What it was |
+| File | Feature |
 |---|---|
-| `spec-projet-gouvernance-identites.md` | First functional & technical specification (French), with the dated architecture-decision journal |
-| `PLAN-catalogue-api.md` | Implementation plan of the API catalog |
-| `PLAN-import-postman.md` | Implementation plan of the Postman import |
-| `PLAN-toolbox.md` | Implementation plan of the Toolbox |
-| `isc-identity-visualizer-SPEC.md` | Design document of the ISC identity visualizer v1 |
+| `isc-identity-visualizer-SPEC.md` | SailPoint ISC identity visualizer, v1 |

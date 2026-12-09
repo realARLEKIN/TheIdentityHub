@@ -12,7 +12,7 @@ import { detectFormat, type ToolboxFormat } from "@/lib/toolbox/format";
 // sans importer un composant de page depuis `lib/`.
 export { detectFormat, type ToolboxFormat };
 
-/** 20 Mo : plafond volontairement bas en v1 (pas de streaming disque), voir docs/archive/PLAN-toolbox.md. */
+/** 20 Mo : plafond volontairement bas en v1 (pas de streaming disque), voir SPECIFICATION.md §6.9. */
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 /** Retire un BOM UTF-8 éventuel : sinon il finit dans le premier caractère du contenu parsé. */
@@ -23,7 +23,7 @@ function stripBom(text: string): string {
 /**
  * Entrée uniforme des outils Toolbox : coller du texte ou importer un fichier, avec une
  * détection de format légère en suggestion (jamais imposée). Rien ici n'est envoyé au serveur —
- * tout le traitement de la Toolbox reste dans le navigateur (voir docs/archive/PLAN-toolbox.md §0.1).
+ * tout le traitement de la Toolbox reste dans le navigateur (voir SPECIFICATION.md §6.9).
  */
 export function DataInputPanel({
   accept,

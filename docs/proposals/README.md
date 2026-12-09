@@ -4,4 +4,4 @@ Ideas specified but **not built**. When one is implemented, move its substance i
 
 | File | Status |
 |---|---|
-| `iga-onboarding-toolkit-spec.md` | Draft v0.4 (French): workshop toolkit for onboarding applications into an IGA platform |
+| `iga-onboarding-toolkit-spec.md` | Draft v0.4: workshop toolkit for onboarding applications into an IGA platform |

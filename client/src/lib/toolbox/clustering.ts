@@ -4,7 +4,7 @@
  *
  * Ce n'est PAS un clustering par centroïde — une chaîne A~B~C peut regrouper A et C dans le même
  * cluster même si leur score direct est sous le seuil. Compromis délibéré (simplicité,
- * complétude), documenté dans l'UI plutôt que caché — voir docs/archive/PLAN-toolbox.md Lot E.1.
+ * complétude), documenté dans l'UI plutôt que caché — voir SPECIFICATION.md §6.9.
  */
 export class UnionFind {
   private parent: number[];

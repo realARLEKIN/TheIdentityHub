@@ -1,8 +1,26 @@
-# Identity Hub
+<p align="center">
+  <img src="client/src/assets/app-logo.png" alt="" width="96">
+</p>
 
-**Identity Hub** is a local, single-user workbench for identity-governance (IAM / IGA) consultants and administrators. It brings together, in one tool, the configuration of the identity platforms you work with (SailPoint ISC, Saviynt…), the execution of their APIs, and the supervision of your clients' tenants — without writing scripts and without any data leaving your computer.
+<h1 align="center">Identity Hub</h1>
 
-> No account, no remote server: the application runs on your machine, and credentials are encrypted at rest with a key stored next to your data.
+<p align="center">
+  <b>One local workbench for identity-governance consultants.</b><br>
+  Configure SailPoint ISC, Saviynt and any REST platform, run their APIs, and supervise every client tenant —<br>
+  without scripts, and without your data leaving your computer.
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="SPECIFICATION.md">Specification</a> ·
+  <a href="GUIDE-BETA.md">Beta guide (FR)</a> ·
+  <a href="../../issues">Issues</a>
+</p>
+
+---
+
+> **No account, no remote server.** The application runs on your machine; credentials are encrypted at rest with a key stored next to your data.
 
 > 🧪 **Beta testers** — start with the [**beta guide**](GUIDE-BETA.md) (in French): install, first steps, and how to file a request. Requests go through the repository's [Issues](../../issues) tab.
 
@@ -10,14 +28,33 @@
 
 Supporting several clients on several identity platforms usually means juggling Postman collections, ad-hoc scripts, spreadsheets and scattered notes. Identity Hub replaces that with one consistent workspace:
 
-- describe **once** how a platform authenticates and which APIs it exposes;
-- reuse that description across every client environment;
-- turn API responses into **dashboards** that check each tenant's health and compliance in one click;
-- keep the operating **procedures** and architecture **flow matrices** right next to the environments they describe.
+| Instead of… | Identity Hub gives you… |
+|---|---|
+| a Postman collection per platform and per client | **one API catalog per platform**, reused by every client environment |
+| scripts to replay a CSV against an API | **bulk operations** with simulation, a pilot run and a circuit breaker |
+| logging into each tenant to check it | **dashboards** that check health and compliance in one click |
+| exporting two tenants to diff them by hand | an **environment comparator** that can also align them |
+| runbooks and network diagrams in a shared drive | **procedures** and **flow matrices** next to the environments |
 
-## Main features
+## Quick start
+
+| You want to… | Do this |
+|---|---|
+| **Try it on Windows** | Download `IdentityHub-Portable-<version>.exe`, put it in a writable folder and double-click it — see the [beta guide](GUIDE-BETA.md). |
+| **Run it on a server** | `docker build -t identity-hub .` then run it as shown in [Docker](#docker). |
+| **Develop** | `npm run setup` then `npm run dev` — see [Getting started](#getting-started-development). |
+
+On first launch, a welcome screen lets you pick your language and theme, and a **platform kit** sets up SailPoint ISC or Saviynt in one click.
+
+## Features
 
 ### Clients & environments
+
+Every client, its tenants per platform and their health, with credentials encrypted at rest.
+
+<details>
+<summary>Details</summary>
+
 - Client cards list each client's environments with their last health check and shortcuts to **run supervision** or **open the identity visualizer** of their solution.
 - Clients with their environments (one tenant per platform), classification (production, test…) and encrypted credentials.
 - **Create and test**: authentication is checked before anything is saved; a successful test offers to run a health check straight away.
@@ -25,7 +62,15 @@ Supporting several clients on several identity platforms usually means juggling 
 - Demo tenants (`-demo` URLs) supported per solution.
 - An environment can be **deactivated** (set aside, nothing lost) or **deleted** for good along with its credentials.
 
+</details>
+
 ### Platforms: solutions & authentication methods
+
+Describe how a platform authenticates once — or set up SailPoint ISC / Saviynt in one click with a platform kit.
+
+<details>
+<summary>Details</summary>
+
 - **Authentication methods** described declaratively: token exchange (OAuth2-style or JSON login), Basic, or custom headers — secrets never shown back in clear.
 - **Solutions** (platform types) with URL templates (`{tenant}`, `{demo}`).
 - **Platform kits** (SailPoint ISC, Saviynt EIC): one action sets a platform up — its authentication method (ISC OAuth client credentials, Saviynt login), its solution, and every API call the identity model, the comparator and the background schedules agenda use, in their catalog folders, with the comparator's object types. Offered on the first-launch screen (optional), on the home page and on the Solutions page. Re-running a kit only adds what is missing; on an existing solution, **Update** also rewrites the calls the packs placed to their current definition (paths, headers, paging) while keeping your align switches, and never touches your own calls. The kit card flags pack calls still on old API paths, and your own calls that use them. Clients' environments are still added as usual.
@@ -33,7 +78,15 @@ Supporting several clients on several identity platforms usually means juggling 
   Registry layout: `packs/<key>/pack.json` files, and an `index.json` generated by `npm run packs:index -- <registry folder>` (in `server/`; it validates every pack and fails on the first invalid one — run it in the registry's CI).
 - **Shared calls, no duplicates**: calls used by several features (ISC lists of sources, transforms and workflows) are installed once in a *Shared calls* folder. A kit run also merges duplicates left by separate pack installs: the call in use is kept, unused copies a pack placed are removed — never your own calls, nor one a sequence, bulk operation or procedure refers to. Removing the comparator pack keeps the calls the visualizer still needs.
 
+</details>
+
 ### API catalog — a built-in "mini Postman"
+
+Reusable API requests per platform, with paging, extraction, sequences, capabilities and Postman import.
+
+<details>
+<summary>Details</summary>
+
 - Requests organised in nested folders (drag-and-drop), with parameters, body, pagination (offset / limit in the query or in the JSON body, next-page link or token) and **field extraction** — including lists of objects (`conditions[].attribute`).
 - **Empty catalog, guided start**: a solution with a platform kit offers to set it up (features it unlocks, folders previewed in the tree); otherwise browse packs, import Postman or start blank. One **New** menu creates requests and folders or imports Postman; the solution picker shows each solution's request count.
 - **Postman collection import** (v2.0/v2.1): pick the folders and requests to bring over; `{{variables}}` become declared parameters, no token, authentication header or clear-text password is ever imported, form-data bodies become multipart bodies (file fields become File parameters supplied at run time — also in bulk operations, one file per CSV row), a warning panel says what cannot be imported exactly and why, and saved example responses suggest capability contracts.
@@ -42,7 +95,15 @@ Supporting several clients on several identity platforms usually means juggling 
 - **Rate limits**: when a tenant answers `429 Too Many Requests`, every catalog call (single requests, sequences, dashboards, comparator, bulk operations) waits and retries the page up to 3 times (1 s, 3 s, 8 s) before reporting the error.
 - Confirmation before sensitive HTTP methods; duplication of requests, sequences and capabilities.
 
+</details>
+
 ### Bulk operations
+
+Replay a chain of API calls for every row of a CSV — across platforms, with simulation and safeguards.
+
+<details>
+<summary>Details</summary>
+
 - Replay a chain of catalog calls **for each row of a CSV**: create hundreds of accounts, revoke a list of accesses, open tickets.
 - A scenario belongs to **no single solution**: each step carries its own, so one row can **read on one platform and write on another**, feeding the second call with a value extracted from the first.
 - Guided run: **client → scenario → environments → what will happen → file**. Only the scenarios that client's environments can serve are offered, the tenant is picked for you when there is only one, and the steps are shown before the file is asked for.
@@ -54,7 +115,15 @@ Supporting several clients on several identity platforms usually means juggling 
 - Steps can target a **capability**, so the same scenario runs on any platform that implements it; repeated **read-only** lookups are called **once per distinct value** (rows sharing a value join the call already in flight, per tenant), and a `429` slows the batch down instead of failing it.
 - One menu, two tabs: **Run** and **Scenarios**. Scenarios travel in export packages, pulling the solutions and catalog their steps need.
 
+</details>
+
 ### Visualizers — SailPoint ISC identity model
+
+See how each ISC identity attribute is computed and where it is provisioned, with real values and drift scans.
+
+<details>
+<summary>Details</summary>
+
 - **How each identity attribute is computed, from which sources, and where it is provisioned**, read from a SailPoint ISC tenant and drawn as an n8n-like flow in five lanes: source account attributes → identity profile mappings (1:1, transforms, rules) → identity attributes → provisioning logic → target accounts.
 - **Tied to a solution**: a solution is explicitly tied to a visualizer (Configuration › Solutions). Its environments get a shortcut on the client cards and page — opening the visualizer and loading the model at once, or its API calls tab when calls are missing — and the visualizer lists only them.
 - **Through the API catalog only**: an **API calls** tab lists the 13 calls the visualizer uses (sources and schemas, identity profiles, identity attributes, transforms, provisioning policies, attribute sync, connector rules, SP-Config export of cloud rules, plus identity search and accounts for the Identities tab, called on demand only), shows which ones the solution implements, and adds the missing ones in one click — editable afterwards like any request. Per-source calls are replayed for every source, with per-source failures reported instead of failing the load.
@@ -71,7 +140,14 @@ Supporting several clients on several identity platforms usually means juggling 
 - **Console**: every call to the tenant — model load, identity search, lineage, profile scan, export — is logged in the console, one line per call (request used, items read, number of calls, duration, error), then a summary; no values or filters are logged.
 - Read-only towards the tenant; the model is kept in memory per environment while the app runs, nothing tenant-side is stored.
 
+</details>
+
 ### Visualizers — Background schedules (SailPoint ISC, Saviynt)
+
+A weekly agenda of everything that runs on a tenant, with overlaps flagged and an Excel export.
+
+<details>
+<summary>Details</summary>
 
 - **What runs when**: an agenda of a week (Explore › Background schedules) for one environment — source account and entitlement aggregations, scheduled workflows, scheduled searches and certification campaigns on ISC; job triggers on Saviynt. Week navigation, a load strip (run minutes per hour), category filters, a search, a list view and the API payload each schedule comes from.
 - **Through the API catalog only**: the calls are part of the SailPoint ISC and Saviynt kits (installed, updated and de-duplicated with them) and can also be added from the page, with readiness per call. They go in a *Background schedules (visualizer)* folder; the sources and workflows lists, used by other features too, go in *Shared calls*. ISC: `/org-config/v1`, `/sources/v1/{id}/schedules`, `/workflows/v1`, `/scheduled-searches/v1`, `/campaign-templates/v1` and `/campaign-templates/v1/{id}/schedule` (templates flagged `scheduled` only). Failures are reported per call and per object.
@@ -81,7 +157,15 @@ Supporting several clients on several identity platforms usually means juggling 
 - **Overlaps**: runs are placed with their known (Saviynt history) or estimated length. Overlaps are graded: *high* — a run longer than its interval, or two runs on the same object (same ISC source, same Saviynt job, which waits for the other); *medium* — two tasks of the same kind at the same time; *low* — other simultaneous runs (hidden by default). Overlapping blocks share the day's width in up to 4 lanes, with a "+N" chip for the rest. Jobs running every hour or more often become thin bands at the left of the day. An Overlaps tab lists them with the times they collide.
 - **Excel export** (for clients): the week shown, with only the schedules the filters keep, as a workbook. The *Agenda* sheet is laid out like the screen — a column per day, split into lanes where runs overlap, one coloured block per run on 15-minute rows (taller when its name needs it), ⚠ on runs in a high or medium overlap, jobs running every hour or more often summed up on the first rows, a legend — and prints landscape on the page width; it reads as a typical week: days are named (Monday to Sunday) without dates, and the header keeps only the time zone and the generation date. *Schedules* lists them (when, platform schedule, time zone, run time, runs and busy minutes this week, next run) and *Overlaps* the overlaps between them. No dependency: the built-in .xlsx writer now supports colours, borders, merged cells, row heights and print setup.
 
+</details>
+
 ### Environment comparator
+
+Put two tenants face to face, see every difference, and align them where the API allows.
+
+<details>
+<summary>Details</summary>
+
 - **Two environments of the same solution, face to face** (left / right, swappable, production tagged), read live through the API catalog: nothing tenant-side is stored.
 - **Refresh one object type** (*Refresh* next to its name, with the time it was read) without re-running the whole comparison. The last comparison — pair, tab, inventory, selected type, manual pairings, opened objects — stays as it was when you leave the comparator for another menu and come back; it is kept in memory only, so closing or reloading the application clears it.
 - **Inventory** of every configured object type at once: identical, different, only left, only right, with the fields that differ. Differences are shown by default. Objects pair by name, then by a looser name (case, spaces, punctuation), then by hand; likely renames are suggested. **Export to Excel**: a summary sheet plus one sheet per object type.
@@ -100,22 +184,54 @@ Supporting several clients on several identity platforms usually means juggling 
   - **Update from pack** re-applies the latest pack settings to the calls and types it installed (your align switches are kept, calls you wrote yourself are never touched).
 - **Failures say why**: the status and the platform's own message (Saviynt `msg`, ISC `messages`), including Saviynt business errors returned with HTTP 200; a list cut to its first page, or details unreadable for some objects, is flagged as a partial read.
 
+</details>
+
 ### Dashboards & supervision
+
+Turn API responses into dashboards that check a tenant's health and compliance in one click.
+
+<details>
+<summary>Details</summary>
+
 - Widgets — tile, gauge, pie, bar chart, table — built on capabilities, with filters (text, number, **date expressions** like `today - 30d`, criteria on list items), value mappings and **compliance thresholds** (good / warning / critical).
 - Dashboards per solution, previewed on a reference environment.
 - **Supervision**: pick a client and an environment, and every dashboard of its solution runs at once, with shared API calls. Launch it in one click from the client's environment list. When the solution has no dashboard yet, it says so up front and offers to install the solution's pack or define a dashboard.
 - The **last supervision is kept** while the application is open — leave the page and come back without re-running anything, with the time it ran shown above the results. It lives in memory only and is cleared when you quit.
 - **Refresh one widget**: re-runs only that widget's source, and updates every widget fed by it.
 
+</details>
+
 ### Procedures & flow matrices
+
+Keep runbooks and network flow diagrams next to the environments they describe.
+
+<details>
+<summary>Details</summary>
+
 - Markdown **procedures** per solution, with tags, side-by-side preview and PDF printing.
 - **Flow matrices** mapping zones (nestable to any depth), systems and connections, with an automatically laid-out diagram — links routed orthogonally around the boxes so nothing overlaps, connections coloured by protocol, click a system or a connection to edit it, drag from one system to another to create one — plus Excel import/export and reusable **matrix templates**, which offer exactly the same editing, drawing and Excel round-trip.
 
+</details>
+
 ### Toolbox (100 % local)
+
+Format, convert, query, de-duplicate and compare data — all in the browser.
+
+<details>
+<summary>Details</summary>
+
 - JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.
 - **Branding generator**: drop, paste or open a logo (the page opens on an empty drop zone) — it comes back ready to download, background removed and trimmed to the logo, and every step stays adjustable (Undo restores the full image, Keep the background) to get its main colours (up to 3, background left out) as HEX, RGB or CSS variables; pick any other colour with a zoom loupe that follows the cursor (picked colours are remembered on this computer); remove a plain background (tolerance and soft edge, everywhere or only connected to the edges; maximum settings everywhere by default); crop freely, to a preset ratio or PowerPoint-style (`Shift` keeps proportions, `Ctrl` crops the opposite side too), or trim to the content; download the logo (PNG with transparency, WebP, JPG, ½× to 2×) and the palette (`.css` variables or a plain `.txt` list). The whole tool fits on one screen; the image never leaves the browser.
 
+</details>
+
 ### Assistant (Claude, ChatGPT or OpenAI)
+
+A chat panel that proposes configuration changes you review and apply.
+
+<details>
+<summary>Details</summary>
+
 - A **chat panel** available on every screen (floating button at the bottom right, or `Ctrl + J`) to speed up configuration: create an authentication method, a catalog request with its pagination and extraction, a bulk scenario, a procedure; explain an API error; suggest the next step.
 - **Three model providers**, chosen in Configuration → Assistant; everything else (context, knowledge, actions, journal) works the same with each:
   - **Claude**, no API key needed: see below.
@@ -130,13 +246,23 @@ Supporting several clients on several identity platforms usually means juggling 
 - **Propose → Apply**: when you ask it to create or change something, the assistant ends its answer with an action block, shown as a card — what will be created or modified (with a field-by-field diff for updates), validation errors before anything is sent, and an **Apply** button. Every object type is covered: clients, environments, solutions, authentication methods, capabilities, catalog folders, requests and sequences, widgets and dashboards, procedures, bulk scenarios, flow matrices (zones, systems, connections), matrix templates and knowledge notes. A batch can chain objects created in the same block (`$ref`). Applying replays each action on the application's own API (same validation, uniqueness checks and activity log as the forms), in order, stopping at the first error; **Resume** retries without re-creating what already succeeded, and **Ask for a fix** sends the errors back to the assistant. Nothing is deleted or executed, and environment credentials are typed into the card itself — never written by, nor sent to, the assistant. Can be switched off in the settings.
 - **Configuration → Assistant**: provider choice; for Claude and ChatGPT (Codex), CLI and sign-in status with setup steps, model choice and CLI path; for OpenAI, API key, model, base URL, API style and their status; the knowledge base and the activity log (viewable and clearable). The Claude provider is not available in the Docker image, which ships without the Claude CLI; the OpenAI API-key provider is (and the ChatGPT one only if the Codex CLI is added).
 
+</details>
+
 ### Sharing & personalisation
+
+Share configurations without secrets, pick your active client, search everything with Ctrl K.
+
+<details>
+<summary>Details</summary>
+
 - **Import / Export** configurations as a JSON package (never credentials): a cart of objects with automatic dependencies, and conflict resolution on import (skip / overwrite / duplicate).
 - **Active client**: pick the client you work on once, in the top bar (its three most recent first, or **All clients**). Home shows its environments, and Supervision, Bulk operations and the visualizers list only its environments; switching client clears the environment selected on a screen. Opening a client, or a link to one of its environments, makes it active. The environment comparator suggests the active client's pairs on the same solution (production on the right) and reaches every client through **Other client…**.
 - **Navigation** in three sections: everyday work at the top (Home, Clients, Supervision, Bulk operations, Environment comparator, Procedures), **Explore** (visualizers and Toolbox), and **Configuration** (Solutions, API catalog, Dashboards, matrix templates), folded by default and opened automatically on its screens. Related screens are tabs of one menu: **Solutions** › Authentication methods, **API catalog** › Capabilities, **Settings** › Assistant and Import / Export. Supervision links to the dashboard editor, and the editor's preview opens in Supervision. Empty screens say what is missing and offer the action that fixes it.
 - One **Settings** menu: General (appearance: primary colour — which also tints the sidebar and the Home banner —, contrast, logo; execution behaviour), Assistant and Import / Export. General shows one row per setting with an index and a *Find a setting* filter, a live colour preview, and a save bar listing pending changes (Save / Discard); **Reset to defaults** also restores the parallelism settings. A single **Display** menu at the bottom of the sidebar sets the light / dark / system theme, a personal **style** (Midnight or Aurora), the **French and English** interface, and the application **zoom** (`Ctrl + wheel`, `Ctrl +/-`, `Ctrl 0`).
 - **Search palette** (`Ctrl K` or `/`): results grouped as clients, environments (*Solution · class*, with tenant, client and last health), pages, actions and configuration content; the highlighted result carries its own actions (run supervision, check health, make a client active, reached with `Tab`); recent items and actions when the box is empty.
 - **Home page** centred on the active client (its environments and health, one-click health checks, quick supervision / comparison, pinned shortcuts and most-used tools, a nudge for incomplete platform kits and workspace counts), a built-in **help guide**, a **guided tour** and a first-launch welcome screen.
+
+</details>
 
 ## Tech stack
 
@@ -220,6 +346,17 @@ npm run build:exe -- --smoke
 `npm run dist` remains the raw electron-builder command the script wraps. Either produces
 `release/IdentityHub-Portable-<version>.exe` — no installation and no admin rights required. The database, encryption key and uploads are stored in a `data/` folder **next to the executable**, so the app can travel on a USB stick. Place the exe in a writable folder (Desktop, Documents…), not in *Program Files*.
 
+## Documentation
+
+| Document | What it holds |
+|---|---|
+| [`SPECIFICATION.md`](SPECIFICATION.md) | The specification: principles, architecture, data model, module rules, security, design decisions |
+| [`GUIDE-BETA.md`](GUIDE-BETA.md) | Beta-tester guide (French): install, first steps, filing a request |
+| [`client/src/content/guide/`](client/src/content/guide/) | The help guide shown in the app (English and French) |
+| [`CLAUDE.md`](CLAUDE.md) | Contributor conventions |
+| [`docs/proposals/`](docs/proposals/) | Specified but not built yet |
+| [`docs/archive/`](docs/archive/) | Design documents of delivered features |
+
 ## Project structure
 
 ```
@@ -228,11 +365,8 @@ server/     Express API, Prisma schema and migrations, services
 electron/   Portable desktop bootstrap (embedded server, data folder, splash)
 build/      Application icon and splash screen for packaging
 scripts/    Build helpers (client copy, brand assets)
-docs/       Mock-ups, archived plans (docs/archive) and proposals (docs/proposals)
-SPECIFICATION.md   Functional & technical specification
+docs/       Mock-ups, delivered design documents (archive/) and proposals (proposals/)
 ```
-
-The specification — principles, architecture, data model, module rules, security and design decisions — is in [`SPECIFICATION.md`](SPECIFICATION.md). The end-user guide shown in the app lives in [`client/src/content/guide/`](client/src/content/guide/).
 
 ## Security notes
 

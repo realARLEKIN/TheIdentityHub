@@ -45,7 +45,7 @@ export function ToolboxJsonPathPage() {
 
       {/* Bandeau permanent : ce testeur utilise JSONPath standard, différent du chemin pointillé
           simple du catalogue d'appels API (`data.access_token`) — les deux langages ne sont PAS
-          interchangeables. Voir docs/archive/PLAN-toolbox.md §0. */}
+          interchangeables. Voir SPECIFICATION.md §6.9. */}
       <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <p>{t("toolbox.jsonPath.warningBanner")}</p>
