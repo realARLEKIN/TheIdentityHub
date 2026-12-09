@@ -22,6 +22,7 @@ import { printProcedure } from "@/lib/printDocument";
 import { cn } from "@/lib/utils";
 import type { Procedure, Solution } from "@/lib/types";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 type Mode = "edit" | "split" | "preview";
 
@@ -130,9 +131,9 @@ export function ProcedureEditor({
           onChange={(e) => setDraft({ ...draft, nom: e.target.value })}
         />
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
-        <Button type="button" size="sm" disabled={enCours || !draft.nom.trim()} onClick={onSave}>
+        <SaveButton saved={modifier.isSuccess} type="button" size="sm" disabled={enCours || !draft.nom.trim()} onClick={onSave}>
           {isEdit ? t("common.save") : t("common.create")}
-        </Button>
+        </SaveButton>
         {isEdit && (
           <>
             {/* L'impression part du TEXTE (pas du DOM affiché) : elle fonctionne donc depuis

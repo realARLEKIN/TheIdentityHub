@@ -24,6 +24,7 @@ import { resoudreCible, solutionsImplementant, type CatalogueBulk } from "@/lib/
 import type { ApiRequest, BulkScenario, BulkStep, BulkStepSource, BulkStepTarget } from "@/lib/types";
 import { MethodBadge } from "@/pages/admin/api-catalog/MethodBadge";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 /** Le diagramme embarque le moteur de rendu de graphe : chargé seulement quand on le déplie. */
 const ScenarioDiagram = lazy(() => import("./ScenarioDiagram").then((m) => ({ default: m.ScenarioDiagram })));
@@ -238,9 +239,9 @@ export function ScenarioEditor({
           {draft.nom.trim() || t("bulk.designer.newTitle")}
         </span>
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
-        <Button type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
+        <SaveButton saved={updateScenario.isSuccess} type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
-        </Button>
+        </SaveButton>
         {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
         {isEdit && (
           <ConfirmDeleteButton

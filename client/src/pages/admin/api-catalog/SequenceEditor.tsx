@@ -36,6 +36,7 @@ import { CapabilityPicker } from "../api-capabilities/CapabilityPicker";
 import { MethodBadge } from "./MethodBadge";
 import { RunConfirmDialog } from "./RunConfirmDialog";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 const ROW_STATUS = "__status";
 const ROW_ERROR = "__error";
@@ -256,9 +257,9 @@ export function SequenceEditor({
         <span className="min-w-0 flex-1 truncate font-medium">{draft.nom.trim() || t("apiCatalog.sequence.newTitle")}</span>
         {draft.capabilityId && selectedCapability && <Badge variant="outline">{selectedCapability.cle}</Badge>}
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
-        <Button type="submit" form="sequence-form" size="sm" disabled={isSaving}>
+        <SaveButton saved={updateSequence.isSuccess} type="submit" form="sequence-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
-        </Button>
+        </SaveButton>
         {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
         {isEdit && (
           <ConfirmDeleteButton

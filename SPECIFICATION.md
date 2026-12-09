@@ -457,6 +457,10 @@ These decisions are still in force.
   - An Excel import replaces the whole matrix: the workbook *is* the matrix, unlike a package, which is merged.
 - **Zoom uses the base font size**, not CSS `zoom`, so popups stay anchored.
 - **Motion uses shared tokens:** three durations (`--motion-fast` 120 ms for menus and overlays, `--motion-base` 180 ms for panels and page entry, `--motion-slow` 260 ms for large moves) and one curve (`ease-standard`). Transitions name the properties they animate, never `transition-all`. A page entry animates on a change of page, not on a change of tab within a section (`pageTransitionKey`), and the loading placeholder appears only after 200 ms. Everything is switched off by the system's *reduce motion* setting.
+- **Motion confirms, it doesn't decorate.**
+  - The active tab, section tab and segmented choice are each shown by one indicator that slides from the previous item (`Tabs.Indicator`, `useSlidingIndicator`). A section tab bar is remounted with each page, so it only reuses the previous position when the old bar was removed less than 500 ms earlier.
+  - A health status that arrives or changes pops in. A dashboard value that changes after a refresh is briefly highlighted (`ih-highlight`, 1.2 s). Neither animates on first display (`useChangePulse`).
+  - Editors that stay open after saving show *✓ Saved* on their button for 1.5 s after a successful update (`SaveButton`).
 - **Dropdowns always open downwards** and support a *contains* search (`SearchableSelect`). Grid children in dialogs can shrink (`min-w-0`), so a long label can't overflow.
 - **The guide's Markdown is the single source** for help, home and the tour. The tour is built in-house, without a dependency.
 - **Platform calls go only through the catalog**, so kits can install, update and de-duplicate them, and the user can see every call.

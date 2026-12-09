@@ -4,6 +4,7 @@ import { Table2, ChartPie, ArrowDown, ArrowUp, ChevronsUpDown, Maximize2, Refres
 import { Button } from "@/components/ui/button";
 import { useTableSort } from "@/components/SortableTableHead";
 import { cn } from "@/lib/utils";
+import { useChangePulse } from "@/hooks/useChangePulse";
 import { foldSeries, formatPercent, formatValue, resolveColor } from "@/lib/dataviz";
 import { ComplianceBadge } from "./ComplianceBadge";
 import type { ComplianceVerdict, WidgetData, SeriesPoint, WidgetType } from "@/lib/types";
@@ -214,11 +215,16 @@ function MeterView({
   // Le verdict prime sur la couleur de correspondance : quand un seuil est déclaré, c'est
   // lui qui dit l'état, et la piste doit s'accorder au libellé affiché à côté.
   const teinte = compliance ? COMPLIANCE_COLORS[compliance.level] : resolveColor(couleur, 0);
+  const changements = useChangePulse(value);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="flex items-baseline gap-2">
-          <span className="text-3xl font-semibold" style={compliance ? { color: teinte } : undefined}>
+          <span
+            key={changements}
+            className={cn("rounded-sm text-3xl font-semibold", changements > 0 && "ih-highlight")}
+            style={compliance ? { color: teinte } : undefined}
+          >
             {formatPercent(value, denom)}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -245,6 +251,8 @@ function StatView({
   label?: string;
   compliance?: ComplianceVerdict;
 }) {
+  // Une valeur qui change après une actualisation est brièvement surlignée.
+  const changements = useChangePulse(value);
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -252,7 +260,8 @@ function StatView({
             La valeur prend la couleur du verdict, MAIS la pastille à côté porte l'icône et
             le mot : la teinte seule ne dit jamais l'état. */}
         <p
-          className="text-4xl font-semibold leading-none"
+          key={changements}
+          className={cn("rounded-sm text-4xl font-semibold leading-none", changements > 0 && "ih-highlight")}
           style={compliance ? { color: COMPLIANCE_COLORS[compliance.level] } : undefined}
         >
           {formatValue(value)}

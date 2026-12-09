@@ -56,7 +56,8 @@
     "duplicateUnbound": "Copie créée : {{name}}. Elle n’implémente aucune capability — liez-la si besoin.",
     "showingOf": "{{shown}} sur {{total}} affichés — faites défiler pour la suite",
     "internalError": "Erreur interne du serveur : voir le journal du serveur.",
-    "dbOutdated": "La base de données n'est pas à jour : redémarrez le serveur pour appliquer la dernière mise à jour."
+    "dbOutdated": "La base de données n'est pas à jour : redémarrez le serveur pour appliquer la dernière mise à jour.",
+    "saved": "Enregistré"
   },
   "statusBadge": {
     "active": "Actif",

@@ -56,7 +56,8 @@
     "duplicateUnbound": "Copy created: {{name}}. It implements no capability — bind it if needed.",
     "showingOf": "Showing {{shown}} of {{total}} — scroll for more",
     "internalError": "Internal server error: see the server log.",
-    "dbOutdated": "The database is not up to date: restart the server to apply the latest update."
+    "dbOutdated": "The database is not up to date: restart the server to apply the latest update.",
+    "saved": "Saved"
   },
   "statusBadge": {
     "active": "Active",

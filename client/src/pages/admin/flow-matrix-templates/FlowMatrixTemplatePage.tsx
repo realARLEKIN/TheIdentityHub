@@ -29,6 +29,7 @@ import {
 } from "./TemplateEditDialogs";
 import { contenuVersApercu, indexDeConnexionApercu, nomDuSystemeApercu } from "./apercu";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 /**
  * Éditeur d'un modèle de matrice de flux.
@@ -192,9 +193,9 @@ export function FlowMatrixTemplatePage() {
             </Button>
             <input ref={fichierRef} type="file" accept=".xlsx" className="hidden" onChange={onFichierChoisi} />
             <DuplicateButton size="icon" dirty={dirty} onDuplicate={onDuplicate} />
-            <Button type="button" onClick={onSave} disabled={!nom.trim() || updateTemplate.isPending}>
+            <SaveButton saved={updateTemplate.isSuccess} type="button" onClick={onSave} disabled={!nom.trim() || updateTemplate.isPending}>
               <Save /> {t("common.save")}
-            </Button>
+            </SaveButton>
           </div>
         }
       />

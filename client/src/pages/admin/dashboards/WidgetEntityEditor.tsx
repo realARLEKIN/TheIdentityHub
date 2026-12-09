@@ -31,6 +31,7 @@ import type {
   WidgetRunResult,
 } from "@/lib/types";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 /** Config vierge d'un widget (l'id local ne sert qu'à l'éditeur ; le serveur en attribue un). */
 function newWidget(capabilityKey: string): Widget {
@@ -180,9 +181,9 @@ export function WidgetEntityEditor({
               {t("apiCatalog.unsavedChanges")}
             </span>
           )}
-          <Button type="button" size="sm" disabled={isSaving || !draft.titre.trim()} onClick={onSave}>
+          <SaveButton saved={updateWidget.isSuccess} type="button" size="sm" disabled={isSaving || !draft.titre.trim()} onClick={onSave}>
             {isEdit ? t("common.save") : t("common.create")}
-          </Button>
+          </SaveButton>
           {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
           {isEdit && (
             <ConfirmDeleteButton

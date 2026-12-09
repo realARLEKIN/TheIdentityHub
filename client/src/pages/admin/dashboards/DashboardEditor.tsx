@@ -32,6 +32,7 @@ import type {
   RunConfirmation,
 } from "@/lib/types";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 type DraftState = { nom: string; description: string; widgetIds: string[] };
 
@@ -170,9 +171,9 @@ export function DashboardEditor({
               {t("apiCatalog.unsavedChanges")}
             </span>
           )}
-          <Button type="button" size="sm" disabled={isSaving || !draft.nom.trim()} onClick={onSave}>
+          <SaveButton saved={updateDashboard.isSuccess} type="button" size="sm" disabled={isSaving || !draft.nom.trim()} onClick={onSave}>
             {isEdit ? t("common.save") : t("common.create")}
-          </Button>
+          </SaveButton>
           {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
           {isEdit && (
             <ConfirmDeleteButton

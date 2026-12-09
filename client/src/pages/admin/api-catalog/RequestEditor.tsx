@@ -43,6 +43,7 @@ import { CapabilityPicker } from "../api-capabilities/CapabilityPicker";
 import { MethodBadge } from "./MethodBadge";
 import { RequestRunner } from "./RequestRunner";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
+import { SaveButton } from "@/components/SaveButton";
 
 const METHODS: ApiMethod[] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 const BODY_TYPES: ApiBodyType[] = ["none", "json", "form_urlencoded", "multipart"];
@@ -357,9 +358,9 @@ export function RequestEditor({
             l'exécution, config globale comprise. */}
         {effectiveConfirmation && <Badge variant="destructive">{t("apiCatalog.confirmBadge")}</Badge>}
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
-        <Button type="submit" form="request-form" size="sm" disabled={isSaving}>
+        <SaveButton saved={updateRequest.isSuccess} type="submit" form="request-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
-        </Button>
+        </SaveButton>
         {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
         {isEdit && (
           <ConfirmDeleteButton
