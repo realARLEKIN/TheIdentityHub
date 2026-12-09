@@ -18,6 +18,10 @@
   <a href="../../issues">Issues</a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Identity Hub home page: the active client's environments with their health, shortcuts and workspace counts" width="900">
+</p>
+
 ---
 
 > **No account, no remote server.** The application runs on your machine; credentials are encrypted at rest with a key stored next to your data.
@@ -365,7 +369,7 @@ server/     Express API, Prisma schema and migrations, services
 electron/   Portable desktop bootstrap (embedded server, data folder, splash)
 build/      Application icon and splash screen for packaging
 scripts/    Build helpers (client copy, brand assets)
-docs/       Mock-ups, delivered design documents (archive/) and proposals (proposals/)
+docs/       Mock-ups, README screenshots, delivered design documents (archive/) and proposals (proposals/)
 ```
 
 ## Security notes
