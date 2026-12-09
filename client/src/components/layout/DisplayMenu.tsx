@@ -16,7 +16,7 @@ import {
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { useSettings } from "@/hooks/useSettings";
 import { FlagIcon } from "@/components/FlagIcon";
-import { APP_THEMES, THEME_PRESETS, setAppTheme, useAppTheme, type AppTheme } from "@/lib/appTheme";
+import { APP_THEMES, setAppTheme, useAppTheme, type AppTheme } from "@/lib/appTheme";
 import { appliquerZoom, enPourcentage, lireZoom, palierSuivant, ZOOM_DEFAUT } from "@/lib/zoom";
 
 const THEMES = ["light", "dark", "system"] as const;
@@ -28,8 +28,6 @@ const swatch = (id: AppTheme, brand: string) =>
   id === "midnight" ? `linear-gradient(135deg, ${brand}, oklch(from ${brand} l c calc(h + 45)))` : SWATCH[id];
 const SWATCH: Record<Exclude<AppTheme, "midnight">, string> = {
   aurora: "linear-gradient(135deg, #14b8a6, #8b5cf6)",
-  terminal: "linear-gradient(135deg, #052e16, #22c55e)",
-  synthwave: "linear-gradient(135deg, #d946ef, #22d3ee)",
 };
 
 /**
@@ -129,11 +127,7 @@ export function DisplayMenu() {
           <DropdownMenuLabel>{t("appTheme.label")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={style}
-            onValueChange={(value: AppTheme) => {
-              setAppTheme(value);
-              // Terminal et Synthwave sont pensés pour le sombre : on y bascule, l'utilisateur peut revenir.
-              if (THEME_PRESETS[value].dark) setTheme("dark");
-            }}
+            onValueChange={(value: AppTheme) => setAppTheme(value)}
           >
             {APP_THEMES.map((id) => (
               <DropdownMenuRadioItem key={id} value={id} closeOnClick={false}>

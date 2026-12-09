@@ -5,15 +5,13 @@ import { useSyncExternalStore } from "react";
  * de la couleur principale du Branding (qui reste celle de l'organisation). Le style est posé sur
  * `<html data-app-theme>` ; ses surfaces et effets vivent dans index.css.
  */
-export const APP_THEMES = ["midnight", "aurora", "terminal", "synthwave"] as const;
+export const APP_THEMES = ["midnight", "aurora"] as const;
 export type AppTheme = (typeof APP_THEMES)[number];
 
-/** Couleur principale imposée (null : celle du Branding) et mode sombre conseillé à la sélection. */
-export const THEME_PRESETS: Record<AppTheme, { primary: string | null; dark?: boolean }> = {
+/** Couleur principale imposée par le style (null : celle du Branding). */
+export const THEME_PRESETS: Record<AppTheme, { primary: string | null }> = {
   midnight: { primary: null },
   aurora: { primary: "#14b8a6" },
-  terminal: { primary: "#22c55e", dark: true },
-  synthwave: { primary: "#d946ef", dark: true },
 };
 
 const KEY = "ih.appTheme";

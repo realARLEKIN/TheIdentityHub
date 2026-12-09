@@ -89,9 +89,7 @@
   "appTheme": {
     "label": "Style",
     "midnight": "Midnight",
-    "aurora": "Aurora",
-    "terminal": "Terminal",
-    "synthwave": "Synthwave"
+    "aurora": "Aurora"
   },
   "theme": {
     "label": "Theme",
