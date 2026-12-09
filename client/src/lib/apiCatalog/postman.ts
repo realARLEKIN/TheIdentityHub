@@ -8,7 +8,7 @@ import type { ApiBodyType, ApiMethod, ApiPagination, ApiRequestHeader, ApiReques
  * toute la logique de conversion vit ici, et nulle part ailleurs (le serveur ne lit jamais le
  * format Postman : il revalide les définitions déjà converties).
  *
- * Principes (cf. PLAN-import-postman.md) :
+ * Principes (cf. docs/archive/PLAN-import-postman.md) :
  * - AUCUN secret n'est repris : en-têtes d'authentification, blocs `auth`, valeurs de variables
  *   sont écartés et signalés. L'authentification est celle de la Solution, injectée par le moteur.
  * - Fidélité avant complétude : ce qui ne se convertit pas exactement est dit (requête

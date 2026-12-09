@@ -1,7 +1,7 @@
 # SailPoint ISC Identity Visualizer: specification (v1)
 
 > Status: **v1 delivered** (batches 1–6, see §10); review decisions in §11. The visual mock is
-> [`mock.html`](./mock.html) in this folder (open it in a browser), and it is also published as an artifact for review.
+> [`mock.html`](../isc-identity-visualizer/mock.html) (open it in a browser), and it is also published as an artifact for review.
 > First iteration targets **SailPoint Identity Security Cloud (ISC)** only.
 
 ## 1. Purpose

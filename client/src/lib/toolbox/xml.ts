@@ -3,7 +3,7 @@ import type { FormatResult } from "./jsonFormat";
 
 /**
  * Options communes : `preserveOrder` + `commentPropName` garantissent qu'un aller-retour
- * parse→reconstruction ne perd ni l'ordre des éléments, ni les commentaires — cf. PLAN-toolbox.md
+ * parse→reconstruction ne perd ni l'ordre des éléments, ni les commentaires — cf. docs/archive/PLAN-toolbox.md
  * Lot B (« aller-retour minifier→formater ne doit rien perdre »).
  */
 const PARSER_OPTIONS = {
@@ -54,7 +54,7 @@ export function parseXmlToObject(source: string): unknown {
 
 /**
  * Détecte les tags répétés au même niveau (candidats « nœud ligne » pour la conversion CSV,
- * PLAN-toolbox.md Lot C) : sans `isArray` explicite, `fast-xml-parser` transforme automatiquement
+ * docs/archive/PLAN-toolbox.md Lot C) : sans `isArray` explicite, `fast-xml-parser` transforme automatiquement
  * tout tag apparaissant plusieurs fois sous un même parent en tableau JS — un tableau trouvé dans
  * l'arbre EST donc, par construction, un candidat de nœud répété.
  */

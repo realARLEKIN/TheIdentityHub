@@ -13,7 +13,7 @@ export type ClusterWorkerMessage =
   | { type: "done"; clusters: number[][] };
 
 /**
- * Calcul en Web Worker : jamais sur le thread principal (PLAN-toolbox.md Lot E.2). Compare
+ * Calcul en Web Worker : jamais sur le thread principal (docs/archive/PLAN-toolbox.md Lot E.2). Compare
  * toutes les paires de valeurs distinctes (O(n²)), avec une progression renvoyée périodiquement
  * pour alimenter une barre de progression côté écran plutôt qu'un gel apparent de l'UI.
  */

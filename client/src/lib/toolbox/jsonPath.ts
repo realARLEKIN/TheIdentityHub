@@ -8,7 +8,7 @@ export type JsonPathResult =
  * Évalue une expression JSONPath STANDARD (`$.a.b[0]`) — distincte du chemin pointillé simple
  * du catalogue d'appels API (`server/src/lib/objectPath.ts`, ex. `data.access_token`). Les deux
  * langages ne sont PAS interchangeables ; voir le bandeau d'avertissement du testeur de chemin
- * (PLAN-toolbox.md §0, point d'architecture à trancher).
+ * (docs/archive/PLAN-toolbox.md §0, point d'architecture à trancher).
  */
 export function evaluateJsonPath(json: unknown, path: string): JsonPathResult {
   if (!path.trim()) return { ok: true, matches: [] };

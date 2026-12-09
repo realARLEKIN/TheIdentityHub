@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 /**
  * Sortie uniforme des outils Toolbox : copier dans le presse-papiers ou télécharger en fichier.
  * Aucune persistance : le contenu ne vit que dans cet état React, perdu à la fermeture de l'onglet
- * (comportement assumé, voir PLAN-toolbox.md §0.2).
+ * (comportement assumé, voir docs/archive/PLAN-toolbox.md §0.2).
  *
  * `previewInModal` (opt-in, défaut `false` — comportement inchangé pour le Formatter et le
  * convertisseur CSV) : au lieu d'un `<pre>` toujours affiché en ligne, un bouton « Aperçu » ouvre

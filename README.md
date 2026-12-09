@@ -228,10 +228,11 @@ server/     Express API, Prisma schema and migrations, services
 electron/   Portable desktop bootstrap (embedded server, data folder, splash)
 build/      Application icon and splash screen for packaging
 scripts/    Build helpers (client copy, brand assets)
-spec-projet-gouvernance-identites.md   Functional & technical specification (French)
+docs/       Mock-ups, archived plans (docs/archive) and proposals (docs/proposals)
+SPECIFICATION.md   Functional & technical specification
 ```
 
-The detailed specification — data model, design decisions and their rationale — is in [`spec-projet-gouvernance-identites.md`](spec-projet-gouvernance-identites.md). The end-user guide shown in the app lives in [`client/src/content/guide/`](client/src/content/guide/).
+The specification — principles, architecture, data model, module rules, security and design decisions — is in [`SPECIFICATION.md`](SPECIFICATION.md). The end-user guide shown in the app lives in [`client/src/content/guide/`](client/src/content/guide/).
 
 ## Security notes
 

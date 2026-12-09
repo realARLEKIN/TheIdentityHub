@@ -1,7 +1,7 @@
 /**
  * Aplatit un tableau d'objets JSON en lignes de tableur : objets imbriqués → notation pointée
  * (`adresse.ville`), tableaux imbriqués → colonnes indexées (`items.0.nom`, `items.1.nom`, …) —
- * décision actée en PLAN-toolbox.md Lot C. Les en-têtes sont l'union de toutes les clés
+ * décision actée en docs/archive/PLAN-toolbox.md Lot C. Les en-têtes sont l'union de toutes les clés
  * rencontrées ; une ligne sans une clé donnée produit une cellule vide, pas une erreur.
  */
 
