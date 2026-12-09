@@ -106,7 +106,7 @@ export function DisplayMenu() {
         <span className="flex-1">{t("nav.display")}</span>
         <span className="text-xs text-sidebar-foreground/60 uppercase">
           {langue}
-          {facteur !== ZOOM_DEFAUT && ` · ${pourcent}%`}
+          {facteur !== ZOOM_DEFAUT && ` · ${t("zoom.percent", { percent: pourcent })}`}
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="end" className="w-56">
@@ -157,13 +157,21 @@ export function DisplayMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("zoom.label", { percent: pourcent })}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("zoom.label")}</DropdownMenuLabel>
           <div className="flex gap-1">
             <DropdownMenuItem closeOnClick={false} className="flex-1 justify-center" aria-label={t("zoom.out")} onClick={() => regler(palierSuivant(facteur, -1))}>
               <Minus />
             </DropdownMenuItem>
-            <DropdownMenuItem closeOnClick={false} className="flex-1 justify-center" disabled={facteur === ZOOM_DEFAUT} onClick={() => regler(ZOOM_DEFAUT)}>
-              {t("zoom.reset")}
+            {/* Le zoom courant, seul pourcentage du menu ; un clic revient à 100 %. */}
+            <DropdownMenuItem
+              closeOnClick={false}
+              className="flex-1 justify-center tabular-nums"
+              title={facteur === ZOOM_DEFAUT ? undefined : t("zoom.reset")}
+              aria-label={`${t("zoom.label")} ${t("zoom.percent", { percent: pourcent })}${facteur === ZOOM_DEFAUT ? "" : ` — ${t("zoom.reset")}`}`}
+              disabled={facteur === ZOOM_DEFAUT}
+              onClick={() => regler(ZOOM_DEFAUT)}
+            >
+              {t("zoom.percent", { percent: pourcent })}
             </DropdownMenuItem>
             <DropdownMenuItem closeOnClick={false} className="flex-1 justify-center" aria-label={t("zoom.in")} onClick={() => regler(palierSuivant(facteur, 1))}>
               <Plus />

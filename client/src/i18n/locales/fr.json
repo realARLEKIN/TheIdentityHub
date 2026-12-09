@@ -2062,10 +2062,11 @@
     }
   },
   "zoom": {
-    "label": "Zoom {{percent}} %",
+    "label": "Zoom",
+    "percent": "{{percent}} %",
     "in": "Agrandir",
     "out": "Réduire",
-    "reset": "100 %"
+    "reset": "Revenir à 100 %"
   },
   "assistant": {
     "open": "Ouvrir l’assistant",
