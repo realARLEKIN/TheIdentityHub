@@ -19,7 +19,6 @@ export type ExportInput = {
   /** Chevauchements entre planifications visibles. */
   conflicts: Conflict[];
   categories: { key: string; palette: number }[];
-  filters: { hidden: string[]; showInactive: boolean; showFrequent: boolean; query: string };
   t: TFunction;
   lang: string;
   describe: (item: PlannedItem) => string;
@@ -75,17 +74,6 @@ function band(item: PlannedItem, day: number) {
   return { every, from: starts[0], to: starts[starts.length - 1], count: starts.length };
 }
 
-function filtersLine(input: ExportInput): string {
-  const { t, filters } = input;
-  const e = (k: string, o?: Record<string, unknown>) => t(`visualizer.schedules.export.${k}`, o ?? {});
-  const parts: string[] = [];
-  if (filters.hidden.length) parts.push(e("hiddenCategories", { list: filters.hidden.map((k) => t(`visualizer.schedules.category.${k}`, { defaultValue: k })).join(", ") }));
-  if (!filters.showInactive) parts.push(e("inactiveHidden"));
-  if (!filters.showFrequent) parts.push(e("frequentHidden"));
-  if (filters.query.trim()) parts.push(e("search", { q: filters.query.trim() }));
-  return parts.length ? e("filters", { list: parts.join(" · ") }) : e("noFilter");
-}
-
 function agendaSheet(input: ExportInput): Sheet {
   const { plan, summary, items, t, lang } = input;
   const e = (k: string, o?: Record<string, unknown>) => t(`visualizer.schedules.export.${k}`, o ?? {});
@@ -117,24 +105,24 @@ function agendaSheet(input: ExportInput): Sheet {
   const tzKey = summary.platform === "saviynt" ? "utc" : summary.timeZoneSource;
   set(0, 0, { v: e("title", { env: `${env.clientNom} · ${env.classification} (${env.nomTenant})`, solution: env.solutionNom }), s: { bold: true, size: 14 } });
   heights[0] = 22;
-  set(1, 0, { v: e("week", { from: dateLabel(plan.days[0], lang, { weekday: "long", day: "numeric", month: "long" }), to: dateLabel(plan.days[6], lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), tz: t(`visualizer.schedules.tz.${tzKey}`, { tz: plan.displayTimeZone }) }), s: { bold: true } });
-  set(2, 0, { v: filtersLine(input), s: { color: MUTED } });
-  set(3, 0, { v: e("readAt", { time: new Date(summary.fetchedAt).toLocaleString(lang), count: items.length }), s: { color: MUTED } });
+  // Un modèle de semaine type, sans dates : seuls le fuseau et la date de génération restent.
+  set(1, 0, { v: t(`visualizer.schedules.tz.${tzKey}`, { tz: plan.displayTimeZone }), s: { bold: true } });
+  set(2, 0, { v: e("generatedAt", { time: new Date().toLocaleString(lang) }), s: { color: MUTED } });
   // Légende : une case par catégorie exportée, puis les repères.
   const shownCats = input.categories.filter((c) => items.some((i) => i.category === c.key));
-  set(4, 0, { v: e("legend"), s: { bold: true, v: "center" } });
+  set(3, 0, { v: e("legend"), s: { bold: true, v: "center" } });
   shownCats.forEach((c, i) => {
     const p = XLSX_PALETTE[c.palette % XLSX_PALETTE.length];
-    set(4, 1 + i, { v: catLabel(c.key), s: { fill: p.fill, color: p.text, border: { color: p.line, left: p.line }, size: 9, wrap: true, v: "center" } });
+    set(3, 1 + i, { v: catLabel(c.key), s: { fill: p.fill, color: p.text, border: { color: p.line, left: p.line }, size: 9, wrap: true, v: "center" } });
   });
-  set(5, 0, { v: e("legendNote"), s: { color: MUTED, italic: true, size: 9 } });
-  heights[4] = 30;
+  set(4, 0, { v: e("legendNote"), s: { color: MUTED, italic: true, size: 9 } });
+  heights[3] = 30;
 
   // Jours.
-  const HEAD = 7;
+  const HEAD = 6;
   const dayStyle = (d: number): CellStyle => ({ bold: true, fill: d >= 5 ? "E2E8F0" : "F1F5F9", h: "center", v: "center", border: { color: "CBD5E1" } });
   set(HEAD, 0, { v: e("time"), s: { bold: true, fill: "F1F5F9", h: "center", v: "center", border: { color: "CBD5E1" } } });
-  plan.days.forEach((d, i) => block(HEAD, firstCol[i], HEAD, firstCol[i] + days[i].lanes - 1, dateLabel(d, lang, { weekday: "long", day: "numeric", month: "short" }), dayStyle(i)));
+  plan.days.forEach((d, i) => block(HEAD, firstCol[i], HEAD, firstCol[i] + days[i].lanes - 1, dateLabel(d, lang, { weekday: "long" }), dayStyle(i)));
   heights[HEAD] = 20;
 
   // Planifications fréquentes : une ligne chacune, un résumé par jour plutôt que des centaines de blocs.
@@ -192,7 +180,7 @@ function agendaSheet(input: ExportInput): Sheet {
     merges,
     freeze: { rows: HEAD + 1, cols: 1 },
     gridLines: false,
-    print: { landscape: true, fitWidth: true, title: `${env.clientNom} · ${env.classification} — ${plan.days[0]} → ${plan.days[6]}` },
+    print: { landscape: true, fitWidth: true, title: `${env.clientNom} · ${env.classification}` },
   };
 }
 

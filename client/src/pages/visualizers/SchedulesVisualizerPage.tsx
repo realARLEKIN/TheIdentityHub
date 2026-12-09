@@ -308,7 +308,7 @@ function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: S
   const describe = useDescribe();
   const exportExcel = () => {
     if (!visible.length) return toast.error(t("visualizer.schedules.export.empty"));
-    const sheets = scheduleWorkbook({ plan, summary, items: visible, conflicts, categories, filters: { hidden: [...hidden].filter((k) => categories.some((c) => c.key === k)), showInactive, showFrequent, query }, t, lang: i18n.language, describe });
+    const sheets = scheduleWorkbook({ plan, summary, items: visible, conflicts, categories, t, lang: i18n.language, describe });
     downloadXlsx(scheduleFileName(summary, plan.weekStart), sheets);
     toast.success(t("visualizer.schedules.export.done", { count: visible.length }));
   };
