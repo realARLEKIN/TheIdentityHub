@@ -197,7 +197,7 @@ function ClientPanel() {
       {envs.length === 0 ? (
         <p className="px-5 py-6 text-sm text-muted-foreground">{t("clients.card.noEnvironment")}</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-x-4 p-2 md:grid-cols-2">
+        <ul className="ih-stagger grid grid-cols-1 gap-x-4 p-2 md:grid-cols-2">
           {envs.map((env) => (
             <EnvironmentRow
               key={env.id}
@@ -289,7 +289,7 @@ function WorkspaceStats() {
   return (
     <section aria-labelledby="home-workspace" className="space-y-2">
       <h2 id="home-workspace" className="text-sm font-medium text-muted-foreground">{t("home.workspace")}</h2>
-      <Card className="grid grid-cols-2 gap-0 divide-x divide-y overflow-hidden py-0 md:grid-cols-4 md:divide-y-0 [&>*:nth-child(n+5)]:md:border-t">
+      <Card className="ih-stagger grid grid-cols-2 gap-0 divide-x divide-y overflow-hidden py-0 md:grid-cols-4 md:divide-y-0 [&>*:nth-child(n+5)]:md:border-t">
         {chiffres.map(({ guideId, entree, valeur, detail }) => (
           <Link key={guideId} to={entree.href} title={resumeGuide.get(guideId)} className="group flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/50">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">

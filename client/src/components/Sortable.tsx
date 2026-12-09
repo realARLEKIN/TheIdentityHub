@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ export type SortableDropTarget =
 
 type SortableContextValue = {
   draggingId: string | null;
+  droppedId: string | null;
   setDraggingId: (id: string | null) => void;
   onDrop: (dragId: string, target: SortableDropTarget) => void;
 };
@@ -42,8 +43,19 @@ export function SortableProvider({
   children: React.ReactNode;
 }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  // Ligne tout juste déposée : surlignée le temps de l'animation ih-highlight (1,2 s).
+  const [droppedId, setDroppedId] = useState<string | null>(null);
+  const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const deposer = (dragId: string, target: SortableDropTarget) => {
+    onDrop(dragId, target);
+    setDroppedId(dragId);
+    clearTimeout(minuteur.current);
+    minuteur.current = setTimeout(() => setDroppedId(null), 1200);
+  };
   return (
-    <SortableContext.Provider value={{ draggingId, setDraggingId, onDrop }}>{children}</SortableContext.Provider>
+    <SortableContext.Provider value={{ draggingId, droppedId, setDraggingId, onDrop: deposer }}>
+      {children}
+    </SortableContext.Provider>
   );
 }
 
@@ -83,7 +95,7 @@ export function SortableRow({
   children: React.ReactNode;
   className?: string;
 }) {
-  const { draggingId, setDraggingId, onDrop } = useSortableContext();
+  const { draggingId, droppedId, setDraggingId, onDrop } = useSortableContext();
   const [indicator, setIndicator] = useState<SortableRowPosition | null>(null);
   const isDragging = draggingId === id;
 
@@ -152,6 +164,7 @@ export function SortableRow({
       className={cn(
         "group/sortable relative flex items-center rounded-md",
         isDragging && "opacity-40",
+        droppedId === id && "ih-highlight",
         // Liseré d'insertion : 2 px pleine couleur primaire, sans décaler la mise en page.
         indicator === "before" && "before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-primary",
         indicator === "after" && "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary",

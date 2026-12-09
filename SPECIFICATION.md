@@ -461,6 +461,8 @@ These decisions are still in force.
   - The active tab, section tab and segmented choice are each shown by one indicator that slides from the previous item (`Tabs.Indicator`, `useSlidingIndicator`). A section tab bar is remounted with each page, so it only reuses the previous position when the old bar was removed less than 500 ms earlier.
   - A health status that arrives or changes pops in. A dashboard value that changes after a refresh is briefly highlighted (`ih-highlight`, 1.2 s). Neither animates on first display (`useChangePulse`).
   - Editors that stay open after saving show *✓ Saved* on their button for 1.5 s after a successful update (`SaveButton`).
+  - Lists of cards and rows (Home environments and workspace counters, Clients, Supervision widgets) rise in one after another, 30 ms apart and capped at the ninth item (`ih-stagger`). This plays only when an item mounts, so a refresh replays nothing.
+  - A row dropped by drag and drop is briefly highlighted (`ih-highlight`). The Settings save bar slides up when it appears. The flow-matrix diagram fades in after each layout: the nodes don't glide, because the routed edges can't be interpolated.
 - **Dropdowns always open downwards** and support a *contains* search (`SearchableSelect`). Grid children in dialogs can shrink (`min-w-0`), so a long label can't overflow.
 - **The guide's Markdown is the single source** for help, home and the tour. The tour is built in-house, without a dependency.
 - **Platform calls go only through the catalog**, so kits can install, update and de-duplicate them, and the user can see every call.

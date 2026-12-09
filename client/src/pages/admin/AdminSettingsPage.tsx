@@ -480,7 +480,7 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
               role="region"
               aria-label={t("admin.settings.unsavedRegion")}
               // Marge à droite : le lanceur de l'assistant occupe le coin bas-droit.
-              className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-xl border bg-popover px-4 py-2.5 shadow-lg md:mr-16"
+              className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-xl border bg-popover px-4 py-2.5 shadow-lg duration-(--motion-base) ease-standard animate-in fade-in-0 slide-in-from-bottom-2 md:mr-16"
             >
               <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
               <p className="min-w-0 flex-1 text-sm">

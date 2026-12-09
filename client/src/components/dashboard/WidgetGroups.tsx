@@ -72,7 +72,7 @@ export function WidgetGroups({
           {section.titre && (
             <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.titre}</h3>
           )}
-          <div className="grid grid-cols-1 items-start gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
+          <div className="ih-stagger grid grid-cols-1 items-start gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
             {section.widgets.map((widget) => {
               const cliquable = onOpenDetail && widget.covered && widget.detail;
               return (

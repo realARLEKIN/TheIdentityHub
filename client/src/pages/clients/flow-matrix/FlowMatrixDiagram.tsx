@@ -984,6 +984,10 @@ export function FlowMatrixDiagram({
           onNodeClick={onNodeClick}
           isValidConnection={isValidConnection}
           fitView
+          /* Remonté à chaque mise en page (recadrage) : un fondu adoucit le remplacement du
+             dessin. Pas de glissement des nœuds : les liens routés par ELK changent de nombre
+             de segments d'un calcul à l'autre et ne s'interpolent pas, ils sauteraient. */
+          className="duration-(--motion-base) ease-standard animate-in fade-in-0"
           proOptions={{ hideAttribution: true }}
           /* Les contrôles, la minimap et le fond de React Flow ont leurs propres couleurs, en
              dur dans sa feuille de style : sans `colorMode`, ils restent clairs en thème sombre
