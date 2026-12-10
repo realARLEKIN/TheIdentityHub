@@ -7,7 +7,7 @@
   "author": "Identity Hub",
   "main": "electron/main.js",
   "scripts": {
-    "setup": "npm install && npm --prefix server install && npm --prefix client install && npm --prefix server run prisma:generate && npm --prefix server run prisma:migrate:deploy",
+    "setup": "node scripts/setup.js",
     "dev": "concurrently -k -n server,client -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "start": "npm run build:all && npm --prefix server run prisma:migrate:deploy && npm --prefix server run start:local",
     "build:client": "npm --prefix client run build",

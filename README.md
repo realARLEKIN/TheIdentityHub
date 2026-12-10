@@ -305,6 +305,23 @@ It builds client and server, applies pending migrations and serves everything on
 
 > Keep `MASTER_KEY` safe: it encrypts the stored credentials. If it is lost, those credentials can no longer be read.
 
+### Behind a corporate proxy
+
+If `npm run setup` stops with `unable to get local issuer certificate` (often while Prisma downloads its engines), a proxy, VPN or antivirus is intercepting HTTPS with a certificate from your company's own authority, which Node doesn't trust.
+
+- With **Node.js 22.15 or later**, `npm run setup` already makes Node trust the certificates installed on your system (`--use-system-ca`), where IT usually puts the company authority. Upgrading Node is often the whole fix.
+- Otherwise, ask IT for the company CA certificate (a `.pem` file) and point Node and npm at it before running setup:
+
+```bash
+export NODE_EXTRA_CA_CERTS=/path/to/company-ca.pem   # Windows (PowerShell): $env:NODE_EXTRA_CA_CERTS="C:\path\to\company-ca.pem"
+```
+
+```bash
+npm config set cafile /path/to/company-ca.pem
+```
+
+Don't turn TLS checks off (`strict-ssl=false`, `NODE_TLS_REJECT_UNAUTHORIZED=0`): that would accept any certificate, not just your company's.
+
 ### Tests and a fake ISC tenant
 
 ```bash
