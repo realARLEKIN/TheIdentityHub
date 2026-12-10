@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api";
+import { readNdjson } from "@/lib/ndjson";
 
 /** Comparateur d'environnements : types et appels de l'API `/api/comparator`. */
 
@@ -69,6 +70,8 @@ export type InventoryType = {
   warnings?: { side: "left" | "right"; message: string; i18n?: { key: string; params?: Record<string, string | number> } }[];
   /** Heure de lecture des objets de ce type (ISO). */
   readAt?: string;
+  /** Annoncé, pas encore lu ni comparé (comparaison au fil de l'eau). */
+  pending?: boolean;
 };
 export type Inventory = {
   environments: { left: string; right: string };
@@ -146,6 +149,29 @@ export const updateComparatorType = (id: string, data: Partial<ComparatorType>) 
 export const deleteComparatorType = (id: string) => request<void>(`/types/${id}`, { method: "DELETE" });
 
 export const runInventory = (b: { leftId: string; rightId: string; options: CompareOptions; pairs?: Record<string, Record<string, string>>; useCache?: boolean; typeIds?: string[] }) => post<Inventory>("/inventory", b);
+export type InventoryEvent =
+  | { type: "start"; environments: Inventory["environments"]; types: InventoryType[] }
+  | { type: "type"; data: InventoryType }
+  | { type: "done"; calls: number; durationMs: number; comparedAt: string }
+  | { type: "error"; error: string; i18n?: { key: string; params?: Record<string, string | number> } };
+/** Comparaison au fil de l'eau : chaque type arrive dès qu'il est lu et comparé. */
+/** Applique un évènement du suivi : l'annonce pose les types en attente, chaque type prêt remplace le sien. */
+export function applyInventoryEvent(cur: Inventory | null, evt: InventoryEvent): Inventory | null {
+  if (evt.type === "start") return { environments: evt.environments, types: evt.types, calls: 0, durationMs: 0, comparedAt: new Date().toISOString() };
+  if (!cur) return cur;
+  if (evt.type === "type") return { ...cur, types: cur.types.map((x) => (x.typeId === evt.data.typeId ? evt.data : x)) };
+  if (evt.type === "done") return { ...cur, calls: evt.calls, durationMs: evt.durationMs, comparedAt: evt.comparedAt };
+  return cur;
+}
+
+export async function streamInventory(b: Parameters<typeof runInventory>[0], onEvent: (evt: InventoryEvent) => void): Promise<void> {
+  const res = await fetch("/api/comparator/inventory", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...b, stream: true }) });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? "Erreur inattendue", { i18n: body.i18n });
+  }
+  await readNdjson(res.body, onEvent);
+}
 export const listObjects = (b: { leftId: string; rightId: string; typeId: string }) => post<{ left: ObjectRef[]; right: ObjectRef[] }>("/objects", b);
 export const diffObjects = (b: { leftId: string; rightId: string; typeId: string; left: string | null; right: string | null; options: CompareOptions & { showIgnored: boolean }; refresh?: boolean }) =>
   post<ObjectDiff>("/diff", b);

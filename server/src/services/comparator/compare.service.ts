@@ -191,6 +191,8 @@ export type InventoryType = {
   error?: { message: string; i18n?: unknown };
   /** Lecture partielle (liste tronquée, détails illisibles), côté gauche ou droit. */
   warnings?: { side: "left" | "right"; message: string; i18n?: unknown }[];
+  /** Annoncé au départ d'un suivi au fil de l'eau, pas encore lu. */
+  pending?: boolean;
 };
 
 export async function runInventory(
@@ -200,7 +202,12 @@ export async function runInventory(
   pairs: Record<string, Record<string, string>> = {},
   typeIds?: string[],
   /** Réutiliser les objets déjà lus (appariement manuel, changement d'option) au lieu de rappeler les tenants. */
-  useCache = false
+  useCache = false,
+  /**
+   * Suivi au fil de l'eau : la liste des types d'abord, puis chaque type dès qu'il est lu et
+   * comparé — l'écran montre les premiers prêts sans attendre les plus longs.
+   */
+  progress?: { start?: (environments: { left: string; right: string }, types: InventoryType[]) => void; type?: (x: InventoryType) => void }
 ) {
   const started = Date.now();
   const pair = await envPair(leftId, rightId);
@@ -221,10 +228,19 @@ export async function runInventory(
   let calls = 0;
 
   const out: InventoryType[] = [];
+  const counts0 = () => ({ same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 });
+  progress?.start?.(
+    pair.labels,
+    types.map((t) => ({ typeId: t.id, key: t.key, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled, counts: counts0(), rows: [], pending: true }))
+  );
+  const ready = (x: InventoryType) => {
+    out.push(x);
+    progress?.type?.(x);
+  };
   await mapBounded(types, Math.max(1, Math.min(3, concurrency)), async (t) => {
     const base = { typeId: t.id, key: t.key, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled };
     if (foreign(t)) {
-      out.push({
+      ready({
         ...base,
         counts: { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 },
         rows: [],
@@ -245,9 +261,9 @@ export async function runInventory(
       const counts = { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 };
       for (const r of rows) counts[r.status]++;
       const warnings = [...left.warnings.map((w) => ({ side: "left" as const, ...w })), ...right.warnings.map((w) => ({ side: "right" as const, ...w }))];
-      out.push({ ...base, counts, rows, readAt: new Date(at).toISOString(), ...(warnings.length ? { warnings } : {}) });
+      ready({ ...base, counts, rows, readAt: new Date(at).toISOString(), ...(warnings.length ? { warnings } : {}) });
     } catch (err) {
-      out.push({
+      ready({
         ...base,
         counts: { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 },
         rows: [],

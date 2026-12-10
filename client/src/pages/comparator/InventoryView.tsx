@@ -87,7 +87,8 @@ export function InventoryView({
   const [q, setQ] = useState("");
   const current = inventory?.types.find((x) => x.typeId === typeId) ?? inventory?.types[0];
   useEffect(() => {
-    if (inventory && !inventory.types.some((x) => x.typeId === typeId)) setTypeId(inventory.types[0]?.typeId ?? null);
+    // Au fil de l'eau : on se place sur le premier type prêt, sans sauter ensuite quand les autres arrivent.
+    if (inventory && !inventory.types.some((x) => x.typeId === typeId)) setTypeId(inventory.types.find((x) => !x.pending)?.typeId ?? null);
   }, [inventory, typeId]);
 
   const rows = useMemo(() => {
@@ -153,7 +154,11 @@ export function InventoryView({
                   <span className="truncate">{x.label}</span>
                   <WriteBadge status={x.writeStatus} enabled={x.writeEnabled} />
                 </span>
-                {x.error ? (
+                {x.pending ? (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Loader2 aria-hidden className="size-3 shrink-0 animate-spin" /> {t("comparator.inventory.loadingType")}
+                  </span>
+                ) : x.error ? (
                   <span role="alert" className="flex items-start gap-1 text-xs text-destructive">
                     <AlertTriangle className="mt-0.5 size-3 shrink-0" /> <span className="line-clamp-2">{i18n(x.error.i18n) || x.error.message}</span>
                   </span>
@@ -183,7 +188,7 @@ export function InventoryView({
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <header className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
           <h2 className="text-sm font-semibold">{current?.label}</h2>
-          {current && (
+          {current && !current.pending && (
             <Button
               variant="ghost"
               size="sm"
@@ -225,7 +230,11 @@ export function InventoryView({
           </ul>
         ) : null}
         <div className="min-h-0 flex-1 overflow-auto" aria-busy={running || undefined}>
-          {current?.error ? (
+          {current?.pending ? (
+            <p role="status" className="flex items-center gap-1.5 p-4 text-sm text-muted-foreground">
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" /> {t("comparator.inventory.loadingType")}
+            </p>
+          ) : current?.error ? (
             /* role=alert : l'échec de lecture est annoncé, pas seulement coloré. */
             <p role="alert" className="flex items-start gap-1.5 p-4 text-sm text-destructive">
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" /> {i18n(current.error.i18n) || current.error.message}
@@ -262,7 +271,7 @@ export function InventoryView({
         <footer className="flex flex-wrap items-center gap-2 border-t py-1.5 pr-20 pl-3 text-xs text-muted-foreground">
           <span role="status">{t("comparator.inventory.count", { count: rows.length, shown: rows.length, total: current?.rows.length ?? 0 })}</span>
           <span className="flex-1" />
-          <Button variant="outline" size="sm" className="h-7" onClick={exportXlsx}>
+          <Button variant="outline" size="sm" className="h-7" onClick={exportXlsx} disabled={inventory.types.some((x) => x.pending)}>
             <Download /> {t("comparator.export.button")}
           </Button>
         </footer>

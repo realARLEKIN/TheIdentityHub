@@ -3328,6 +3328,7 @@
       "changedFields": "Name + changed fields"
     },
     "inventory": {
+      "loadingType": "Reading and comparing…",
       "empty": "Compare the two environments to see, for every object type, what is identical, different, or missing on one side.",
       "types": "Object types",
       "differences_one": "{{count}} difference",
@@ -3543,6 +3544,7 @@
       }
     },
     "errors": {
+      "interrupted": "Reading interrupted: run the comparison again.",
       "failed": "The comparison failed",
       "diffFailed": "Could not compare these objects",
       "installFailed": "The pack could not be installed",

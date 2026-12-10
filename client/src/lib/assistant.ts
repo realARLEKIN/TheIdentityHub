@@ -1,3 +1,4 @@
+import { readNdjson } from "./ndjson";
 import { ApiError } from "./api";
 
 /** Assistant (chatbot) — types et appels d'API. Le modèle tourne via le CLI Claude du poste. */
@@ -124,21 +125,7 @@ export async function sendAssistantMessage(
     const body = await res.json().catch(() => ({ error: res.statusText }));
     throw new ApiError(res.status, body.error ?? "Erreur inattendue");
   }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let tampon = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    tampon += decoder.decode(value, { stream: true });
-    let i: number;
-    while ((i = tampon.indexOf("\n")) >= 0) {
-      const ligne = tampon.slice(0, i).trim();
-      tampon = tampon.slice(i + 1);
-      if (ligne) onEvent(JSON.parse(ligne) as StreamEvent);
-    }
-  }
-  if (tampon.trim()) onEvent(JSON.parse(tampon) as StreamEvent);
+  await readNdjson<StreamEvent>(res.body, onEvent);
 }
 
 // ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────

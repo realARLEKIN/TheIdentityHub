@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../middleware/asyncHandler";
-import { notFound } from "../lib/httpError";
+import { HttpError, notFound } from "../lib/httpError";
 import { detectPlatform, getType, installPack, listTypes, uninstallPack } from "../services/comparator/types.service";
 import { getEnvValues, objectDiff, objectNames, runInventory, saveEnvValues } from "../services/comparator/compare.service";
 import { applyAlign, listSnapshots, previewAlign, undoAlign } from "../services/comparator/align.service";
@@ -170,9 +170,32 @@ comparatorRouter.post(
         // Appariements faits à la main : par type, nom à gauche → nom à droite.
         pairs: z.record(z.string(), z.record(z.string(), z.string())).default({}),
         useCache: z.boolean().default(false),
+        // NDJSON : `start` (types annoncés), un `type` par type prêt, puis `done` ou `error`.
+        stream: z.boolean().default(false),
       })
       .parse(req.body);
-    res.json(await runInventory(body.leftId, body.rightId, body.options, body.pairs, body.typeIds, body.useCache));
+    if (!body.stream) {
+      res.json(await runInventory(body.leftId, body.rightId, body.options, body.pairs, body.typeIds, body.useCache));
+      return;
+    }
+    res.status(200);
+    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("X-Accel-Buffering", "no");
+    // Onglet fermé en cours de route : la lecture va à son terme et remplit le cache, rien n'est écrit.
+    const ecrire = (evt: unknown) => {
+      if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(evt)}\n`);
+    };
+    try {
+      const r = await runInventory(body.leftId, body.rightId, body.options, body.pairs, body.typeIds, body.useCache, {
+        start: (environments, types) => ecrire({ type: "start", environments, types }),
+        type: (data) => ecrire({ type: "type", data }),
+      });
+      ecrire({ type: "done", calls: r.calls, durationMs: r.durationMs, comparedAt: r.comparedAt });
+    } catch (err) {
+      ecrire({ type: "error", error: err instanceof Error ? err.message : String(err), i18n: err instanceof HttpError ? err.i18n : undefined });
+    }
+    res.end();
   })
 );
 

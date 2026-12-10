@@ -288,6 +288,7 @@ There is no generic proxy route. Every call is a catalog request with its confir
   - a refresh per type.
 
   The last comparison is kept while the app is open.
+- **Progressive results:** `POST /api/comparator/inventory` with `stream: true` answers in NDJSON — `start` (the types, `pending`), one `type` event per type once it is read and compared, then `done` (or `error`). The page shows each type as it arrives; a stream cut before `done` marks the remaining types as interrupted. Types are read 3 at a time at most (bounded by the supervision concurrency); the work is network-bound, so it runs on Node's event loop, without worker threads.
 - **Pairing:** objects are paired by name, then by a looser name, then by hand. References (owner, source, ids in lists…) are compared by name, so tenant-specific ids don't show up as differences.
 - **Ignore formatting** (on by default) normalises JSON without reinterpreting it (section 11), and also compares JSON held inside text fields. **Environment values** name the settings that differ by design.
 - **Align** can copy fields, create an object, or delete one that exists on one side only. It shows the exact request first, and asks for confirmation for production targets and for every deletion. Secrets and protected paths are never written. Each write leaves a `ComparatorSnapshot` that can be undone.

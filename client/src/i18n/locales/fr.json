@@ -3328,6 +3328,7 @@
       "changedFields": "Nom + champs modifiés"
     },
     "inventory": {
+      "loadingType": "Lecture et comparaison…",
       "empty": "Comparez les deux environnements pour voir, type par type, ce qui est identique, différent ou absent d'un côté.",
       "types": "Types d'objets",
       "differences_one": "{{count}} différence",
@@ -3543,6 +3544,7 @@
       }
     },
     "errors": {
+      "interrupted": "Lecture interrompue : relancez la comparaison.",
       "failed": "La comparaison a échoué",
       "diffFailed": "Impossible de comparer ces objets",
       "installFailed": "Le pack n'a pas pu être installé",

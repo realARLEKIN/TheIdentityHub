@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,8 @@ import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useActiveClient } from "@/hooks/useActiveClient";
 import { suggestPairs } from "@/lib/activeClient";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
-import { isProduction, listComparatorTypes, runInventory, type CompareOptions, type Inventory } from "@/lib/comparator";
+import { ApiError } from "@/lib/api";
+import { isProduction, listComparatorTypes, applyInventoryEvent, runInventory, streamInventory, type CompareOptions, type Inventory, type InventoryEvent } from "@/lib/comparator";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { InventoryView } from "./InventoryView";
@@ -49,8 +50,13 @@ type Session = {
   inventory: { key: string; data: Inventory } | null;
   pairs: Record<string, Record<string, string>>;
   target: CompareTarget | null;
+  /** Comparaison en cours : elle se poursuit si l'on quitte l'écran, et s'y retrouve au retour. */
+  running: boolean;
 };
-const session: Session = { left: "", right: "", tab: "inventory", inventory: null, pairs: {}, target: null };
+const session: Session = { left: "", right: "", tab: "inventory", inventory: null, pairs: {}, target: null, running: false };
+// Écrans montés qui affichent l'inventaire : prévenus à chaque type arrivé, même après un aller-retour.
+const abonnes = new Set<() => void>();
+const publier = () => abonnes.forEach((f) => f());
 
 /** Inventaire dont un type vient d'être relu : ce type remplacé, l'heure = la lecture la plus ancienne. */
 function mergeType(base: Inventory, fresh: Inventory): Inventory {
@@ -134,17 +140,28 @@ export function ComparatorPage() {
     if (types.data && !types.data.length) setTab("types");
   }, [types.data]);
 
-  const [inventory, setInventoryState] = useState(session.inventory);
+  const [, rafraichir] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    abonnes.add(rafraichir);
+    return () => {
+      abonnes.delete(rafraichir);
+    };
+  }, []);
+  const inventory = session.inventory;
   const setInventory = (v: Session["inventory"]) => {
     session.inventory = v;
-    setInventoryState(v);
+    publier();
   };
   const [pairs, setPairsState] = useState(session.pairs);
   const setPairs = (v: Session["pairs"]) => {
     session.pairs = v;
     setPairsState(v);
   };
-  const [running, setRunning] = useState(false);
+  const running = session.running;
+  const setRunning = (v: boolean) => {
+    session.running = v;
+    publier();
+  };
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const pairKey = `${leftId}|${rightId}`;
   const shown = inventory?.key === pairKey ? inventory.data : null;
@@ -154,14 +171,30 @@ export function ComparatorPage() {
   }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function compare(opts: { useCache?: boolean; pairs?: Record<string, Record<string, string>>; options?: CompareOptions } = {}) {
-    if (!left || !right) return;
+    if (!left || !right || session.running) return;
+    const key = pairKey;
     setRunning(true);
     try {
-      const data = await runInventory({ leftId, rightId, options: opts.options ?? options, pairs: opts.pairs ?? pairs, useCache: opts.useCache });
-      setInventory({ key: pairKey, data });
+      // Chaque type remplace son annonce dès qu'il est prêt : on travaille sur les premiers sans attendre les autres.
+      const fin: { echec?: Extract<InventoryEvent, { type: "error" }>; fini?: boolean } = {};
+      await streamInventory({ leftId, rightId, options: opts.options ?? options, pairs: opts.pairs ?? pairs, useCache: opts.useCache }, (evt) => {
+        if (evt.type === "error") fin.echec = evt;
+        if (evt.type === "done") fin.fini = true;
+        const data = applyInventoryEvent(session.inventory?.key === key ? session.inventory.data : null, evt);
+        if (data) setInventory({ key, data });
+      });
+      if (fin.echec) throw new ApiError(500, fin.echec.error, { i18n: fin.echec.i18n });
+      // Flux coupé sans fin annoncée (réseau, serveur arrêté) : les types encore en attente ne viendront pas.
+      if (!fin.fini) throw new Error("stream ended early");
+      const data = session.inventory?.key === key ? session.inventory.data : null;
+      if (!data) return;
       const failed = data.types.filter((x) => x.error).length;
       if (!opts.useCache) (failed ? toast.warning : toast.success)(t(failed ? "comparator.doneWithErrors" : "comparator.done", { count: data.types.length, failed }));
     } catch (err) {
+      // Les types restés en attente ne viendront plus : on le dit sur chacun plutôt que de laisser tourner.
+      const cur = session.inventory?.key === key ? session.inventory.data : null;
+      if (cur?.types.some((x) => x.pending))
+        setInventory({ key, data: { ...cur, types: cur.types.map((x) => (x.pending ? { ...x, pending: false, error: { message: "", i18n: { key: "comparator.errors.interrupted" } } } : x)) } });
       toast.error(apiError(err, "comparator.errors.failed"));
     } finally {
       setRunning(false);
