@@ -6,14 +6,14 @@ const e = (group: Searchable["group"], title: string, subtitle?: string): Search
 
 test("groups results in a fixed order and ranks prefix matches first", () => {
   const out = filtrerRecherche(
-    [e("environnement", "SailPoint ISC · PROD", "globex"), e("client", "Big Globex"), e("client", "Globex")],
+    [e("environment", "SailPoint ISC · PROD", "globex"), e("client", "Big Globex"), e("client", "Globex")],
     "glob"
   );
   assert.deepEqual(
     out.map((g) => [g.group, g.items.map((i) => i.title)]),
     [
       ["client", ["Globex", "Big Globex"]],
-      ["environnement", ["SailPoint ISC · PROD"]],
+      ["environment", ["SailPoint ISC · PROD"]],
     ]
   );
 });

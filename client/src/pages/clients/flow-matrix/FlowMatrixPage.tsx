@@ -22,13 +22,13 @@ export function FlowMatrixPage() {
   const [isExporting, setIsExporting] = useState(false);
 
   const { data: zones } = useZones(matrixId!);
-  const { data: systemes } = useSystemes(matrixId!);
-  const { data: connexions } = useConnexions(matrixId!);
+  const { data: systems } = useSystemes(matrixId!);
+  const { data: connections } = useConnexions(matrixId!);
   const importFlowMatrix = useImportFlowMatrix(matrixId!);
 
   useSetBreadcrumb([
     { label: t("nav.clients"), href: "/clients" },
-    { label: matrix?.client?.nom ?? "…", href: `/clients/${clientId}` },
+    { label: matrix?.client?.name ?? "…", href: `/clients/${clientId}` },
     { label: matrix ? `${t("flowMatrix.title")} — ${matrix.classification}` : t("flowMatrix.title") },
   ]);
 
@@ -39,7 +39,7 @@ export function FlowMatrixPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `flow-matrix-${matrix?.client?.nom ?? "client"}-${matrix?.classification ?? matrixId}.xlsx`;
+      a.download = `flow-matrix-${matrix?.client?.name ?? "client"}-${matrix?.classification ?? matrixId}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -55,7 +55,7 @@ export function FlowMatrixPage() {
     try {
       const result = await importFlowMatrix.mutateAsync(file);
       toast.success(
-        t("flowMatrix.importSuccess", { zones: result.zones, systemes: result.systemes, connexions: result.connexions })
+        t("flowMatrix.importSuccess", { zones: result.zones, systems: result.systems, connections: result.connections })
       );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("flowMatrix.importFailed"));
@@ -74,7 +74,7 @@ export function FlowMatrixPage() {
             <TemplateMenu
               matrixId={matrixId!}
               classification={matrix?.classification ?? ""}
-              estVide={(zones?.length ?? 0) === 0 && (systemes?.length ?? 0) === 0}
+              estVide={(zones?.length ?? 0) === 0 && (systems?.length ?? 0) === 0}
             />
             <Button variant="outline" onClick={onExport} disabled={isExporting}>
               <Download /> {t("flowMatrix.exportButton")}
@@ -88,7 +88,7 @@ export function FlowMatrixPage() {
       />
 
       <div className="flex flex-1 min-h-0 flex-col gap-4 xl:flex-row">
-        <FlowMatrixDiagram matrixId={matrixId!} zones={zones ?? []} systemes={systemes ?? []} connexions={connexions ?? []} />
+        <FlowMatrixDiagram matrixId={matrixId!} zones={zones ?? []} systems={systems ?? []} connections={connections ?? []} />
 
         {/* Les panneaux portent désormais leur propre en-tête (icône, compteur, bouton d'ajout
             repliable) : ils sont autonomes, la page ne fait plus que les empiler. */}

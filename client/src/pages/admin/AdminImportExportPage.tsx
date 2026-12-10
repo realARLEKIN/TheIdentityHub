@@ -96,7 +96,7 @@ function ExportPanel() {
   const { data: authMethods } = useAuthMethods();
   const { data: solutions } = useSolutions();
   const { data: clients } = useClients();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const { data: dashboards } = useAllDashboards();
   const { data: flowMatrixTemplates } = useFlowMatrixTemplates();
   const { data: bulkScenarios } = useBulkScenarios();
@@ -119,11 +119,11 @@ function ExportPanel() {
 
   const environnementsByClient = useMemo(() => {
     const map = new Map<string, number>();
-    for (const env of environnements ?? []) {
+    for (const env of environments ?? []) {
       map.set(env.clientId, (map.get(env.clientId) ?? 0) + 1);
     }
     return map;
-  }, [environnements]);
+  }, [environments]);
 
   const catalogue: Record<TypeExport, ItemExport[]> = useMemo(
     () => ({
@@ -131,37 +131,37 @@ function ExportPanel() {
         const envCount = environnementsByClient.get(c.id) ?? 0;
         return {
           id: c.id,
-          label: c.nom,
+          label: c.name,
           description: c.description,
           meta: envCount > 0 ? t("clients.environmentCount", { count: envCount }) : undefined,
         };
       }),
-      solution: (solutions ?? []).map((s) => ({ id: s.id, label: s.nom, meta: s.formatUrlApi })),
-      authMethod: (authMethods ?? []).map((am) => ({ id: am.id, label: am.nom })),
+      solution: (solutions ?? []).map((s) => ({ id: s.id, label: s.name, meta: s.formatUrlApi })),
+      authMethod: (authMethods ?? []).map((am) => ({ id: am.id, label: am.name })),
       // La solution D'ABORD : deux tableaux de bord peuvent porter le même nom sur deux
       // solutions différentes, le nom seul ne suffit donc pas à savoir lequel on emporte.
       dashboard: (dashboards ?? []).map((d) => ({
         id: d.id,
-        label: d.nom,
+        label: d.name,
         description: d.description,
-        meta: [solutions?.find((s) => s.id === d.solutionId)?.nom, t("dashboards.widgetCount", { count: d.widgetIds.length })]
+        meta: [solutions?.find((s) => s.id === d.solutionId)?.name, t("dashboards.widgetCount", { count: d.widgetIds.length })]
           .filter(Boolean)
           .join(" · "),
       })),
       flowMatrixTemplate: (flowMatrixTemplates ?? []).map((tpl) => ({
         id: tpl.id,
-        label: tpl.nom,
+        label: tpl.name,
         description: tpl.description,
         meta: t("flowMatrixTemplates.counts", {
           zones: tpl.counts.zones,
-          systemes: tpl.counts.systemes,
-          connexions: tpl.counts.connexions,
+          systems: tpl.counts.systems,
+          connections: tpl.counts.connections,
         }),
       })),
       // Un scénario n'appartient à aucune solution : il emporte celles de ses étapes.
       bulkScenario: (bulkScenarios ?? []).map((sc) => ({
         id: sc.id,
-        label: sc.nom,
+        label: sc.name,
         description: sc.description,
         meta: t("bulk.stepCount", { count: sc.steps.length }),
       })),
@@ -190,11 +190,11 @@ function ExportPanel() {
   // ne sait pas d'où elle vient est une surprise dans le package.
   const solutionsRequiredByClient = useMemo(() => {
     const ids = new Set<string>();
-    for (const env of environnements ?? []) {
+    for (const env of environments ?? []) {
       if (idsParType.client.has(env.clientId)) ids.add(env.solutionId);
     }
     return ids;
-  }, [environnements, idsParType]);
+  }, [environments, idsParType]);
 
   const solutionsRequiredByDashboard = useMemo(() => {
     const ids = new Set<string>();
@@ -223,8 +223,8 @@ function ExportPanel() {
   }, [solutions, effectiveSolutionIds]);
 
   const includedEnvironnementsCount = useMemo(
-    () => (environnements ?? []).filter((env) => idsParType.client.has(env.clientId)).length,
-    [environnements, idsParType]
+    () => (environments ?? []).filter((env) => idsParType.client.has(env.clientId)).length,
+    [environments, idsParType]
   );
 
   /** Ce que le panier emporte SANS qu'on l'ait demandé — listé nommément, avec sa raison. */
@@ -234,7 +234,7 @@ function ExportPanel() {
       if (!requiredSolutionIds.has(sol.id) || idsParType.solution.has(sol.id)) continue;
       out.push({
         type: "solution",
-        label: sol.nom,
+        label: sol.name,
         raison: solutionsRequiredByClient.has(sol.id)
           ? t("admin.importExport.export.requiredByClient")
           : t("admin.importExport.export.requiredByDashboard"),
@@ -242,7 +242,7 @@ function ExportPanel() {
     }
     for (const am of authMethods ?? []) {
       if (!requiredAuthMethodIds.has(am.id) || idsParType.authMethod.has(am.id)) continue;
-      out.push({ type: "authMethod", label: am.nom, raison: t("admin.importExport.export.requiredBySolution") });
+      out.push({ type: "authMethod", label: am.name, raison: t("admin.importExport.export.requiredBySolution") });
     }
     return out;
   }, [
@@ -266,14 +266,14 @@ function ExportPanel() {
     const items = catalogue[typeActif];
     if (!requete) return items;
     return items.filter((item) =>
-      [item.label, item.description, item.meta].some((champ) => champ && sansAccent(champ).includes(requete))
+      [item.label, item.description, item.meta].some((field) => field && sansAccent(field).includes(requete))
     );
   }, [catalogue, filtre, typeActif]);
 
   // Même tri que les tables de Supervision : le composant est partagé, le geste est donc
   // le même partout (premier clic croissant, clic suivant inversé, valeurs vides en bas).
   const { lignes: lignesTriees, sort, trier } = useTableSort(visibles, {
-    nom: (item: ItemExport) => item.label,
+    name: (item: ItemExport) => item.label,
     description: (item: ItemExport) => item.description ?? "",
   });
 
@@ -332,8 +332,8 @@ function ExportPanel() {
         flowMatrixTemplateIds: Array.from(idsParType.flowMatrixTemplate),
         bulkScenarioIds: Array.from(idsParType.bulkScenario),
       });
-      const contenu = enPack ? { format: "identityhub-pack", manifest: { ...manifeste, tags: [] }, package: pkg } : pkg;
-      const blob = new Blob([JSON.stringify(contenu, null, 2)], { type: "application/json" });
+      const content = enPack ? { format: "identityhub-pack", manifest: { ...manifeste, tags: [] }, package: pkg } : pkg;
+      const blob = new Blob([JSON.stringify(content, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -404,10 +404,10 @@ function ExportPanel() {
                       />
                     )}
                   </TableHead>
-                  <SortableTableHead cle="nom" sort={sort} onSort={trier}>
+                  <SortableTableHead sortKey="name" sort={sort} onSort={trier}>
                     {t("admin.importExport.export.tableName")}
                   </SortableTableHead>
-                  <SortableTableHead cle="description" sort={sort} onSort={trier}>
+                  <SortableTableHead sortKey="description" sort={sort} onSort={trier}>
                     {t("admin.importExport.export.tableDescription")}
                   </SortableTableHead>
                   <TableHead>{t("admin.importExport.export.tableDetails")}</TableHead>
@@ -544,10 +544,10 @@ function ExportPanel() {
         </CardHeader>
         {enPack && (
           <CardContent className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
-            {(["name", "key", "version", "publisher"] as const).map((champ) => (
-              <div key={champ} className="space-y-1">
-                <Label htmlFor={`pack-${champ}`}>{t(`admin.importExport.export.packFields.${champ}`)}</Label>
-                <Input id={`pack-${champ}`} value={manifeste[champ]} onChange={(e) => setManifeste((m) => ({ ...m, [champ]: e.target.value }))} />
+            {(["name", "key", "version", "publisher"] as const).map((field) => (
+              <div key={field} className="space-y-1">
+                <Label htmlFor={`pack-${field}`}>{t(`admin.importExport.export.packFields.${field}`)}</Label>
+                <Input id={`pack-${field}`} value={manifeste[field]} onChange={(e) => setManifeste((m) => ({ ...m, [field]: e.target.value }))} />
               </div>
             ))}
             <div className="space-y-1 @2xl:col-span-2">
@@ -585,7 +585,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
     authMethod: t("search.types.authMethod"),
     solution: t("search.types.solution"),
     client: t("search.types.client"),
-    environnement: t("search.types.environnement"),
+    environment: t("search.types.environnement"),
     apiCapability: t("admin.importExport.types.apiCapability"),
     apiRequest: t("admin.importExport.types.apiRequest"),
     apiSequence: t("admin.importExport.types.apiSequence"),
@@ -606,8 +606,8 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
   // à arbitrer — c'est l'usage réel de cette table.
   const { lignes, sort, trier } = useTableSort(preview ?? [], {
     type: (i) => TYPE_LABELS[i.type],
-    nom: (i) => i.nom,
-    statut: (i) => i.status,
+    name: (i) => i.name,
+    status: (i) => i.status,
   });
 
   async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -626,9 +626,9 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
   /** Package d'export, ou pack du marché (manifeste + package) : l'aperçu est le même. */
   async function charger(parsed: ExportPackage | Pack) {
     const pack = "manifest" in parsed && parsed.format === "identityhub-pack" ? parsed : null;
-    const contenu = pack ? pack.package : (parsed as ExportPackage);
-    const items = await previewImport(contenu);
-    setPkg(contenu);
+    const content = pack ? pack.package : (parsed as ExportPackage);
+    const items = await previewImport(content);
+    setPkg(content);
     setPackManifest(pack?.manifest ?? null);
     setPreview(items);
     const defaults: ImportDecisions = {};
@@ -666,7 +666,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       queryClient.invalidateQueries({ queryKey: ["solutions"] });
       queryClient.invalidateQueries({ queryKey: ["auth-methods"] });
-      queryClient.invalidateQueries({ queryKey: ["environnements"] });
+      queryClient.invalidateQueries({ queryKey: ["environments"] });
       queryClient.invalidateQueries({ queryKey: ["dashboards"] });
       queryClient.invalidateQueries({ queryKey: ["procedures"] });
       queryClient.invalidateQueries({ queryKey: ["procedure-tags"] });
@@ -703,7 +703,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
                 authMethods: pkg.authMethods.length,
                 solutions: pkg.solutions.length,
                 clients: pkg.clients.length,
-                environnements: pkg.environnements.length,
+                environments: pkg.environments.length,
               })}
             </span>
           ) : (
@@ -723,13 +723,13 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableTableHead cle="type" sort={sort} onSort={trier}>
+                  <SortableTableHead sortKey="type" sort={sort} onSort={trier}>
                     {t("admin.importExport.import.table.type")}
                   </SortableTableHead>
-                  <SortableTableHead cle="nom" sort={sort} onSort={trier}>
+                  <SortableTableHead sortKey="name" sort={sort} onSort={trier}>
                     {t("admin.importExport.import.table.name")}
                   </SortableTableHead>
-                  <SortableTableHead cle="statut" sort={sort} onSort={trier}>
+                  <SortableTableHead sortKey="status" sort={sort} onSort={trier}>
                     {t("admin.importExport.import.table.status")}
                   </SortableTableHead>
                   <TableHead>{t("admin.importExport.import.table.action")}</TableHead>
@@ -741,7 +741,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
                   return (
                     <TableRow key={key}>
                       <TableCell>{TYPE_LABELS[item.type]}</TableCell>
-                      <TableCell className="font-medium">{item.nom}</TableCell>
+                      <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell>
                         {item.status === "new" ? (
                           <Badge variant="secondary">{t("admin.importExport.import.statusNew")}</Badge>
@@ -753,7 +753,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
                       </TableCell>
                       <TableCell>
                         {item.status === "conflict" ? (
-                          <SearchableSelect aria-label={t("a11y.conflictDecision", { name: item.nom ?? "" })}
+                          <SearchableSelect aria-label={t("a11y.conflictDecision", { name: item.name ?? "" })}
                             value={decisions[key] ?? "skip"}
                             onValueChange={(v) => setDecision(key, (v || "skip") as ImportDecision)}
                             className="w-56"

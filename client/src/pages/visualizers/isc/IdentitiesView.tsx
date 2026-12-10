@@ -118,24 +118,24 @@ function useReason() {
 }
 
 export function IdentitiesView({
-  environnementId,
+  environmentId,
   model,
   onShowOnFlow,
 }: {
-  environnementId: string;
+  environmentId: string;
   model: IscIdentityModel;
   onShowOnFlow: (v: FlowValues) => void;
 }) {
   const { t } = useTranslation();
-  const [mode, setModeState] = useState<"one" | "scan">(() => readScanMemory(environnementId).mode ?? "one");
+  const [mode, setModeState] = useState<"one" | "scan">(() => readScanMemory(environmentId).mode ?? "one");
   const setMode = (m: "one" | "scan") => {
     setModeState(m);
-    writeScanMemory(environnementId, { mode: m });
+    writeScanMemory(environmentId, { mode: m });
   };
-  const remembered = readScanMemory(environnementId);
+  const remembered = readScanMemory(environmentId);
   const [profileId, setProfileId] = useState(() => (remembered.profileId && model.profiles.some((p) => p.id === remembered.profileId) ? remembered.profileId : (model.profiles[0]?.id ?? "")));
   const [selectedId, setSelectedId] = useState<string | null>(remembered.selectedId ?? null);
-  useEffect(() => writeScanMemory(environnementId, { profileId, selectedId }), [environnementId, profileId, selectedId]);
+  useEffect(() => writeScanMemory(environmentId, { profileId, selectedId }), [environmentId, profileId, selectedId]);
   useEffect(() => {
     if (!model.profiles.some((p) => p.id === profileId)) setProfileId(model.profiles[0]?.id ?? "");
   }, [model, profileId]);
@@ -162,7 +162,7 @@ export function IdentitiesView({
       <div className="min-h-0 flex-1">
       {mode === "one" ? (
         <OneIdentity
-          environnementId={environnementId}
+          environmentId={environmentId}
           model={model}
           profileId={profileId}
           setProfileId={setProfileId}
@@ -173,7 +173,7 @@ export function IdentitiesView({
         />
       ) : (
         <ProfileScanView
-          environnementId={environnementId}
+          environmentId={environmentId}
           profileId={profileId}
           setProfileId={setProfileId}
           profileOptions={profileOptions}
@@ -189,7 +189,7 @@ export function IdentitiesView({
 }
 
 function OneIdentity({
-  environnementId,
+  environmentId,
   model,
   profileId,
   setProfileId,
@@ -198,7 +198,7 @@ function OneIdentity({
   setSelectedId,
   onShowOnFlow,
 }: {
-  environnementId: string;
+  environmentId: string;
   model: IscIdentityModel;
   profileId: string;
   setProfileId: (id: string) => void;
@@ -222,7 +222,7 @@ function OneIdentity({
   useEffect(() => setPages(1), [profileId]);
 
   const limit = Math.min(25 * pages, 250);
-  const search = useIscIdentitySearch(profileId ? { environnementId, profileId, q, offset: 0, limit } : null);
+  const search = useIscIdentitySearch(profileId ? { environmentId, profileId, q, offset: 0, limit } : null);
   const all = search.data?.items ?? [];
   // « À revoir » par défaut : seulement les identités en écart (quand le compteur est connu).
   const [review, setReview] = useState(true);
@@ -230,21 +230,21 @@ function OneIdentity({
   const counted = all.some((it) => it.issues !== null);
   const lifecycles = [...new Set(all.map((it) => it.lifecycleState).filter(Boolean))] as string[];
   const items = all.filter((it) => (!review || !counted || (it.issues ?? 0) > 0) && (!lifecycle || it.lifecycleState === lifecycle));
-  const analysis = useIscIdentityAnalysis(environnementId, selectedId, profileId);
+  const analysis = useIscIdentityAnalysis(environmentId, selectedId, profileId);
   // Console (issue #3) : appels de la recherche et de l'analyse, une fois par réponse.
-  const { logCalls, logFailure } = useIscCallLog(environnementId);
+  const { logCalls, logFailure } = useIscCallLog(environmentId);
   const apiErr = useApiErrorMessage();
   useEffect(() => {
-    if (search.data) logOnce(`search:${environnementId}:${profileId}:${q}`, search.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.search", { q: q || "*" }), search.data!.trace));
+    if (search.data) logOnce(`search:${environmentId}:${profileId}:${q}`, search.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.search", { q: q || "*" }), search.data!.trace));
   }, [search.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (search.error) logOnce(`search-err:${environnementId}:${q}`, search.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.search", { q: q || "*" }), apiErr(search.error, "visualizer.isc.data.errors.searchFailed")));
+    if (search.error) logOnce(`search-err:${environmentId}:${q}`, search.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.search", { q: q || "*" }), apiErr(search.error, "visualizer.isc.data.errors.searchFailed")));
   }, [search.errorUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (analysis.data) logOnce(`analysis:${environnementId}:${selectedId}`, analysis.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.analysis", { name: analysis.data!.identity.name }), analysis.data!.trace));
+    if (analysis.data) logOnce(`analysis:${environmentId}:${selectedId}`, analysis.dataUpdatedAt, () => logCalls(t("visualizer.isc.console.analysis", { name: analysis.data!.identity.name }), analysis.data!.trace));
   }, [analysis.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (analysis.error) logOnce(`analysis-err:${environnementId}:${selectedId}`, analysis.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.analysisOf"), apiErr(analysis.error, "visualizer.isc.data.errors.analysisFailed")));
+    if (analysis.error) logOnce(`analysis-err:${environmentId}:${selectedId}`, analysis.errorUpdatedAt, () => logFailure(t("visualizer.isc.console.analysisOf"), apiErr(analysis.error, "visualizer.isc.data.errors.analysisFailed")));
   }, [analysis.errorUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const [row, setRow] = useState<string | null>(null);
   useEffect(() => setRow(null), [selectedId]);
@@ -350,7 +350,7 @@ function OneIdentity({
           <p className="p-4 text-sm text-destructive">{apiError(analysis.error, "visualizer.isc.data.errors.analysisFailed")}</p>
         ) : analysis.data ? (
           <IdentityPanel
-            environnementId={environnementId}
+            environmentId={environmentId}
             profileId={profileId}
             a={analysis.data}
             authoritative={authoritative}
@@ -387,7 +387,7 @@ function toFlowValues(a: IscIdentityAnalysis): FlowValues {
 }
 
 function IdentityPanel({
-  environnementId,
+  environmentId,
   profileId,
   a,
   authoritative,
@@ -397,7 +397,7 @@ function IdentityPanel({
   onRow,
   onShowOnFlow,
 }: {
-  environnementId: string;
+  environmentId: string;
   profileId: string;
   a: IscIdentityAnalysis;
   authoritative: string | null;
@@ -461,7 +461,7 @@ function IdentityPanel({
               <DriftExportDialog
                 open
                 onOpenChange={setExporting}
-                environnementId={environnementId}
+                environmentId={environmentId}
                 target={{ kind: "identity", identityId: id.id, identityName: id.name, profileId: profileId || undefined, profileName: id.profileName ?? "" }}
                 sources={null}
                 sourceNames={null}
@@ -841,13 +841,13 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
 const SAMPLES = [200, 500, 1000, 5000];
 
 function ProfileScanView({
-  environnementId,
+  environmentId,
   profileId,
   setProfileId,
   profileOptions,
   onOpen,
 }: {
-  environnementId: string;
+  environmentId: string;
   profileId: string;
   setProfileId: (id: string) => void;
   profileOptions: { value: string; label: string }[];
@@ -857,19 +857,19 @@ function ProfileScanView({
   const apiError = useApiErrorMessage();
   const scan = useScanIscProfile();
   // Dernier balayage gardé en mémoire (par environnement) : un détour par un autre menu ne l'efface plus.
-  const mem = readScanMemory(environnementId);
+  const mem = readScanMemory(environmentId);
   const [sample, setSample] = useState(mem.sample ?? 200);
   const [result, setResult] = useState(mem.result ?? null);
   const [cellKey, setCellKey] = useState(mem.cell ?? null);
   const [onlyIssues, setOnlyIssues] = useState(mem.onlyIssues ?? false);
-  useEffect(() => writeScanMemory(environnementId, { sample, result, cell: cellKey, onlyIssues }), [environnementId, sample, result, cellKey, onlyIssues]);
+  useEffect(() => writeScanMemory(environmentId, { sample, result, cell: cellKey, onlyIssues }), [environmentId, sample, result, cellKey, onlyIssues]);
   const shown = result?.profileId === profileId ? result.scan : null;
 
   // Filtre « sources cibles » (issue #2) : colonnes affichées, et contenu de l'export.
-  const [targetFilter, setTargetFilterState] = useState(() => readTargetFilter(environnementId));
+  const [targetFilter, setTargetFilterState] = useState(() => readTargetFilter(environmentId));
   const setTargetFilter = (f: TargetFilter) => {
     setTargetFilterState(f);
-    writeTargetFilter(environnementId, f);
+    writeTargetFilter(environmentId, f);
   };
   const sourcesInScan = useMemo(() => {
     const m = new Map<string, { id: string; name: string; issues: number }>();
@@ -893,12 +893,12 @@ function ProfileScanView({
   const [exporting, setExporting] = useState<null | "scan" | "cell">(null);
   const profileName = profileOptions.find((o) => o.value === profileId)?.label ?? profileId;
 
-  const { logCalls, logFailure } = useIscCallLog(environnementId);
+  const { logCalls, logFailure } = useIscCallLog(environmentId);
   async function run() {
     setCellKey(null);
     const what = t("visualizer.isc.console.scan", { profile: profileName, count: sample });
     try {
-      const r = await scan.mutateAsync({ environnementId, profileId, sample });
+      const r = await scan.mutateAsync({ environmentId, profileId, sample });
       setResult({ profileId, scan: r, at: Date.now() });
       logCalls(what, r.trace, t("visualizer.isc.console.scanDone", { profile: profileName, identities: r.scanned, accounts: r.accounts, seconds: (r.durationMs / 1000).toFixed(1) }));
     } catch (err) {
@@ -1061,7 +1061,7 @@ function ProfileScanView({
         <DriftExportDialog
           open
           onOpenChange={(o) => !o && setExporting(null)}
-          environnementId={environnementId}
+          environmentId={environmentId}
           target={{
             kind: "scan",
             profileId,

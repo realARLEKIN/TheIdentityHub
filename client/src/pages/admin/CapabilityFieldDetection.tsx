@@ -24,7 +24,7 @@ import type {
   RunConfirmation,
 } from "@/lib/types";
 
-type ChampAAjouter = { cle: string; type: CapabilityContractField["type"]; required: boolean };
+type ChampAAjouter = { key: string; type: CapabilityContractField["type"]; required: boolean };
 
 /**
  * Détection des champs d'une capability par échantillonnage d'une requête qui l'implémente.
@@ -54,7 +54,7 @@ export function CapabilityFieldDetection({
   open: boolean;
   /** Clés déjà présentes au contrat, en minuscules (pour ne pas les redétecter). */
   existingKeys: Set<string>;
-  onAdd: (champs: ChampAAjouter[]) => void;
+  onAdd: (fields: ChampAAjouter[]) => void;
   /**
    * L'extraction de la requête échantillonnée vient d'être RÉÉCRITE en base.
    *
@@ -74,18 +74,18 @@ export function CapabilityFieldDetection({
     if (!candidat) return lies;
     return lies.some((i) => i.id === candidat.id) ? lies : [candidat, ...lies];
   }, [implementers, candidat]);
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const detecter = useDetectCapabilityFields();
   const { push } = useConsole();
   const getErrorMessage = useApiErrorMessage();
 
   // Implémenteur choisi : une requête OU une séquence (voir son `type`).
   const [implementerId, setImplementerId] = useState("");
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const [detection, setDetection] = useState<FieldDetection | null>(null);
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [error, setErreur] = useState<string | null>(null);
 
   const implementerChoisi = useMemo(
     () => implementeurs.find((r) => r.id === implementerId) ?? null,
@@ -101,8 +101,8 @@ export function CapabilityFieldDetection({
 
   // Environnements de la SOLUTION de l'implémenteur choisi : il ne s'exécute que là.
   const envDispo = useMemo(
-    () => (environnements ?? []).filter((e) => e.solutionId === implementerChoisi?.solutionId),
-    [environnements, implementerChoisi]
+    () => (environments ?? []).filter((e) => e.solutionId === implementerChoisi?.solutionId),
+    [environments, implementerChoisi]
   );
 
   // Sélection par défaut : premier implémenteur, puis premier environnement de sa solution.
@@ -121,14 +121,14 @@ export function CapabilityFieldDetection({
     setDetection(res);
     setConfirmation(null);
     // Pré-cocher uniquement les champs ABSENTS du contrat.
-    setSelection(new Set(res.fields.filter((f) => !existingKeys.has(f.cle.toLowerCase())).map((f) => f.cle)));
+    setSelection(new Set(res.fields.filter((f) => !existingKeys.has(f.key.toLowerCase())).map((f) => f.key)));
   }
 
   async function lancer(confirmed = false) {
-    if (!implementerChoisi || !environnementId) return;
-    const env = envDispo.find((e) => e.id === environnementId);
-    const envLabel = env ? `${env.client?.nom ?? ""} · ${env.classification} (${env.nomTenant})` : environnementId;
-    const source = implementerChoisi.nom;
+    if (!implementerChoisi || !environmentId) return;
+    const env = envDispo.find((e) => e.id === environmentId);
+    const envLabel = env ? `${env.client?.name ?? ""} · ${env.classification} (${env.tenantName})` : environmentId;
+    const source = implementerChoisi.name;
 
     if (!confirmed) {
       push({
@@ -143,7 +143,7 @@ export function CapabilityFieldDetection({
         implementerChoisi.type === "sequence"
           ? { sequenceId: implementerChoisi.id }
           : { requestId: implementerChoisi.id };
-      const res = await detecter.mutateAsync({ ...cible, environnementId, confirmed });
+      const res = await detecter.mutateAsync({ ...cible, environmentId, confirmed });
       appliquerResultat(res);
       push({
         level: "success",
@@ -168,23 +168,23 @@ export function CapabilityFieldDetection({
     }
   }
 
-  function basculer(cle: string) {
+  function basculer(key: string) {
     setSelection((prev) => {
       const next = new Set(prev);
-      if (next.has(cle)) next.delete(cle);
-      else next.add(cle);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   }
 
   async function ajouter() {
     if (!detection) return;
-    const champs = detection.fields
-      .filter((f) => selection.has(f.cle) && !existingKeys.has(f.cle.toLowerCase()))
+    const fields = detection.fields
+      .filter((f) => selection.has(f.key) && !existingKeys.has(f.key.toLowerCase()))
       // Un champ présent partout est vraisemblablement obligatoire : défaut ajustable ensuite.
-      .map<ChampAAjouter>((f) => ({ cle: f.cle, type: f.type, required: f.presentInAll }));
-    if (champs.length > 0) {
-      onAdd(champs);
+      .map<ChampAAjouter>((f) => ({ key: f.key, type: f.type, required: f.presentInAll }));
+    if (fields.length > 0) {
+      onAdd(fields);
       // Un contrat sans mapping d'extraction n'est pas enregistrable (le serveur le refuse à
       // l'enregistrement de la requête) : on complète directement le mapping de la requête
       // échantillonnée avec les chemins qu'on vient de détecter — c'est exactement le chemin
@@ -193,8 +193,8 @@ export function CapabilityFieldDetection({
       // config actuelle si elle était vide et que la racine a été déduite automatiquement).
       if (requestDetail) {
         const mapping = { ...requestDetail.extraction.mapping };
-        for (const champ of champs) {
-          if (!mapping[champ.cle]?.trim()) mapping[champ.cle] = champ.cle;
+        for (const field of fields) {
+          if (!mapping[field.key]?.trim()) mapping[field.key] = field.key;
         }
         try {
           await updateRequest.mutateAsync({
@@ -202,7 +202,7 @@ export function CapabilityFieldDetection({
             data: { extraction: { rootPath: detection.rootPathUsed, mapping } },
           });
           onMappingApplied?.({ implementerId: requestDetail.id, rootPath: detection.rootPathUsed, mapping });
-          toast.success(t("apiCapabilities.detect.mappingUpdated", { name: requestDetail.nom }));
+          toast.success(t("apiCapabilities.detect.mappingUpdated", { name: requestDetail.name }));
         } catch (err) {
           toast.error(getErrorMessage(err, "apiCapabilities.detect.mappingUpdateFailed"));
         }
@@ -239,8 +239,8 @@ export function CapabilityFieldDetection({
               value: r.id,
               label:
                 r.type === "sequence"
-                  ? `${r.nom} · ${r.solutionNom} · ${t("apiCapabilities.detect.sequenceSuffix")}`
-                  : `${r.nom} · ${r.solutionNom}`,
+                  ? `${r.name} · ${r.solutionName} · ${t("apiCapabilities.detect.sequenceSuffix")}`
+                  : `${r.name} · ${r.solutionName}`,
             }))}
           />
         </div>
@@ -248,12 +248,12 @@ export function CapabilityFieldDetection({
           <Label className="text-xs">{t("apiCapabilities.detect.environmentLabel")}</Label>
           <SearchableSelect aria-label={t("apiCapabilities.detect.environmentLabel")}
             className="w-full"
-            value={environnementId}
+            value={environmentId}
             onValueChange={setEnvironnementId}
             placeholder={t("apiCapabilities.detect.pickEnvironment")}
             options={envDispo.map((e) => ({
               value: e.id,
-              label: `${e.client?.nom ?? ""} · ${e.classification} (${e.nomTenant})`,
+              label: `${e.client?.name ?? ""} · ${e.classification} (${e.tenantName})`,
             }))}
           />
         </div>
@@ -264,7 +264,7 @@ export function CapabilityFieldDetection({
           type="button"
           size="sm"
           variant="outline"
-          disabled={!implementerId || !environnementId || detecter.isPending}
+          disabled={!implementerId || !environmentId || detecter.isPending}
           onClick={() => {
             setErreur(null);
             lancer(false);
@@ -277,7 +277,7 @@ export function CapabilityFieldDetection({
         )}
       </div>
 
-      {erreur && <p className="text-xs text-destructive">{erreur}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       {/* 428 : la requête exige une confirmation. On ne contourne pas le garde-fou —
           l'utilisateur confirme explicitement, et on relance avec `confirmed`. */}
@@ -302,32 +302,32 @@ export function CapabilityFieldDetection({
               ? t("apiCapabilities.detect.nothing")
               : t("apiCapabilities.detect.summary", { count: detection.fields.length, sampled: detection.sampledItems })}
           </p>
-          {detection.fields.map((champ) => {
-            const dejaPresent = existingKeys.has(champ.cle.toLowerCase());
+          {detection.fields.map((field) => {
+            const dejaPresent = existingKeys.has(field.key.toLowerCase());
             return (
               <label
-                key={champ.cle}
+                key={field.key}
                 className="flex items-center gap-2 text-sm data-[disabled=true]:opacity-60"
                 data-disabled={dejaPresent}
               >
                 <input
                   type="checkbox"
                   className="size-4"
-                  checked={dejaPresent || selection.has(champ.cle)}
+                  checked={dejaPresent || selection.has(field.key)}
                   disabled={dejaPresent}
-                  onChange={() => basculer(champ.cle)}
+                  onChange={() => basculer(field.key)}
                 />
-                <span className="font-mono">{champ.cle}</span>
+                <span className="font-mono">{field.key}</span>
                 <Badge variant="outline" className="px-1 py-0 text-[11px]">
-                  {t(`apiCapabilities.form.types.${champ.type}`)}
+                  {t(`apiCapabilities.form.types.${field.type}`)}
                 </Badge>
                 {/* Champ d'un élément de liste : la ligne portera PLUSIEURS valeurs. */}
-                {champ.cle.includes(LIST_MARKER) && (
+                {field.key.includes(LIST_MARKER) && (
                   <Badge variant="secondary" className="px-1 py-0 text-[11px]">
                     {t("apiCapabilities.detect.listField")}
                   </Badge>
                 )}
-                {champ.presentInAll && !dejaPresent && (
+                {field.presentInAll && !dejaPresent && (
                   <span className="text-[11px] text-muted-foreground">{t("apiCapabilities.detect.inAll")}</span>
                 )}
                 {dejaPresent && (

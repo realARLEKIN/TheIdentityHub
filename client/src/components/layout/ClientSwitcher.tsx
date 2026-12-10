@@ -31,17 +31,17 @@ export function ClientSwitcher() {
 
   const parId = new Map((clients ?? []).map((c) => [c.id, c]));
   const recentsConnus = recents.filter((id) => parId.has(id));
-  const autres = (clients ?? []).filter((c) => !recentsConnus.includes(c.id)).sort((a, b) => a.nom.localeCompare(b.nom));
+  const autres = (clients ?? []).filter((c) => !recentsConnus.includes(c.id)).sort((a, b) => a.name.localeCompare(b.name));
 
   const option = (id: string, recent: boolean) => {
     const c = parId.get(id)!;
     return {
       value: c.id,
-      label: c.nom,
+      label: c.name,
       render: (
         <>
-          <EntityAvatar logo={c.logo} name={c.nom} size="sm" />
-          <span className="flex-1 truncate">{c.nom}</span>
+          <EntityAvatar logo={c.logo} name={c.name} size="sm" />
+          <span className="flex-1 truncate">{c.name}</span>
           {recent && <Clock aria-label={t("activeClient.recent")} className="size-3.5 text-muted-foreground" />}
         </>
       ),

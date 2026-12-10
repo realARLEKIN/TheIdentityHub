@@ -18,32 +18,32 @@ export const flowMatrixTemplatesRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 /** Le contenu voyage en OBJET vers le client, jamais en chaîne JSON à reparser côté écran. */
-function toDto(row: { id: string; nom: string; description: string | null; contenu: string; createdAt: Date; updatedAt: Date }) {
-  const contenu = parseContenu(row.contenu);
+function toDto(row: { id: string; name: string; description: string | null; content: string; createdAt: Date; updatedAt: Date }) {
+  const content = parseContenu(row.content);
   return {
     id: row.id,
-    nom: row.nom,
+    name: row.name,
     description: row.description,
-    contenu,
+    content,
     // Décomptes servis par l'API : la liste les affiche sans avoir à parcourir le contenu.
     counts: {
-      zones: contenu.zones.length,
-      systemes: contenu.systemes.length,
-      connexions: contenu.connexions.length,
+      zones: content.zones.length,
+      systems: content.systems.length,
+      connections: content.connections.length,
     },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-function conflitNom(nom: string) {
-  return badRequest(`Un modèle nommé « ${nom} » existe déjà`);
+function conflitNom(name: string) {
+  return badRequest(`Un modèle nommé « ${name} » existe déjà`);
 }
 
 flowMatrixTemplatesRouter.get(
   "/",
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.flowMatrixTemplate.findMany({ orderBy: { nom: "asc" } });
+    const rows = await prisma.flowMatrixTemplate.findMany({ orderBy: { name: "asc" } });
     res.json(rows.map(toDto));
   })
 );
@@ -60,22 +60,22 @@ flowMatrixTemplatesRouter.get(
 flowMatrixTemplatesRouter.post(
   "/",
   asyncHandler(async (req, res) => {
-    const { nom, description, contenu, fromMatrixId } = createFlowMatrixTemplateSchema.parse(req.body);
+    const { name, description, content, fromMatrixId } = createFlowMatrixTemplateSchema.parse(req.body);
 
     // « Définir comme modèle » depuis une matrice : on capture son contenu au moment du clic.
     // C'est un INSTANTANÉ, sans lien vivant — la matrice peut ensuite évoluer librement.
-    let contenuFinal = contenu ?? CONTENU_VIDE;
+    let contenuFinal = content ?? CONTENU_VIDE;
     if (fromMatrixId) {
       const matrix = await prisma.flowMatrix.findUnique({ where: { id: fromMatrixId } });
       if (!matrix) throw notFound("Matrice de flux");
       contenuFinal = await contenuDepuisMatrice(fromMatrixId);
     }
 
-    const existe = await prisma.flowMatrixTemplate.findUnique({ where: { nom } });
-    if (existe) throw conflitNom(nom);
+    const existe = await prisma.flowMatrixTemplate.findUnique({ where: { name } });
+    if (existe) throw conflitNom(name);
 
     const row = await prisma.flowMatrixTemplate.create({
-      data: { nom, description, contenu: serialiseContenu(contenuFinal) },
+      data: { name, description, content: serialiseContenu(contenuFinal) },
     });
     res.status(201).json(toDto(row));
   })
@@ -88,15 +88,15 @@ flowMatrixTemplatesRouter.post(
 flowMatrixTemplatesRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Modèle de matrice de flux");
 
-    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
-      Boolean(await prisma.flowMatrixTemplate.findUnique({ where: { nom: candidat } }))
+    const name = await nomDeCopie(source.name, suffix, async (candidat) =>
+      Boolean(await prisma.flowMatrixTemplate.findUnique({ where: { name: candidat } }))
     );
     const copie = await prisma.flowMatrixTemplate.create({
-      data: { nom, description: source.description, contenu: source.contenu },
+      data: { name, description: source.description, content: source.content },
     });
     res.status(201).json(toDto(copie));
   })
@@ -105,22 +105,22 @@ flowMatrixTemplatesRouter.post(
 flowMatrixTemplatesRouter.patch(
   "/:id",
   asyncHandler(async (req, res) => {
-    const { nom, description, contenu } = updateFlowMatrixTemplateSchema.parse(req.body);
+    const { name, description, content } = updateFlowMatrixTemplateSchema.parse(req.body);
 
     const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
     if (!existant) throw notFound("Modèle de matrice de flux");
 
-    if (nom && nom !== existant.nom) {
-      const collision = await prisma.flowMatrixTemplate.findUnique({ where: { nom } });
-      if (collision) throw conflitNom(nom);
+    if (name && name !== existant.name) {
+      const collision = await prisma.flowMatrixTemplate.findUnique({ where: { name } });
+      if (collision) throw conflitNom(name);
     }
 
     const row = await prisma.flowMatrixTemplate.update({
       where: { id: req.params.id },
       data: {
-        ...(nom !== undefined ? { nom } : {}),
+        ...(name !== undefined ? { name } : {}),
         ...(description !== undefined ? { description } : {}),
-        ...(contenu !== undefined ? { contenu: serialiseContenu(contenu) } : {}),
+        ...(content !== undefined ? { content: serialiseContenu(content) } : {}),
       },
     });
     res.json(toDto(row));
@@ -138,9 +138,9 @@ flowMatrixTemplatesRouter.get(
   asyncHandler(async (req, res) => {
     const row = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
     if (!row) throw notFound("Modèle de matrice de flux");
-    const xlsx = await buildXlsxFromContenu(parseContenu(row.contenu));
+    const xlsx = await buildXlsxFromContenu(parseContenu(row.content));
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="flow-matrix-template-${encodeURIComponent(row.nom)}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="flow-matrix-template-${encodeURIComponent(row.name)}.xlsx"`);
     res.end(xlsx);
   })
 );
@@ -154,10 +154,10 @@ flowMatrixTemplatesRouter.post(
     const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
     if (!existant) throw notFound("Modèle de matrice de flux");
 
-    const contenu = await contenuDepuisXlsx(req.file.buffer);
+    const content = await contenuDepuisXlsx(req.file.buffer);
     const row = await prisma.flowMatrixTemplate.update({
       where: { id: req.params.id },
-      data: { contenu: serialiseContenu(contenu) },
+      data: { content: serialiseContenu(content) },
     });
     res.json(toDto(row));
   })

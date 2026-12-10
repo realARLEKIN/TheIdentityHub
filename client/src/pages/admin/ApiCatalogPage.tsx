@@ -33,7 +33,7 @@ export function ApiCatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: solutions } = useSolutions();
   const { data: capabilities } = useCapabilities();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
 
   const [solutionId, setSolutionId] = useState(searchParams.get("solution") ?? "");
   const [mode, setMode] = useState<CatalogMode>("requests");
@@ -77,8 +77,8 @@ export function ApiCatalogPage() {
   const selectedSequence = useMemo(() => sequences?.find((s) => s.id === selectedSequenceId) ?? null, [sequences, selectedSequenceId]);
 
   const solutionEnvironnements = useMemo(
-    () => (environnements ?? []).filter((e) => e.solutionId === solutionId && e.actif),
-    [environnements, solutionId]
+    () => (environments ?? []).filter((e) => e.solutionId === solutionId && e.active),
+    [environments, solutionId]
   );
 
   function onSelectSolution(id: string) {
@@ -118,7 +118,7 @@ export function ApiCatalogPage() {
               className="w-full"
               options={(solutions ?? []).map((s, i) => {
                 const count = requestCounts[i]?.data?.length;
-                return { value: s.id, label: s.nom, hint: count === undefined ? undefined : t("apiCatalog.requestCount", { count }) };
+                return { value: s.id, label: s.name, hint: count === undefined ? undefined : t("apiCatalog.requestCount", { count }) };
               })}
             />
           </div>
@@ -191,11 +191,11 @@ export function ApiCatalogPage() {
                 key={`req-${selectedRequestId ?? "new"}`}
                 solutionId={solutionId}
                 solutionApiUrl={selectedSolution?.formatUrlApi ?? ""}
-                solutionNom={selectedSolution?.nom ?? ""}
+                solutionName={selectedSolution?.name ?? ""}
                 request={selectedRequest}
                 folders={folders ?? []}
                 capabilities={capabilities ?? []}
-                environnements={solutionEnvironnements}
+                environments={solutionEnvironnements}
                 onSaved={(id) => {
                   setSelectedRequestId(id);
                   setCreating(false);
@@ -209,11 +209,11 @@ export function ApiCatalogPage() {
               <SequenceEditor
                 key={`seq-${selectedSequenceId ?? "new"}`}
                 solutionId={solutionId}
-                solutionNom={selectedSolution?.nom ?? ""}
+                solutionName={selectedSolution?.name ?? ""}
                 sequence={selectedSequence}
                 requests={requests ?? []}
                 capabilities={capabilities ?? []}
-                environnements={solutionEnvironnements}
+                environments={solutionEnvironnements}
                 onSaved={(id) => {
                   setSelectedSequenceId(id);
                   setCreating(false);
@@ -225,7 +225,7 @@ export function ApiCatalogPage() {
               />
             ) : catalogEmpty ? (
               <CatalogStart
-                solutionNom={selectedSolution?.nom ?? ""}
+                solutionName={selectedSolution?.name ?? ""}
                 kit={kit}
                 onSetUpKit={() => setKitOpen(true)}
                 onImportPostman={() => setPostmanOpen(true)}

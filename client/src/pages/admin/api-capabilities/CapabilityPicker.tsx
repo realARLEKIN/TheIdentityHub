@@ -44,7 +44,7 @@ export function CapabilityPicker({
 }) {
   const { t } = useTranslation();
   const selectionnee = capabilities.find((c) => c.id === value) ?? null;
-  const nom = nomSuggere.trim();
+  const name = nomSuggere.trim();
 
   return (
     <div className="space-y-2">
@@ -56,11 +56,11 @@ export function CapabilityPicker({
           className="min-w-0 flex-1"
           options={[
             { value: AUCUNE, label: t("apiCatalog.general.noCapability") },
-            ...capabilities.map((c) => ({ value: c.id, label: `${c.label} (${c.cle})` })),
+            ...capabilities.map((c) => ({ value: c.id, label: `${c.label} (${c.key})` })),
           ]}
         />
         <CapabilityDialog
-          defauts={nom ? { label: nom, cle: cleSuggeree(nom) } : undefined}
+          defauts={name ? { label: name, key: cleSuggeree(name) } : undefined}
           candidatDetection={candidat}
           onMappingApplied={onMappingApplied}
           onCreated={(creee) => onChange(creee.id)}

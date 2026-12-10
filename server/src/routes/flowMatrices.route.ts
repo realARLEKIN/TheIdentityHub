@@ -19,7 +19,7 @@ flowMatricesRouter.get(
     const matrices = await prisma.flowMatrix.findMany({
       where: typeof clientId === "string" ? { clientId } : undefined,
       orderBy: { classification: "asc" },
-      include: { _count: { select: { zones: true, systemes: true } } },
+      include: { _count: { select: { zones: true, systems: true } } },
     });
     res.json(matrices);
   })
@@ -43,7 +43,7 @@ flowMatricesRouter.post(
     const data = createFlowMatrixSchema.parse(req.body);
     const matrix = await prisma.flowMatrix.create({
       data,
-      include: { _count: { select: { zones: true, systemes: true } } },
+      include: { _count: { select: { zones: true, systems: true } } },
     });
     res.status(201).json(matrix);
   })
@@ -84,7 +84,7 @@ flowMatricesRouter.post(
     const template = await prisma.flowMatrixTemplate.findUnique({ where: { id: templateId } });
     if (!template) throw notFound("Modèle de matrice de flux");
 
-    const result = await appliquerContenu(matrix.id, parseContenu(template.contenu));
+    const result = await appliquerContenu(matrix.id, parseContenu(template.content));
     res.json(result);
   })
 );
@@ -98,7 +98,7 @@ flowMatricesRouter.get(
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="flow-matrix-${encodeURIComponent(matrix.client.nom)}-${encodeURIComponent(matrix.classification)}.xlsx"`
+      `attachment; filename="flow-matrix-${encodeURIComponent(matrix.client.name)}-${encodeURIComponent(matrix.classification)}.xlsx"`
     );
     res.end(xlsx);
   })

@@ -25,7 +25,7 @@ type Row = Record<string, unknown>;
 type Platform = keyof typeof SCHEDULE_PACKS;
 
 export type CallStatus = {
-  cle: string;
+  key: string;
   status: "ok" | "missing" | "error" | "confirmation" | "notRun";
   count: number;
   calls: number;
@@ -36,7 +36,7 @@ export type CallStatus = {
 };
 
 export type ScheduleLoad = {
-  environnement: { id: string; clientNom: string; classification: string; nomTenant: string; solutionId: string; solutionNom: string };
+  environment: { id: string; clientName: string; classification: string; tenantName: string; solutionId: string; solutionName: string };
   platform: Platform;
   displayTimeZone: string;
   timeZoneSource: "tenant" | "utc" | "fallback";
@@ -52,33 +52,33 @@ export const lastScheduleLoad = (envId: string) => cache.get(envId) ?? null;
 const asRows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : v && typeof v === "object" ? [v as Row] : []);
 type Outcome = { rows: Row[]; status: CallStatus };
 
-async function run(envId: string, cle: string, ctx: EnvironnementExecutionContext, inputs: Row = {}): Promise<Outcome & { httpStatus?: number }> {
+async function run(envId: string, key: string, ctx: EnvironnementExecutionContext, inputs: Row = {}): Promise<Outcome & { httpStatus?: number }> {
   try {
-    const outcome = await runCapability(envId, cle, inputs, ctx);
-    if (!outcome.covered) return { rows: [], status: { cle, status: "missing", count: 0, calls: 0 } };
-    if (outcome.confirmationRequired) return { rows: [], status: { cle, status: "confirmation", count: 0, calls: 0 } };
+    const outcome = await runCapability(envId, key, inputs, ctx);
+    if (!outcome.covered) return { rows: [], status: { key, status: "missing", count: 0, calls: 0 } };
+    if (outcome.confirmationRequired) return { rows: [], status: { key, status: "confirmation", count: 0, calls: 0 } };
     const r = outcome.result;
-    if (r.status !== "ok") return { rows: [], httpStatus: r.httpStatus, status: { cle, status: "error", count: 0, calls: 1, message: platformReason(r.rawBody) ?? r.message, httpStatus: r.httpStatus } };
+    if (r.status !== "ok") return { rows: [], httpStatus: r.httpStatus, status: { key, status: "error", count: 0, calls: 1, message: platformReason(r.rawBody) ?? r.message, httpStatus: r.httpStatus } };
     const rows = asRows(r.extracted);
-    return { rows, status: { cle, status: "ok", count: rows.length, calls: 1 } };
+    return { rows, status: { key, status: "ok", count: rows.length, calls: 1 } };
   } catch (err) {
-    return { rows: [], status: { cle, status: "error", count: 0, calls: 0, message: err instanceof Error ? err.message : String(err) } };
+    return { rows: [], status: { key, status: "error", count: 0, calls: 0, message: err instanceof Error ? err.message : String(err) } };
   }
 }
 
 /** Un appel rejoué objet par objet : statut cumulé, échecs listés ; `skip404` : un 404 veut dire « rien ». */
-async function perObject<T extends { id: string; name: string }>(envId: string, cle: string, ctx: EnvironnementExecutionContext, objects: T[], param: string, concurrency: number, onRows: (o: T, rows: Row[]) => void, skip404 = false): Promise<CallStatus> {
-  const status: CallStatus = { cle, status: "ok", count: 0, calls: 0, failures: [] };
+async function perObject<T extends { id: string; name: string }>(envId: string, key: string, ctx: EnvironnementExecutionContext, objects: T[], param: string, concurrency: number, onRows: (o: T, rows: Row[]) => void, skip404 = false): Promise<CallStatus> {
+  const status: CallStatus = { key, status: "ok", count: 0, calls: 0, failures: [] };
   if (!objects.length) return { ...status, status: "notRun", failures: undefined };
   let stop: CallStatus["status"] | null = null;
   await mapBounded(objects, concurrency, async (o) => {
     if (stop) return;
-    let res = await run(envId, cle, ctx, { [param]: o.id });
+    let res = await run(envId, key, ctx, { [param]: o.id });
     // Un 5xx d'ISC est souvent passager (appels en parallèle) : un second essai, une seconde après.
     if ((res.httpStatus ?? 0) >= 500) {
       status.calls += res.status.calls;
       await new Promise((r) => setTimeout(r, 1000));
-      res = await run(envId, cle, ctx, { [param]: o.id });
+      res = await run(envId, key, ctx, { [param]: o.id });
     }
     status.calls += res.status.calls;
     if (res.status.status === "missing" || res.status.status === "confirmation") {
@@ -93,7 +93,7 @@ async function perObject<T extends { id: string; name: string }>(envId: string, 
     status.count += res.rows.length;
     onRows(o, res.rows);
   });
-  if (stop) return { cle, status: stop, count: 0, calls: status.calls };
+  if (stop) return { key, status: stop, count: 0, calls: status.calls };
   if (status.failures!.length) status.status = status.failures!.length === objects.length ? "error" : "ok";
   if (!status.failures!.length) delete status.failures;
   return status;
@@ -256,7 +256,7 @@ async function loadSaviynt(envId: string, ctx: EnvironnementExecutionContext) {
 /* ─── Entrées publiques ───────────────────────────────────────────────────── */
 
 async function environment(envId: string) {
-  const env = await prisma.environnement.findUnique({ where: { id: envId }, include: { client: true, solution: true } });
+  const env = await prisma.environment.findUnique({ where: { id: envId }, include: { client: true, solution: true } });
   if (!env || !env.solution) throw badRequest("Environnement inconnu");
   const platform = await detectPlatform(env.solutionId);
   if (!platform) throw badRequest("Plateforme inconnue", msg("visualizer.schedules.errors.platform"));
@@ -270,7 +270,7 @@ export async function loadSchedules(envId: string): Promise<ScheduleLoad> {
   const concurrency = await getSupervisionConcurrency();
   const part = platform === "isc" ? await loadIsc(envId, ctx, concurrency) : await loadSaviynt(envId, ctx);
   const load: ScheduleLoad = {
-    environnement: { id: env.id, clientNom: env.client.nom, classification: env.classification, nomTenant: env.nomTenant, solutionId: env.solutionId, solutionNom: env.solution!.nom },
+    environment: { id: env.id, clientName: env.client.name, classification: env.classification, tenantName: env.tenantName, solutionId: env.solutionId, solutionName: env.solution!.name },
     platform,
     ...part,
     fetchedAt: new Date().toISOString(),
@@ -292,12 +292,12 @@ export async function scheduleReadiness(solutionId: string) {
   if (!platform) return { platform: null, items: [], setup: null };
   const implemented = await implementedCapabilities(solutionId);
   const items = SCHEDULE_PACKS[platform].map((e) => ({
-    cle: e.capability.cle,
+    key: e.capability.key,
     label: e.capability.label,
     required: e.required,
     usage: e.usage,
     expected: { method: e.request.method, path: e.request.pathTemplate },
-    status: implemented.has(e.capability.cle) ? ("ready" as const) : ("missing" as const),
+    status: implemented.has(e.capability.key) ? ("ready" as const) : ("missing" as const),
   }));
   return { platform, items, setup: platform === "saviynt" ? { analyticsName: SAVIYNT_ANALYTICS_NAME, sql: SAVIYNT_JOB_SCHEDULES_SQL } : null };
 }
@@ -310,22 +310,22 @@ export async function installSchedulePack(solutionId: string) {
   // des workflows) va dans « Shared calls », pour que le kit le reconnaisse et ne le double pas.
   const shared = usedElsewhere("schedules");
   const folders = new Map<string, string>();
-  const folderFor = async (nom: string) => {
-    let id = folders.get(nom) ?? (await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom } }))?.id;
+  const folderFor = async (name: string) => {
+    let id = folders.get(name) ?? (await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, name } }))?.id;
     if (!id) {
-      const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
-      id = (await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom, ordre: (last?.ordre ?? -1) + 1 } })).id;
+      const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { position: "desc" } });
+      id = (await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, name, position: (last?.position ?? -1) + 1 } })).id;
     }
-    folders.set(nom, id);
+    folders.set(name, id);
     return id;
   };
-  const calls: { cle: string; outcome: "created" | "already" | "updated" | "error"; message?: string }[] = [];
+  const calls: { key: string; outcome: "created" | "already" | "updated" | "error"; message?: string }[] = [];
   for (const [i, entry] of SCHEDULE_PACKS[platform].entries()) {
     try {
-      const folderId = implemented.has(entry.capability.cle) ? "" : await folderFor(shared.has(entry.capability.cle) ? SHARED_FOLDER : SCHEDULES_FOLDER);
-      calls.push({ cle: entry.capability.cle, outcome: await installCall(solutionId, folderId, entry, i, implemented) });
+      const folderId = implemented.has(entry.capability.key) ? "" : await folderFor(shared.has(entry.capability.key) ? SHARED_FOLDER : SCHEDULES_FOLDER);
+      calls.push({ key: entry.capability.key, outcome: await installCall(solutionId, folderId, entry, i, implemented) });
     } catch (err) {
-      calls.push({ cle: entry.capability.cle, outcome: "error", message: err instanceof Error ? err.message : String(err) });
+      calls.push({ key: entry.capability.key, outcome: "error", message: err instanceof Error ? err.message : String(err) });
     }
   }
   return { calls, readiness: await scheduleReadiness(solutionId) };
@@ -333,10 +333,10 @@ export async function installSchedulePack(solutionId: string) {
 
 /** Environnements actifs d'une plateforme reconnue, avec l'état des appels de leur Solution. */
 export async function scheduleEnvironments() {
-  const envs = await prisma.environnement.findMany({
-    where: { actif: true },
-    include: { client: { select: { nom: true } }, solution: { select: { id: true, nom: true } } },
-    orderBy: [{ client: { nom: "asc" } }, { classification: "asc" }],
+  const envs = await prisma.environment.findMany({
+    where: { active: true },
+    include: { client: { select: { name: true } }, solution: { select: { id: true, name: true } } },
+    orderBy: [{ client: { name: "asc" } }, { classification: "asc" }],
   });
   const bySolution = new Map<string, Awaited<ReturnType<typeof scheduleReadiness>>>();
   for (const id of new Set(envs.map((e) => e.solutionId))) bySolution.set(id, await scheduleReadiness(id));
@@ -346,11 +346,11 @@ export async function scheduleEnvironments() {
       const r = bySolution.get(e.solutionId)!;
       return {
         id: e.id,
-        clientNom: e.client.nom,
+        clientName: e.client.name,
         classification: e.classification,
-        nomTenant: e.nomTenant,
+        tenantName: e.tenantName,
         solutionId: e.solutionId,
-        solutionNom: e.solution?.nom ?? "",
+        solutionName: e.solution?.name ?? "",
         platform: r.platform,
         ready: r.items.filter((i) => i.required).every((i) => i.status === "ready"),
         missing: r.items.filter((i) => i.status === "missing").length,

@@ -51,10 +51,10 @@ const quoted = (v: string) => `"${v.replace(/["\\]/g, "")}"`;
  */
 const traceStore = new AsyncLocalStorage<Map<string, CapabilityStatus>>();
 
-function record(cle: string, patch: { ok: boolean; count?: number; durationMs: number; implementedBy?: string; message?: CapabilityStatus["message"]; status?: CapabilityStatus["status"] }) {
+function record(key: string, patch: { ok: boolean; count?: number; durationMs: number; implementedBy?: string; message?: CapabilityStatus["message"]; status?: CapabilityStatus["status"] }) {
   const trace = traceStore.getStore();
   if (!trace) return;
-  const cur = trace.get(cle) ?? { cle, status: "ok" as const, count: 0, calls: 0, durationMs: 0 };
+  const cur = trace.get(key) ?? { key, status: "ok" as const, count: 0, calls: 0, durationMs: 0 };
   cur.calls++;
   cur.count += patch.count ?? 0;
   cur.durationMs += patch.durationMs;
@@ -63,7 +63,7 @@ function record(cle: string, patch: { ok: boolean; count?: number; durationMs: n
     cur.status = patch.status ?? "error";
     cur.message = patch.message;
   }
-  trace.set(cle, cur);
+  trace.set(key, cur);
 }
 
 /** Exécute `fn` en traçant ses appels au tenant ; la trace accompagne le résultat. */
@@ -73,27 +73,27 @@ export async function withTrace<T>(fn: () => Promise<T>): Promise<{ value: T; tr
   return { value, trace: [...trace.values()] };
 }
 
-async function run(environnementId: string, cle: string, inputs: Row, ctx: EnvironnementExecutionContext): Promise<unknown> {
+async function run(environmentId: string, key: string, inputs: Row, ctx: EnvironnementExecutionContext): Promise<unknown> {
   const started = Date.now();
-  const outcome = await runCapability(environnementId, cle, inputs, ctx);
+  const outcome = await runCapability(environmentId, key, inputs, ctx);
   const durationMs = Date.now() - started;
   if (!outcome.covered) {
-    const m = msg("visualizer.isc.data.errors.missingCall", { key: cle });
-    record(cle, { ok: false, status: "missing", durationMs, message: m });
-    throw new HttpError(409, `Capability ${cle} non implémentée`, m);
+    const m = msg("visualizer.isc.data.errors.missingCall", { key: key });
+    record(key, { ok: false, status: "missing", durationMs, message: m });
+    throw new HttpError(409, `Capability ${key} non implémentée`, m);
   }
   if (outcome.confirmationRequired) {
-    const m = msg("visualizer.isc.data.errors.confirmation", { key: cle });
-    record(cle, { ok: false, status: "confirmation", durationMs, implementedBy: outcome.request.nom, message: m });
-    throw new HttpError(409, `Confirmation requise pour ${cle}`, m);
+    const m = msg("visualizer.isc.data.errors.confirmation", { key: key });
+    record(key, { ok: false, status: "confirmation", durationMs, implementedBy: outcome.request.name, message: m });
+    throw new HttpError(409, `Confirmation requise pour ${key}`, m);
   }
   const r = outcome.result;
   if (r.status !== "ok") {
-    const m = msg("visualizer.isc.data.errors.callFailed", { key: cle, status: r.httpStatus ?? "—" });
-    record(cle, { ok: false, durationMs, implementedBy: outcome.request.nom, message: m });
-    throw new HttpError(502, `Échec de ${cle}`, m);
+    const m = msg("visualizer.isc.data.errors.callFailed", { key: key, status: r.httpStatus ?? "—" });
+    record(key, { ok: false, durationMs, implementedBy: outcome.request.name, message: m });
+    throw new HttpError(502, `Échec de ${key}`, m);
   }
-  record(cle, { ok: true, count: Array.isArray(r.extracted) ? r.extracted.length : r.extracted ? 1 : 0, durationMs, implementedBy: outcome.request.nom });
+  record(key, { ok: true, count: Array.isArray(r.extracted) ? r.extracted.length : r.extracted ? 1 : 0, durationMs, implementedBy: outcome.request.name });
   return r.extracted;
 }
 
@@ -153,22 +153,22 @@ export type IdentitySummary = {
   issues: number | null;
 };
 
-export async function searchIdentities(environnementId: string, profileId: string, text: string, offset: number, limit: number) {
-  const ctx = await loadEnvironnementExecutionContext(environnementId);
+export async function searchIdentities(environmentId: string, profileId: string, text: string, offset: number, limit: number) {
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
   const n = Math.min(Math.max(limit, 1), PAGE_MAX);
-  const rows = asRows(await run(environnementId, SEARCH_KEY, { query: profileQuery(profileId, text), limit: n, offset: Math.max(offset, 0) }, ctx));
+  const rows = asRows(await run(environmentId, SEARCH_KEY, { query: profileQuery(profileId, text), limit: n, offset: Math.max(offset, 0) }, ctx));
   const docs = rows.map(toIdentityDoc);
 
   // Un seul appel de comptes pour la page entière, puis l'analyse de chaque identité : le compteur
   // d'écarts de la liste. Sans modèle chargé (ou si l'appel échoue), la liste reste utilisable.
   const issues = new Map<string, number>();
-  const loaded = lastLoad(environnementId);
+  const loaded = lastLoad(environmentId);
   if (loaded && docs.length) {
     try {
       const prep = prepareProfile(loaded.data, profileId);
       const byIdentity = new Map<string, AccountDoc[]>();
       for (let i = 0; i < docs.length; i += IDS_PER_FILTER) {
-        for (const acc of await accountsOf(environnementId, docs.slice(i, i + IDS_PER_FILTER).map((d) => d.id), ctx)) {
+        for (const acc of await accountsOf(environmentId, docs.slice(i, i + IDS_PER_FILTER).map((d) => d.id), ctx)) {
           const owner = (acc as AccountDoc & { identityId?: string }).identityId;
           if (owner) byIdentity.set(owner, [...(byIdentity.get(owner) ?? []), acc]);
         }
@@ -197,43 +197,43 @@ export async function searchIdentities(environnementId: string, profileId: strin
   return { items, hasMore: rows.length >= n };
 }
 
-function preparedFor(environnementId: string, profileId: string) {
-  const loaded = lastLoad(environnementId);
+function preparedFor(environmentId: string, profileId: string) {
+  const loaded = lastLoad(environmentId);
   if (!loaded) throw new HttpError(409, "Modèle non chargé", msg("visualizer.isc.data.errors.loadModelFirst"));
   const prep = prepareProfile(loaded.data, profileId);
   if (!prep.profile) throw new HttpError(404, "Profil inconnu", msg("visualizer.isc.data.errors.unknownProfile"));
   return prep;
 }
 
-async function accountsOf(environnementId: string, ids: string[], ctx: EnvironnementExecutionContext): Promise<AccountDoc[]> {
+async function accountsOf(environmentId: string, ids: string[], ctx: EnvironnementExecutionContext): Promise<AccountDoc[]> {
   const filters = ids.length === 1 ? `identityId eq ${quoted(ids[0])}` : `identityId in (${ids.map(quoted).join(",")})`;
-  return asRows(await run(environnementId, ACCOUNTS_KEY, { filters }, ctx))
+  return asRows(await run(environmentId, ACCOUNTS_KEY, { filters }, ctx))
     .map((r) => ({ doc: toAccountDoc(r), identityId: str(r.identityId) }))
     .filter((x): x is { doc: AccountDoc; identityId: string | undefined } => Boolean(x.doc))
     .map((x) => Object.assign(x.doc, { identityId: x.identityId }));
 }
 
 /** Une identité : ses attributs, ses comptes, et chaque valeur le long du lignage. */
-export async function analyzeOne(environnementId: string, identityId: string, profileId?: string): Promise<IdentityAnalysis> {
-  const ctx = await loadEnvironnementExecutionContext(environnementId);
-  const hits = asRows(await run(environnementId, SEARCH_KEY, { query: `id:${quoted(identityId)}`, limit: 1, offset: 0 }, ctx));
+export async function analyzeOne(environmentId: string, identityId: string, profileId?: string): Promise<IdentityAnalysis> {
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
+  const hits = asRows(await run(environmentId, SEARCH_KEY, { query: `id:${quoted(identityId)}`, limit: 1, offset: 0 }, ctx));
   if (!hits.length) throw new HttpError(404, "Identité introuvable", msg("visualizer.isc.data.errors.identityNotFound"));
   const identity = toIdentityDoc(hits[0]);
-  const prep = preparedFor(environnementId, profileId ?? identity.profileId ?? "");
-  const accounts = await accountsOf(environnementId, [identity.id], ctx);
+  const prep = preparedFor(environmentId, profileId ?? identity.profileId ?? "");
+  const accounts = await accountsOf(environmentId, [identity.id], ctx);
   return analyzeIdentity(prep, identity, accounts);
 }
 
 /** Les N premières identités d'un profil, leurs comptes par lots, et leur analyse (rien n'est gardé). */
-async function readSample(environnementId: string, profileId: string, sample: number) {
-  const ctx = await loadEnvironnementExecutionContext(environnementId);
-  const prep = preparedFor(environnementId, profileId);
+async function readSample(environmentId: string, profileId: string, sample: number) {
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
+  const prep = preparedFor(environmentId, profileId);
   const wanted = Math.min(Math.max(sample, 1), SCAN_MAX);
 
   const identities: IdentityDoc[] = [];
   for (let offset = 0; identities.length < wanted; offset += PAGE_MAX) {
     const n = Math.min(PAGE_MAX, wanted - identities.length);
-    const rows = asRows(await run(environnementId, SEARCH_KEY, { query: profileQuery(profileId), limit: n, offset }, ctx));
+    const rows = asRows(await run(environmentId, SEARCH_KEY, { query: profileQuery(profileId), limit: n, offset }, ctx));
     identities.push(...rows.map(toIdentityDoc));
     if (rows.length < n) break;
   }
@@ -243,7 +243,7 @@ async function readSample(environnementId: string, profileId: string, sample: nu
   for (let i = 0; i < identities.length; i += IDS_PER_FILTER) chunks.push(identities.slice(i, i + IDS_PER_FILTER).map((d) => d.id));
   let accountsCount = 0;
   await mapBounded(chunks, await getSupervisionConcurrency(), async (ids) => {
-    for (const acc of await accountsOf(environnementId, ids, ctx)) {
+    for (const acc of await accountsOf(environmentId, ids, ctx)) {
       const owner = (acc as AccountDoc & { identityId?: string }).identityId;
       if (!owner) continue;
       if (!byIdentity.has(owner)) byIdentity.set(owner, []);
@@ -257,9 +257,9 @@ async function readSample(environnementId: string, profileId: string, sample: nu
 }
 
 /** Balayage d'un profil : les N premières identités, leurs comptes par lots, puis les taux. */
-export async function scanProfile(environnementId: string, profileId: string, sample: number): Promise<ProfileScan & { durationMs: number; truncated: boolean }> {
+export async function scanProfile(environmentId: string, profileId: string, sample: number): Promise<ProfileScan & { durationMs: number; truncated: boolean }> {
   const started = Date.now();
-  const { analyses, accountsCount, truncated } = await readSample(environnementId, profileId, sample);
+  const { analyses, accountsCount, truncated } = await readSample(environmentId, profileId, sample);
   return { ...aggregateScan(analyses, accountsCount), durationMs: Date.now() - started, truncated };
 }
 
@@ -269,15 +269,15 @@ export async function scanProfile(environnementId: string, profileId: string, sa
  * gardé côté serveur, et l'écran du balayage continue de ne montrer que des comptes et des noms.
  */
 export async function exportDrifts(
-  environnementId: string,
+  environmentId: string,
   target: { identityId: string; profileId?: string } | { profileId: string; sample: number },
   filter: DriftFilter
 ) {
   const started = Date.now();
   const read =
     "identityId" in target
-      ? { analyses: [await analyzeOne(environnementId, target.identityId, target.profileId)], accountsCount: -1, truncated: false }
-      : await readSample(environnementId, target.profileId, target.sample);
+      ? { analyses: [await analyzeOne(environmentId, target.identityId, target.profileId)], accountsCount: -1, truncated: false }
+      : await readSample(environmentId, target.profileId, target.sample);
   const accounts = read.accountsCount >= 0 ? read.accountsCount : read.analyses[0].accounts.length;
   const { rows, truncated: rowsTruncated } = driftRows(read.analyses, filter);
   return {

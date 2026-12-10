@@ -34,10 +34,10 @@ export function supportsDemoPlaceholder(...formats: string[]): boolean {
  * `{demo}` vaut la chaîne VIDE hors démo : une URL sans tenant de démo se résout donc
  * exactement comme avant l'introduction du marqueur.
  */
-export function envUrlContext(environnement: { nomTenant: string; demoTenant?: boolean }): Record<string, string> {
+export function envUrlContext(environment: { tenantName: string; demoTenant?: boolean }): Record<string, string> {
   return {
-    tenant: environnement.nomTenant,
-    demo: environnement.demoTenant ? DEMO_SUFFIX : "",
+    tenant: environment.tenantName,
+    demo: environment.demoTenant ? DEMO_SUFFIX : "",
   };
 }
 
@@ -68,7 +68,8 @@ export function resolveFormUrlEncodedTemplate(template: string, context: Record<
  * qui produirait une URL cible fausse sans le signaler.
  */
 
-export const ENV_CONTEXT_KEYS = ["tenant", "classification", "clientNom", "solutionNom"] as const;
+// `clientNom` / `solutionNom` : anciens noms, gardés comme alias pour les templates déjà écrits.
+export const ENV_CONTEXT_KEYS = ["tenant", "classification", "clientName", "solutionName", "clientNom", "solutionNom"] as const;
 
 export type EnvContext = Record<(typeof ENV_CONTEXT_KEYS)[number], string>;
 

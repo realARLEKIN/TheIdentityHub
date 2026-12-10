@@ -68,24 +68,24 @@ function FolderDialog({
     setOpenState(next);
     onOpenChangeProp?.(next);
   };
-  const [nom, setNom] = useState(folder?.nom ?? "");
+  const [name, setNom] = useState(folder?.name ?? "");
   const createFolder = useCreateApiFolder(solutionId);
   const updateFolder = useUpdateApiFolder(solutionId);
   const apiErrorMessage = useApiErrorMessage();
 
   function onOpenChange(next: boolean) {
     setOpen(next);
-    if (next) setNom(folder?.nom ?? "");
+    if (next) setNom(folder?.name ?? "");
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
       if (isEdit) {
-        await updateFolder.mutateAsync({ id: folder!.id, data: { nom: nom.trim() } });
+        await updateFolder.mutateAsync({ id: folder!.id, data: { name: name.trim() } });
         toast.success(t("apiCatalog.folder.updateSuccess"));
       } else {
-        await createFolder.mutateAsync({ nom: nom.trim(), parentId: parent?.id ?? null });
+        await createFolder.mutateAsync({ name: name.trim(), parentId: parent?.id ?? null });
         toast.success(t("apiCatalog.folder.createSuccess"));
       }
       setOpen(false);
@@ -103,14 +103,14 @@ function FolderDialog({
             {isEdit
               ? t("apiCatalog.folder.editTitle")
               : parent
-                ? t("apiCatalog.folder.newSubTitle", { parent: parent.nom })
+                ? t("apiCatalog.folder.newSubTitle", { parent: parent.name })
                 : t("apiCatalog.folder.newTitle")}
           </DialogTitle>
         </DialogHeader>
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label htmlFor="folder-nom">{t("apiCatalog.folder.nameLabel")}</Label>
-            <Input id="folder-nom" value={nom} onChange={(e) => setNom(e.target.value)} required autoFocus />
+            <Input id="folder-nom" value={name} onChange={(e) => setNom(e.target.value)} required autoFocus />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={createFolder.isPending || updateFolder.isPending}>
@@ -143,11 +143,11 @@ function RequestRow({
       )}
     >
       <MethodBadge method={request.method} />
-      <span className="min-w-0 flex-1 truncate">{request.nom}</span>
+      <span className="min-w-0 flex-1 truncate">{request.name}</span>
       {request.capability && (
         <span
           className="shrink-0 text-primary"
-          title={t("apiCatalog.capabilityTooltip", { key: request.capability.cle })}
+          title={t("apiCatalog.capabilityTooltip", { key: request.capability.key })}
         >
           <Sparkles className="size-3.5" />
         </span>
@@ -244,7 +244,7 @@ export function CatalogTree({
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     if (!q) return requests;
-    return requests.filter((r) => normalize(r.nom).includes(q));
+    return requests.filter((r) => normalize(r.name).includes(q));
   }, [requests, query]);
 
   const byFolder = useMemo(() => {
@@ -347,7 +347,7 @@ export function CatalogTree({
       .join(t("apiCatalog.folder.and"));
     const count = subfolders + reqs;
     return parent
-      ? t("apiCatalog.folder.deleteMovesInto", { content, parent: parent.nom, count })
+      ? t("apiCatalog.folder.deleteMovesInto", { content, parent: parent.name, count })
       : t("apiCatalog.folder.deleteMovesToRoot", { content, count });
   }
 
@@ -504,7 +504,7 @@ function FolderNode({
       <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium">
         {isCollapsed ? <ChevronRight className="size-3.5 shrink-0" /> : <ChevronDown className="size-3.5 shrink-0" />}
         <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{folder.nom}</span>
+        <span className="truncate">{folder.name}</span>
         <span className="text-xs text-muted-foreground" title={t("apiCatalog.folder.totalTooltip", { count: total })}>
           <span aria-hidden>({total})</span>
           <span className="sr-only">{t("apiCatalog.folder.totalTooltip", { count: total })}</span>
@@ -531,7 +531,7 @@ function FolderNode({
         />
         <ConfirmDeleteButton
           size="icon-xs"
-          title={t("apiCatalog.folder.deleteTitle", { name: folder.nom })}
+          title={t("apiCatalog.folder.deleteTitle", { name: folder.name })}
           description={deleteDescription()}
           onConfirm={onDelete}
         />

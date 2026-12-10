@@ -46,43 +46,43 @@ export function IscIdentityVisualizerPage() {
   useSetBreadcrumb([{ label: t("nav.explore") }, { label: t("nav.iscIdentity") }]);
 
   const [params, setParams] = useSearchParams();
-  const environnementId = params.get("env") ?? "";
+  const environmentId = params.get("env") ?? "";
   const { data: envs, isLoading } = useIscEnvironments();
   // Client actif (barre du haut) : seuls ses environnements sont proposés.
   const duClient = useEnvironmentsOfActiveClient(envs);
-  useEnvironmentFollowsClient(environnementId, () => setParams({}, { replace: true }));
-  const env = duClient?.find((e) => e.id === environnementId);
-  const { data: last } = useIscLastLoad(environnementId || undefined);
+  useEnvironmentFollowsClient(environmentId, () => setParams({}, { replace: true }));
+  const env = duClient?.find((e) => e.id === environmentId);
+  const { data: last } = useIscLastLoad(environmentId || undefined);
   const load = useLoadIscModel();
-  const { logCalls, logFailure } = useIscCallLog(environnementId);
+  const { logCalls, logFailure } = useIscCallLog(environmentId);
   const apiError = useApiErrorMessage();
   // Filtres, sélection et recherche partagés par le flux et la matrice ; remis à zéro au changement d'environnement.
-  const ws = useWorkspace(environnementId);
+  const ws = useWorkspace(environmentId);
   const { select, setQuery } = ws;
   useEffect(() => {
     select(null);
     setQuery("");
-  }, [environnementId, select, setQuery]);
+  }, [environmentId, select, setQuery]);
 
   // Un seul environnement : choisi d'office. Sinon, retour par le menu : le dernier environnement ouvert.
   useEffect(() => {
-    if (environnementId || !duClient) return;
+    if (environmentId || !duClient) return;
     const back = pageMemory.env && duClient.some((e) => e.id === pageMemory.env) ? pageMemory.env : duClient.length === 1 ? duClient[0].id : null;
     if (back) setParams({ env: back }, { replace: true });
-  }, [duClient, environnementId, setParams]);
+  }, [duClient, environmentId, setParams]);
   useEffect(() => {
-    if (environnementId) pageMemory.env = environnementId;
-  }, [environnementId]);
+    if (environmentId) pageMemory.env = environmentId;
+  }, [environmentId]);
 
   // « Afficher sur le flux » : valeurs d'une identité posées sur le canevas (oubliées au changement d'environnement).
   const [flowValues, setFlowValues] = useState<FlowValues | null>(null);
-  useEffect(() => setFlowValues(null), [environnementId]);
+  useEffect(() => setFlowValues(null), [environmentId]);
 
   const requiredMissing = env?.readiness ? env.readiness.requiredReady < env.readiness.required : false;
   const [tab, setTabState] = useState<string>("calls");
   const setTab = (v: string) => {
     setTabState(v);
-    if (environnementId) pageMemory.tabs[environnementId] = v;
+    if (environmentId) pageMemory.tabs[environmentId] = v;
   };
   useEffect(() => {
     // Onglet retrouvé au retour sur la page (balayage d'Identités compris), sauf appels manquants.
@@ -104,9 +104,9 @@ export function IscIdentityVisualizerPage() {
   }, [autoload, env?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function onLoad() {
-    if (!environnementId) return;
+    if (!environmentId) return;
     try {
-      const r = await load.mutateAsync(environnementId);
+      const r = await load.mutateAsync(environmentId);
       // Console (issue #3) : une entrée par appel du chargement, puis le résumé.
       logCalls(t("visualizer.isc.console.load"), r.statuses, t("visualizer.isc.console.loadDone", { count: r.statuses.reduce((n, s) => n + s.calls, 0), seconds: (r.durationMs / 1000).toFixed(1) }));
       const ko = r.statuses.filter((s) => s.status === "error" || s.status === "partial" || s.status === "missing").length;
@@ -136,17 +136,17 @@ export function IscIdentityVisualizerPage() {
           ) : (
             <SearchableSelect aria-label={t("a11y.environment")}
               className="w-full"
-              value={environnementId}
+              value={environmentId}
               onValueChange={(id) => setParams({ env: id })}
               placeholder={t("visualizer.isc.pickEnvironment")}
               options={(duClient ?? []).map((e) => ({
                 value: e.id,
-                label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}`,
+                label: `${e.clientName} · ${e.classification} (${e.tenantName}) — ${e.solutionName}`,
               }))}
             />
           )}
         </div>
-        <Button type="button" size="sm" onClick={onLoad} disabled={!environnementId || load.isPending || requiredMissing} title={requiredMissing ? t("visualizer.isc.load.needCalls") : undefined}>
+        <Button type="button" size="sm" onClick={onLoad} disabled={!environmentId || load.isPending || requiredMissing} title={requiredMissing ? t("visualizer.isc.load.needCalls") : undefined}>
           {load.isPending ? <Loader2 className="animate-spin" /> : last ? <RefreshCw /> : <Download />}
           {load.isPending ? t("visualizer.isc.load.running") : last ? t("visualizer.isc.load.reload") : t("visualizer.isc.load.run")}
         </Button>
@@ -211,7 +211,7 @@ export function IscIdentityVisualizerPage() {
           <TabsContent value="identities" className="min-h-0">
             {last?.model ? (
               <IdentitiesView
-                environnementId={env.id}
+                environmentId={env.id}
                 model={last.model}
                 onShowOnFlow={(v) => {
                   setFlowValues(v);
@@ -398,14 +398,14 @@ function CallsTab({ solutionId, last }: { solutionId: string; last: IscLoadSumma
   const lang = i18n.language?.startsWith("fr") ? "fr" : "en";
 
   const missing = useMemo(() => readiness?.items.filter((i) => i.status === "missing") ?? [], [readiness]);
-  const status = (cle: string) => last?.statuses.find((s) => s.cle === cle);
+  const status = (key: string) => last?.statuses.find((s) => s.key === key);
 
   async function onInstall() {
     try {
       const r = await install.mutateAsync(solutionId);
       const created = r.items.filter((i) => i.outcome === "created").length;
       const errors = r.items.filter((i) => i.outcome === "error");
-      if (errors.length) toast.error(t("visualizer.isc.calls.installErrors", { count: errors.length, detail: errors.map((e) => `${e.cle}: ${e.message}`).join(" · ") }));
+      if (errors.length) toast.error(t("visualizer.isc.calls.installErrors", { count: errors.length, detail: errors.map((e) => `${e.key}: ${e.message}`).join(" · ") }));
       else toast.success(t("visualizer.isc.calls.installed", { count: created }));
     } catch (err) {
       toast.error(apiError(err, "visualizer.isc.calls.installFailed"));
@@ -421,8 +421,8 @@ function CallsTab({ solutionId, last }: { solutionId: string; last: IscLoadSumma
           <p className="font-medium">{t("visualizer.isc.calls.title")}</p>
           <p className="max-w-prose text-sm text-muted-foreground">
             {missing.length
-              ? t("visualizer.isc.calls.summaryMissing", { missing: missing.length, total: readiness.items.length, solution: readiness.solution.nom })
-              : t("visualizer.isc.calls.summaryReady", { total: readiness.items.length, solution: readiness.solution.nom })}
+              ? t("visualizer.isc.calls.summaryMissing", { missing: missing.length, total: readiness.items.length, solution: readiness.solution.name })
+              : t("visualizer.isc.calls.summaryReady", { total: readiness.items.length, solution: readiness.solution.name })}
           </p>
         </div>
         {missing.length > 0 && (
@@ -446,7 +446,7 @@ function CallsTab({ solutionId, last }: { solutionId: string; last: IscLoadSumma
           </thead>
           <tbody className="divide-y">
             {readiness.items.map((item) => (
-              <CallRow key={item.cle} item={item} solutionId={solutionId} usage={item.usage[lang]} run={status(item.cle)} />
+              <CallRow key={item.key} item={item} solutionId={solutionId} usage={item.usage[lang]} run={status(item.key)} />
             ))}
           </tbody>
         </table>
@@ -465,7 +465,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
     <tr className="align-top">
       <td className="px-3 py-2">
         <div className="font-medium">{item.label}</div>
-        <code className="text-xs text-muted-foreground">{item.cle}</code>
+        <code className="text-xs text-muted-foreground">{item.key}</code>
         <div className="mt-1 flex flex-wrap gap-1">
           {item.scope === "perSource" && <Badge variant="outline">{t("visualizer.isc.calls.perSource")}</Badge>}
           {item.scope === "onDemand" && <Badge variant="outline">{t("visualizer.isc.calls.onDemand")}</Badge>}
@@ -497,7 +497,7 @@ function CallRow({ item, solutionId, usage, run }: { item: IscReadinessItem; sol
               className="block text-xs text-primary underline-offset-4 hover:underline"
               to={`/admin/api-catalog?solution=${solutionId}${item.implementedBy.kind === "request" ? `&request=${item.implementedBy.id}` : ""}`}
             >
-              {item.implementedBy.nom}
+              {item.implementedBy.name}
             </Link>
           </div>
         ) : (

@@ -33,7 +33,7 @@ const FIELD_TYPES: CapabilityContractField["type"][] = ["string", "number", "boo
 const FIELDS_GROUP = "fields";
 
 function emptyField(): CapabilityContractField {
-  return { cle: "", label: "", type: "string", required: false };
+  return { key: "", label: "", type: "string", required: false };
 }
 
 /**
@@ -42,8 +42,8 @@ function emptyField(): CapabilityContractField {
  * Une suggestion, pas une contrainte — le champ reste librement modifiable. Elle évite
  * surtout la page blanche quand la capability se crée depuis l'éditeur d'une requête.
  */
-export function cleSuggeree(nom: string): string {
-  return nom
+export function cleSuggeree(name: string): string {
+  return name
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
@@ -70,7 +70,7 @@ export function CapabilityDialog({
   capability?: ApiCapability;
   trigger: React.ReactElement;
   /** Valeurs de départ à la CRÉATION (nom de la requête d'où l'on vient, par exemple). */
-  defauts?: { cle?: string; label?: string };
+  defauts?: { key?: string; label?: string };
   /**
    * Implémenteur à proposer d'emblée à la détection, même s'il n'est pas encore lié.
    *
@@ -88,7 +88,7 @@ export function CapabilityDialog({
   const getErrorMessage = useApiErrorMessage();
   const isEdit = !!capability;
   const [open, setOpen] = useState(false);
-  const [cle, setCle] = useState("");
+  const [key, setCle] = useState("");
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [kind, setKind] = useState<CapabilityKind>("collection");
@@ -98,7 +98,7 @@ export function CapabilityDialog({
   const updateCapability = useUpdateCapability();
 
   function reset() {
-    setCle(capability?.cle ?? defauts?.cle ?? "");
+    setCle(capability?.key ?? defauts?.key ?? "");
     setLabel(capability?.label ?? defauts?.label ?? "");
     setDescription(capability?.description ?? "");
     setKind(capability?.kind ?? "collection");
@@ -123,7 +123,7 @@ export function CapabilityDialog({
   function handleFieldDrop(dragId: string, target: SortableDropTarget) {
     const ids = fields.map((_, i) => String(i));
     const next = applyDropToGroups([{ groupId: FIELDS_GROUP, ids }], dragId, target);
-    setFields(next.sort((a, b) => a.ordre - b.ordre).map((n) => fields[Number(n.id)]));
+    setFields(next.sort((a, b) => a.position - b.position).map((n) => fields[Number(n.id)]));
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -131,13 +131,13 @@ export function CapabilityDialog({
     try {
       if (isEdit) {
         const data = {
-          cle: cle.trim(),
+          key: key.trim(),
           label: label.trim(),
           description: description.trim() || null,
           kind,
           contract: {
             fields: fields.map((f) => ({
-              cle: f.cle.trim(),
+              key: f.key.trim(),
               label: f.label?.trim() || undefined,
               type: f.type,
               required: f.required,
@@ -148,13 +148,13 @@ export function CapabilityDialog({
         toast.success(t("apiCapabilities.form.updateSuccess"));
       } else {
         const creee = await createCapability.mutateAsync({
-          cle: cle.trim(),
+          key: key.trim(),
           label: label.trim(),
           description: description.trim() || undefined,
           kind,
           contract: {
             fields: fields.map((f) => ({
-              cle: f.cle.trim(),
+              key: f.key.trim(),
               label: f.label?.trim() || undefined,
               type: f.type,
               required: f.required,
@@ -189,7 +189,7 @@ export function CapabilityDialog({
               <Label htmlFor="cap-cle">{t("apiCapabilities.form.keyLabel")}</Label>
               <Input
                 id="cap-cle"
-                value={cle}
+                value={key}
                 onChange={(e) => setCle(e.target.value)}
                 placeholder={t("apiCapabilities.form.keyPlaceholder")}
                 required
@@ -240,12 +240,12 @@ export function CapabilityDialog({
                 onMappingApplied={onMappingApplied}
                 open={open}
                 existingKeys={
-                  new Set(fields.map((f) => f.cle.trim().toLowerCase()).filter(Boolean))
+                  new Set(fields.map((f) => f.key.trim().toLowerCase()).filter(Boolean))
                 }
-                onAdd={(champs) =>
+                onAdd={(fields) =>
                   setFields((prev) => [
                     ...prev,
-                    ...champs.map((c) => ({ cle: c.cle, label: "", type: c.type, required: c.required })),
+                    ...fields.map((c) => ({ key: c.key, label: "", type: c.type, required: c.required })),
                   ])
                 }
               />
@@ -262,8 +262,8 @@ export function CapabilityDialog({
                       <div className="flex-1 space-y-1">
                         <Label className="text-xs">{t("apiCapabilities.form.fieldKeyLabel")}</Label>
                         <Input
-                          value={field.cle}
-                          onChange={(e) => updateField(index, { cle: e.target.value })}
+                          value={field.key}
+                          onChange={(e) => updateField(index, { key: e.target.value })}
                           required
                         />
                       </div>

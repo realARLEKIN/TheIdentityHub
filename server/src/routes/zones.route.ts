@@ -40,7 +40,7 @@ zonesRouter.get(
     const { matrixId } = req.query;
     const zones = await prisma.zone.findMany({
       where: typeof matrixId === "string" ? { matrixId } : undefined,
-      orderBy: { nom: "asc" },
+      orderBy: { name: "asc" },
     });
     res.json(zones);
   })

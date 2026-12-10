@@ -25,7 +25,7 @@ import { ApiError } from "@/lib/api";
 import type {
   ApiCapability,
   DashboardWidget,
-  Environnement,
+  Environment,
   RunConfirmation,
   Widget,
   WidgetRunResult,
@@ -38,7 +38,7 @@ function newWidget(capabilityKey: string): Widget {
   return {
     id: crypto.randomUUID(),
     type: "stat",
-    titre: "",
+    title: "",
     capabilityKey,
     aggregation: { mode: "count" },
     valueMappings: [],
@@ -47,9 +47,9 @@ function newWidget(capabilityKey: string): Widget {
 }
 
 function toDraft(widget: DashboardWidget | null, capabilities: ApiCapability[]): Widget {
-  if (!widget) return newWidget(capabilities[0]?.cle ?? "");
+  if (!widget) return newWidget(capabilities[0]?.key ?? "");
   // On ne garde que la config d'affichage (les métadonnées d'entité ne concernent pas l'éditeur).
-  const { solutionId: _s, ordre: _o, ...config } = widget;
+  const { solutionId: _s, position: _o, ...config } = widget;
   return structuredClone(config);
 }
 
@@ -63,14 +63,14 @@ export function WidgetEntityEditor({
   solutionId,
   widget,
   capabilities,
-  environnements,
+  environments,
   onSaved,
   onDeleted,
 }: {
   solutionId: string;
   widget: DashboardWidget | null;
   capabilities: ApiCapability[];
-  environnements: Environnement[];
+  environments: Environment[];
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -81,7 +81,7 @@ export function WidgetEntityEditor({
 
   const [draft, setDraft] = useState<Widget>(() => toDraft(widget, capabilities));
   const snapshot = useRef(JSON.stringify(toDraft(widget, capabilities)));
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const [result, setResult] = useState<WidgetRunResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
@@ -125,8 +125,8 @@ export function WidgetEntityEditor({
   /** La copie s'ouvre aussitôt : on duplique presque toujours pour la retoucher. */
   async function onDuplicate() {
     try {
-      const copie = await duplicateWidget.mutateAsync({ id: widget!.id, suffixe: t("common.copySuffix") });
-      toast.success(t("common.duplicateSuccess", { name: copie.titre }));
+      const copie = await duplicateWidget.mutateAsync({ id: widget!.id, suffix: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.title }));
       onSaved(copie.id);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("common.duplicateFailed"));
@@ -134,22 +134,22 @@ export function WidgetEntityEditor({
   }
 
   async function onRun(confirmed = false) {
-    if (!widget || !environnementId) return;
-    const env = environnements.find((e) => e.id === environnementId);
-    const envLabel = env ? `${env.client?.nom ?? ""} · ${env.classification}` : environnementId;
+    if (!widget || !environmentId) return;
+    const env = environments.find((e) => e.id === environmentId);
+    const envLabel = env ? `${env.client?.name ?? ""} · ${env.classification}` : environmentId;
 
     if (!confirmed) {
       push({
         level: "info",
-        source: widget.titre,
-        message: t("apiCatalog.console.start", { name: widget.titre, environment: envLabel }),
+        source: widget.title,
+        message: t("apiCatalog.console.start", { name: widget.title, environment: envLabel }),
       });
     }
     try {
-      const res = await runWidget.mutateAsync({ id: widget.id, environnementId, confirmed });
+      const res = await runWidget.mutateAsync({ id: widget.id, environmentId, confirmed });
       setConfirmation(null);
       setResult(res);
-      logSources(res.sources, widget.titre);
+      logSources(res.sources, widget.title);
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
         setConfirmation(err.confirmation);
@@ -157,7 +157,7 @@ export function WidgetEntityEditor({
       }
       setConfirmation(null);
       const message = err instanceof ApiError ? err.message : t("dashboards.runFailed");
-      push({ level: "error", source: widget.titre, message });
+      push({ level: "error", source: widget.title, message });
       toast.error(message);
     }
   }
@@ -172,16 +172,16 @@ export function WidgetEntityEditor({
               reléguer dans le formulaire la ferait défiler hors de vue. */}
           <Input
             className="min-w-0 flex-1"
-            value={draft.titre}
+            value={draft.title}
             placeholder={t("dashboards.widget.titlePlaceholder")}
-            onChange={(e) => setDraft({ ...draft, titre: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           />
           {dirty && (
             <span className="shrink-0 text-xs text-warning">
               {t("apiCatalog.unsavedChanges")}
             </span>
           )}
-          <SaveButton saved={updateWidget.isSuccess} type="button" size="sm" disabled={isSaving || !draft.titre.trim()} onClick={onSave}>
+          <SaveButton saved={updateWidget.isSuccess} type="button" size="sm" disabled={isSaving || !draft.title.trim()} onClick={onSave}>
             {isEdit ? t("common.save") : t("common.create")}
           </SaveButton>
           {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
@@ -223,13 +223,13 @@ export function WidgetEntityEditor({
               <div className="min-w-56 flex-1">
                 <SearchableSelect aria-label={t("apiCatalog.runner.pickEnvironment")}
                   className="w-full"
-                  value={environnementId}
+                  value={environmentId}
                   onValueChange={setEnvironnementId}
                   placeholder={t("apiCatalog.runner.pickEnvironment")}
-                  options={environnements.map((e) => ({ value: e.id, label: `${e.client?.nom ?? ""} · ${e.classification}` }))}
+                  options={environments.map((e) => ({ value: e.id, label: `${e.client?.name ?? ""} · ${e.classification}` }))}
                 />
               </div>
-              <Button type="button" size="sm" disabled={!environnementId || runWidget.isPending} onClick={() => onRun(false)}>
+              <Button type="button" size="sm" disabled={!environmentId || runWidget.isPending} onClick={() => onRun(false)}>
                 <Play /> {t("dashboards.run")}
               </Button>
             </div>
@@ -247,8 +247,8 @@ export function WidgetEntityEditor({
                 {previewWidget && (
                   <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
                     <WidgetCard
-                      titre={previewWidget.titre}
-                      className={widgetSpan(previewWidget.largeur)}
+                      title={previewWidget.title}
+                      className={widgetSpan(previewWidget.width)}
                       compliance={previewWidget.type === "table" ? previewWidget.compliance : undefined}
                     >
                       {!previewWidget.covered ? (

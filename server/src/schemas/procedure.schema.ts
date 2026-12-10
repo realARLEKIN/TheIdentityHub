@@ -24,23 +24,23 @@ const tagsSchema = z
   .transform((tags) => {
     const vus = new Set<string>();
     return tags.filter((t) => {
-      const cle = t.toLocaleLowerCase();
-      if (vus.has(cle)) return false;
-      vus.add(cle);
+      const key = t.toLocaleLowerCase();
+      if (vus.has(key)) return false;
+      vus.add(key);
       return true;
     });
   });
 
 export const createProcedureSchema = z.object({
   solutionId: z.string().min(1),
-  nom: z.string().trim().min(1).max(200),
-  contenu: z.string().max(CONTENU_MAX).default(""),
+  name: z.string().trim().min(1).max(200),
+  content: z.string().max(CONTENU_MAX).default(""),
   tags: tagsSchema.default([]),
 });
 
 export const updateProcedureSchema = z.object({
-  nom: z.string().trim().min(1).max(200).optional(),
-  contenu: z.string().max(CONTENU_MAX).optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  content: z.string().max(CONTENU_MAX).optional(),
   // Sans défaut : une mise à jour qui ne cite pas les tags les garde (un `[]` par défaut les effaçait).
   tags: tagsSchema.optional(),
   /** Permet de déplacer une procédure vers une autre solution. */

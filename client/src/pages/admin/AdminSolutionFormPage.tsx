@@ -31,7 +31,7 @@ export function AdminSolutionFormPage() {
   const updateSolution = useUpdateSolution(solutionId ?? "");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [formatUrlTenant, setFormatUrlTenant] = useState("");
   const [formatUrlApi, setFormatUrlApi] = useState("");
@@ -41,7 +41,7 @@ export function AdminSolutionFormPage() {
 
   useEffect(() => {
     if (!solution) return;
-    setNom(solution.nom);
+    setNom(solution.name);
     setLogo(solution.logo);
     setFormatUrlTenant(solution.formatUrlTenant);
     setFormatUrlApi(solution.formatUrlApi);
@@ -52,7 +52,7 @@ export function AdminSolutionFormPage() {
   useSetBreadcrumb([
     { label: t("nav.configuration") },
     { label: t("nav.solutions"), href: "/admin/solutions" },
-    { label: isEdit ? solution?.nom ?? "…" : t("admin.solutions.form.titleNew") },
+    { label: isEdit ? solution?.name ?? "…" : t("admin.solutions.form.titleNew") },
   ]);
 
   async function onLogoSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -70,13 +70,13 @@ export function AdminSolutionFormPage() {
     }
   }
 
-  const formState = JSON.stringify({ nom, logo, formatUrlTenant, formatUrlApi, authMethodId, visualizer });
+  const formState = JSON.stringify({ name, logo, formatUrlTenant, formatUrlApi, authMethodId, visualizer });
   const { dirty, reset } = useDirtySnapshot(formState, !isEdit || !!solution);
   const unsaved = useUnsavedChanges(dirty);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload = { nom, logo: logo ?? undefined, formatUrlTenant, formatUrlApi, authMethodId, visualizer: visualizer === "none" ? null : visualizer };
+    const payload = { name, logo: logo ?? undefined, formatUrlTenant, formatUrlApi, authMethodId, visualizer: visualizer === "none" ? null : visualizer };
 
     try {
       if (isEdit) {
@@ -132,8 +132,8 @@ export function AdminSolutionFormPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="nom">{t("admin.solutions.form.nameLabel")}</Label>
-              <Input id="nom" value={nom} onChange={(e) => setNom(e.target.value)} required />
+              <Label htmlFor="name">{t("admin.solutions.form.nameLabel")}</Label>
+              <Input id="name" value={name} onChange={(e) => setNom(e.target.value)} required />
             </div>
 
             <div className="space-y-2">
@@ -169,7 +169,7 @@ export function AdminSolutionFormPage() {
                 onValueChange={setAuthMethodId}
                 className="w-full"
                 placeholder={t("admin.solutions.form.authMethodPlaceholder")}
-                options={(authMethods ?? []).map((am) => ({ value: am.id, label: am.nom }))}
+                options={(authMethods ?? []).map((am) => ({ value: am.id, label: am.name }))}
               />
             </div>
 

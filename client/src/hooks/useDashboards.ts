@@ -71,7 +71,7 @@ export function useReorderDashboards(solutionId: string) {
         const byId = new Map(previous.map((d) => [d.id, d]));
         queryClient.setQueryData<Dashboard[]>(
           key,
-          orderedIds.map((id, ordre) => ({ ...byId.get(id)!, ordre }))
+          orderedIds.map((id, position) => ({ ...byId.get(id)!, position }))
         );
       }
       return { previous };
@@ -84,7 +84,7 @@ export function useReorderDashboards(solutionId: string) {
 /** Exécution : sans invalidation de cache — aucune exécution n'est persistée. */
 export function useRunDashboard() {
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: string; environnementId: string; confirmed?: boolean }) =>
+    mutationFn: ({ id, ...data }: { id: string; environmentId: string; confirmed?: boolean }) =>
       runDashboard(id, data),
   });
 }
@@ -103,14 +103,14 @@ export function useRunSupervision() {
  */
 export function useRefreshSupervisionSource() {
   return useMutation({
-    mutationFn: (data: { environnementId: string; capabilityKey: string; confirmed?: boolean }) => runSupervision(data),
+    mutationFn: (data: { environmentId: string; capabilityKey: string; confirmed?: boolean }) => runSupervision(data),
   });
 }
 
 export function useDuplicateDashboard(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateDashboard(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateDashboard(id, suffix),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["dashboards", solutionId] }),
   });
 }
@@ -162,7 +162,7 @@ export function useDeleteDashboardWidget(solutionId: string) {
 export function useDuplicateDashboardWidget(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateDashboardWidget(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateDashboardWidget(id, suffix),
     onSuccess: () => invalidateWidgetsAndDashboards(queryClient, solutionId),
   });
 }
@@ -180,7 +180,7 @@ export function useReorderDashboardWidgets(solutionId: string) {
         const byId = new Map(previous.map((w) => [w.id, w]));
         queryClient.setQueryData<DashboardWidget[]>(
           key,
-          orderedIds.map((id, ordre) => ({ ...byId.get(id)!, ordre }))
+          orderedIds.map((id, position) => ({ ...byId.get(id)!, position }))
         );
       }
       return { previous };
@@ -193,7 +193,7 @@ export function useReorderDashboardWidgets(solutionId: string) {
 /** Aperçu d'un seul widget — sans persistance, comme les autres runners. */
 export function useRunDashboardWidget() {
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: string; environnementId: string; confirmed?: boolean }) =>
+    mutationFn: ({ id, ...data }: { id: string; environmentId: string; confirmed?: boolean }) =>
       runDashboardWidget(id, data),
   });
 }

@@ -25,31 +25,31 @@ export function KnowledgeDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fiche?: AssistantKnowledge | null;
-  initial?: { titre?: string; contenu?: string };
+  initial?: { title?: string; content?: string };
 }) {
   const { t } = useTranslation();
   const create = useCreateKnowledge();
   const update = useUpdateKnowledge();
   const { data: fiches } = useKnowledge();
-  const [titre, setTitre] = useState("");
-  const [contenu, setContenu] = useState("");
+  const [title, setTitre] = useState("");
+  const [content, setContenu] = useState("");
   const [tags, setTags] = useState<string[]>([]);
-  const [actif, setActif] = useState(true);
+  const [active, setActif] = useState(true);
 
   useEffect(() => {
     if (!open) return;
-    setTitre(fiche?.titre ?? initial?.titre ?? "");
-    setContenu(fiche?.contenu ?? initial?.contenu ?? "");
+    setTitre(fiche?.title ?? initial?.title ?? "");
+    setContenu(fiche?.content ?? initial?.content ?? "");
     setTags(fiche?.tags ?? []);
-    setActif(fiche?.actif ?? true);
-  }, [open, fiche, initial?.titre, initial?.contenu]);
+    setActif(fiche?.active ?? true);
+  }, [open, fiche, initial?.title, initial?.content]);
 
   const suggestions = [...new Set((fiches ?? []).flatMap((f) => f.tags))];
   const enCours = create.isPending || update.isPending;
 
   async function enregistrer() {
     try {
-      const data = { titre: titre.trim(), contenu: contenu.trim(), tags, actif };
+      const data = { title: title.trim(), content: content.trim(), tags, active };
       if (fiche) await update.mutateAsync({ id: fiche.id, data });
       else await create.mutateAsync(data);
       toast.success(t("assistant.knowledge.saved"));
@@ -70,13 +70,13 @@ export function KnowledgeDialog({
         <div className="min-h-0 space-y-4 overflow-y-auto">
           <div className="space-y-1.5">
             <Label htmlFor="kn-titre">{t("assistant.knowledge.fieldTitle")}</Label>
-            <Input id="kn-titre" value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} />
+            <Input id="kn-titre" value={title} onChange={(e) => setTitre(e.target.value)} maxLength={200} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="kn-contenu">{t("assistant.knowledge.fieldContent")}</Label>
             <Textarea
               id="kn-contenu"
-              value={contenu}
+              value={content}
               onChange={(e) => setContenu(e.target.value)}
               rows={12}
               className="max-h-[45svh] min-h-40 overflow-y-auto font-mono text-xs [field-sizing:fixed]"
@@ -87,7 +87,7 @@ export function KnowledgeDialog({
             <TagInput tags={tags} onChange={setTags} suggestions={suggestions} />
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={actif} onCheckedChange={setActif} />
+            <Switch checked={active} onCheckedChange={setActif} />
             {t("assistant.knowledge.fieldActive")}
           </label>
         </div>
@@ -95,7 +95,7 @@ export function KnowledgeDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={enregistrer} disabled={enCours || !titre.trim() || !contenu.trim()}>
+          <Button onClick={enregistrer} disabled={enCours || !title.trim() || !content.trim()}>
             {t("common.save")}
           </Button>
         </DialogFooter>

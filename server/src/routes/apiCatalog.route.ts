@@ -73,7 +73,7 @@ apiCatalogRouter.get(
   "/capabilities",
   asyncHandler(async (_req, res) => {
     const capabilities = await prisma.apiCapability.findMany({
-      orderBy: { cle: "asc" },
+      orderBy: { key: "asc" },
       include: { _count: { select: { requests: true, sequences: true } } },
     });
     res.json(capabilities.map(capabilityToApi));
@@ -88,12 +88,12 @@ apiCatalogRouter.get(
 apiCatalogRouter.get(
   "/capabilities/:id/implementers",
   asyncHandler(async (req, res) => {
-    const solutionSelect = { solution: { select: { id: true, nom: true } } };
+    const solutionSelect = { solution: { select: { id: true, name: true } } };
     const capability = await prisma.apiCapability.findUnique({
       where: { id: req.params.id },
       include: {
-        requests: { include: solutionSelect, orderBy: [{ ordre: "asc" }, { nom: "asc" }] },
-        sequences: { include: solutionSelect, orderBy: [{ ordre: "asc" }, { nom: "asc" }] },
+        requests: { include: solutionSelect, orderBy: [{ position: "asc" }, { name: "asc" }] },
+        sequences: { include: solutionSelect, orderBy: [{ position: "asc" }, { name: "asc" }] },
       },
     });
     if (!capability) throw notFound("Capability");
@@ -103,19 +103,19 @@ apiCatalogRouter.get(
     res.json([
       ...capability.requests.map((r) => ({
         id: r.id,
-        nom: r.nom,
+        name: r.name,
         type: "request" as const,
         method: r.method,
         solutionId: r.solutionId,
-        solutionNom: r.solution.nom,
+        solutionName: r.solution.name,
       })),
       ...capability.sequences.map((s) => ({
         id: s.id,
-        nom: s.nom,
+        name: s.name,
         type: "sequence" as const,
         method: null,
         solutionId: s.solutionId,
-        solutionNom: s.solution.nom,
+        solutionName: s.solution.name,
       })),
     ]);
   })
@@ -127,7 +127,7 @@ apiCatalogRouter.post(
     const data = createCapabilitySchema.parse(req.body);
     const capability = await prisma.apiCapability.create({
       data: {
-        cle: data.cle,
+        key: data.key,
         label: data.label,
         description: data.description,
         kind: data.kind,
@@ -148,7 +148,7 @@ apiCatalogRouter.put(
     const capability = await prisma.apiCapability.update({
       where: { id: existing.id },
       data: {
-        cle: data.cle,
+        key: data.key,
         label: data.label,
         description: data.description,
         kind: data.kind,
@@ -192,18 +192,18 @@ apiCatalogRouter.delete(
 apiCatalogRouter.post(
   "/capabilities/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.apiCapability.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Capability");
 
-    const cle = await cleDeCopie(source.cle, suffixe, async (candidat) =>
-      Boolean(await prisma.apiCapability.findUnique({ where: { cle: candidat } }))
+    const key = await cleDeCopie(source.key, suffix, async (candidat) =>
+      Boolean(await prisma.apiCapability.findUnique({ where: { key: candidat } }))
     );
-    const label = await nomDeCopie(source.label, suffixe, async (candidat) =>
+    const label = await nomDeCopie(source.label, suffix, async (candidat) =>
       Boolean(await prisma.apiCapability.findFirst({ where: { label: candidat } }))
     );
     const copie = await prisma.apiCapability.create({
-      data: { cle, label, description: source.description, kind: source.kind, contract: source.contract },
+      data: { key, label, description: source.description, kind: source.kind, contract: source.contract },
     });
     res.status(201).json(capabilityToApi(copie));
   })
@@ -219,7 +219,7 @@ apiCatalogRouter.get(
     const { solutionId } = req.query;
     const folders = await prisma.apiRequestFolder.findMany({
       where: typeof solutionId === "string" ? { solutionId } : undefined,
-      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      orderBy: [{ position: "asc" }, { name: "asc" }],
     });
     res.json(folders);
   })
@@ -250,7 +250,7 @@ apiCatalogRouter.put(
       assertSiblingNamesUnique(folders, parents);
 
       for (const [index, item] of items.entries()) {
-        await tx.apiRequestFolder.update({ where: { id: item.id }, data: { ordre: index, parentId: item.parentId } });
+        await tx.apiRequestFolder.update({ where: { id: item.id }, data: { position: index, parentId: item.parentId } });
       }
     });
     res.status(204).send();
@@ -271,15 +271,15 @@ apiCatalogRouter.post(
         throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
       }
     }
-    await assertFolderNameFree(prisma, data.solutionId, parentId, data.nom);
+    await assertFolderNameFree(prisma, data.solutionId, parentId, data.name);
 
     // Sans rang explicite, un nouveau dossier se range après ses frères.
-    const ordre =
-      data.ordre ??
-      ((await prisma.apiRequestFolder.aggregate({ where: { solutionId: data.solutionId, parentId }, _max: { ordre: true } }))._max
-        .ordre ?? -1) + 1;
+    const position =
+      data.position ??
+      ((await prisma.apiRequestFolder.aggregate({ where: { solutionId: data.solutionId, parentId }, _max: { position: true } }))._max
+        .position ?? -1) + 1;
     const folder = await prisma.apiRequestFolder.create({
-      data: { solutionId: data.solutionId, nom: data.nom, parentId, ordre },
+      data: { solutionId: data.solutionId, name: data.name, parentId, position },
     });
     res.status(201).json(folder);
   })
@@ -301,14 +301,14 @@ apiCatalogRouter.put(
       const parents = new Map([...folders.values()].map((f) => [f.id, f.parentId]));
       assertNoFolderCycle(parents, existing.id, parentId);
     }
-    await assertFolderNameFree(prisma, existing.solutionId, parentId, data.nom ?? existing.nom, existing.id);
+    await assertFolderNameFree(prisma, existing.solutionId, parentId, data.name ?? existing.name, existing.id);
 
     const folder = await prisma.apiRequestFolder.update({
       where: { id: existing.id },
       data: {
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.parentId !== undefined ? { parentId: data.parentId } : {}),
-        ...(data.ordre !== undefined ? { ordre: data.ordre } : {}),
+        ...(data.position !== undefined ? { position: data.position } : {}),
       },
     });
     res.json(folder);
@@ -330,40 +330,40 @@ apiCatalogRouter.delete(
       const folder = await tx.apiRequestFolder.findUnique({ where: { id: req.params.id } });
       if (!folder) throw notFound("Dossier", msg("apiCatalog.errors.folderNotFound"));
 
-      const enfants = await tx.apiRequestFolder.findMany({ where: { parentId: folder.id }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+      const children = await tx.apiRequestFolder.findMany({ where: { parentId: folder.id }, orderBy: [{ position: "asc" }, { name: "asc" }] });
       const freres = await tx.apiRequestFolder.findMany({
         where: { solutionId: folder.solutionId, parentId: folder.parentId, NOT: { id: folder.id } },
-        orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+        orderBy: [{ position: "asc" }, { name: "asc" }],
       });
-      const nomsFreres = new Set(freres.map((f) => f.nom));
-      const conflit = enfants.find((e) => nomsFreres.has(e.nom));
+      const nomsFreres = new Set(freres.map((f) => f.name));
+      const conflit = children.find((e) => nomsFreres.has(e.name));
       if (conflit) {
         const folders = await loadSolutionFolders(tx, folder.solutionId);
         const cible = folderPathLabel(folders, folder.parentId);
         throw new HttpError(
           409,
-          `Impossible de supprimer « ${folder.nom} » : son sous-dossier « ${conflit.nom} » remonterait à côté d'un dossier du même nom`,
+          `Impossible de supprimer « ${folder.name} » : son sous-dossier « ${conflit.name} » remonterait à côté d'un dossier du même nom`,
           cible
-            ? msg("apiCatalog.errors.folderDeleteConflictIn", { name: folder.nom, child: conflit.nom, parent: cible })
-            : msg("apiCatalog.errors.folderDeleteConflictRoot", { name: folder.nom, child: conflit.nom })
+            ? msg("apiCatalog.errors.folderDeleteConflictIn", { name: folder.name, child: conflit.name, parent: cible })
+            : msg("apiCatalog.errors.folderDeleteConflictRoot", { name: folder.name, child: conflit.name })
         );
       }
 
       // Les sous-dossiers prennent la place du dossier supprimé parmi ses frères, dans leur ordre.
-      const position = freres.findIndex((f) => f.ordre > folder.ordre || (f.ordre === folder.ordre && f.nom > folder.nom));
+      const position = freres.findIndex((f) => f.position > folder.position || (f.position === folder.position && f.name > folder.name));
       const insertAt = position < 0 ? freres.length : position;
-      const ordered = [...freres.slice(0, insertAt), ...enfants, ...freres.slice(insertAt)];
+      const ordered = [...freres.slice(0, insertAt), ...children, ...freres.slice(insertAt)];
       for (const [index, f] of ordered.entries()) {
-        await tx.apiRequestFolder.update({ where: { id: f.id }, data: { ordre: index, parentId: folder.parentId } });
+        await tx.apiRequestFolder.update({ where: { id: f.id }, data: { position: index, parentId: folder.parentId } });
       }
 
       // Les requêtes rejoignent le parent, après celles qui s'y trouvent déjà.
       const maxOrdre =
-        (await tx.apiRequest.aggregate({ where: { solutionId: folder.solutionId, folderId: folder.parentId }, _max: { ordre: true } }))._max
-          .ordre ?? -1;
-      const requetes = await tx.apiRequest.findMany({ where: { folderId: folder.id }, orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+        (await tx.apiRequest.aggregate({ where: { solutionId: folder.solutionId, folderId: folder.parentId }, _max: { position: true } }))._max
+          .position ?? -1;
+      const requetes = await tx.apiRequest.findMany({ where: { folderId: folder.id }, orderBy: [{ position: "asc" }, { name: "asc" }] });
       for (const [index, r] of requetes.entries()) {
-        await tx.apiRequest.update({ where: { id: r.id }, data: { folderId: folder.parentId, ordre: maxOrdre + 1 + index } });
+        await tx.apiRequest.update({ where: { id: r.id }, data: { folderId: folder.parentId, position: maxOrdre + 1 + index } });
       }
 
       await tx.apiRequestFolder.delete({ where: { id: folder.id } });
@@ -415,7 +415,7 @@ async function validateRequestDefinition(
   if (capabilityId) {
     const capability = await prisma.apiCapability.findUnique({ where: { id: capabilityId } });
     if (!capability) throw badRequest("Capability inconnue", msg("apiCatalog.errors.capabilityUnknown"));
-    assertCapabilityCoverage(capability.contract, definition.extraction, capability.cle);
+    assertCapabilityCoverage(capability.contract, definition.extraction, capability.key);
   }
 }
 
@@ -425,7 +425,7 @@ apiCatalogRouter.get(
     const { solutionId } = req.query;
     const requests = await prisma.apiRequest.findMany({
       where: typeof solutionId === "string" ? { solutionId } : undefined,
-      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      orderBy: [{ position: "asc" }, { name: "asc" }],
       include: { capability: true },
     });
     res.json(requests.map(requestToApi));
@@ -446,7 +446,7 @@ apiCatalogRouter.put(
       items.map((item, index) =>
         prisma.apiRequest.update({
           where: { id: item.id },
-          data: { ordre: index, folderId: item.folderId },
+          data: { position: index, folderId: item.folderId },
         })
       )
     );
@@ -486,7 +486,7 @@ apiCatalogRouter.post(
         solutionId: data.solutionId,
         folderId: data.folderId ?? null,
         capabilityId: data.capabilityId ?? null,
-        nom: data.nom,
+        name: data.name,
         description: data.description ?? null,
         method: data.method,
         pathTemplate: data.pathTemplate,
@@ -541,7 +541,7 @@ apiCatalogRouter.put(
       data: {
         ...(data.folderId !== undefined ? { folderId: data.folderId } : {}),
         ...(data.capabilityId !== undefined ? { capabilityId: data.capabilityId } : {}),
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         method: merged.method,
         pathTemplate: merged.pathTemplate,
@@ -578,7 +578,7 @@ apiCatalogRouter.delete(
     if (usedBy.length > 0) {
       return res.status(409).json({
         error: "Cette requête est utilisée par une ou plusieurs séquences",
-        dependents: { sequences: usedBy.map((s) => s.nom) },
+        dependents: { sequences: usedBy.map((s) => s.name) },
       });
     }
 
@@ -601,18 +601,18 @@ apiCatalogRouter.delete(
 apiCatalogRouter.post(
   "/requests/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.apiRequest.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Requête API", msg("apiCatalog.errors.requestNotFound"));
     // Même garde-fou qu'à la création : une définition en base ne doit jamais s'en dispenser.
     assertTemplatesAreSafe(requestToDefinition(source));
 
-    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
-      Boolean(await prisma.apiRequest.findFirst({ where: { solutionId: source.solutionId, nom: candidat } }))
+    const name = await nomDeCopie(source.name, suffix, async (candidat) =>
+      Boolean(await prisma.apiRequest.findFirst({ where: { solutionId: source.solutionId, name: candidat } }))
     );
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, capabilityId: _capabilityId, ...colonnes } = source;
     const copie = await prisma.apiRequest.create({
-      data: { ...colonnes, nom, capabilityId: null },
+      data: { ...colonnes, name, capabilityId: null },
       include: { capability: true },
     });
     res.status(201).json(requestToApi(copie));
@@ -633,7 +633,7 @@ type RunOutcome =
   | { kind: "prepared"; prepared: Awaited<ReturnType<typeof prepareApiRequest>>; definition: ApiRequestDefinition };
 
 async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOutcome> {
-  const context = await loadEnvironnementExecutionContext(data.environnementId);
+  const context = await loadEnvironnementExecutionContext(data.environmentId);
 
   let definition: ApiRequestDefinition;
   // Résolue à l'exécution, jamais figée en base : modifier la config globale doit
@@ -665,7 +665,7 @@ async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOu
   }
 
   const prepared = await prepareApiRequest({
-    environnementId: data.environnementId,
+    environmentId: data.environmentId,
     request: definition,
     inputs: data.inputs,
     context,
@@ -681,9 +681,9 @@ async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOu
         confirmationRequired: true,
         method: prepared.method,
         url: prepared.url,
-        environnement: {
-          id: context.environnementId,
-          nom: context.environnementNom,
+        environment: {
+          id: context.environmentId,
+          name: context.environnementNom,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },
@@ -718,7 +718,7 @@ apiCatalogRouter.post(
 
     // Séquence : on lit les colonnes de ses lignes de sortie (hors clés internes __status/__error).
     if (data.sequenceId) {
-      const context = await loadEnvironnementExecutionContext(data.environnementId);
+      const context = await loadEnvironnementExecutionContext(data.environmentId);
       const stored = await prisma.apiSequence.findUnique({ where: { id: data.sequenceId } });
       if (!stored) throw notFound("Séquence", msg("apiCatalog.errors.sequenceNotFound"));
       if (stored.solutionId !== context.solutionId) {
@@ -729,7 +729,7 @@ apiCatalogRouter.post(
       }
       const steps = await resolveSequenceSteps(context.solutionId, parseSequenceSteps(stored.steps));
       const outcome = await executeSequence({
-        environnementId: data.environnementId,
+        environmentId: data.environmentId,
         steps,
         inputs: data.inputs,
         confirmed: data.confirmed,
@@ -742,9 +742,9 @@ apiCatalogRouter.post(
           confirmationRequired: true,
           method: outcome.method,
           url: outcome.url,
-          environnement: {
-            id: context.environnementId,
-            nom: context.environnementNom,
+          environment: {
+            id: context.environmentId,
+            name: context.environnementNom,
             classification: context.classification,
             tenant: context.envContext.tenant,
           },
@@ -761,7 +761,7 @@ apiCatalogRouter.post(
       // Les lignes SONT déjà le tableau utile : pas de rootPath. On retire les colonnes de
       // service ajoutées par le moteur de séquence.
       const detection = detectFields(outcome.result.extracted, "");
-      detection.fields = detection.fields.filter((f) => f.cle !== ROW_STATUS_KEY && f.cle !== ROW_ERROR_KEY);
+      detection.fields = detection.fields.filter((f) => f.key !== ROW_STATUS_KEY && f.key !== ROW_ERROR_KEY);
       return res.json(detection);
     }
 
@@ -769,7 +769,7 @@ apiCatalogRouter.post(
     const outcome = await prepareRun({
       requestId: data.requestId,
       requestDraft: data.requestDraft,
-      environnementId: data.environnementId,
+      environmentId: data.environmentId,
       inputs: data.inputs,
       confirmed: data.confirmed,
     });
@@ -808,7 +808,7 @@ apiCatalogRouter.get(
     const { solutionId } = req.query;
     const sequences = await prisma.apiSequence.findMany({
       where: typeof solutionId === "string" ? { solutionId } : undefined,
-      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      orderBy: [{ position: "asc" }, { name: "asc" }],
       include: { capability: true },
     });
     res.json(sequences.map(sequenceToApi));
@@ -822,7 +822,7 @@ apiCatalogRouter.put(
     const { items } = reorderSequencesSchema.parse(req.body);
     await prisma.$transaction(
       items.map((item, index) =>
-        prisma.apiSequence.update({ where: { id: item.id }, data: { ordre: index } })
+        prisma.apiSequence.update({ where: { id: item.id }, data: { position: index } })
       )
     );
     res.status(204).send();
@@ -853,7 +853,7 @@ apiCatalogRouter.post(
       data: {
         solutionId: data.solutionId,
         capabilityId: data.capabilityId ?? null,
-        nom: data.nom,
+        name: data.name,
         description: data.description ?? null,
         steps: JSON.stringify(data.steps),
       },
@@ -875,7 +875,7 @@ apiCatalogRouter.put(
     const sequence = await prisma.apiSequence.update({
       where: { id: existing.id },
       data: {
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.capabilityId !== undefined ? { capabilityId: data.capabilityId } : {}),
         ...(data.steps !== undefined ? { steps: JSON.stringify(data.steps) } : {}),
@@ -903,18 +903,18 @@ apiCatalogRouter.delete(
 apiCatalogRouter.post(
   "/sequences/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.apiSequence.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Séquence", msg("apiCatalog.errors.sequenceNotFound"));
     // Les requêtes citées doivent toujours exister dans la solution.
     await resolveSequenceSteps(source.solutionId, parseSequenceSteps(source.steps));
 
-    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
-      Boolean(await prisma.apiSequence.findFirst({ where: { solutionId: source.solutionId, nom: candidat } }))
+    const name = await nomDeCopie(source.name, suffix, async (candidat) =>
+      Boolean(await prisma.apiSequence.findFirst({ where: { solutionId: source.solutionId, name: candidat } }))
     );
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, capabilityId: _capabilityId, ...colonnes } = source;
     const copie = await prisma.apiSequence.create({
-      data: { ...colonnes, nom, capabilityId: null },
+      data: { ...colonnes, name, capabilityId: null },
       include: { capability: true },
     });
     res.status(201).json(sequenceToApi(copie));
@@ -925,7 +925,7 @@ apiCatalogRouter.post(
   "/sequences/run",
   asyncHandler(async (req, res) => {
     const data = runSequenceSchema.parse(req.body);
-    const context = await loadEnvironnementExecutionContext(data.environnementId);
+    const context = await loadEnvironnementExecutionContext(data.environmentId);
 
     const rawSteps: SequenceStep[] = data.sequenceId
       ? await (async () => {
@@ -945,7 +945,7 @@ apiCatalogRouter.post(
     const steps = await resolveSequenceSteps(context.solutionId, rawSteps);
 
     const outcome = await executeSequence({
-      environnementId: data.environnementId,
+      environmentId: data.environmentId,
       steps,
       inputs: data.inputs,
       confirmed: data.confirmed,
@@ -958,9 +958,9 @@ apiCatalogRouter.post(
         confirmationRequired: true,
         method: outcome.method,
         url: outcome.url,
-        environnement: {
-          id: context.environnementId,
-          nom: context.environnementNom,
+        environment: {
+          id: context.environmentId,
+          name: context.environnementNom,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },
@@ -985,26 +985,26 @@ function stripRawBody(result: ExecutionResult) {
 }
 
 const dashboardEnvInclude = {
-  client: { select: { id: true, nom: true } },
-  solution: { select: { id: true, nom: true } },
+  client: { select: { id: true, name: true } },
+  solution: { select: { id: true, name: true } },
 } as const;
 
 type DashboardEnv = {
   id: string;
   classification: string;
-  nomTenant: string;
-  client: { id: string; nom: string } | null;
-  solution: { id: string; nom: string } | null;
+  tenantName: string;
+  client: { id: string; name: string } | null;
+  solution: { id: string; name: string } | null;
 };
 
 function envIdentity(env: DashboardEnv) {
   return {
-    environnementId: env.id,
+    environmentId: env.id,
     clientId: env.client?.id ?? null,
-    clientNom: env.client?.nom ?? null,
-    solutionNom: env.solution?.nom ?? null,
+    clientName: env.client?.name ?? null,
+    solutionName: env.solution?.name ?? null,
     classification: env.classification,
-    nomTenant: env.nomTenant,
+    tenantName: env.tenantName,
   };
 }
 
@@ -1017,23 +1017,23 @@ function envIdentity(env: DashboardEnv) {
 apiCatalogRouter.post(
   "/capabilities/:cle/run-all",
   asyncHandler(async (req, res) => {
-    const capabilityKey = req.params.cle;
+    const capabilityKey = req.params.key;
     const { clientId } = req.query;
 
-    const capability = await prisma.apiCapability.findUnique({ where: { cle: capabilityKey } });
+    const capability = await prisma.apiCapability.findUnique({ where: { key: capabilityKey } });
     if (!capability) throw notFound("Capability");
 
-    const environnements = (await prisma.environnement.findMany({
-      where: { actif: true, ...(typeof clientId === "string" ? { clientId } : {}) },
+    const environments = (await prisma.environment.findMany({
+      where: { active: true, ...(typeof clientId === "string" ? { clientId } : {}) },
       include: dashboardEnvInclude,
-      orderBy: [{ client: { nom: "asc" } }, { classification: "asc" }],
+      orderBy: [{ client: { name: "asc" } }, { classification: "asc" }],
     })) as DashboardEnv[];
 
     const covered: unknown[] = [];
     const uncovered: unknown[] = [];
 
     // Séquentiel : cohérent avec le health check global, évite une rafale de connexions.
-    for (const env of environnements) {
+    for (const env of environments) {
       if (!env.solution) {
         uncovered.push(envIdentity(env));
         continue;
@@ -1055,14 +1055,14 @@ apiCatalogRouter.post(
         if (outcome.confirmationRequired) {
           covered.push({
             ...envIdentity(env),
-            requestNom: outcome.request.nom,
+            requestName: outcome.request.name,
             status: "confirmation_required",
             total: 0,
             errored: 0,
             itemCount: 0,
             truncated: false,
             durationMs: 0,
-            message: msg("capability.confirmationRequired", { name: outcome.request.nom }),
+            message: msg("capability.confirmationRequired", { name: outcome.request.name }),
             steps: [],
           });
           continue;
@@ -1070,7 +1070,7 @@ apiCatalogRouter.post(
         const { total, errored } = countSourcesHealth(outcome.result.extracted);
         covered.push({
           ...envIdentity(env),
-          requestNom: outcome.request.nom,
+          requestName: outcome.request.name,
           status: outcome.result.status,
           total,
           errored,

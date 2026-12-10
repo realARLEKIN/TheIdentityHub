@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const champSchema = z.object({
-  cle: z.string().trim().min(1),
+  key: z.string().trim().min(1),
   label: z.string().trim().min(1),
   secret: z.boolean(),
 });
@@ -15,7 +15,7 @@ const injectionMultiSchema = z.object({
   headers: z
     .array(
       z.object({
-        nom: z.string().trim().min(1),
+        name: z.string().trim().min(1),
         value_template: z.string().trim().min(1),
       })
     )
@@ -23,7 +23,7 @@ const injectionMultiSchema = z.object({
 });
 
 const requestHeaderSchema = z.object({
-  nom: z.string().trim().min(1),
+  name: z.string().trim().min(1),
   value_template: z.string().trim().min(1),
 });
 
@@ -53,8 +53,8 @@ const healthCheckSchema = z.object({
   expected_status: z.number().int().min(100).max(599).optional(),
 });
 
-function checkUniqueChamps(champs: { cle: string }[], ctx: z.RefinementCtx) {
-  const cles = champs.map((c) => c.cle);
+function checkUniqueChamps(fields: { key: string }[], ctx: z.RefinementCtx) {
+  const cles = fields.map((c) => c.key);
   if (new Set(cles).size !== cles.length) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Les clés de champs doivent être uniques" });
   }
@@ -62,7 +62,7 @@ function checkUniqueChamps(champs: { cle: string }[], ctx: z.RefinementCtx) {
 
 const tokenRequestModeSchema = z
   .object({
-    champs: z.array(champSchema).min(1),
+    fields: z.array(champSchema).min(1),
     mode: z.literal("token_request"),
     token_request: tokenRequestSchema,
     token_extraction: tokenExtractionSchema,
@@ -70,7 +70,7 @@ const tokenRequestModeSchema = z
     health_check: healthCheckSchema.optional(),
   })
   .superRefine((val, ctx) => {
-    checkUniqueChamps(val.champs, ctx);
+    checkUniqueChamps(val.fields, ctx);
     if (val.token_request.body_type !== "none" && !val.token_request.body_template?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -82,21 +82,21 @@ const tokenRequestModeSchema = z
 
 const basicSchema = z
   .object({
-    champs: z.array(champSchema).min(1),
+    fields: z.array(champSchema).min(1),
     mode: z.literal("basic"),
     injection: injectionSingleSchema,
     health_check: healthCheckSchema.optional(),
   })
-  .superRefine((val, ctx) => checkUniqueChamps(val.champs, ctx));
+  .superRefine((val, ctx) => checkUniqueChamps(val.fields, ctx));
 
 const customSchema = z
   .object({
-    champs: z.array(champSchema).min(1),
+    fields: z.array(champSchema).min(1),
     mode: z.literal("custom"),
     injection: injectionMultiSchema,
     health_check: healthCheckSchema.optional(),
   })
-  .superRefine((val, ctx) => checkUniqueChamps(val.champs, ctx));
+  .superRefine((val, ctx) => checkUniqueChamps(val.fields, ctx));
 
 export const authDefinitionSchema = z.union([tokenRequestModeSchema, basicSchema, customSchema]);
 

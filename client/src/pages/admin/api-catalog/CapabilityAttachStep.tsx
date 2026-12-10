@@ -20,13 +20,13 @@ import { cleSuggeree } from "../api-capabilities/CapabilityDialog";
 import { MethodBadge } from "./MethodBadge";
 
 /** Requête tout juste importée, avec l'exemple de réponse que portait la collection. */
-export type ImportedRequest = { id: string; nom: string; method: ApiMethod; example?: unknown };
+export type ImportedRequest = { id: string; name: string; method: ApiMethod; example?: unknown };
 
 const NONE = "";
 const NEW = "__new__";
 
 type Row = { request: ImportedRequest; proposal: CapabilityProposal };
-type Choice = { value: string; cle: string };
+type Choice = { value: string; key: string };
 
 /**
  * Étape facultative qui suit un import Postman : rattacher les requêtes importées à des
@@ -64,25 +64,25 @@ export function CapabilityAttachStep({
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const setChoice = useCallback((id: string, choice: Choice) => setChoices((prev) => ({ ...prev, [id]: choice })), []);
 
-  const existingKeys = useMemo(() => new Set(capabilities.map((c) => c.cle)), [capabilities]);
+  const existingKeys = useMemo(() => new Set(capabilities.map((c) => c.key)), [capabilities]);
   const capabilityById = useMemo(() => new Map(capabilities.map((c) => [c.id, c])), [capabilities]);
 
   /** Clé suggérée unique, compte tenu des capabilities existantes ET des autres lignes. */
   function suggestKey(row: Row, taken: Set<string>) {
-    return uniqueCapabilityKey(cleSuggeree(row.request.nom), taken);
+    return uniqueCapabilityKey(cleSuggeree(row.request.name), taken);
   }
 
   // Validation de chaque ligne choisie : clé valide et libre, ou capability couverte par l'exemple.
   const status = useMemo(() => {
     const out = new Map<string, { ok: boolean; message?: string; missing?: string[] }>();
     const newKeys = new Map<string, number>();
-    for (const choice of Object.values(choices)) if (choice.value === NEW) newKeys.set(choice.cle, (newKeys.get(choice.cle) ?? 0) + 1);
+    for (const choice of Object.values(choices)) if (choice.value === NEW) newKeys.set(choice.key, (newKeys.get(choice.key) ?? 0) + 1);
     for (const row of rows) {
       const choice = choices[row.request.id];
       if (!choice || choice.value === NONE) continue;
       if (choice.value === NEW) {
-        if (!CAPABILITY_KEY.test(choice.cle)) out.set(row.request.id, { ok: false, message: t("apiCatalog.capabilityAttach.keyInvalid") });
-        else if (existingKeys.has(choice.cle) || (newKeys.get(choice.cle) ?? 0) > 1)
+        if (!CAPABILITY_KEY.test(choice.key)) out.set(row.request.id, { ok: false, message: t("apiCatalog.capabilityAttach.keyInvalid") });
+        else if (existingKeys.has(choice.key) || (newKeys.get(choice.key) ?? 0) > 1)
           out.set(row.request.id, { ok: false, message: t("apiCatalog.capabilityAttach.keyTaken") });
         else out.set(row.request.id, { ok: true });
       } else {
@@ -100,9 +100,9 @@ export function CapabilityAttachStep({
     const taken = new Set(existingKeys);
     const next: Record<string, Choice> = {};
     for (const row of rows) {
-      const cle = suggestKey(row, taken);
-      taken.add(cle);
-      next[row.request.id] = { value: NEW, cle };
+      const key = suggestKey(row, taken);
+      taken.add(key);
+      next[row.request.id] = { value: NEW, key };
     }
     setChoices(next);
   }
@@ -116,7 +116,7 @@ export function CapabilityAttachStep({
           if (choice.value === NEW) {
             return {
               requestId: row.request.id,
-              create: { cle: choice.cle, label: row.request.nom, kind: row.proposal.kind, contract: { fields: row.proposal.fields } },
+              create: { key: choice.key, label: row.request.name, kind: row.proposal.kind, contract: { fields: row.proposal.fields } },
               extraction: row.proposal.extraction,
             };
           }
@@ -169,7 +169,7 @@ export function CapabilityAttachStep({
                   capabilities={capabilities}
                   onChange={setChoice}
                   suggest={() => {
-                    const taken = new Set([...existingKeys, ...Object.values(choices).filter((c) => c.value === NEW).map((c) => c.cle)]);
+                    const taken = new Set([...existingKeys, ...Object.values(choices).filter((c) => c.value === NEW).map((c) => c.key)]);
                     return suggestKey(row, taken);
                   }}
                 />
@@ -215,27 +215,27 @@ const AttachRow = memo(function AttachRow({
     <div className="space-y-1 px-2 py-1.5">
       <div className="flex items-center gap-2 text-sm">
         <MethodBadge method={request.method} />
-        <span className="min-w-0 flex-1 truncate" title={request.nom}>
-          {request.nom}
+        <span className="min-w-0 flex-1 truncate" title={request.name}>
+          {request.name}
         </span>
         <span
           className="shrink-0 text-xs text-muted-foreground"
-          title={proposal.fields.map((f) => `${f.cle} (${f.type})`).join(", ")}
+          title={proposal.fields.map((f) => `${f.key} (${f.type})`).join(", ")}
         >
           {t("apiCatalog.capabilityAttach.detected", { count: proposal.fields.length, shape })}
           {proposal.extraction.rootPath && <code className="ml-1">{proposal.extraction.rootPath}</code>}
         </span>
         <select
-          aria-label={t("apiCatalog.capabilityAttach.choiceLabel", { name: request.nom })}
+          aria-label={t("apiCatalog.capabilityAttach.choiceLabel", { name: request.name })}
           value={value}
-          onChange={(e) => onChange(request.id, { value: e.target.value, cle: e.target.value === NEW ? (choice?.cle || suggest()) : "" })}
+          onChange={(e) => onChange(request.id, { value: e.target.value, key: e.target.value === NEW ? (choice?.key || suggest()) : "" })}
           className="h-7 w-52 shrink-0 rounded-md border border-input bg-transparent px-1.5 text-xs dark:bg-input/30"
         >
           <option value={NONE}>{t("apiCatalog.capabilityAttach.noCapability")}</option>
           <option value={NEW}>{t("apiCatalog.capabilityAttach.newCapability")}</option>
           {capabilities.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.label} ({c.cle})
+              {c.label} ({c.key})
             </option>
           ))}
         </select>
@@ -244,8 +244,8 @@ const AttachRow = memo(function AttachRow({
         <div className="flex items-center gap-2 pl-12">
           <span className="shrink-0 text-xs text-muted-foreground">{t("apiCatalog.capabilityAttach.keyLabel")}</span>
           <Input
-            value={choice?.cle ?? ""}
-            onChange={(e) => onChange(request.id, { value: NEW, cle: e.target.value.trim() })}
+            value={choice?.key ?? ""}
+            onChange={(e) => onChange(request.id, { value: NEW, key: e.target.value.trim() })}
             className={cn("h-7 max-w-xs font-mono text-xs", status && !status.ok && "border-destructive")}
           />
           {status?.message && <span className="text-xs text-destructive">{status.message}</span>}

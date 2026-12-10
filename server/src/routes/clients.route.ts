@@ -10,8 +10,8 @@ clientsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const clients = await prisma.client.findMany({
-      orderBy: { nom: "asc" },
-      include: { _count: { select: { environnements: true } } },
+      orderBy: { name: "asc" },
+      include: { _count: { select: { environments: true } } },
     });
     res.json(clients);
   })
@@ -22,7 +22,7 @@ clientsRouter.get(
   asyncHandler(async (req, res) => {
     const client = await prisma.client.findUnique({
       where: { id: req.params.id },
-      include: { environnements: { include: { solution: true } } },
+      include: { environments: { include: { solution: true } } },
     });
     if (!client) throw notFound("Client");
     res.json(client);
@@ -55,15 +55,15 @@ clientsRouter.delete(
   asyncHandler(async (req, res) => {
     const client = await prisma.client.findUnique({
       where: { id: req.params.id },
-      include: { _count: { select: { environnements: true, flowMatrices: true } } },
+      include: { _count: { select: { environments: true, flowMatrices: true } } },
     });
     if (!client) throw notFound("Client");
 
     const dependents = {
-      environnements: client._count.environnements,
+      environments: client._count.environments,
       flowMatrices: client._count.flowMatrices,
     };
-    const hasDependents = dependents.environnements > 0 || dependents.flowMatrices > 0;
+    const hasDependents = dependents.environments > 0 || dependents.flowMatrices > 0;
 
     if (hasDependents && req.query.cascade !== "true") {
       return res.status(409).json({
@@ -74,7 +74,7 @@ clientsRouter.delete(
 
     await prisma.$transaction(async (tx) => {
       // Environnements : FK Restrict vers client — suppression explicite (les credentials suivent en cascade).
-      await tx.environnement.deleteMany({ where: { clientId: client.id } });
+      await tx.environment.deleteMany({ where: { clientId: client.id } });
       // Matrices de flux : FK Cascade — zones/systèmes/connexions suivent automatiquement.
       await tx.client.delete({ where: { id: client.id } });
     });

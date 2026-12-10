@@ -10,7 +10,7 @@ import { ISC_PACK_FOLDER, ISC_STARTER_PACK, type PackEntry } from "./starterPack
  */
 
 export type ReadinessItem = {
-  cle: string;
+  key: string;
   label: string;
   scope: PackEntry["scope"];
   required: boolean;
@@ -18,16 +18,16 @@ export type ReadinessItem = {
   /** Appel livré par le pack (pour afficher ce qui sera créé). */
   expected: { method: string; path: string };
   status: "ready" | "missing";
-  implementedBy: { kind: "request" | "sequence"; id: string; nom: string; method?: string; path?: string } | null;
+  implementedBy: { kind: "request" | "sequence"; id: string; name: string; method?: string; path?: string } | null;
 };
 
-export async function readiness(solutionId: string): Promise<{ solution: { id: string; nom: string }; items: ReadinessItem[] }> {
-  const solution = await prisma.solution.findUnique({ where: { id: solutionId }, select: { id: true, nom: true } });
+export async function readiness(solutionId: string): Promise<{ solution: { id: string; name: string }; items: ReadinessItem[] }> {
+  const solution = await prisma.solution.findUnique({ where: { id: solutionId }, select: { id: true, name: true } });
   if (!solution) throw notFound("Solution");
 
-  const cles = ISC_STARTER_PACK.map((e) => e.capability.cle);
-  const capabilities = await prisma.apiCapability.findMany({ where: { cle: { in: cles } } });
-  const capByCle = new Map(capabilities.map((c) => [c.cle, c]));
+  const cles = ISC_STARTER_PACK.map((e) => e.capability.key);
+  const capabilities = await prisma.apiCapability.findMany({ where: { key: { in: cles } } });
+  const capByCle = new Map(capabilities.map((c) => [c.key, c]));
   const capIds = capabilities.map((c) => c.id);
   const [requests, sequences] = await Promise.all([
     prisma.apiRequest.findMany({ where: { solutionId, capabilityId: { in: capIds } }, orderBy: { createdAt: "asc" } }),
@@ -35,17 +35,17 @@ export async function readiness(solutionId: string): Promise<{ solution: { id: s
   ]);
 
   const items = ISC_STARTER_PACK.map((entry): ReadinessItem => {
-    const cap = capByCle.get(entry.capability.cle);
+    const cap = capByCle.get(entry.capability.key);
     // Même ordre de résolution que runCapability : la requête la plus ancienne, sinon une séquence.
     const request = cap ? requests.find((r) => r.capabilityId === cap.id) : undefined;
     const sequence = cap && !request ? sequences.find((s) => s.capabilityId === cap.id) : undefined;
     const implementedBy = request
-      ? { kind: "request" as const, id: request.id, nom: request.nom, method: request.method, path: request.pathTemplate }
+      ? { kind: "request" as const, id: request.id, name: request.name, method: request.method, path: request.pathTemplate }
       : sequence
-        ? { kind: "sequence" as const, id: sequence.id, nom: sequence.nom }
+        ? { kind: "sequence" as const, id: sequence.id, name: sequence.name }
         : null;
     return {
-      cle: entry.capability.cle,
+      key: entry.capability.key,
       label: entry.capability.label,
       scope: entry.scope,
       required: entry.required,
@@ -59,9 +59,9 @@ export async function readiness(solutionId: string): Promise<{ solution: { id: s
 }
 
 export type InstallItem = {
-  cle: string;
+  key: string;
   outcome: "created" | "already" | "error";
-  requestNom?: string;
+  requestName?: string;
   capabilityCreated?: boolean;
   message?: string;
 };
@@ -82,23 +82,23 @@ export async function installStarterPack(solutionId: string): Promise<{ items: I
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
   if (!solution) throw badRequest("Solution inconnue");
 
-  let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom: ISC_PACK_FOLDER } });
+  let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, name: ISC_PACK_FOLDER } });
   const before = await readiness(solutionId);
   const items: InstallItem[] = [];
 
   for (const [index, entry] of ISC_STARTER_PACK.entries()) {
-    const cle = entry.capability.cle;
+    const key = entry.capability.key;
     if (before.items[index].status === "ready") {
-      items.push({ cle, outcome: "already", requestNom: before.items[index].implementedBy?.nom });
+      items.push({ key, outcome: "already", requestName: before.items[index].implementedBy?.name });
       continue;
     }
     try {
-      let capability = await prisma.apiCapability.findUnique({ where: { cle } });
+      let capability = await prisma.apiCapability.findUnique({ where: { key } });
       let capabilityCreated = false;
       if (!capability) {
         capability = await prisma.apiCapability.create({
           data: {
-            cle,
+            key,
             label: entry.capability.label,
             description: entry.capability.description,
             kind: entry.capability.kind,
@@ -110,24 +110,24 @@ export async function installStarterPack(solutionId: string): Promise<{ items: I
 
       const r = entry.request;
       assertTemplatesAreSafe(r);
-      assertCapabilityCoverage(capability.contract, r.extraction, cle);
+      assertCapabilityCoverage(capability.contract, r.extraction, key);
 
       if (!folder) {
-        const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
-        folder = await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom: ISC_PACK_FOLDER, ordre: (last?.ordre ?? -1) + 1 } });
+        const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { position: "desc" } });
+        folder = await prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, name: ISC_PACK_FOLDER, position: (last?.position ?? -1) + 1 } });
       }
       // Le nom du pack s'il est libre ; sinon « (2) », « (3) »… — une requête homonyme faite à la main est respectée.
-      const existe = async (candidat: string) => Boolean(await prisma.apiRequest.findFirst({ where: { solutionId, nom: candidat } }));
-      let nom = r.nom;
-      for (let n = 2; await existe(nom); n++) nom = `${r.nom} (${n})`;
+      const existe = async (candidat: string) => Boolean(await prisma.apiRequest.findFirst({ where: { solutionId, name: candidat } }));
+      let name = r.name;
+      for (let n = 2; await existe(name); n++) name = `${r.name} (${n})`;
       await prisma.apiRequest.create({
         data: {
           solutionId,
           folderId: folder.id,
           capabilityId: capability.id,
-          nom,
+          name,
           description: r.description,
-          ordre: index,
+          position: index,
           method: r.method,
           pathTemplate: r.pathTemplate,
           headers: JSON.stringify(r.headers),
@@ -141,9 +141,9 @@ export async function installStarterPack(solutionId: string): Promise<{ items: I
           expectedStatus: r.expectedStatus ?? null,
         },
       });
-      items.push({ cle, outcome: "created", requestNom: nom, capabilityCreated });
+      items.push({ key, outcome: "created", requestName: name, capabilityCreated });
     } catch (err) {
-      items.push({ cle, outcome: "error", message: err instanceof Error ? err.message : String(err) });
+      items.push({ key, outcome: "error", message: err instanceof Error ? err.message : String(err) });
     }
   }
   return { items, folderId: folder?.id ?? "" };

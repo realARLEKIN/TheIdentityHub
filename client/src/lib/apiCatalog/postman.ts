@@ -23,7 +23,7 @@ const API_METHODS: readonly ApiMethod[] = ["GET", "HEAD", "POST", "PUT", "PATCH"
 
 /** Définition convertie, prête à être envoyée (après sélection) à la route d'import. */
 export type ApiRequestDefinitionDraft = {
-  nom: string;
+  name: string;
   description: string | null;
   method: ApiMethod;
   pathTemplate: string;
@@ -37,11 +37,11 @@ export type ApiRequestDefinitionDraft = {
 };
 
 export type PostmanImportNode =
-  | { kind: "folder"; key: string; nom: string; description?: string; enfants: PostmanImportNode[] }
+  | { kind: "folder"; key: string; name: string; description?: string; children: PostmanImportNode[] }
   | {
       kind: "request";
       key: string;
-      nom: string;
+      name: string;
       /** Méthode d'origine, pour l'affichage (y compris une méthode non prise en charge). */
       method: string;
       status: "importable" | "partial" | "unsupported";
@@ -188,7 +188,7 @@ class ParamRegistry {
   readonly dynamicVars: string[] = [];
 
   /** `origin` distingue les variables `{{x}}` des variables de chemin `:x`. */
-  keyFor(origin: string, name: string, label: string, required = true, defaut?: string, type: ApiRequestParam["type"] = "string"): string {
+  keyFor(origin: string, name: string, label: string, required = true, defaultValue?: string, type: ApiRequestParam["type"] = "string"): string {
     const known = this.byOrigin.get(origin);
     if (known) return known;
     const base = name.replace(/[^a-zA-Z0-9_]/g, "_") || "var";
@@ -196,7 +196,7 @@ class ParamRegistry {
     for (let n = 2; this.keys.has(key); n++) key = `${base}_${n}`;
     this.keys.add(key);
     this.byOrigin.set(origin, key);
-    this.params.push({ cle: key, label: label.trim() || name, type, required, ...(defaut !== undefined ? { defaut } : {}) });
+    this.params.push({ key: key, label: label.trim() || name, type, required, ...(defaultValue !== undefined ? { defaultValue } : {}) });
     return key;
   }
 
@@ -432,7 +432,7 @@ function convertRequest(
   inheritedScript: boolean,
   counters: Counters
 ): RequestNode {
-  const nom = str(item.name).trim() || "Request";
+  const name = str(item.name).trim() || "Request";
   // `request` peut être une simple chaîne d'URL (GET implicite).
   const request: Json = isObject(item.request) ? item.request : { url: item.request };
   const method = (str(request.method) || "GET").toUpperCase();
@@ -442,7 +442,7 @@ function convertRequest(
   if (isObject(item.protocolProfileBehavior) && Object.keys(item.protocolProfileBehavior).length > 0) counters.settings++;
 
   if (!API_METHODS.includes(method as ApiMethod)) {
-    return { kind: "request", key, nom, method, status: "unsupported", reasons: [m("reasons.method", { method })], notes: [] };
+    return { kind: "request", key, name, method, status: "unsupported", reasons: [m("reasons.method", { method })], notes: [] };
   }
 
   const registry = new ParamRegistry();
@@ -484,8 +484,8 @@ function convertRequest(
   // `{{var}}` d'abord (le contrôle des accolades littérales porte sur le texte Postman), puis
   // variables de chemin `:userId` → `{userId}`, libellé = description de la variable.
   const pathTemplate = conv(rest).replace(/(^|\/):([A-Za-z_][A-Za-z0-9_.-]*)/g, (_all, sep: string, name: string) => {
-    const cle = registry.keyFor(`path:${name}`, name, inputLabel(name, url.pathVarLabels.get(name)));
-    return `${sep}{${cle}}`;
+    const key = registry.keyFor(`path:${name}`, name, inputLabel(name, url.pathVarLabels.get(name)));
+    return `${sep}{${key}}`;
   });
 
   // --- Paramètres de requête
@@ -503,10 +503,10 @@ function convertRequest(
    */
   const optionalInput = (name: string, value: string, description: string | undefined) => {
     const required = REQUIRED_MARK.test(description ?? "");
-    const defaut = required && !SENSITIVE_KEY.test(name) && CONSTANT_EXAMPLE.test(value.trim()) ? value.trim() : undefined;
+    const defaultValue = required && !SENSITIVE_KEY.test(name) && CONSTANT_EXAMPLE.test(value.trim()) ? value.trim() : undefined;
     if (required) notes.push(m("notes.disabledRequired", { name }));
     else counters.optionalInputs++;
-    return `{${registry.keyFor(`opt:${name}`, name, inputLabel(name, description, value), required, defaut)}}`;
+    return `{${registry.keyFor(`opt:${name}`, name, inputLabel(name, description, value), required, defaultValue)}}`;
   };
   const queryParams: ApiRequestQueryParam[] = [];
   for (const q of url.query) {
@@ -514,14 +514,14 @@ function convertRequest(
     if (!q.key) continue;
     if (q.disabled) {
       if (HAS_POSTMAN_VAR.test(q.key)) continue;
-      queryParams.push({ cle: q.key, valueTemplate: optionalInput(q.key, q.value, q.description) });
+      queryParams.push({ key: q.key, valueTemplate: optionalInput(q.key, q.value, q.description) });
       continue;
     }
     if (HAS_POSTMAN_VAR.test(q.key)) {
       reasons.push(m("reasons.variableInQueryKey", { name: q.key }));
       continue;
     }
-    queryParams.push({ cle: q.key, valueTemplate: convValue(q.key, q.value) });
+    queryParams.push({ key: q.key, valueTemplate: convValue(q.key, q.value) });
   }
 
   // --- Corps
@@ -551,7 +551,7 @@ function convertRequest(
       const pairs = arr(body.urlencoded)
         .filter(isObject)
         .filter((p) => p.disabled !== true && str(p.key) !== "")
-        .map((p) => ({ cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) }));
+        .map((p) => ({ key: conv(str(p.key)), value: convValue(str(p.key), str(p.value)) }));
       if (pairs.length > 0) {
         bodyType = "form_urlencoded";
         bodyTemplate = buildFormTemplate(pairs);
@@ -562,11 +562,11 @@ function convertRequest(
       // repris — il n'existe que sur son poste.
       const fields = arr(body.formdata).filter(isObject).filter((p) => p.disabled !== true && str(p.key) !== "");
       const pairs = fields.map((p) => {
-        if (str(p.type) !== "file") return { cle: conv(str(p.key)), valeur: convValue(str(p.key), str(p.value)) };
+        if (str(p.type) !== "file") return { key: conv(str(p.key)), value: convValue(str(p.key), str(p.value)) };
         const name = str(p.key);
         notes.push(m("notes.fileParam", { name }));
-        const cle = registry.keyFor(`file:${name}`, name, inputLabel(name, readDescription(p.description)), true, undefined, "file");
-        return { cle: conv(name), valeur: `{${cle}}` };
+        const key = registry.keyFor(`file:${name}`, name, inputLabel(name, readDescription(p.description)), true, undefined, "file");
+        return { key: conv(name), value: `{${key}}` };
       });
       if (pairs.length > 0) {
         bodyType = "multipart";
@@ -590,7 +590,7 @@ function convertRequest(
     if (h.disabled === true) {
       // Un Content-Type désactivé ne documente aucun filtre : il est simplement ignoré.
       if (name.toLowerCase() === "content-type" || HAS_POSTMAN_VAR.test(name)) continue;
-      headers.push({ nom: name, valueTemplate: optionalInput(name, str(h.value), readDescription(h.description)) });
+      headers.push({ name: name, valueTemplate: optionalInput(name, str(h.value), readDescription(h.description)) });
       continue;
     }
     if (name.toLowerCase() === "content-type" && ENGINE_CONTENT_TYPE[bodyType]) {
@@ -607,7 +607,7 @@ function convertRequest(
       reasons.push(m("reasons.variableInHeaderName", { name }));
       continue;
     }
-    headers.push({ nom: name, valueTemplate: conv(str(h.value)) });
+    headers.push({ name: name, valueTemplate: conv(str(h.value)) });
   }
 
   if (authType(request.auth)) notes.push(m("notes.requestAuth", { type: authType(request.auth)! }));
@@ -620,7 +620,7 @@ function convertRequest(
     return {
       kind: "request",
       key,
-      nom,
+      name,
       method,
       status: "unsupported",
       reasons: [m("reasons.literalPlaceholder", { token: [...new Set(conflicts)].join(", ") })],
@@ -631,7 +631,7 @@ function convertRequest(
   for (const name of registry.dynamicVars) reasons.push(m("reasons.dynamicVariable", { name: `{{${name}}}` }));
 
   const definition: ApiRequestDefinitionDraft = {
-    nom,
+    name,
     description: readDescription(request.description) ?? readDescription(item.description) ?? null,
     method: method as ApiMethod,
     pathTemplate,
@@ -646,7 +646,7 @@ function convertRequest(
   return {
     kind: "request",
     key,
-    nom,
+    name,
     method,
     status: reasons.length > 0 ? "partial" : "importable",
     reasons,
@@ -742,9 +742,9 @@ export function parsePostmanCollection(json: unknown, options: { basePrefix: str
         nodes.push({
           kind: "folder",
           key,
-          nom: str(raw.name).trim() || "Folder",
+          name: str(raw.name).trim() || "Folder",
           ...(description ? { description } : {}),
-          enfants: walk(raw.item, key, inheritedScript || hasScript(raw.event), depth + 1),
+          children: walk(raw.item, key, inheritedScript || hasScript(raw.event), depth + 1),
         });
       } else if ("request" in raw) {
         requestCount++;
@@ -794,7 +794,7 @@ export function summarizeTree(tree: PostmanImportNode[]) {
     for (const node of nodes) {
       if (node.kind === "folder") {
         totals.folders++;
-        visit(node.enfants);
+        visit(node.children);
       } else {
         totals.requests++;
         if (node.status === "partial") totals.partial++;
@@ -811,7 +811,7 @@ export function selectableRequestKeys(nodes: PostmanImportNode[]): string[] {
   const keys: string[] = [];
   const visit = (list: PostmanImportNode[]) => {
     for (const node of list) {
-      if (node.kind === "folder") visit(node.enfants);
+      if (node.kind === "folder") visit(node.children);
       else if (node.status !== "unsupported") keys.push(node.key);
     }
   };
@@ -824,18 +824,18 @@ export function selectableRequestKeys(nodes: PostmanImportNode[]): string[] {
  * Solution). Premier recours : qualifier par le dossier Postman — `Get user (v2)` ; ensuite un
  * numéro. Le serveur applique EXACTEMENT la même règle : l'aperçu n'est qu'une annonce.
  */
-export function uniqueRequestName(nom: string, folderNom: string | null, taken: Set<string>): string {
-  if (!taken.has(nom)) return nom;
-  const qualified = folderNom ? `${nom} (${folderNom})` : null;
+export function uniqueRequestName(name: string, folderNom: string | null, taken: Set<string>): string {
+  if (!taken.has(name)) return name;
+  const qualified = folderNom ? `${name} (${folderNom})` : null;
   if (qualified && !taken.has(qualified)) return qualified;
-  const base = qualified ?? nom;
+  const base = qualified ?? name;
   let n = 2;
   while (taken.has(`${base} (${n})`)) n++;
   return `${base} (${n})`;
 }
 
 export type PostmanImportPlan = {
-  folders: { tempId: string; parentTempId: string | null; nom: string }[];
+  folders: { tempId: string; parentTempId: string | null; name: string }[];
   requests: { key: string; folderTempId: string | null; originalNom: string; definition: ApiRequestDefinitionDraft }[];
 };
 
@@ -846,17 +846,17 @@ export type PostmanImportPlan = {
 export function buildImportPlan(tree: PostmanImportNode[], selected: Set<string>, wrapperNom: string | null): PostmanImportPlan {
   const plan: PostmanImportPlan = { folders: [], requests: [] };
   const wrapperId = wrapperNom ? "wrapper" : null;
-  if (wrapperNom) plan.folders.push({ tempId: "wrapper", parentTempId: null, nom: wrapperNom });
+  if (wrapperNom) plan.folders.push({ tempId: "wrapper", parentTempId: null, name: wrapperNom });
 
   const visit = (nodes: PostmanImportNode[], parentTempId: string | null) => {
     for (const node of nodes) {
       if (node.kind === "folder") {
-        if (!selectableRequestKeys(node.enfants).some((k) => selected.has(k))) continue;
+        if (!selectableRequestKeys(node.children).some((k) => selected.has(k))) continue;
         const tempId = `f:${node.key}`;
-        plan.folders.push({ tempId, parentTempId, nom: node.nom });
-        visit(node.enfants, tempId);
+        plan.folders.push({ tempId, parentTempId, name: node.name });
+        visit(node.children, tempId);
       } else if (node.definition && node.status !== "unsupported" && selected.has(node.key)) {
-        plan.requests.push({ key: node.key, folderTempId: parentTempId, originalNom: node.nom, definition: node.definition });
+        plan.requests.push({ key: node.key, folderTempId: parentTempId, originalNom: node.name, definition: node.definition });
       }
     }
   };

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { EnvironmentShortcuts, IconLink } from "@/components/EnvironmentShortcuts";
 import { HealthStatusBadge } from "@/components/HealthStatusBadge";
-import type { Environnement, HealthReport } from "@/lib/types";
+import type { Environment, HealthReport } from "@/lib/types";
 import type { VisualizerAvailability } from "@/lib/visualizers";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export function EnvironmentRow({
   onCheck,
   checking = false,
 }: {
-  env: Environnement;
+  env: Environment;
   health: HealthReport["result"]["status"] | undefined;
   availability: VisualizerAvailability | undefined;
   /** Fourni : bouton « vérifier cet environnement » (accueil). */
@@ -25,23 +25,23 @@ export function EnvironmentRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60", !env.actif && "opacity-55")}>
-      <EntityAvatar logo={env.solution?.logo} name={env.solution?.nom ?? "?"} size="sm" />
+    <li className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60", !env.active && "opacity-55")}>
+      <EntityAvatar logo={env.solution?.logo} name={env.solution?.name ?? "?"} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Link to={`/clients/${env.clientId}/environnements/${env.id}`} className="truncate text-sm font-medium underline-offset-4 hover:underline">
-            {env.solution?.nom}
+          <Link to={`/clients/${env.clientId}/environments/${env.id}`} className="truncate text-sm font-medium underline-offset-4 hover:underline">
+            {env.solution?.name}
           </Link>
           <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{env.classification}</span>
-          {env.actif ? (
+          {env.active ? (
             (health || checking) && <HealthStatusBadge status={health} loading={checking} showLabel={false} />
           ) : (
             <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 text-muted-foreground">{t("clients.card.inactive")}</span>
           )}
         </div>
-        <div className="truncate font-mono text-xs text-muted-foreground">{env.nomTenant}</div>
+        <div className="truncate font-mono text-xs text-muted-foreground">{env.tenantName}</div>
       </div>
-      {onCheck && env.actif && (
+      {onCheck && env.active && (
         <IconLink onClick={onCheck} disabled={checking} label={t("healthCheck.checkOne")}>
           {checking ? <Loader2 className="animate-spin" /> : <Activity />}
         </IconLink>

@@ -7,12 +7,12 @@ import { DATE_FORMATS, type DateFormat } from "@/lib/types";
 
 /** Un exemple par unité de décalage — dans l'ordre, du plus court au plus long. */
 const UNITES = [
-  { cle: "min", exemple: "now - 30min" },
-  { cle: "h", exemple: "now - 12h" },
-  { cle: "d", exemple: "today - 30d" },
-  { cle: "w", exemple: "today - 2w" },
-  { cle: "mo", exemple: "today - 1mo" },
-  { cle: "y", exemple: "today - 1y" },
+  { key: "min", exemple: "now - 30min" },
+  { key: "h", exemple: "now - 12h" },
+  { key: "d", exemple: "today - 30d" },
+  { key: "w", exemple: "today - 2w" },
+  { key: "mo", exemple: "today - 1mo" },
+  { key: "y", exemple: "today - 1y" },
 ] as const;
 
 /** Une valeur de la donnée lisible dans chaque format — ce sont des données, jamais traduites. */
@@ -87,7 +87,7 @@ export function DateFormulaHelp() {
           <h4 className="text-xs font-medium">{t("dashboards.dateHelp.offsetsTitle")}</h4>
           <p className="text-xs text-muted-foreground">{t("dashboards.dateHelp.offsetsHint")}</p>
           <div className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 gap-y-1">
-            {UNITES.map(({ cle, exemple }) => ligne(exemple, `${cle} — ${t(`dashboards.dateHelp.units.${cle}`)}`))}
+            {UNITES.map(({ key, exemple }) => ligne(exemple, `${key} — ${t(`dashboards.dateHelp.units.${key}`)}`))}
             {ligne("today - 1mo + 2d", t("dashboards.dateHelp.combinedTitle"))}
           </div>
         </section>

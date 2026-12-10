@@ -11,45 +11,45 @@ import {
 
 export async function exportEnvironnements(db: Db, ids: string[]): Promise<ExportedEnvironnement[]> {
   if (ids.length === 0) return [];
-  const rows = await db.environnement.findMany({ where: { id: { in: ids } } });
+  const rows = await db.environment.findMany({ where: { id: { in: ids } } });
   return rows.map((r) => ({
     ref: r.id,
     clientRef: r.clientId,
     solutionRef: r.solutionId,
     classification: r.classification,
-    nomTenant: r.nomTenant,
-    actif: r.actif,
+    tenantName: r.tenantName,
+    active: r.active,
     demoTenant: r.demoTenant,
   }));
 }
 
 function label(item: ExportedEnvironnement, pkg: ExportPackage): string {
-  const clientNom = pkg.clients.find((c) => c.ref === item.clientRef)?.nom ?? item.clientRef;
-  const solutionNom = pkg.solutions.find((s) => s.ref === item.solutionRef)?.nom ?? item.solutionRef;
-  return `${clientNom} · ${solutionNom} · ${item.classification} (${item.nomTenant})`;
+  const clientName = pkg.clients.find((c) => c.ref === item.clientRef)?.name ?? item.clientRef;
+  const solutionName = pkg.solutions.find((s) => s.ref === item.solutionRef)?.name ?? item.solutionRef;
+  return `${clientName} · ${solutionName} · ${item.classification} (${item.tenantName})`;
 }
 
 export async function previewEnvironnements(db: Db, pkg: ExportPackage): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
-  for (const item of pkg.environnements) {
+  for (const item of pkg.environments) {
     // La résolution définitive des refs se fait à l'application ; ici on ne fait qu'un premier
     // rapprochement best-effort par nom pour détecter un conflit probable avant que les ids réels existent.
-    const clientNom = pkg.clients.find((c) => c.ref === item.clientRef)?.nom;
-    const solutionNom = pkg.solutions.find((s) => s.ref === item.solutionRef)?.nom;
+    const clientName = pkg.clients.find((c) => c.ref === item.clientRef)?.name;
+    const solutionName = pkg.solutions.find((s) => s.ref === item.solutionRef)?.name;
     let existing = null;
-    if (clientNom && solutionNom) {
-      const client = await db.client.findFirst({ where: { nom: clientNom } });
-      const solution = await db.solution.findFirst({ where: { nom: solutionNom } });
+    if (clientName && solutionName) {
+      const client = await db.client.findFirst({ where: { name: clientName } });
+      const solution = await db.solution.findFirst({ where: { name: solutionName } });
       if (client && solution) {
-        existing = await db.environnement.findFirst({
-          where: { clientId: client.id, solutionId: solution.id, nomTenant: item.nomTenant },
+        existing = await db.environment.findFirst({
+          where: { clientId: client.id, solutionId: solution.id, tenantName: item.tenantName },
         });
       }
     }
     preview.push({
-      type: "environnement",
+      type: "environment",
       ref: item.ref,
-      nom: label(item, pkg),
+      name: label(item, pkg),
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -71,15 +71,15 @@ export async function applyEnvironnements(
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!clientId || !solutionId) {
       throw badRequest(
-        `Dépendance manquante : le client ou la solution de l'environnement "${item.nomTenant}" n'est pas inclus dans le package`
+        `Dépendance manquante : le client ou la solution de l'environnement "${item.tenantName}" n'est pas inclus dans le package`
       );
     }
 
-    const existing = await db.environnement.findFirst({ where: { clientId, solutionId, nomTenant: item.nomTenant } });
-    const data = { classification: item.classification, actif: item.actif, demoTenant: item.demoTenant ?? false };
+    const existing = await db.environment.findFirst({ where: { clientId, solutionId, tenantName: item.tenantName } });
+    const data = { classification: item.classification, active: item.active, demoTenant: item.demoTenant ?? false };
 
     if (!existing) {
-      await db.environnement.create({ data: { clientId, solutionId, nomTenant: item.nomTenant, ...data } });
+      await db.environment.create({ data: { clientId, solutionId, tenantName: item.tenantName, ...data } });
       result.created++;
       continue;
     }
@@ -88,10 +88,10 @@ export async function applyEnvironnements(
     if (decision === "skip") {
       result.skipped++;
     } else if (decision === "overwrite") {
-      await db.environnement.update({ where: { id: existing.id }, data });
+      await db.environment.update({ where: { id: existing.id }, data });
       result.updated++;
     } else {
-      await db.environnement.create({ data: { clientId, solutionId, nomTenant: item.nomTenant, ...data } });
+      await db.environment.create({ data: { clientId, solutionId, tenantName: item.tenantName, ...data } });
       result.duplicated++;
     }
   }

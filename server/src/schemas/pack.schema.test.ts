@@ -7,9 +7,9 @@ const pkg = (extra: Record<string, unknown> = {}) => ({
   formatVersion: 16,
   exportedAt: "2026-12-08T00:00:00.000Z",
   authMethods: [],
-  solutions: [{ ref: "s1", nom: "Okta", logo: null, formatUrlTenant: "https://{tenant}.okta.com", formatUrlApi: "https://{tenant}.okta.com", authMethodRef: "a1" }],
+  solutions: [{ ref: "s1", name: "Okta", logo: null, formatUrlTenant: "https://{tenant}.okta.com", formatUrlApi: "https://{tenant}.okta.com", authMethodRef: "a1" }],
   clients: [],
-  environnements: [],
+  environments: [],
   ...extra,
 });
 const pack = (manifest: Record<string, unknown> = {}, extra?: Record<string, unknown>) => ({
@@ -26,7 +26,7 @@ test("versions x.y.z comparées numériquement", () => {
 
 test("un pack ne porte ni client ni environnement", () => {
   assert.ok(packSchema.safeParse(pack()).success);
-  assert.equal(packSchema.safeParse(pack({}, { clients: [{ ref: "c", nom: "Acme", logo: null, description: null, actif: true }] })).success, false);
+  assert.equal(packSchema.safeParse(pack({}, { clients: [{ ref: "c", name: "Acme", logo: null, description: null, active: true }] })).success, false);
   assert.equal(packSchema.safeParse(pack({ key: "Bad Key" })).success, false);
   assert.equal(packSchema.safeParse(pack({ version: "1.2" })).success, false);
 });

@@ -116,13 +116,13 @@ export function createApp() {
 
   app.use("/api/clients", clientsRouter);
   app.use("/api/solutions", solutionsRouter);
-  app.use("/api/environnements", environnementsRouter);
+  app.use("/api/environments", environnementsRouter);
   app.use("/api/auth-methods", authMethodsRouter);
   app.use("/api/settings", appSettingsRouter);
   app.use("/api", exportImportRouter);
   app.use("/api/zones", zonesRouter);
-  app.use("/api/systemes", systemesRouter);
-  app.use("/api/connexions", connexionsRouter);
+  app.use("/api/systems", systemesRouter);
+  app.use("/api/connections", connexionsRouter);
   app.use("/api/flow-matrices", flowMatricesRouter);
   app.use("/api/flow-matrix-templates", flowMatrixTemplatesRouter);
   app.use("/api/api-catalog", apiCatalogRouter);

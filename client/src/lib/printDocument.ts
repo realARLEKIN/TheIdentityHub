@@ -20,12 +20,12 @@ import { renderMarkdown } from "@/components/MarkdownView";
  */
 
 export type ProcedureAImprimer = {
-  titre: string;
+  title: string;
   solution?: string;
   tags: string[];
-  contenu: string;
+  content: string;
   /** Libellés i18n pour le pied de page (fournis par l'appelant, qui a accès à `t`). */
-  labels: { genereLe: string; langue: string };
+  labels: { genereLe: string; language: string };
 };
 
 function echapper(texte: string): string {
@@ -90,27 +90,27 @@ const STYLE_IMPRESSION = `
  * L'iframe est retiré à la fin (`afterprint`, qui se déclenche aussi à l'annulation), avec un
  * filet de sécurité pour ne jamais laisser d'iframe orphelin.
  */
-export function printProcedure({ titre, solution, tags, contenu, labels }: ProcedureAImprimer): void {
+export function printProcedure({ title, solution, tags, content, labels }: ProcedureAImprimer): void {
   const ligneMeta = [solution, tags.length > 0 ? tags.join(", ") : null]
     .filter((x): x is string => !!x)
     .map(echapper)
     .join(" · ");
-  const dateJour = new Date().toLocaleDateString(labels.langue, { year: "numeric", month: "long", day: "numeric" });
+  const dateJour = new Date().toLocaleDateString(labels.language, { year: "numeric", month: "long", day: "numeric" });
 
   const document_ = `<!doctype html>
-<html lang="${echapper(labels.langue)}">
+<html lang="${echapper(labels.language)}">
   <head>
     <meta charset="utf-8" />
-    <title>${echapper(titre)}</title>
+    <title>${echapper(title)}</title>
     <style>${STYLE_IMPRESSION}</style>
   </head>
   <body>
     <header class="entete">
-      <h1 class="titre">${echapper(titre)}</h1>
+      <h1 class="titre">${echapper(title)}</h1>
       ${ligneMeta ? `<p class="meta">${ligneMeta}</p>` : ""}
       <p class="meta">${echapper(labels.genereLe)} ${echapper(dateJour)}</p>
     </header>
-    <main class="corps markdown-body">${renderMarkdown(contenu)}</main>
+    <main class="corps markdown-body">${renderMarkdown(content)}</main>
   </body>
 </html>`;
 

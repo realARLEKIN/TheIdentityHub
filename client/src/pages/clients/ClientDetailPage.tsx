@@ -44,7 +44,7 @@ export function ClientDetailPage() {
   useEffect(() => {
     if (client) setClientId(client.id);
   }, [client, setClientId]);
-  const { data: environnements, isLoading: envLoading } = useEnvironnements({ clientId });
+  const { data: environments, isLoading: envLoading } = useEnvironnements({ clientId });
   // Visualiseur rattaché à chaque Solution, et ses appels sont-ils prêts : décide du raccourci.
   const { data: availability } = useVisualizerAvailability();
   const availabilityBySolution = useMemo(() => new Map((availability ?? []).map((a) => [a.solutionId, a])), [availability]);
@@ -69,24 +69,24 @@ export function ClientDetailPage() {
   const dejaPropose = useRef<string | null>(null);
   useEffect(() => {
     if (envLoading || !clientId) return;
-    if ((environnements?.length ?? 0) > 0) return;
+    if ((environments?.length ?? 0) > 0) return;
     if (dejaPropose.current === clientId) return;
     dejaPropose.current = clientId;
     setSuggestionOpen(true);
-  }, [envLoading, environnements, clientId]);
+  }, [envLoading, environments, clientId]);
 
   // La colonne « santé » n'est pas triable : c'est un résultat d'exécution transitoire,
   // absent tant qu'aucune vérification n'a été lancée.
-  const { lignes, sort, trier } = useTableSort(environnements ?? [], {
-    solution: (e) => e.solution?.nom,
+  const { lignes, sort, trier } = useTableSort(environments ?? [], {
+    solution: (e) => e.solution?.name,
     classification: (e) => e.classification,
-    tenant: (e) => e.nomTenant,
-    statut: (e) => e.actif,
+    tenant: (e) => e.tenantName,
+    status: (e) => e.active,
   });
 
   useSetBreadcrumb([
     { label: t("nav.clients"), href: "/clients" },
-    { label: client?.nom ?? "…" },
+    { label: client?.name ?? "…" },
   ]);
 
   if (isLoading || !client) {
@@ -96,7 +96,7 @@ export function ClientDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={client.nom}
+        title={client.name}
         description={client.description || t("clientDetail.description")}
         actions={
           <div className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export function ClientDetailPage() {
               <Pencil /> {t("common.edit")}
             </Button>
             <DeleteWithDependentsButton
-              title={t("clientDetail.deleteTitle", { name: client.nom })}
+              title={t("clientDetail.deleteTitle", { name: client.name })}
               description={t("clientDetail.deleteDescription")}
               onDelete={(cascade) => deleteClient.mutateAsync({ id: client.id, cascade })}
               onDeleted={() => navigate("/clients")}
@@ -124,7 +124,7 @@ export function ClientDetailPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("clientDetail.environments.title")}</CardTitle>
           <div className="flex items-center gap-2">
-            {(environnements?.length ?? 0) > 0 && (
+            {(environments?.length ?? 0) > 0 && (
               <Button
                 variant="outline"
                 size="sm"
@@ -144,16 +144,16 @@ export function ClientDetailPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <SortableTableHead cle="solution" sort={sort} onSort={trier}>
+                <SortableTableHead sortKey="solution" sort={sort} onSort={trier}>
                   {t("clientDetail.environments.table.solution")}
                 </SortableTableHead>
-                <SortableTableHead cle="classification" sort={sort} onSort={trier}>
+                <SortableTableHead sortKey="classification" sort={sort} onSort={trier}>
                   {t("clientDetail.environments.table.classification")}
                 </SortableTableHead>
-                <SortableTableHead cle="tenant" sort={sort} onSort={trier}>
+                <SortableTableHead sortKey="tenant" sort={sort} onSort={trier}>
                   {t("clientDetail.environments.table.tenant")}
                 </SortableTableHead>
-                <SortableTableHead cle="statut" sort={sort} onSort={trier}>
+                <SortableTableHead sortKey="status" sort={sort} onSort={trier}>
                   {t("clientDetail.environments.table.status")}
                 </SortableTableHead>
                 <TableHead className="text-right">{t("clientDetail.environments.table.health")}</TableHead>
@@ -173,7 +173,7 @@ export function ClientDetailPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-              {!envLoading && environnements?.length === 0 && (
+              {!envLoading && environments?.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                     {t("clientDetail.environments.empty")}
@@ -184,17 +184,17 @@ export function ClientDetailPage() {
                 <TableRow key={env.id} className="cursor-pointer">
                   <TableCell className="font-medium">
                     <Link
-                      to={`/clients/${clientId}/environnements/${env.id}`}
+                      to={`/clients/${clientId}/environments/${env.id}`}
                       className="flex items-center gap-2 hover:underline underline-offset-4"
                     >
-                      <EntityAvatar logo={env.solution?.logo} name={env.solution?.nom ?? "?"} size="sm" />
-                      {env.solution?.nom}
+                      <EntityAvatar logo={env.solution?.logo} name={env.solution?.name ?? "?"} size="sm" />
+                      {env.solution?.name}
                     </Link>
                   </TableCell>
                   <TableCell>{env.classification}</TableCell>
-                  <TableCell className="text-muted-foreground">{env.nomTenant}</TableCell>
+                  <TableCell className="text-muted-foreground">{env.tenantName}</TableCell>
                   <TableCell>
-                    <StatusBadge actif={env.actif} />
+                    <StatusBadge active={env.active} />
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-2">
@@ -254,7 +254,7 @@ export function ClientDetailPage() {
             </AlertDialogMedia>
             <AlertDialogTitle>{t("clientDetail.environments.suggestTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("clientDetail.environments.suggestDescription", { name: client.nom })}
+              {t("clientDetail.environments.suggestDescription", { name: client.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

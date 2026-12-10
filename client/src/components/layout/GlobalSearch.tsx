@@ -53,7 +53,7 @@ type Entry = Searchable & {
 
 const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
   client: Building2,
-  environnement: Server,
+  environment: Server,
   page: FileText,
   action: Activity,
   solution: Puzzle,
@@ -86,7 +86,7 @@ export function GlobalSearch() {
   const { data: clients } = useClients();
   const { data: solutions } = useSolutions();
   const { data: authMethods } = useAuthMethods();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const { data: procedures } = useProcedures();
   const { clientId, client: activeClient, setClientId } = useActiveClient();
   const { results: health, runningEnvIds, isGlobalRunning, runEnvCheck, runGlobalCheck } = useConsole();
@@ -124,39 +124,39 @@ export function GlobalSearch() {
   const entries = useMemo<Entry[]>(() => {
     const out: Entry[] = [];
     const envCount = new Map<string, number>();
-    for (const env of environnements ?? []) envCount.set(env.clientId, (envCount.get(env.clientId) ?? 0) + 1);
+    for (const env of environments ?? []) envCount.set(env.clientId, (envCount.get(env.clientId) ?? 0) + 1);
 
     for (const c of clients ?? []) {
       out.push({
         group: "client",
         key: `client:${c.id}`,
-        title: c.nom,
+        title: c.name,
         subtitle: [c.description, t("search.envCount", { count: envCount.get(c.id) ?? 0 })].filter(Boolean).join(" · "),
         href: `/clients/${c.id}`,
         logo: c.logo,
         actions: c.id === clientId ? [] : [{ label: t("search.makeActive"), icon: UserCheck, run: () => setClientId(c.id) }],
       });
     }
-    for (const env of environnements ?? []) {
+    for (const env of environments ?? []) {
       const status = health[env.id]?.result.status;
       out.push({
-        group: "environnement",
+        group: "environment",
         key: `environnement:${env.id}`,
         // Lisible d'un coup d'œil : la solution et la classe d'abord, le tenant et la santé ensuite.
-        title: `${env.solution?.nom ?? ""} · ${env.classification}`,
+        title: `${env.solution?.name ?? ""} · ${env.classification}`,
         subtitle: [
-          env.nomTenant,
-          env.client?.nom,
+          env.tenantName,
+          env.client?.name,
           status ? t(`healthCheck.status.${status}`) : t("search.neverChecked"),
         ]
           .filter(Boolean)
           .join(" · "),
-        href: `/clients/${env.clientId}/environnements/${env.id}`,
+        href: `/clients/${env.clientId}/environments/${env.id}`,
         logo: env.solution?.logo,
-        avatarName: env.solution?.nom,
+        avatarName: env.solution?.name,
         health: status,
         checking: isGlobalRunning || runningEnvIds.includes(env.id),
-        actions: env.actif
+        actions: env.active
           ? [
               {
                 label: t("search.runSupervision"),
@@ -174,7 +174,7 @@ export function GlobalSearch() {
     out.push({
       group: "action",
       key: "action:checkAll",
-      title: activeClient ? t("search.checkClient", { client: activeClient.nom }) : t("search.checkEverything"),
+      title: activeClient ? t("search.checkClient", { client: activeClient.name }) : t("search.checkEverything"),
       run: () => void runGlobalCheck(clientId || undefined),
       icon: Activity,
     });
@@ -182,25 +182,25 @@ export function GlobalSearch() {
       out.push({
         group: "solution",
         key: `solution:${s.id}`,
-        title: s.nom,
-        subtitle: s.authMethod?.nom,
+        title: s.name,
+        subtitle: s.authMethod?.name,
         href: `/admin/solutions/${s.id}`,
         logo: s.logo,
       });
     }
     for (const am of authMethods ?? []) {
-      out.push({ group: "authMethod", key: `authMethod:${am.id}`, title: am.nom, href: `/admin/auth-methods/${am.id}` });
+      out.push({ group: "authMethod", key: `authMethod:${am.id}`, title: am.name, href: `/admin/auth-methods/${am.id}` });
     }
     (solutions ?? []).forEach((s, i) => {
       for (const r of apiRequestQueries[i]?.data ?? []) {
         out.push({
           group: "apiRequest",
           key: `apiRequest:${r.id}`,
-          title: r.nom,
-          subtitle: `${s.nom}${r.capability ? ` · ${r.capability.cle}` : ""}`,
+          title: r.name,
+          subtitle: `${s.name}${r.capability ? ` · ${r.capability.key}` : ""}`,
           href: `/admin/api-catalog?solution=${s.id}&request=${r.id}`,
           logo: s.logo,
-          avatarName: s.nom,
+          avatarName: s.name,
         });
       }
     });
@@ -208,8 +208,8 @@ export function GlobalSearch() {
       out.push({
         group: "procedure",
         key: `procedure:${p.id}`,
-        title: p.nom,
-        subtitle: [p.solution?.nom, ...p.tags].filter(Boolean).join(" · ") || undefined,
+        title: p.name,
+        subtitle: [p.solution?.name, ...p.tags].filter(Boolean).join(" · ") || undefined,
         href: `/procedures?procedure=${p.id}`,
       });
     }
@@ -230,7 +230,7 @@ export function GlobalSearch() {
     clients,
     solutions,
     authMethods,
-    environnements,
+    environments,
     procedures,
     health,
     runningEnvIds,

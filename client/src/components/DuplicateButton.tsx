@@ -24,15 +24,15 @@ export function DuplicateButton({
 }) {
   const { t } = useTranslation();
   const [enCours, setEnCours] = useState(false);
-  const libelle = dirty ? t("common.saveBeforeDuplicate") : t("common.duplicate");
+  const label = dirty ? t("common.saveBeforeDuplicate") : t("common.duplicate");
 
   return (
-    <span title={libelle} className="inline-flex">
+    <span title={label} className="inline-flex">
       <Button
         type="button"
         variant="ghost"
         size={size}
-        aria-label={libelle}
+        aria-label={label}
         disabled={dirty || enCours}
         onClick={async () => {
           setEnCours(true);

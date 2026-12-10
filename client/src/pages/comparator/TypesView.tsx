@@ -38,8 +38,8 @@ export function TypesView({ solutionId, solutionName, types, loading, error }: {
       const failed = r.calls.filter((c) => c.outcome === "error");
       const newTypes = r.types.filter((x) => x.outcome === "created").length;
       const updated = r.calls.filter((c) => c.outcome === "updated").length + r.types.filter((x) => x.outcome === "updated").length;
-      const removed = r.types.filter((x) => x.outcome === "removed").map((x) => x.cle);
-      if (failed.length) toast.warning(t("comparator.types.installPartial", { count: failed.length, detail: failed.map((f) => f.cle).join(", ") }));
+      const removed = r.types.filter((x) => x.outcome === "removed").map((x) => x.key);
+      if (failed.length) toast.warning(t("comparator.types.installPartial", { count: failed.length, detail: failed.map((f) => f.key).join(", ") }));
       else if (refresh) toast.success(t("comparator.types.packUpdated", { created: created + newTypes, updated, removed: removed.length ? removed.join(", ") : "—" }));
       else toast.success(t("comparator.types.installed", { calls: created, types: newTypes }));
       await qc.invalidateQueries({ queryKey: ["comparator", "types", solutionId] });

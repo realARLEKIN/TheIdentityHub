@@ -22,7 +22,7 @@ export function ApiRequestParamsForm({
 }: {
   params: ApiRequestParam[];
   inputs: Record<string, ParamInputValue>;
-  onChange: (cle: string, value: ParamInputValue) => void;
+  onChange: (key: string, value: ParamInputValue) => void;
 }) {
   const { t } = useTranslation();
 
@@ -33,36 +33,36 @@ export function ApiRequestParamsForm({
   return (
     <div className="space-y-2">
       {params.map((param) => (
-        <div key={param.cle} className="grid grid-cols-[1fr_2fr] items-center gap-3">
-          <Label htmlFor={`input-${param.cle}`} className="text-sm font-normal">
+        <div key={param.key} className="grid grid-cols-[1fr_2fr] items-center gap-3">
+          <Label htmlFor={`input-${param.key}`} className="text-sm font-normal">
             {param.label}
             {param.required && <span className="text-destructive"> *</span>}
-            <span className="ml-1 font-mono text-xs text-muted-foreground">{param.cle}</span>
+            <span className="ml-1 font-mono text-xs text-muted-foreground">{param.key}</span>
           </Label>
           {param.type === "file" ? (
-            <FileParamInput id={`input-${param.cle}`} value={inputs[param.cle]} onChange={(v) => onChange(param.cle, v)} />
+            <FileParamInput id={`input-${param.key}`} value={inputs[param.key]} onChange={(v) => onChange(param.key, v)} />
           ) : param.type === "json" ? (
             <Textarea
-              id={`input-${param.cle}`}
+              id={`input-${param.key}`}
               rows={4}
               className="font-mono text-xs"
-              value={typeof inputs[param.cle] === "string" ? (inputs[param.cle] as string) : ""}
-              placeholder={param.defaut || '{ "key": "value" }'}
-              onChange={(e) => onChange(param.cle, e.target.value)}
+              value={typeof inputs[param.key] === "string" ? (inputs[param.key] as string) : ""}
+              placeholder={param.defaultValue || '{ "key": "value" }'}
+              onChange={(e) => onChange(param.key, e.target.value)}
             />
           ) : param.type === "boolean" ? (
             <Switch
-              id={`input-${param.cle}`}
-              checked={inputs[param.cle] === true}
-              onCheckedChange={(checked) => onChange(param.cle, checked)}
+              id={`input-${param.key}`}
+              checked={inputs[param.key] === true}
+              onCheckedChange={(checked) => onChange(param.key, checked)}
             />
           ) : (
             <Input
-              id={`input-${param.cle}`}
+              id={`input-${param.key}`}
               type={param.type === "number" ? "number" : "text"}
-              value={typeof inputs[param.cle] === "string" ? (inputs[param.cle] as string) : ""}
-              placeholder={param.defaut}
-              onChange={(e) => onChange(param.cle, e.target.value)}
+              value={typeof inputs[param.key] === "string" ? (inputs[param.key] as string) : ""}
+              placeholder={param.defaultValue}
+              onChange={(e) => onChange(param.key, e.target.value)}
             />
           )}
         </div>

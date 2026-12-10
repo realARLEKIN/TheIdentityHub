@@ -40,11 +40,11 @@ function optionsDeParent(zones: Zone[], zoneId: string | null, libelleRacine: st
       .filter((n) => !exclues.has(n.zone.id))
       .map((n) => ({
         value: n.zone.id,
-        label: n.zone.nom,
+        label: n.zone.name,
         render: (
           <span className="flex items-center gap-2" style={{ paddingLeft: n.profondeur * 12 }}>
-            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: n.zone.couleur }} />
-            {n.zone.nom}
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: n.zone.color }} />
+            {n.zone.name}
           </span>
         ),
       })),
@@ -64,16 +64,16 @@ function EditZoneDialog({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [nom, setNom] = useState(zone.nom);
-  const [couleur, setCouleur] = useState(zone.couleur);
+  const [name, setNom] = useState(zone.name);
+  const [color, setCouleur] = useState(zone.color);
   const [parentId, setParentId] = useState(zone.parentId ?? RACINE);
   const updateZone = useUpdateZone(matrixId);
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
-      setNom(zone.nom);
-      setCouleur(zone.couleur);
+      setNom(zone.name);
+      setCouleur(zone.color);
       setParentId(zone.parentId ?? RACINE);
     }
   }
@@ -83,7 +83,7 @@ function EditZoneDialog({
     try {
       await updateZone.mutateAsync({
         id: zone.id,
-        data: { nom, couleur, parentId: parentId === RACINE ? null : parentId },
+        data: { name, color, parentId: parentId === RACINE ? null : parentId },
       });
       toast.success(t("flowMatrix.zones.updateSuccess"));
       setOpen(false);
@@ -102,14 +102,14 @@ function EditZoneDialog({
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="space-y-2">
             <Label htmlFor="zone-nom">{t("flowMatrix.zones.nameLabel")}</Label>
-            <Input id="zone-nom" value={nom} onChange={(e) => setNom(e.target.value)} required />
+            <Input id="zone-nom" value={name} onChange={(e) => setNom(e.target.value)} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="zone-color">{t("flowMatrix.zones.colorLabel")}</Label>
             <ColorField
               swatchId="zone-color"
               hexId="zone-color-hex"
-              value={couleur}
+              value={color}
               onChange={setCouleur}
               ariaLabel={t("flowMatrix.zones.colorLabel")}
               hexLabel={t("flowMatrix.zones.colorHexLabel")}
@@ -139,20 +139,20 @@ function EditZoneDialog({
 export function ZonesPanel({ matrixId }: { matrixId: string }) {
   const { t } = useTranslation();
   const { data: zones, isLoading } = useZones(matrixId);
-  const { data: systemes } = useSystemes(matrixId);
+  const { data: systems } = useSystemes(matrixId);
   const createZone = useCreateZone(matrixId);
   const deleteZone = useDeleteZone(matrixId);
 
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const suggestedColor = nextZoneColor(zones?.length ?? 0);
-  const [couleur, setCouleur] = useState(suggestedColor);
+  const [color, setCouleur] = useState(suggestedColor);
   const [parentId, setParentId] = useState(RACINE);
 
   async function onQuickAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!nom.trim()) return;
+    if (!name.trim()) return;
     try {
-      await createZone.mutateAsync({ nom: nom.trim(), couleur, parentId: parentId === RACINE ? null : parentId });
+      await createZone.mutateAsync({ name: name.trim(), color, parentId: parentId === RACINE ? null : parentId });
       setNom("");
       setCouleur(nextZoneColor((zones?.length ?? 0) + 1));
     } catch (err) {
@@ -169,7 +169,7 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
     }
   }
 
-  const systemeCount = (zoneId: string) => (systemes ?? []).filter((s) => s.zoneId === zoneId).length;
+  const systemeCount = (zoneId: string) => (systems ?? []).filter((s) => s.zoneId === zoneId).length;
 
   return (
     <PanelShell
@@ -181,19 +181,19 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
         <form className="space-y-2" onSubmit={onQuickAdd}>
           <div className="flex items-center gap-2">
             <ColorSwatchInput
-              value={couleur}
+              value={color}
               onChange={setCouleur}
               className="size-8 shrink-0"
               ariaLabel={t("flowMatrix.zones.colorLabel")}
             />
             <Input
-              value={nom}
+              value={name}
               onChange={(e) => setNom(e.target.value)}
               placeholder={t("flowMatrix.zones.namePlaceholder")}
               className="h-8"
               autoFocus
             />
-            <Button type="submit" size="icon-sm" disabled={!nom.trim() || createZone.isPending} aria-label={t("flowMatrix.zones.new")} title={t("flowMatrix.zones.new")}>
+            <Button type="submit" size="icon-sm" disabled={!name.trim() || createZone.isPending} aria-label={t("flowMatrix.zones.new")} title={t("flowMatrix.zones.new")}>
               <Plus />
             </Button>
           </div>
@@ -223,14 +223,14 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
                 zone={zone}
                 zones={zones ?? []}
                 trigger={
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("a11y.editNamed", { name: zone.nom })} title={t("common.edit")}>
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={t("a11y.editNamed", { name: zone.name })} title={t("common.edit")}>
                     <Pencil />
                   </Button>
                 }
               />
               <ConfirmDeleteButton
                 size="icon-xs"
-                title={t("flowMatrix.zones.deleteTitle", { name: zone.nom })}
+                title={t("flowMatrix.zones.deleteTitle", { name: zone.name })}
                 description={t("flowMatrix.zones.deleteDescription")}
                 onConfirm={() => onDelete(zone.id)}
               />
@@ -241,9 +241,9 @@ export function ZonesPanel({ matrixId }: { matrixId: string }) {
               de la zone dans le diagramme, elle doit se retrouver telle quelle dans la liste. */}
           <span
             className="size-3 shrink-0 rounded-[4px] ring-1 ring-inset ring-black/10"
-            style={{ backgroundColor: zone.couleur, marginLeft: profondeur * 14 }}
+            style={{ backgroundColor: zone.color, marginLeft: profondeur * 14 }}
           />
-          <span className="min-w-0 flex-1 truncate text-sm">{zone.nom}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{zone.name}</span>
           <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
             {t("flowMatrix.zones.systemeCount", { count: systemeCount(zone.id) })}
           </span>

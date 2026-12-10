@@ -190,7 +190,7 @@
       "new": "New matrix",
       "classificationPlaceholder": "Classification (production, development…)",
       "empty": "No flow matrix yet. Create one per classification (production, development…).",
-      "counts": "{{zones}} zones · {{systemes}} systems",
+      "counts": "{{zones}} zones · {{systems}} systems",
       "deleteTitle": "Delete matrix \"{{classification}}\"?",
       "deleteDescription": "Its zones, systems and connections will be permanently deleted.",
       "createSuccess": "Matrix created",
@@ -451,7 +451,7 @@
       },
       "import": {
         "chooseFile": "Choose a package file (.json)",
-        "summary": "{{authMethods}} method(s), {{solutions}} solution(s), {{clients}} client(s), {{environnements}} environment(s)",
+        "summary": "{{authMethods}} method(s), {{solutions}} solution(s), {{clients}} client(s), {{environments}} environment(s)",
         "invalidFile": "Invalid package file",
         "previewTitle": "Import preview",
         "table": {
@@ -569,7 +569,7 @@
     "importButton": "Import (Excel)",
     "exportFailed": "Export failed",
     "importFailed": "Import failed",
-    "importSuccess": "Import complete: {{zones}} zone(s), {{systemes}} system(s), {{connexions}} connection(s)",
+    "importSuccess": "Import complete: {{zones}} zone(s), {{systems}} system(s), {{connections}} connection(s)",
     "tabs": {
       "zones": "Zones",
       "systemes": "Systems",
@@ -1030,7 +1030,7 @@
       "folderDuplicateRoot": "A folder \"{{name}}\" already exists at the root",
       "folderDeleteConflictIn": "Cannot delete \"{{name}}\": its subfolder \"{{child}}\" would move up into \"{{parent}}\", which already has a folder with that name. Rename one of them.",
       "folderDeleteConflictRoot": "Cannot delete \"{{name}}\": its subfolder \"{{child}}\" would move up to the root, which already has a folder with that name. Rename one of them.",
-      "postmanRequestInvalid": "Request \"{{requestNom}}\" has an invalid definition: nothing was imported.",
+      "postmanRequestInvalid": "Request \"{{requestName}}\" has an invalid definition: nothing was imported.",
       "postmanInvalidTree": "Invalid folder tree in the import: nothing was imported.",
       "capabilityKeyTaken": "The capability key \"{{key}}\" is already taken: nothing was attached.",
       "fileInputInvalid": "Parameter \"{{param}}\" expects a file.",
@@ -1273,7 +1273,7 @@
       "mappingUpdateFailed": "The fields were added to the contract, but updating the request's extraction mapping failed.",
       "listField": "list"
     },
-    "duplicateSuccess": "Copy created: {{name}} (key {{cle}}). No request or sequence implements it yet."
+    "duplicateSuccess": "Copy created: {{name}} (key {{key}}). No request or sequence implements it yet."
   },
   "capability": {
     "confirmationRequired": "«{{name}}» requires confirmation: not run automatically."
@@ -1893,7 +1893,7 @@
     "descriptionLabel": "Description",
     "noDescription": "No description",
     "empty": "No template yet. Create one, or start from an existing matrix with «Define as template».",
-    "counts": "{{zones}} zone(s), {{systemes}} system(s), {{connexions}} connection(s)",
+    "counts": "{{zones}} zone(s), {{systems}} system(s), {{connections}} connection(s)",
     "createSuccess": "Template created",
     "createFromMatrixSuccess": "Template created from this matrix",
     "saveSuccess": "Template saved",

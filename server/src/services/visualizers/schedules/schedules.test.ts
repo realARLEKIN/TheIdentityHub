@@ -161,11 +161,11 @@ test("schedule packs: valid calls, read-only, Saviynt reads the analytics contro
   const { SCHEDULE_PACKS, SAVIYNT_JOB_SCHEDULES_SQL, SAVIYNT_ANALYTICS_NAME } = await import("./pack");
   const { assertCapabilityCoverage, assertTemplatesAreSafe } = await import("../../apiCatalog/validation");
   for (const pack of Object.values(SCHEDULE_PACKS)) {
-    const keys = pack.map((e) => e.capability.cle);
+    const keys = pack.map((e) => e.capability.key);
     assert.equal(new Set(keys).size, keys.length);
     for (const e of pack) {
       assertTemplatesAreSafe(e.request);
-      assertCapabilityCoverage(JSON.stringify(e.capability.contract), e.request.extraction, e.capability.cle);
+      assertCapabilityCoverage(JSON.stringify(e.capability.contract), e.request.extraction, e.capability.key);
     }
   }
   assert.ok(SCHEDULE_PACKS.isc.every((e) => e.request.method === "GET"));

@@ -70,14 +70,14 @@ export const packageSchema = z.object({
   authMethods: z.array(
     z.object({
       ref: z.string(),
-      nom: z.string(),
+      name: z.string(),
       definition: authDefinitionSchema,
     })
   ),
   solutions: z.array(
     z.object({
       ref: z.string(),
-      nom: z.string(),
+      name: z.string(),
       logo: z.string().nullable(),
       formatUrlTenant: z.string(),
       formatUrlApi: z.string(),
@@ -87,22 +87,22 @@ export const packageSchema = z.object({
   clients: z.array(
     z.object({
       ref: z.string(),
-      nom: z.string(),
+      name: z.string(),
       logo: z.string().nullable(),
       description: z.string().nullable(),
       // Accepté mais ignoré : champ des packages exportés avant la suppression de clients.actif
-      actif: z.boolean().optional(),
+      active: z.boolean().optional(),
     })
   ),
   // Volontairement aucun champ credentials/valeurs ici : les secrets ne transitent jamais par un package.
-  environnements: z.array(
+  environments: z.array(
     z.object({
       ref: z.string(),
       clientRef: z.string(),
       solutionRef: z.string(),
       classification: z.string(),
-      nomTenant: z.string(),
-      actif: z.boolean(),
+      tenantName: z.string(),
+      active: z.boolean(),
       // Absent des packages < v8 : un environnement importé d'un ancien package n'est pas de démo.
       demoTenant: z.boolean().default(false),
     })
@@ -114,7 +114,7 @@ export const packageSchema = z.object({
     .array(
       z.object({
         ref: z.string(),
-        cle: z.string(),
+        key: z.string(),
         label: z.string(),
         description: z.string().nullable(),
         kind: z.enum(CAPABILITY_KINDS),
@@ -129,8 +129,8 @@ export const packageSchema = z.object({
         solutionRef: z.string(),
         // Absent des packages < v14 (dossiers à un seul niveau) : lu comme une racine.
         parentRef: z.string().nullable().default(null),
-        nom: z.string(),
-        ordre: z.number().int(),
+        name: z.string(),
+        position: z.number().int(),
       })
     )
     .default([]),
@@ -141,10 +141,10 @@ export const packageSchema = z.object({
         solutionRef: z.string(),
         folderRef: z.string().nullable(),
         capabilityRef: z.string().nullable(),
-        nom: z.string(),
+        name: z.string(),
         description: z.string().nullable(),
         // Rang manuel dans le catalogue. Absent des packages antérieurs -> 0.
-        ordre: z.number().int().default(0),
+        position: z.number().int().default(0),
         method: z.enum(API_METHODS),
         pathTemplate: z.string(),
         headers: z.array(requestHeaderSchema),
@@ -175,9 +175,9 @@ export const packageSchema = z.object({
         ref: z.string(),
         solutionRef: z.string(),
         capabilityRef: z.string().nullable(),
-        nom: z.string(),
+        name: z.string(),
         description: z.string().nullable(),
-        ordre: z.number().int().default(0),
+        position: z.number().int().default(0),
         steps: z.array(
           z.object({
             role: z.enum(["source", "iterate"]),
@@ -195,7 +195,7 @@ export const packageSchema = z.object({
       z.object({
         ref: z.string(),
         solutionRef: z.string(),
-        nom: z.string(),
+        name: z.string(),
         description: z.string().nullable(),
         widgets: z.array(widgetSchema),
       })
@@ -208,8 +208,8 @@ export const packageSchema = z.object({
       z.object({
         ref: z.string(),
         solutionRef: z.string(),
-        nom: z.string(),
-        contenu: z.string(),
+        name: z.string(),
+        content: z.string(),
         tags: z.array(z.string()).default([]),
       })
     )
@@ -221,9 +221,9 @@ export const packageSchema = z.object({
     .array(
       z.object({
         ref: z.string(),
-        nom: z.string(),
+        name: z.string(),
         description: z.string().nullable(),
-        contenu: templateContenuSchema,
+        content: templateContenuSchema,
       })
     )
     .default([]),
@@ -233,12 +233,12 @@ export const packageSchema = z.object({
     .array(
       z.object({
         ref: z.string(),
-        nom: z.string(),
+        name: z.string(),
         description: z.string().nullable(),
-        ordre: z.number().int().default(0),
+        position: z.number().int().default(0),
         steps: z.array(
           z.object({
-            nom: z.string().optional(),
+            name: z.string().optional(),
             target: z.discriminatedUnion("kind", [
               z.object({ kind: z.literal("request"), requestRef: z.string() }),
               z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),

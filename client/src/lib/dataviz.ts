@@ -42,9 +42,9 @@ const ALIASES: Record<string, StatusRole> = {
  * Couleur d'une part/barre : le rôle de statut déclaré dans la correspondance s'il existe,
  * sinon l'emplacement catégoriel correspondant à la position (au-delà de 4 → « Autres »).
  */
-export function resolveColor(couleur: string | undefined, index: number): string {
-  if (couleur) {
-    const role = (ALIASES[couleur] ?? couleur) as StatusRole;
+export function resolveColor(color: string | undefined, index: number): string {
+  if (color) {
+    const role = (ALIASES[color] ?? color) as StatusRole;
     if (role in STATUS_VARS) return STATUS_VARS[role];
   }
   if (index >= CATEGORICAL_SLOTS) return "var(--viz-other)";
@@ -60,9 +60,9 @@ export function isStatusRole(value: string): value is StatusRole {
  * pour trier une colonne de sévérité comme n'importe quelle autre — même résolution d'alias
  * que `resolveColor`. `null` pour une couleur absente/inconnue (trié en fin, comme une cellule vide).
  */
-export function statusRoleRank(couleur: string | undefined): number | null {
-  if (!couleur) return null;
-  const role = ALIASES[couleur] ?? couleur;
+export function statusRoleRank(color: string | undefined): number | null {
+  if (!color) return null;
+  const role = ALIASES[color] ?? color;
   const rank = (STATUS_ROLES as readonly string[]).indexOf(role);
   return rank === -1 ? null : rank;
 }
@@ -81,10 +81,10 @@ export function formatPercent(value: number, total: number): string {
  * Replie la queue d'une série au-delà de 4 catégories dans un unique « Autres ».
  * Jamais de teinte générée : c'est la règle non négociable de la palette.
  */
-export function foldSeries<T extends { key: string; label: string; value: number; couleur?: string }>(
+export function foldSeries<T extends { key: string; label: string; value: number; color?: string }>(
   points: T[],
   autresLabel: string
-): { key: string; label: string; value: number; couleur?: string }[] {
+): { key: string; label: string; value: number; color?: string }[] {
   if (points.length <= CATEGORICAL_SLOTS) return points;
   const head = points.slice(0, CATEGORICAL_SLOTS);
   const tail = points.slice(CATEGORICAL_SLOTS);
@@ -94,7 +94,7 @@ export function foldSeries<T extends { key: string; label: string; value: number
       key: "__autres",
       label: autresLabel,
       value: tail.reduce((total, p) => total + p.value, 0),
-      couleur: "neutral",
+      color: "neutral",
     },
   ];
 }

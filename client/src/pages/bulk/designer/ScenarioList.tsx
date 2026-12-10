@@ -34,7 +34,7 @@ export function ScenarioList({
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     if (!q) return scenarios;
-    return scenarios.filter((s) => normalize(s.nom).includes(q));
+    return scenarios.filter((s) => normalize(s.name).includes(q));
   }, [scenarios, query]);
 
   function handleDrop(dragId: string, target: SortableDropTarget) {
@@ -79,7 +79,7 @@ export function ScenarioList({
                 )}
               >
                 <Workflow className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{scenario.nom}</span>
+                <span className="min-w-0 flex-1 truncate">{scenario.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{scenario.steps.length}</span>
               </button>
             );

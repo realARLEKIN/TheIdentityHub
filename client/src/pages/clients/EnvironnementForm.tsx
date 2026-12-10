@@ -16,7 +16,7 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, testEnvironnementConnection } from "@/lib/api";
 import { resolveEnvUrl, supportsDemoPlaceholder } from "@/lib/tenantUrl";
-import type { Champ, Environnement, HealthResult } from "@/lib/types";
+import type { Champ, Environment, HealthResult } from "@/lib/types";
 
 /**
  * Formulaire d'environnement, création comme édition.
@@ -31,7 +31,7 @@ import type { Champ, Environnement, HealthResult } from "@/lib/types";
  */
 export function EnvironnementForm({
   clientId,
-  environnementId,
+  environmentId,
   onCreated,
   onCancel,
   onDirtyChange,
@@ -39,9 +39,9 @@ export function EnvironnementForm({
   /** Requis en création : le client auquel rattacher l'environnement. */
   clientId?: string;
   /** Fourni : le formulaire passe en édition de cet environnement. */
-  environnementId?: string;
+  environmentId?: string;
   /** `result` porte l'issue du test d'authentification, ou null si l'on a créé sans tester. */
-  onCreated?: (environnement: Environnement, result: HealthResult | null) => void;
+  onCreated?: (environment: Environment, result: HealthResult | null) => void;
   /** Fourni : un bouton « Annuler » apparaît (utile en modale, superflu sur une page). */
   onCancel?: () => void;
   /** Signale qu'une saisie est en cours et serait perdue à la fermeture. */
@@ -49,37 +49,37 @@ export function EnvironnementForm({
 }) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
-  const isEdit = !!environnementId;
+  const isEdit = !!environmentId;
 
   const { data: solutions, isLoading: solutionsLoading } = useSolutions();
-  const { data: environnement, isLoading: envLoading } = useEnvironnement(environnementId);
+  const { data: environment, isLoading: envLoading } = useEnvironnement(environmentId);
 
   const createEnvironnement = useCreateEnvironnement();
-  const updateEnvironnement = useUpdateEnvironnement(environnementId ?? "");
+  const updateEnvironnement = useUpdateEnvironnement(environmentId ?? "");
 
   const [solutionId, setSolutionId] = useState("");
   const [classification, setClassification] = useState("");
-  const [nomTenant, setNomTenant] = useState("");
-  const [actif, setActif] = useState(true);
+  const [tenantName, setNomTenant] = useState("");
+  const [active, setActif] = useState(true);
   const [demoTenant, setDemoTenant] = useState(false);
   const [testEnCours, setTestEnCours] = useState(false);
   const [echecTest, setEchecTest] = useState<HealthResult | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!isEdit || !environnement) return;
-    setSolutionId(environnement.solutionId);
-    setClassification(environnement.classification);
-    setNomTenant(environnement.nomTenant);
-    setActif(environnement.actif);
-    setDemoTenant(environnement.demoTenant);
+    if (!isEdit || !environment) return;
+    setSolutionId(environment.solutionId);
+    setClassification(environment.classification);
+    setNomTenant(environment.tenantName);
+    setActif(environment.active);
+    setDemoTenant(environment.demoTenant);
     const nonSecretDefaults: Record<string, string> = {};
-    const champs = environnement.solution?.authMethod?.definition.champs ?? [];
-    for (const champ of champs) {
-      if (!champ.secret) nonSecretDefaults[champ.cle] = environnement.credentials?.[champ.cle] ?? "";
+    const fields = environment.solution?.authMethod?.definition.fields ?? [];
+    for (const field of fields) {
+      if (!field.secret) nonSecretDefaults[field.key] = environment.credentials?.[field.key] ?? "";
     }
     setValues(nonSecretDefaults);
-  }, [isEdit, environnement]);
+  }, [isEdit, environment]);
 
   /*
    * Ce formulaire n'utilise pas react-hook-form : sa notion de « saisie en cours » se
@@ -91,7 +91,7 @@ export function EnvironnementForm({
     !isEdit &&
     (solutionId !== "" ||
       classification.trim() !== "" ||
-      nomTenant.trim() !== "" ||
+      tenantName.trim() !== "" ||
       demoTenant ||
       Object.values(values).some((v) => v.trim() !== ""));
 
@@ -104,15 +104,15 @@ export function EnvironnementForm({
 
   // En édition (page), quitter par le menu ou la recherche perdait la saisie sans prévenir :
   // garde « modifications non enregistrées », comparée à l'environnement chargé.
-  const editState = JSON.stringify({ classification, nomTenant, actif, demoTenant, values });
-  const { dirty: editDirty, reset: resetEdit } = useDirtySnapshot(editState, isEdit && !!environnement);
+  const editState = JSON.stringify({ classification, tenantName, active, demoTenant, values });
+  const { dirty: editDirty, reset: resetEdit } = useDirtySnapshot(editState, isEdit && !!environment);
   const unsaved = useUnsavedChanges(isEdit && editDirty);
 
   const selectedSolution = useMemo(
-    () => (isEdit ? environnement?.solution : solutions?.find((s) => s.id === solutionId)),
-    [isEdit, environnement, solutions, solutionId]
+    () => (isEdit ? environment?.solution : solutions?.find((s) => s.id === solutionId)),
+    [isEdit, environment, solutions, solutionId]
   );
-  const champs: Champ[] = selectedSolution?.authMethod?.definition.champs ?? [];
+  const fields: Champ[] = selectedSolution?.authMethod?.definition.fields ?? [];
 
   // La Solution accepte-t-elle un tenant de démo ? Cela se lit dans ses formats d'URL :
   // c'est là qu'est déclaré l'emplacement du suffixe, jamais deviné par l'application.
@@ -121,14 +121,14 @@ export function EnvironnementForm({
     selectedSolution?.formatUrlTenant ?? ""
   );
   const urlResolue =
-    supporteDemo && selectedSolution && nomTenant.trim()
-      ? resolveEnvUrl(selectedSolution.formatUrlApi, nomTenant.trim(), demoTenant)
+    supporteDemo && selectedSolution && tenantName.trim()
+      ? resolveEnvUrl(selectedSolution.formatUrlApi, tenantName.trim(), demoTenant)
       : "";
 
-  const maskedValues = environnement?.credentials ?? {};
+  const maskedValues = environment?.credentials ?? {};
 
-  function setFieldValue(cle: string, value: string) {
-    setValues((prev) => ({ ...prev, [cle]: value }));
+  function setFieldValue(key: string, value: string) {
+    setValues((prev) => ({ ...prev, [key]: value }));
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -138,8 +138,8 @@ export function EnvironnementForm({
       try {
         await updateEnvironnement.mutateAsync({
           classification,
-          nomTenant,
-          actif,
+          tenantName,
+          active,
           demoTenant,
           credentials: values,
         });
@@ -171,7 +171,7 @@ export function EnvironnementForm({
     if (testerAvant) {
       setTestEnCours(true);
       try {
-        const result = await testEnvironnementConnection({ solutionId, nomTenant, demoTenant, credentials: values });
+        const result = await testEnvironnementConnection({ solutionId, tenantName, demoTenant, credentials: values });
         // `unverified` = credentials acceptés mais aucune sonde à appeler : il n'y a rien à
         // reprocher à la saisie, on poursuit (la modale de succès le nuance).
         if (result.status !== "ok" && result.status !== "unverified") {
@@ -198,7 +198,7 @@ export function EnvironnementForm({
         clientId: clientId!,
         solutionId,
         classification,
-        nomTenant,
+        tenantName,
         demoTenant,
         credentials: values,
       });
@@ -220,8 +220,8 @@ export function EnvironnementForm({
         <Label htmlFor="solution">{t("environnementForm.solutionLabel")}</Label>
         {isEdit ? (
           <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/30 px-3 text-sm">
-            <EntityAvatar logo={environnement?.solution?.logo} name={environnement?.solution?.nom ?? "?"} size="sm" />
-            {environnement?.solution?.nom}
+            <EntityAvatar logo={environment?.solution?.logo} name={environment?.solution?.name ?? "?"} size="sm" />
+            {environment?.solution?.name}
           </div>
         ) : (
           <SearchableSelect
@@ -233,11 +233,11 @@ export function EnvironnementForm({
             placeholder={t("environnementForm.solutionPlaceholder")}
             options={(solutions ?? []).map((s) => ({
               value: s.id,
-              label: s.nom,
+              label: s.name,
               render: (
                 <>
-                  <EntityAvatar logo={s.logo} name={s.nom} size="sm" />
-                  {s.nom}
+                  <EntityAvatar logo={s.logo} name={s.name} size="sm" />
+                  {s.name}
                 </>
               ),
             }))}
@@ -257,10 +257,10 @@ export function EnvironnementForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="nomTenant">{t("environnementForm.tenantLabel")}</Label>
+          <Label htmlFor="tenantName">{t("environnementForm.tenantLabel")}</Label>
           <Input
-            id="nomTenant"
-            value={nomTenant}
+            id="tenantName"
+            value={tenantName}
             onChange={(e) => setNomTenant(e.target.value)}
             required
           />
@@ -303,25 +303,25 @@ export function EnvironnementForm({
 
       {isEdit && (
         <div className="flex items-center gap-2 border-y py-3">
-          <Switch checked={actif} onCheckedChange={setActif} id="actif" />
-          <Label htmlFor="actif">{t("environnementForm.activeLabel")}</Label>
+          <Switch checked={active} onCheckedChange={setActif} id="active" />
+          <Label htmlFor="active">{t("environnementForm.activeLabel")}</Label>
         </div>
       )}
 
-      {champs.length > 0 && (
+      {fields.length > 0 && (
         <div className="space-y-4 border-t pt-4">
           <p className="text-sm font-medium">{t("environnementForm.credentialsTitle")}</p>
-          {champs.map((champ) => (
-            <div key={champ.cle} className="space-y-2">
-              <Label htmlFor={champ.cle}>{champ.label}</Label>
+          {fields.map((field) => (
+            <div key={field.key} className="space-y-2">
+              <Label htmlFor={field.key}>{field.label}</Label>
               <Input
-                id={champ.cle}
-                type={champ.secret ? "password" : "text"}
-                value={values[champ.cle] ?? ""}
-                onChange={(e) => setFieldValue(champ.cle, e.target.value)}
+                id={field.key}
+                type={field.secret ? "password" : "text"}
+                value={values[field.key] ?? ""}
+                onChange={(e) => setFieldValue(field.key, e.target.value)}
                 placeholder={
-                  isEdit && champ.secret
-                    ? t("environnementForm.keepValuePlaceholder", { masked: maskedValues[champ.cle] ?? "••••" })
+                  isEdit && field.secret
+                    ? t("environnementForm.keepValuePlaceholder", { masked: maskedValues[field.key] ?? "••••" })
                     : undefined
                 }
                 required={!isEdit}

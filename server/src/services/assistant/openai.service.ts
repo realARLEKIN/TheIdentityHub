@@ -21,17 +21,17 @@ export class OpenAIError extends ClaudeCliError {
   }
 }
 
-export type OpenAIConfig = { url: string; cle: string; modele: string; api: "responses" | "chat" };
+export type OpenAIConfig = { url: string; key: string; model: string; api: "responses" | "chat" };
 
 export function baseUrl(url: string): string {
   return (url.trim() || OPENAI_DEFAULT_URL).replace(/\/+$/, "");
 }
 
 /** En-têtes d'authentification : `Authorization: Bearer`, plus `api-key` pour Azure OpenAI. */
-export function authHeaders(url: string, cle: string): Record<string, string> {
-  const h: Record<string, string> = { Authorization: `Bearer ${cle}` };
+export function authHeaders(url: string, key: string): Record<string, string> {
+  const h: Record<string, string> = { Authorization: `Bearer ${key}` };
   try {
-    if (/\.azure\.com$/i.test(new URL(baseUrl(url)).hostname)) h["api-key"] = cle;
+    if (/\.azure\.com$/i.test(new URL(baseUrl(url)).hostname)) h["api-key"] = key;
   } catch {
     /* URL invalide : refusée plus loin par fetch */
   }
@@ -91,20 +91,20 @@ export type OpenAIStreamOptions = OpenAIConfig & {
 };
 
 /** Corps de la requête (exporté pour les tests). */
-export function requestBody(o: Pick<OpenAIStreamOptions, "api" | "modele" | "systemPrompt" | "tours" | "web">): Record<string, unknown> {
+export function requestBody(o: Pick<OpenAIStreamOptions, "api" | "model" | "systemPrompt" | "tours" | "web">): Record<string, unknown> {
   if (o.api === "chat") {
     return {
-      model: o.modele,
+      model: o.model,
       stream: true,
-      messages: [{ role: "system", content: o.systemPrompt }, ...o.tours.map((t) => ({ role: t.role, content: t.contenu }))],
+      messages: [{ role: "system", content: o.systemPrompt }, ...o.tours.map((t) => ({ role: t.role, content: t.content }))],
     };
   }
   return {
-    model: o.modele,
+    model: o.model,
     stream: true,
     store: false,
     instructions: o.systemPrompt,
-    input: o.tours.map((t) => ({ role: t.role, content: t.contenu })),
+    input: o.tours.map((t) => ({ role: t.role, content: t.content })),
     ...(o.web ? { tools: [{ type: "web_search", ...(o.web.domains.length ? { filters: { allowed_domains: o.web.domains } } : {}) }] } : {}),
   };
 }
@@ -114,8 +114,8 @@ export function requestBody(o: Pick<OpenAIStreamOptions, "api" | "modele" | "sys
  * Résout avec le texte complet de la réponse.
  */
 export async function streamOpenAI(o: OpenAIStreamOptions): Promise<string> {
-  if (!o.cle) throw new OpenAIError("not_logged_in", "Aucune clé d'API OpenAI n'est enregistrée");
-  if (!o.modele) throw new OpenAIError("failed", "Aucun modèle OpenAI n'est choisi");
+  if (!o.key) throw new OpenAIError("not_logged_in", "Aucune clé d'API OpenAI n'est enregistrée");
+  if (!o.model) throw new OpenAIError("failed", "Aucun modèle OpenAI n'est choisi");
   const fetchImpl = o.fetchImpl ?? fetch;
   const timeout = AbortSignal.timeout(DELAI_MAX_MS);
   const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
@@ -125,7 +125,7 @@ export async function streamOpenAI(o: OpenAIStreamOptions): Promise<string> {
   try {
     res = await fetchImpl(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...authHeaders(o.url, o.cle) },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...authHeaders(o.url, o.key) },
       body: JSON.stringify(requestBody(o)),
       signal,
     });
@@ -199,13 +199,13 @@ function abortOr(err: unknown, user: AbortSignal | undefined, timeout: AbortSign
   return new OpenAIError("failed", err instanceof Error ? `${err.message}${err.cause instanceof Error ? ` (${err.cause.message})` : ""}` : String(err));
 }
 
-export type OpenAIStatus = { joignable: boolean; connecte: boolean; modeles: string[]; erreur: string | null; code: ClaudeErrorCode | null };
+export type OpenAIStatus = { joignable: boolean; connected: boolean; modeles: string[]; error: string | null; code: ClaudeErrorCode | null };
 
 /** La clé est-elle acceptée, et quels modèles sont disponibles ? (`GET /models`) */
-export async function statutOpenAI(url: string, cle: string, fetchImpl: typeof fetch = fetch): Promise<OpenAIStatus> {
-  if (!cle) return { joignable: false, connecte: false, modeles: [], erreur: null, code: "not_logged_in" };
+export async function statutOpenAI(url: string, key: string, fetchImpl: typeof fetch = fetch): Promise<OpenAIStatus> {
+  if (!key) return { joignable: false, connected: false, modeles: [], error: null, code: "not_logged_in" };
   try {
-    const res = await fetchImpl(`${baseUrl(url)}/models`, { headers: authHeaders(url, cle), signal: AbortSignal.timeout(15_000) });
+    const res = await fetchImpl(`${baseUrl(url)}/models`, { headers: authHeaders(url, key), signal: AbortSignal.timeout(15_000) });
     const text = await res.text();
     let body: unknown = text;
     try {
@@ -215,12 +215,12 @@ export async function statutOpenAI(url: string, cle: string, fetchImpl: typeof f
     }
     if (!res.ok) {
       const { code, message } = classerErreurHttp(res.status, body);
-      return { joignable: true, connecte: false, modeles: [], erreur: message, code };
+      return { joignable: true, connected: false, modeles: [], error: message, code };
     }
     const data = (body as { data?: { id?: unknown }[] })?.data ?? [];
     const modeles = data.map((m) => m.id).filter((x): x is string => typeof x === "string").sort();
-    return { joignable: true, connecte: true, modeles, erreur: null, code: null };
+    return { joignable: true, connected: true, modeles, error: null, code: null };
   } catch (err) {
-    return { joignable: false, connecte: false, modeles: [], erreur: err instanceof Error ? err.message : String(err), code: "failed" };
+    return { joignable: false, connected: false, modeles: [], error: err instanceof Error ? err.message : String(err), code: "failed" };
   }
 }

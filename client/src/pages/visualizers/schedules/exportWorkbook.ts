@@ -101,9 +101,9 @@ function agendaSheet(input: ExportInput): Sheet {
   };
 
   // En-tête du document.
-  const env = summary.environnement;
+  const env = summary.environment;
   const tzKey = summary.platform === "saviynt" ? "utc" : summary.timeZoneSource;
-  set(0, 0, { v: e("title", { env: `${env.clientNom} · ${env.classification} (${env.nomTenant})`, solution: env.solutionNom }), s: { bold: true, size: 14 } });
+  set(0, 0, { v: e("title", { env: `${env.clientName} · ${env.classification} (${env.tenantName})`, solution: env.solutionName }), s: { bold: true, size: 14 } });
   heights[0] = 22;
   // Un modèle de semaine type, sans dates : seuls le fuseau et la date de génération restent.
   set(1, 0, { v: t(`visualizer.schedules.tz.${tzKey}`, { tz: plan.displayTimeZone }), s: { bold: true } });
@@ -180,7 +180,7 @@ function agendaSheet(input: ExportInput): Sheet {
     merges,
     freeze: { rows: HEAD + 1, cols: 1 },
     gridLines: false,
-    print: { landscape: true, fitWidth: true, title: `${env.clientNom} · ${env.classification}` },
+    print: { landscape: true, fitWidth: true, title: `${env.clientName} · ${env.classification}` },
   };
 }
 
@@ -249,6 +249,6 @@ export function scheduleWorkbook(input: ExportInput): Sheet[] {
 /** « schedules_Acme_Prod_2026-12-07.xlsx » : sans caractère interdit dans un nom de fichier. */
 export function scheduleFileName(summary: ScheduleLoadSummary, weekStart: string): string {
   const clean = (s: string) => s.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "");
-  return `schedules_${clean(summary.environnement.clientNom)}_${clean(summary.environnement.classification)}_${weekStart}.xlsx`;
+  return `schedules_${clean(summary.environment.clientName)}_${clean(summary.environment.classification)}_${weekStart}.xlsx`;
 }
 

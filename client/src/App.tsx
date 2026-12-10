@@ -65,9 +65,9 @@ export default function App() {
 
         <Route path="/clients" element={<ClientsListPage />} />
         <Route path="/clients/:clientId" element={<ClientDetailPage />} />
-        {/* Pas de route `/environnements/new` : la création se fait en modale depuis la
+        {/* Pas de route `/environments/new` : la création se fait en modale depuis la
             fiche client. Seule l'édition garde une page (et donc une URL partageable). */}
-        <Route path="/clients/:clientId/environnements/:environnementId" element={<EnvironnementFormPage />} />
+        <Route path="/clients/:clientId/environments/:environnementId" element={<EnvironnementFormPage />} />
         <Route path="/clients/:clientId/flow-matrices/:matrixId" element={<FlowMatrixPage />} />
 
         <Route path="/admin/settings" element={<AdminSettingsPage />} />

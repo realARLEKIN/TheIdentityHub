@@ -19,13 +19,13 @@ import type {
   ApiExecutionResult,
   ApiRequest,
   ApiRequestDraft,
-  Environnement,
+  Environment,
   RunConfirmation, ParamInputValue } from "@/lib/types";
 import { MethodBadge } from "./MethodBadge";
 import { RunConfirmDialog } from "./RunConfirmDialog";
 
-function environmentLabel(env: Environnement): string {
-  const parts = [env.client?.nom, env.solution?.nom].filter(Boolean).join(" · ");
+function environmentLabel(env: Environment): string {
+  const parts = [env.client?.name, env.solution?.name].filter(Boolean).join(" · ");
   return `${parts} (${env.classification})`;
 }
 
@@ -103,13 +103,13 @@ function formatCell(value: unknown): string {
 export function RequestRunner({
   request,
   draft,
-  environnements,
+  environments,
   dirty,
 }: {
   request: ApiRequest;
   /** Définition courante de l'éditeur : ce qui est exécuté quand il y a des modifs non enregistrées. */
   draft: ApiRequestDraft;
-  environnements: Environnement[];
+  environments: Environment[];
   dirty: boolean;
 }) {
   const { t } = useTranslation();
@@ -118,30 +118,30 @@ export function RequestRunner({
   const runApiRequest = useRunApiRequest();
   const { push } = useConsole();
 
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const [inputs, setInputs] = useState<Record<string, ParamInputValue>>({});
   const [result, setResult] = useState<ApiExecutionResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
   const envOptions = useMemo(
-    () => environnements.map((env) => ({ value: env.id, label: environmentLabel(env) })),
-    [environnements]
+    () => environments.map((env) => ({ value: env.id, label: environmentLabel(env) })),
+    [environments]
   );
 
-  function setInput(cle: string, value: ParamInputValue) {
-    setInputs((prev) => ({ ...prev, [cle]: value }));
+  function setInput(key: string, value: ParamInputValue) {
+    setInputs((prev) => ({ ...prev, [key]: value }));
   }
 
   async function execute(confirmed: boolean) {
-    if (!environnementId) return;
-    const env = environnements.find((e) => e.id === environnementId);
-    const envLabel = env ? environmentLabel(env) : environnementId;
+    if (!environmentId) return;
+    const env = environments.find((e) => e.id === environmentId);
+    const envLabel = env ? environmentLabel(env) : environmentId;
 
     if (!confirmed) {
       push({
         level: "info",
-        source: request.nom,
-        message: t("apiCatalog.console.start", { name: request.nom, environment: envLabel }),
+        source: request.name,
+        message: t("apiCatalog.console.start", { name: request.name, environment: envLabel }),
       });
     }
 
@@ -151,7 +151,7 @@ export function RequestRunner({
       const target = dirty ? { requestDraft: draft } : { requestId: request.id };
       const res = await runApiRequest.mutateAsync({
         ...target,
-        environnementId,
+        environmentId,
         inputs,
         confirmed,
       });
@@ -161,7 +161,7 @@ export function RequestRunner({
       for (const step of res.steps) {
         push({
           level: step.ok ? "info" : "error",
-          source: request.nom,
+          source: request.name,
           message: tMessage(step.label),
           detail: [step.detail ? tMessage(step.detail) : null, `${step.durationMs} ms`].filter(Boolean).join(" · "),
         });
@@ -169,11 +169,11 @@ export function RequestRunner({
       const resultMessage = tMessage(res.message);
       push({
         level: res.status === "ok" ? "success" : "error",
-        source: request.nom,
+        source: request.name,
         message:
           res.status === "ok"
-            ? t("apiCatalog.console.success", { name: request.nom, message: resultMessage })
-            : t("apiCatalog.console.failure", { name: request.nom, message: resultMessage }),
+            ? t("apiCatalog.console.success", { name: request.name, message: resultMessage })
+            : t("apiCatalog.console.failure", { name: request.name, message: resultMessage }),
         detail: `${res.status} · ${res.durationMs} ms`,
       });
       if (res.status !== "ok") toast.error(resultMessage);
@@ -184,12 +184,12 @@ export function RequestRunner({
         return;
       }
       const message = getErrorMessage(err, "apiCatalog.runner.failed");
-      push({ level: "error", source: request.nom, message });
+      push({ level: "error", source: request.name, message });
       toast.error(message);
     }
   }
 
-  const canRun = !!environnementId && !runApiRequest.isPending;
+  const canRun = !!environmentId && !runApiRequest.isPending;
 
   return (
     <div className="space-y-4">
@@ -201,12 +201,12 @@ export function RequestRunner({
 
       <div className="space-y-2">
         <Label htmlFor="runner-env">{t("apiCatalog.runner.environmentLabel")}</Label>
-        {environnements.length === 0 ? (
+        {environments.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("apiCatalog.runner.noEnvironment")}</p>
         ) : (
           <SearchableSelect
             id="runner-env"
-            value={environnementId}
+            value={environmentId}
             onValueChange={setEnvironnementId}
             options={envOptions}
             placeholder={t("apiCatalog.runner.environmentPlaceholder")}

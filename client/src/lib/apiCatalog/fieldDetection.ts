@@ -74,9 +74,9 @@ function locateRoot(raw: unknown, rootPath: string): { root: unknown; rootPathUs
   if (Array.isArray(raw)) return { root: raw, rootPathUsed: "" };
 
   if (isPlainObject(raw)) {
-    for (const [cle, valeur] of Object.entries(raw)) {
-      if (Array.isArray(valeur) && valeur.some(isPlainObject)) {
-        return { root: valeur, rootPathUsed: cle };
+    for (const [key, value] of Object.entries(raw)) {
+      if (Array.isArray(value) && value.some(isPlainObject)) {
+        return { root: value, rootPathUsed: key };
       }
     }
   }
@@ -85,7 +85,7 @@ function locateRoot(raw: unknown, rootPath: string): { root: unknown; rootPathUs
 
 /** État d'agrégation partagé entre les éléments échantillonnés (ordre, type, comptage). */
 type Aggregat = {
-  ordre: string[];
+  position: string[];
   typeParCle: Map<string, DetectedFieldType>;
   compteParCle: Map<string, number>;
 };
@@ -111,24 +111,24 @@ const ELEMENTS_PAR_LISTE = 20;
  * donc « présent » pour un élément de la collection dès qu'UN de ses sous-éléments le porte.
  */
 function parcourir(objet: Record<string, unknown>, prefixe: string, depth: number, agg: Aggregat, vus: Set<string>) {
-  for (const [cle, valeur] of Object.entries(objet)) {
-    if (agg.ordre.length >= MAX_FIELDS && !agg.typeParCle.has(prefixe ? `${prefixe}.${cle}` : cle)) return;
-    const chemin = prefixe ? `${prefixe}.${cle}` : cle;
+  for (const [key, value] of Object.entries(objet)) {
+    if (agg.position.length >= MAX_FIELDS && !agg.typeParCle.has(prefixe ? `${prefixe}.${key}` : key)) return;
+    const chemin = prefixe ? `${prefixe}.${key}` : key;
 
     if (!agg.typeParCle.has(chemin)) {
-      agg.ordre.push(chemin);
-      agg.typeParCle.set(chemin, inferType(valeur));
-    } else if (agg.typeParCle.get(chemin) === "string" && valeur !== null) {
+      agg.position.push(chemin);
+      agg.typeParCle.set(chemin, inferType(value));
+    } else if (agg.typeParCle.get(chemin) === "string" && value !== null) {
       // Un premier échantillon `null` a pu donner "string" par défaut : on affine si un
       // élément suivant porte une vraie valeur.
-      agg.typeParCle.set(chemin, inferType(valeur));
+      agg.typeParCle.set(chemin, inferType(value));
     }
     vus.add(chemin);
 
-    if (isPlainObject(valeur) && depth < MAX_DEPTH) {
-      parcourir(valeur, chemin, depth + 1, agg, vus);
-    } else if (Array.isArray(valeur) && depth < MAX_DEPTH) {
-      for (const element of valeur.filter(isPlainObject).slice(0, ELEMENTS_PAR_LISTE)) {
+    if (isPlainObject(value) && depth < MAX_DEPTH) {
+      parcourir(value, chemin, depth + 1, agg, vus);
+    } else if (Array.isArray(value) && depth < MAX_DEPTH) {
+      for (const element of value.filter(isPlainObject).slice(0, ELEMENTS_PAR_LISTE)) {
         parcourir(element, `${chemin}${LIST_MARKER}`, depth + 1, agg, vus);
       }
     }
@@ -144,7 +144,7 @@ export function detectFields(raw: unknown, rootPath: string): FieldDetection {
 
   if (objets.length === 0) return { fields: [], sampledItems: 0, rootPathUsed, shape: "none" };
 
-  const agg: Aggregat = { ordre: [], typeParCle: new Map(), compteParCle: new Map() };
+  const agg: Aggregat = { position: [], typeParCle: new Map(), compteParCle: new Map() };
   for (const objet of objets) {
     const vus = new Set<string>();
     parcourir(objet, "", 0, agg, vus);
@@ -152,10 +152,10 @@ export function detectFields(raw: unknown, rootPath: string): FieldDetection {
   }
 
   return {
-    fields: agg.ordre.map((cle) => ({
-      cle,
-      type: agg.typeParCle.get(cle)!,
-      presentInAll: agg.compteParCle.get(cle) === objets.length,
+    fields: agg.position.map((key) => ({
+      key,
+      type: agg.typeParCle.get(key)!,
+      presentInAll: agg.compteParCle.get(key) === objets.length,
     })),
     sampledItems: objets.length,
     rootPathUsed,

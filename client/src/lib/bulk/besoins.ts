@@ -1,5 +1,5 @@
 import { solutionsImplementant, type CatalogueBulk } from "./target";
-import type { BulkScenario, Environnement } from "@/lib/types";
+import type { BulkScenario, Environment } from "@/lib/types";
 
 /**
  * Ce qu'un scénario réclame à l'utilisateur pour tourner chez un client donné.
@@ -11,9 +11,9 @@ import type { BulkScenario, Environnement } from "@/lib/types";
 
 export type SolutionRequise = {
   id: string;
-  nom: string;
+  name: string;
   /** Environnements du client pour cette solution (actifs). */
-  environnements: Environnement[];
+  environments: Environment[];
   /** Pourquoi cette solution est nécessaire : une cible nommée, ou une capability. */
   origine: "cible" | "capability";
 };
@@ -23,7 +23,7 @@ export type ChoixCapability = {
   stepIndex: number;
   key: string;
   /** Solutions du client capables de la servir (plus d'une, sinon il n'y a pas de choix). */
-  candidates: { id: string; nom: string }[];
+  candidates: { id: string; name: string }[];
 };
 
 export type Besoins = {
@@ -37,13 +37,13 @@ export type Besoins = {
 export function calculerBesoins(
   scenario: BulkScenario,
   catalogue: CatalogueBulk,
-  environnementsDuClient: Environnement[],
+  environnementsDuClient: Environment[],
   /** Arbitrages déjà rendus par l'utilisateur : `stepIndex` → solution retenue. */
   arbitrages: Record<number, string> = {}
 ): Besoins {
-  const envsParSolution = new Map<string, Environnement[]>();
+  const envsParSolution = new Map<string, Environment[]>();
   for (const env of environnementsDuClient) {
-    if (!env.actif) continue;
+    if (!env.active) continue;
     const liste = envsParSolution.get(env.solutionId) ?? [];
     liste.push(env);
     envsParSolution.set(env.solutionId, liste);
@@ -53,14 +53,14 @@ export function calculerBesoins(
   const choix: ChoixCapability[] = [];
   const manquantes: string[] = [];
 
-  const ajouter = (id: string, nom: string, origine: SolutionRequise["origine"]) => {
+  const ajouter = (id: string, name: string, origine: SolutionRequise["origine"]) => {
     if (requises.has(id)) return;
-    const environnements = envsParSolution.get(id) ?? [];
-    if (environnements.length === 0) {
-      if (!manquantes.includes(nom)) manquantes.push(nom);
+    const environments = envsParSolution.get(id) ?? [];
+    if (environments.length === 0) {
+      if (!manquantes.includes(name)) manquantes.push(name);
       return;
     }
-    requises.set(id, { id, nom, environnements, origine });
+    requises.set(id, { id, name, environments, origine });
   };
 
   scenario.steps.forEach((step, stepIndex) => {
@@ -72,7 +72,7 @@ export function calculerBesoins(
           : catalogue.sequences.find((s) => s.id === target.id);
       if (!source) return;
       const solution = catalogue.solutions.find((s) => s.id === source.solutionId);
-      ajouter(source.solutionId, solution?.nom ?? source.solutionId, "cible");
+      ajouter(source.solutionId, solution?.name ?? source.solutionId, "cible");
       return;
     }
 
@@ -82,11 +82,11 @@ export function calculerBesoins(
 
     if (epingle) {
       const retenue = possibles.find((s) => s.id === epingle);
-      if (retenue) ajouter(retenue.id, retenue.nom, "capability");
+      if (retenue) ajouter(retenue.id, retenue.name, "capability");
       return;
     }
     if (possibles.length === 1) {
-      ajouter(possibles[0].id, possibles[0].nom, "capability");
+      ajouter(possibles[0].id, possibles[0].name, "capability");
       return;
     }
     if (possibles.length === 0) {
@@ -105,8 +105,8 @@ export function selectionParDefaut(besoins: Besoins, precedente: Record<string, 
   const selection: Record<string, string> = {};
   for (const solution of besoins.solutions) {
     const deja = precedente[solution.id];
-    const valide = solution.environnements.some((e) => e.id === deja);
-    selection[solution.id] = valide ? deja : solution.environnements[0].id;
+    const valide = solution.environments.some((e) => e.id === deja);
+    selection[solution.id] = valide ? deja : solution.environments[0].id;
   }
   return selection;
 }

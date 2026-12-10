@@ -7,11 +7,11 @@ export type SchedulePlatform = "isc" | "saviynt";
 
 export type ScheduleEnvironment = {
   id: string;
-  clientNom: string;
+  clientName: string;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
   solutionId: string;
-  solutionNom: string;
+  solutionName: string;
   platform: SchedulePlatform;
   ready: boolean;
   missing: number;
@@ -19,12 +19,12 @@ export type ScheduleEnvironment = {
 
 export type ScheduleReadiness = {
   platform: SchedulePlatform | null;
-  items: { cle: string; label: string; required: boolean; usage: { fr: string; en: string }; expected: { method: string; path: string }; status: "ready" | "missing" }[];
+  items: { key: string; label: string; required: boolean; usage: { fr: string; en: string }; expected: { method: string; path: string }; status: "ready" | "missing" }[];
   setup: { analyticsName: string; sql: string } | null;
 };
 
 export type ScheduleCallStatus = {
-  cle: string;
+  key: string;
   status: "ok" | "missing" | "error" | "confirmation" | "notRun";
   count: number;
   calls: number;
@@ -34,7 +34,7 @@ export type ScheduleCallStatus = {
 };
 
 export type ScheduleLoadSummary = {
-  environnement: { id: string; clientNom: string; classification: string; nomTenant: string; solutionId: string; solutionNom: string };
+  environment: { id: string; clientName: string; classification: string; tenantName: string; solutionId: string; solutionName: string };
   platform: SchedulePlatform;
   displayTimeZone: string;
   timeZoneSource: "tenant" | "utc" | "fallback";
@@ -111,7 +111,7 @@ const q = encodeURIComponent;
 export const listScheduleEnvironments = () => request<ScheduleEnvironment[]>("/environments");
 export const getScheduleReadiness = (solutionId: string) => request<ScheduleReadiness>(`/readiness?solutionId=${q(solutionId)}`);
 export const installSchedulePack = (solutionId: string) =>
-  request<{ calls: { cle: string; outcome: string; message?: string }[]; readiness: ScheduleReadiness }>("/install", { method: "POST", body: JSON.stringify({ solutionId }) });
-export const loadSchedules = (environnementId: string) => request<ScheduleLoadSummary>("/load", { method: "POST", body: JSON.stringify({ environnementId }) });
-export const getLastScheduleLoad = (environnementId: string) => request<ScheduleLoadSummary | null>(`/load?environnementId=${q(environnementId)}`);
-export const getScheduleWeek = (environnementId: string, weekStart: string) => request<WeekPlan | null>(`/week?environnementId=${q(environnementId)}&weekStart=${q(weekStart)}`);
+  request<{ calls: { key: string; outcome: string; message?: string }[]; readiness: ScheduleReadiness }>("/install", { method: "POST", body: JSON.stringify({ solutionId }) });
+export const loadSchedules = (environmentId: string) => request<ScheduleLoadSummary>("/load", { method: "POST", body: JSON.stringify({ environmentId }) });
+export const getLastScheduleLoad = (environmentId: string) => request<ScheduleLoadSummary | null>(`/load?environnementId=${q(environmentId)}`);
+export const getScheduleWeek = (environmentId: string, weekStart: string) => request<WeekPlan | null>(`/week?environnementId=${q(environmentId)}&weekStart=${q(weekStart)}`);

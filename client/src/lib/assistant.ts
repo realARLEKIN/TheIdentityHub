@@ -4,59 +4,59 @@ import { ApiError } from "./api";
 
 export type AssistantSettings = {
   id: string;
-  actif: boolean;
-  modele: string;
-  cheminCli: string;
-  inclureConfiguration: boolean;
-  journalActif: boolean;
-  actionsActives: boolean;
-  actionsAuto: boolean;
-  suppressionsActives: boolean;
-  consignes: string;
-  accesWeb: boolean;
-  domainesWeb: string;
+  active: boolean;
+  model: string;
+  cliPath: string;
+  includeConfiguration: boolean;
+  activityLogEnabled: boolean;
+  actionsEnabled: boolean;
+  autoApply: boolean;
+  deletionsEnabled: boolean;
+  instructions: string;
+  webAccess: boolean;
+  webDomains: string;
   /** Fournisseur du modèle (issue #1). */
-  fournisseur: "claude" | "openai" | "codex";
+  provider: "claude" | "openai" | "codex";
   /** ChatGPT via le CLI Codex (connexion par compte ChatGPT). */
-  codexModele: string;
-  cheminCodex: string;
-  openaiModele: string;
+  codexModel: string;
+  codexPath: string;
+  openaiModel: string;
   openaiUrl: string;
   openaiApi: "responses" | "chat";
   /** La clé OpenAI n'est jamais renvoyée : seulement si elle est enregistrée. */
-  openaiCleDefinie: boolean;
+  openaiKeySet: boolean;
   updatedAt: string;
 };
 
 export type AssistantStatus = {
   provider?: "claude" | "openai" | "codex";
   /** OpenAI : clé enregistrée, modèles disponibles pour cette clé, modèle choisi disponible. */
-  cleDefinie?: boolean;
+  keySet?: boolean;
   modeles?: string[];
-  modeleDisponible?: boolean;
+  modelAvailable?: boolean;
   installe: boolean;
   version: string | null;
-  connecte: boolean;
-  methode: string | null;
-  erreur: string | null;
+  connected: boolean;
+  method: string | null;
+  error: string | null;
 };
 
-export type AssistantConversation = { id: string; titre: string; createdAt: string; updatedAt: string; nbMessages?: number };
-export type AssistantMessage = { id: string; conversationId: string; role: "user" | "assistant"; contenu: string; actionsEtat?: string | null; createdAt: string };
+export type AssistantConversation = { id: string; title: string; createdAt: string; updatedAt: string; messageCount?: number };
+export type AssistantMessage = { id: string; conversationId: string; role: "user" | "assistant"; content: string; actionsState?: string | null; createdAt: string };
 export type AssistantConversationDetail = AssistantConversation & { messages: AssistantMessage[] };
 
 export type AssistantKnowledge = {
   id: string;
-  titre: string;
-  contenu: string;
+  title: string;
+  content: string;
   tags: string[];
-  actif: boolean;
+  active: boolean;
   createdAt: string;
   updatedAt: string;
 };
-export type AssistantKnowledgePayload = { titre: string; contenu: string; tags: string[]; actif?: boolean };
+export type AssistantKnowledgePayload = { title: string; content: string; tags: string[]; active?: boolean };
 
-export type ActivityLogEntry = { id: string; methode: string; route: string; libelle: string | null; statut: number; createdAt: string };
+export type ActivityLogEntry = { id: string; method: string; route: string; label: string | null; status: number; createdAt: string };
 
 export type AssistantErrorCode = "cli_not_found" | "not_logged_in" | "rate_limited" | "timeout" | "aborted" | "failed";
 
@@ -74,14 +74,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getAssistantSettings = () => request<AssistantSettings>("/settings");
-export const updateAssistantSettings = (data: Partial<Omit<AssistantSettings, "id" | "updatedAt" | "openaiCleDefinie">> & { openaiCle?: string | null }) =>
+export const updateAssistantSettings = (data: Partial<Omit<AssistantSettings, "id" | "updatedAt" | "openaiCleDefinie">> & { openaiKey?: string | null }) =>
   request<AssistantSettings>("/settings", { method: "PUT", body: JSON.stringify(data) });
 export const getAssistantStatus = () => request<AssistantStatus>("/status");
 
 export const listConversations = () => request<AssistantConversation[]>("/conversations");
 export const getConversation = (id: string) => request<AssistantConversationDetail>(`/conversations/${id}`);
-export const renameConversation = (id: string, titre: string) =>
-  request<AssistantConversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ titre }) });
+export const renameConversation = (id: string, title: string) =>
+  request<AssistantConversation>(`/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) });
 export const deleteConversation = (id: string) => request<void>(`/conversations/${id}`, { method: "DELETE" });
 
 export const listKnowledge = () => request<AssistantKnowledge[]>("/knowledge");
@@ -107,16 +107,16 @@ export type StreamEvent =
  */
 export async function sendAssistantMessage(
   conversationId: string | null,
-  contenu: string,
-  page: { path: string; titre?: string },
+  content: string,
+  page: { path: string; title?: string },
   onEvent: (evt: StreamEvent) => void,
   signal?: AbortSignal,
-  langue?: "fr" | "en"
+  language?: "fr" | "en"
 ): Promise<void> {
   const res = await fetch(`/api/assistant/conversations/${conversationId ?? "new"}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contenu, page, langue }),
+    body: JSON.stringify({ content, page, language }),
     signal,
   });
   if (!res.ok || !res.body) {
@@ -144,61 +144,61 @@ export async function sendAssistantMessage(
 
 export type ActionOp = "create" | "update" | "discover" | "delete";
 export type ProposedAction = { op: ActionOp; type: string; ref?: string; id?: string; data: Record<string, unknown> };
-export type ActionLot = { titre?: string; actions: ProposedAction[] };
+export type ActionLot = { title?: string; actions: ProposedAction[] };
 
 export type ActionPreview = {
   index: number;
   op: ActionOp;
   type: string;
   typeLabel: string;
-  nom: string | null;
-  erreurs: string[];
-  changements?: { champ: string; avant: unknown; apres: unknown }[];
-  credentials?: { cle: string; label: string; secret: boolean }[];
+  name: string | null;
+  errors: string[];
+  changes?: { field: string; before: unknown; after: unknown }[];
+  credentials?: { key: string; label: string; secret: boolean }[];
   /** Découverte de champs : ce qui sera exécuté, et où. */
-  decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+  discovery?: { implementer: string; call: string | null; environment: string; confirmation: boolean };
   /** Modification : ce qui s'appuie sur l'objet ; `critique` = une fonctionnalité clé en dépend. */
-  impacts?: { kind: "visualizer" | "comparator" | "schedules" | "comparatorType" | "sequence" | "widget" | "bulkScenario"; noms: string[] }[];
-  critique?: boolean;
+  impacts?: { kind: "visualizer" | "comparator" | "schedules" | "comparatorType" | "sequence" | "widget" | "bulkScenario"; names: string[] }[];
+  critical?: boolean;
   /** Suppression : ce qui part avec l'objet, ce qui est détaché, ce qui pointera vers un objet disparu. */
-  dependances?: Dependency[];
+  dependencies?: Dependency[];
 };
 
-export type Dependency = { type: string; effet: "supprime" | "detache" | "casse"; total: number; noms: string[] };
+export type Dependency = { type: string; effect: "deleted" | "detached" | "broken"; total: number; names: string[] };
 
-export type DiscoveredField = { cle: string; type: "string" | "number" | "boolean" | "object" | "array"; presentInAll: boolean };
+export type DiscoveredField = { key: string; type: "string" | "number" | "boolean" | "object" | "array"; presentInAll: boolean };
 
 export type DiscoveryResult = {
-  implementeurId: string;
-  implementeurType: "request" | "sequence";
-  implementeurNom: string;
-  environnement: string;
+  implementerId: string;
+  implementerType: "request" | "sequence";
+  implementerName: string;
+  environment: string;
   rootPathUsed: string;
   sampledItems: number;
-  nouveaux: DiscoveredField[];
-  absents: string[];
-  ajoutes?: string[];
+  newFields: DiscoveredField[];
+  missingFields: string[];
+  addedFields?: string[];
 };
 
 export type ActionResult = {
   index: number;
-  statut: "ok" | "erreur" | "ignore";
+  status: "ok" | "error" | "ignore";
   id?: string;
-  nom?: string | null;
-  lien?: string | null;
-  erreur?: string;
-  decouverte?: DiscoveryResult;
-  dependances?: Dependency[];
+  name?: string | null;
+  link?: string | null;
+  error?: string;
+  discovery?: DiscoveryResult;
+  dependencies?: Dependency[];
 };
 
 export type ActionBloc = {
   index: number;
   lot?: ActionLot;
-  erreur?: string;
+  error?: string;
   apercu?: ActionPreview[];
   etat: {
-    appliqueLe: string;
-    resultats: ActionResult[];
+    appliedAt: string;
+    results: ActionResult[];
     /** Appliqué par le mode automatique. */
     auto?: boolean;
     /** Mode automatique : bloc laissé à la validation de l'utilisateur, et pourquoi. */
@@ -208,16 +208,16 @@ export type ActionBloc = {
 
 export const getMessageActions = (messageId: string) => request<{ blocs: ActionBloc[] }>(`/messages/${messageId}/actions`);
 export const applyMessageActions = (messageId: string, bloc: number, credentials: Record<string, Record<string, string>>) =>
-  request<{ resultats: ActionResult[] }>(`/messages/${messageId}/actions/${bloc}/apply`, {
+  request<{ results: ActionResult[] }>(`/messages/${messageId}/actions/${bloc}/apply`, {
     method: "POST",
     body: JSON.stringify({ credentials }),
   });
 
 /** Ajoute au contrat les champs découverts cochés dans la carte (et au mapping de la requête). */
-export const addDiscoveredFields = (messageId: string, bloc: number, action: number, champs: string[]) =>
-  request<{ ajoutes: string[] }>(`/messages/${messageId}/actions/${bloc}/discoveries/${action}/add`, {
+export const addDiscoveredFields = (messageId: string, bloc: number, action: number, fields: string[]) =>
+  request<{ addedFields: string[] }>(`/messages/${messageId}/actions/${bloc}/discoveries/${action}/add`, {
     method: "POST",
-    body: JSON.stringify({ champs }),
+    body: JSON.stringify({ fields }),
   });
 
 export const BLOC_ACTIONS = "ih-actions";
@@ -228,10 +228,10 @@ export type Segment = { kind: "text"; text: string } | { kind: "actions"; index:
  * Découpe une réponse en texte et blocs d'actions. Pendant le flux, un bloc ouvert mais pas
  * encore refermé devient `pending` : on n'affiche pas un JSON à moitié écrit.
  */
-export function splitActions(contenu: string): Segment[] {
+export function splitActions(content: string): Segment[] {
   const segments: Segment[] = [];
   const ouverture = "```" + BLOC_ACTIONS;
-  let reste = contenu;
+  let reste = content;
   let index = 0;
   for (;;) {
     const debut = reste.indexOf(ouverture);

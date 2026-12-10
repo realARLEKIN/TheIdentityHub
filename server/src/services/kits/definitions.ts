@@ -26,8 +26,8 @@ export type KitFeature = {
 export type Kit = {
   key: KitKey;
   label: string;
-  solution: { nom: string; formatUrlTenant: string; formatUrlApi: string; visualizer?: "isc-identity" };
-  authMethod: { nom: string; definition: AuthDefinition };
+  solution: { name: string; formatUrlTenant: string; formatUrlApi: string; visualizer?: "isc-identity" };
+  authMethod: { name: string; definition: AuthDefinition };
   features: KitFeature[];
 };
 
@@ -40,13 +40,13 @@ export const KITS: Record<KitKey, Kit> = {
     key: "isc",
     label: "SailPoint ISC",
     // {demo} : « -demo » pour un tenant de démonstration (identitynow-demo.com), vide sinon.
-    solution: { nom: "SailPoint ISC", formatUrlTenant: "https://{tenant}.identitynow{demo}.com", formatUrlApi: "https://{tenant}.api.identitynow{demo}.com", visualizer: "isc-identity" },
+    solution: { name: "SailPoint ISC", formatUrlTenant: "https://{tenant}.identitynow{demo}.com", formatUrlApi: "https://{tenant}.api.identitynow{demo}.com", visualizer: "isc-identity" },
     authMethod: {
-      nom: "SailPoint ISC — OAuth client credentials",
+      name: "SailPoint ISC — OAuth client credentials",
       definition: {
-        champs: [
-          { cle: "client_id", label: "Client ID", secret: false },
-          { cle: "client_secret", label: "Client secret", secret: true },
+        fields: [
+          { key: "client_id", label: "Client ID", secret: false },
+          { key: "client_secret", label: "Client secret", secret: true },
         ],
         mode: "token_request",
         token_request: { method: "POST", path: "/oauth/token", headers: [], body_type: "form_urlencoded", body_template: "grant_type=client_credentials&client_id={client_id}&client_secret={client_secret}" },
@@ -64,13 +64,13 @@ export const KITS: Record<KitKey, Kit> = {
   saviynt: {
     key: "saviynt",
     label: "Saviynt EIC",
-    solution: { nom: "Saviynt EIC", formatUrlTenant: "https://{tenant}.saviyntcloud.com", formatUrlApi: "https://{tenant}.saviyntcloud.com" },
+    solution: { name: "Saviynt EIC", formatUrlTenant: "https://{tenant}.saviyntcloud.com", formatUrlApi: "https://{tenant}.saviyntcloud.com" },
     authMethod: {
-      nom: "Saviynt EIC — login (username / password)",
+      name: "Saviynt EIC — login (username / password)",
       definition: {
-        champs: [
-          { cle: "username", label: "Username", secret: false },
-          { cle: "password", label: "Password", secret: true },
+        fields: [
+          { key: "username", label: "Username", secret: false },
+          { key: "password", label: "Password", secret: true },
         ],
         mode: "token_request",
         token_request: { method: "POST", path: "/ECM/api/login", headers: [], body_type: "json", body_template: '{"username":"{username}","password":"{password}"}' },
@@ -89,7 +89,7 @@ export const KITS: Record<KitKey, Kit> = {
 /** Clés de capabilities utilisées par plusieurs fonctionnalités d'un kit (ex. ISC : liste des sources). */
 export function sharedKeys(kit: Kit): string[] {
   const count = new Map<string, number>();
-  for (const f of kit.features) for (const k of new Set(f.catalog.map((c) => c.capability.cle))) count.set(k, (count.get(k) ?? 0) + 1);
+  for (const f of kit.features) for (const k of new Set(f.catalog.map((c) => c.capability.key))) count.set(k, (count.get(k) ?? 0) + 1);
   return [...count].filter(([, n]) => n > 1).map(([k]) => k);
 }
 
@@ -99,7 +99,7 @@ export const packFolders = (kit: Kit) => [SHARED_FOLDER, ...kit.features.map((f)
 /** Capabilities qu'une AUTRE fonctionnalité que `feature` utilise aussi, toutes plateformes confondues. */
 export function usedElsewhere(feature: KitFeature["key"]): Set<string> {
   const out = new Set<string>();
-  for (const kit of Object.values(KITS)) for (const f of kit.features) if (f.key !== feature) f.catalog.forEach((c) => out.add(c.capability.cle));
+  for (const kit of Object.values(KITS)) for (const f of kit.features) if (f.key !== feature) f.catalog.forEach((c) => out.add(c.capability.key));
   return out;
 }
 

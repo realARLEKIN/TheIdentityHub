@@ -26,8 +26,8 @@ export function AdminSolutionsListPage() {
   const [kits, setKits] = useState(false);
 
   const { lignes, sort, trier } = useTableSort(solutions ?? [], {
-    nom: (s) => s.nom,
-    authMethod: (s) => s.authMethod?.nom,
+    name: (s) => s.name,
+    authMethod: (s) => s.authMethod?.name,
     tenantUrl: (s) => s.formatUrlTenant,
     apiUrl: (s) => s.formatUrlApi,
   });
@@ -63,16 +63,16 @@ export function AdminSolutionsListPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableTableHead cle="nom" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="name" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.name")}
               </SortableTableHead>
-              <SortableTableHead cle="authMethod" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="authMethod" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.authMethod")}
               </SortableTableHead>
-              <SortableTableHead cle="tenantUrl" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="tenantUrl" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.tenantUrl")}
               </SortableTableHead>
-              <SortableTableHead cle="apiUrl" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="apiUrl" sort={sort} onSort={trier}>
                 {t("admin.solutions.list.table.apiUrl")}
               </SortableTableHead>
               <TableHead className="w-20">
@@ -105,12 +105,12 @@ export function AdminSolutionsListPage() {
                     to={`/admin/solutions/${solution.id}`}
                     className="flex items-center gap-2 hover:underline underline-offset-4"
                   >
-                    <EntityAvatar logo={solution.logo} name={solution.nom} size="sm" />
-                    {solution.nom}
+                    <EntityAvatar logo={solution.logo} name={solution.name} size="sm" />
+                    {solution.name}
                   </Link>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="secondary">{solution.authMethod?.nom}</Badge>
+                  <Badge variant="secondary">{solution.authMethod?.name}</Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{solution.formatUrlTenant}</TableCell>
                 <TableCell className="text-muted-foreground">{solution.formatUrlApi}</TableCell>
@@ -118,7 +118,7 @@ export function AdminSolutionsListPage() {
                   <div className="flex items-center justify-end gap-1">
                     <DuplicateSolutionDialog solution={solution} />
                     <DeleteWithDependentsButton
-                      title={t("admin.solutions.deleteTitle", { name: solution.nom })}
+                      title={t("admin.solutions.deleteTitle", { name: solution.name })}
                       description={t("admin.solutions.deleteDescription")}
                       onDelete={(cascade) => deleteSolution.mutateAsync({ id: solution.id, cascade })}
                     />

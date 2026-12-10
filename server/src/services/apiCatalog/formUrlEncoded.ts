@@ -60,10 +60,10 @@ export function canonicalizeFormBody(template: string): string {
       const idx = chunk.indexOf("=");
       const rawKey = idx === -1 ? chunk : chunk.slice(0, idx);
       const rawValue = idx === -1 ? "" : chunk.slice(idx + 1);
-      return { cle: decodeSegment(rawKey).trim(), valeur: decodeSegment(rawValue).trim() };
+      return { key: decodeSegment(rawKey).trim(), value: decodeSegment(rawValue).trim() };
     })
-    .filter((p) => p.cle !== "")
-    .map((p) => `${encodeSegment(p.cle)}=${encodeSegment(p.valeur)}`)
+    .filter((p) => p.key !== "")
+    .map((p) => `${encodeSegment(p.key)}=${encodeSegment(p.value)}`)
     .join("&");
 }
 
@@ -84,16 +84,16 @@ export function normalizeRequestBody(bodyType: string, bodyTemplate: string | nu
  * Paires (décodées) d'un corps canonique — lecture du format partagé par `multipart` : les
  * jetons `{param}` traversent intacts, la substitution se fait ensuite champ par champ.
  */
-export function parseFormBody(template: string): { cle: string; valeur: string }[] {
+export function parseFormBody(template: string): { key: string; value: string }[] {
   if (!template.trim()) return [];
   return template
     .split("&")
     .map((chunk) => {
       const idx = chunk.indexOf("=");
       return {
-        cle: decodeSegment(idx === -1 ? chunk : chunk.slice(0, idx)),
-        valeur: decodeSegment(idx === -1 ? "" : chunk.slice(idx + 1)),
+        key: decodeSegment(idx === -1 ? chunk : chunk.slice(0, idx)),
+        value: decodeSegment(idx === -1 ? "" : chunk.slice(idx + 1)),
       };
     })
-    .filter((p) => p.cle !== "");
+    .filter((p) => p.key !== "");
 }

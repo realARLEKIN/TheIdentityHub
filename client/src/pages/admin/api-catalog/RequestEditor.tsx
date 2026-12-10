@@ -35,7 +35,7 @@ import type {
   ApiRequestParam,
   ApiRequestQueryParam,
   CapabilityImplementer,
-  Environnement,
+  Environment,
 } from "@/lib/types";
 import { buildFormTemplate, parseFormTemplate, type FormPair } from "@/lib/formUrlEncoded";
 import { useSettings } from "@/hooks/useSettings";
@@ -59,7 +59,7 @@ const NONE = "__none__";
 type FreeRow = { key: string; value: string };
 
 type DraftState = {
-  nom: string;
+  name: string;
   description: string;
   folderId: string | null;
   capabilityId: string | null;
@@ -108,7 +108,7 @@ function switchBodyType(draft: DraftState, bodyType: ApiBodyType): Partial<Draft
 function initialDraft(request: ApiRequest | null): DraftState {
   if (!request) {
     return {
-      nom: "",
+      name: "",
       description: "",
       folderId: null,
       capabilityId: null,
@@ -129,7 +129,7 @@ function initialDraft(request: ApiRequest | null): DraftState {
     };
   }
   return {
-    nom: request.nom,
+    name: request.name,
     description: request.description ?? "",
     folderId: request.folderId,
     capabilityId: request.capabilityId,
@@ -171,21 +171,21 @@ function defaultPagination(mode: ApiPagination["mode"]): ApiPagination {
 export function RequestEditor({
   solutionId,
   solutionApiUrl,
-  solutionNom,
+  solutionName,
   request,
   folders,
   capabilities,
-  environnements,
+  environments,
   onSaved,
   onDeleted,
 }: {
   solutionId: string;
   solutionApiUrl: string;
-  solutionNom: string;
+  solutionName: string;
   request: ApiRequest | null;
   folders: ApiRequestFolder[];
   capabilities: ApiCapability[];
-  environnements: Environnement[];
+  environments: Environment[];
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -225,11 +225,11 @@ export function RequestEditor({
     isEdit && request && !dirty
       ? {
           id: request.id,
-          nom: request.nom,
+          name: request.name,
           type: "request",
           method: request.method,
           solutionId,
-          solutionNom,
+          solutionName,
         }
       : undefined;
 
@@ -237,8 +237,8 @@ export function RequestEditor({
     if (!selectedCapability) return [];
     return selectedCapability.contract.fields
       .filter((f) => f.required)
-      .filter((f) => !draft.mapping[f.cle]?.trim())
-      .map((f) => f.cle);
+      .filter((f) => !draft.mapping[f.key]?.trim())
+      .map((f) => f.key);
   }, [selectedCapability, draft.mapping]);
 
   const urlPreview = joinUrl(solutionApiUrl, draft.pathTemplate);
@@ -263,8 +263,8 @@ export function RequestEditor({
     return {
       method: draft.method,
       pathTemplate: draft.pathTemplate.trim(),
-      headers: draft.headers.filter((h) => h.nom.trim()),
-      queryParams: draft.queryParams.filter((q) => q.cle.trim()),
+      headers: draft.headers.filter((h) => h.name.trim()),
+      queryParams: draft.queryParams.filter((q) => q.key.trim()),
       bodyType: draft.bodyType,
       // form_urlencoded est sérialisé depuis les paires : c'est ce qui garantit un corps
       // canonique, sans le moindre caractère parasite hérité d'une saisie libre.
@@ -275,8 +275,8 @@ export function RequestEditor({
             ? buildFormTemplate(draft.formPairs)
             : draft.bodyTemplate,
       params: draft.params
-        .filter((p) => p.cle.trim())
-        .map((p) => ({ ...p, defaut: p.defaut?.trim() ? p.defaut : undefined })),
+        .filter((p) => p.key.trim())
+        .map((p) => ({ ...p, defaultValue: p.defaultValue?.trim() ? p.defaultValue : undefined })),
       pagination: draft.pagination,
       extraction: { rootPath: draft.rootPath.trim(), mapping: buildMapping() },
       expectedStatus: draft.expectedStatus.trim() ? Number(draft.expectedStatus) : null,
@@ -290,7 +290,7 @@ export function RequestEditor({
     const payload = {
       ...buildDraft(),
       folderId: draft.folderId,
-      nom: draft.nom.trim(),
+      name: draft.name.trim(),
       description: draft.description.trim() || null,
     };
 
@@ -322,13 +322,13 @@ export function RequestEditor({
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateRequest.mutateAsync({ id: request!.id, suffixe: t("common.copySuffix") });
+      const copie = await duplicateRequest.mutateAsync({ id: request!.id, suffix: t("common.copySuffix") });
       // La copie n'implémente aucune capability : on le signale quand l'original en implémentait une,
       // sans quoi l'utilisateur supposerait la copie déjà branchée.
       toast.success(
         request!.capabilityId
-          ? t("common.duplicateUnbound", { name: copie.nom })
-          : t("common.duplicateSuccess", { name: copie.nom })
+          ? t("common.duplicateUnbound", { name: copie.name })
+          : t("common.duplicateSuccess", { name: copie.name })
       );
       onSaved(copie.id);
     } catch (err) {
@@ -351,9 +351,9 @@ export function RequestEditor({
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <MethodBadge method={draft.method} />
         <span className="min-w-0 flex-1 truncate font-medium">
-          {draft.nom.trim() || t("apiCatalog.request.newTitle")}
+          {draft.name.trim() || t("apiCatalog.request.newTitle")}
         </span>
-        {draft.capabilityId && selectedCapability && <Badge variant="outline">{selectedCapability.cle}</Badge>}
+        {draft.capabilityId && selectedCapability && <Badge variant="outline">{selectedCapability.key}</Badge>}
         {/* Statut effectif, pas la surcharge brute : c'est ce qui se passera réellement à
             l'exécution, config globale comprise. */}
         {effectiveConfirmation && <Badge variant="destructive">{t("apiCatalog.confirmBadge")}</Badge>}
@@ -365,7 +365,7 @@ export function RequestEditor({
         {isEdit && (
           <ConfirmDeleteButton
             size="icon-sm"
-            title={t("apiCatalog.request.deleteTitle", { name: request!.nom })}
+            title={t("apiCatalog.request.deleteTitle", { name: request!.name })}
             description={t("apiCatalog.request.deleteDescription")}
             onConfirm={onDelete}
           />
@@ -396,8 +396,8 @@ export function RequestEditor({
                 <Label htmlFor="req-nom">{t("apiCatalog.request.nameLabel")}</Label>
                 <Input
                   id="req-nom"
-                  value={draft.nom}
-                  onChange={(e) => patch({ nom: e.target.value })}
+                  value={draft.name}
+                  onChange={(e) => patch({ name: e.target.value })}
                   placeholder={t("apiCatalog.request.namePlaceholder")}
                   required
                 />
@@ -428,7 +428,7 @@ export function RequestEditor({
                   capabilities={capabilities}
                   value={draft.capabilityId}
                   onChange={(capabilityId) => patch({ capabilityId })}
-                  nomSuggere={draft.nom}
+                  nomSuggere={draft.name}
                   candidat={candidatDetection}
                   avertirEnregistrer={!candidatDetection}
                   onMappingApplied={({ implementerId, rootPath, mapping }) => {
@@ -526,7 +526,7 @@ export function RequestEditor({
                   variant="outline"
                   onClick={() =>
                     patch({
-                      params: [...draft.params, { cle: "", label: "", type: "string", required: false }],
+                      params: [...draft.params, { key: "", label: "", type: "string", required: false }],
                     })
                   }
                 >
@@ -542,10 +542,10 @@ export function RequestEditor({
                     <Label className="text-xs">{t("apiCatalog.params.keyLabel")}</Label>
                     <Input
                       className="font-mono"
-                      value={param.cle}
+                      value={param.key}
                       placeholder={t("apiCatalog.params.keyPlaceholder")}
                       onChange={(e) =>
-                        patch({ params: draft.params.map((p, i) => (i === index ? { ...p, cle: e.target.value } : p)) })
+                        patch({ params: draft.params.map((p, i) => (i === index ? { ...p, key: e.target.value } : p)) })
                       }
                     />
                   </div>
@@ -574,10 +574,10 @@ export function RequestEditor({
                   <div className="w-28 space-y-1">
                     <Label className="text-xs">{t("apiCatalog.params.defaultLabel")}</Label>
                     <Input
-                      value={param.defaut ?? ""}
+                      value={param.defaultValue ?? ""}
                       onChange={(e) =>
                         patch({
-                          params: draft.params.map((p, i) => (i === index ? { ...p, defaut: e.target.value } : p)),
+                          params: draft.params.map((p, i) => (i === index ? { ...p, defaultValue: e.target.value } : p)),
                         })
                       }
                     />
@@ -618,7 +618,7 @@ export function RequestEditor({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => patch({ headers: [...draft.headers, { nom: "", valueTemplate: "" }] })}
+                    onClick={() => patch({ headers: [...draft.headers, { name: "", valueTemplate: "" }] })}
                   >
                     <Plus /> {t("apiCatalog.headers.add")}
                   </Button>
@@ -631,11 +631,11 @@ export function RequestEditor({
                     <div className="flex-1 space-y-1">
                       <Label className="text-xs">{t("apiCatalog.headers.nameLabel")}</Label>
                       <Input
-                        value={header.nom}
+                        value={header.name}
                         placeholder={t("apiCatalog.headers.namePlaceholder")}
                         onChange={(e) =>
                           patch({
-                            headers: draft.headers.map((h, i) => (i === index ? { ...h, nom: e.target.value } : h)),
+                            headers: draft.headers.map((h, i) => (i === index ? { ...h, name: e.target.value } : h)),
                           })
                         }
                       />
@@ -673,7 +673,7 @@ export function RequestEditor({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => patch({ queryParams: [...draft.queryParams, { cle: "", valueTemplate: "" }] })}
+                    onClick={() => patch({ queryParams: [...draft.queryParams, { key: "", valueTemplate: "" }] })}
                   >
                     <Plus /> {t("apiCatalog.query.add")}
                   </Button>
@@ -687,11 +687,11 @@ export function RequestEditor({
                       <Label className="text-xs">{t("apiCatalog.query.keyLabel")}</Label>
                       <Input
                         className="font-mono"
-                        value={qp.cle}
+                        value={qp.key}
                         onChange={(e) =>
                           patch({
                             queryParams: draft.queryParams.map((q, i) =>
-                              i === index ? { ...q, cle: e.target.value } : q
+                              i === index ? { ...q, key: e.target.value } : q
                             ),
                           })
                         }
@@ -769,7 +769,7 @@ export function RequestEditor({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => patch({ formPairs: [...draft.formPairs, { cle: "", valeur: "" }] })}
+                      onClick={() => patch({ formPairs: [...draft.formPairs, { key: "", value: "" }] })}
                     >
                       <Plus /> {t("apiCatalog.body.formAdd")}
                     </Button>
@@ -783,12 +783,12 @@ export function RequestEditor({
                         <Label className="text-xs">{t("apiCatalog.body.formKeyLabel")}</Label>
                         <Input
                           className="font-mono"
-                          value={pair.cle}
+                          value={pair.key}
                           placeholder={t("apiCatalog.body.formKeyPlaceholder")}
                           onChange={(e) =>
                             patch({
                               formPairs: draft.formPairs.map((p, i) =>
-                                i === index ? { ...p, cle: e.target.value } : p
+                                i === index ? { ...p, key: e.target.value } : p
                               ),
                             })
                           }
@@ -798,12 +798,12 @@ export function RequestEditor({
                         <Label className="text-xs">{t("apiCatalog.body.formValueLabel")}</Label>
                         <Input
                           className="font-mono"
-                          value={pair.valeur}
+                          value={pair.value}
                           placeholder={t("apiCatalog.body.formValuePlaceholder")}
                           onChange={(e) =>
                             patch({
                               formPairs: draft.formPairs.map((p, i) =>
-                                i === index ? { ...p, valeur: e.target.value } : p
+                                i === index ? { ...p, value: e.target.value } : p
                               ),
                             })
                           }
@@ -824,11 +824,11 @@ export function RequestEditor({
                     {draft.bodyType === "multipart" ? (
                       // Aperçu des parties : le corps réel porte une frontière tirée à chaque envoi.
                       <pre className="rounded-md border bg-muted/30 px-3 py-2 font-mono text-xs whitespace-pre-wrap break-all">
-                        {draft.formPairs.filter((p) => p.cle.trim()).length === 0
+                        {draft.formPairs.filter((p) => p.key.trim()).length === 0
                           ? "—"
                           : draft.formPairs
-                              .filter((p) => p.cle.trim())
-                              .map((p) => `Content-Disposition: form-data; name="${p.cle.trim()}"\n${p.valeur}`)
+                              .filter((p) => p.key.trim())
+                              .map((p) => `Content-Disposition: form-data; name="${p.key.trim()}"\n${p.value}`)
                               .join("\n--\n")}
                       </pre>
                     ) : (
@@ -969,9 +969,9 @@ export function RequestEditor({
                     )}
                     <div className="space-y-2">
                       {selectedCapability.contract.fields.map((field) => (
-                        <div key={field.cle} className="grid grid-cols-[1fr_2fr] items-center gap-3">
+                        <div key={field.key} className="grid grid-cols-[1fr_2fr] items-center gap-3">
                           <Label className="text-sm font-normal">
-                            <span className="font-mono">{field.cle}</span>
+                            <span className="font-mono">{field.key}</span>
                             {field.required && (
                               <span className="ml-1 text-xs text-destructive">
                                 {t("apiCatalog.extraction.requiredMark")}
@@ -979,10 +979,10 @@ export function RequestEditor({
                             )}
                           </Label>
                           <Input
-                            className={cn("font-mono", field.required && !draft.mapping[field.cle]?.trim() && "border-destructive")}
-                            value={draft.mapping[field.cle] ?? ""}
+                            className={cn("font-mono", field.required && !draft.mapping[field.key]?.trim() && "border-destructive")}
+                            value={draft.mapping[field.key] ?? ""}
                             placeholder={t("apiCatalog.extraction.pathColumn")}
-                            onChange={(e) => patch({ mapping: { ...draft.mapping, [field.cle]: e.target.value } })}
+                            onChange={(e) => patch({ mapping: { ...draft.mapping, [field.key]: e.target.value } })}
                           />
                         </div>
                       ))}
@@ -1063,7 +1063,7 @@ export function RequestEditor({
                 <RequestRunner
                   request={request!}
                   draft={buildDraft()}
-                  environnements={environnements}
+                  environments={environments}
                   dirty={dirty}
                 />
               </CardContent>

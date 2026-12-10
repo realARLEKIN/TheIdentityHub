@@ -83,32 +83,32 @@ docs/       Mock-ups, delivered design documents, proposals
 
 ## 4. Data model
 
-The database is SQLite, accessed through Prisma. Column names are snake_case. Field names are in French where the domain was first written in French. JSON values are stored as `String` columns (a SQLite constraint).
+The database is SQLite, accessed through Prisma. Column names are snake_case. Field and model names are in English (renamed from the original French names in the `english_data_model` migration). JSON values are stored as `String` columns (a SQLite constraint).
 
 | Entity | Purpose | Key fields and relations |
 |---|---|---|
-| `Client` | A customer | `nom`, `logo?`, `description?` |
-| `AuthMethod` | Reusable authentication recipe | `nom`, `definition` (JSON, section 5) |
-| `Solution` | A platform type | `nom`, `logo?`, `formatUrlTenant`, `formatUrlApi` (templates with `{tenant}` and `{demo}`), `authMethodId` (restrict), `visualizer?` |
-| `Environnement` | One tenant of a solution for a client | `clientId`, `solutionId` (both restrict), `classification`, `nomTenant`, `actif`, `demoTenant`, `comparatorValues` |
-| `Credential` | Encrypted secrets of one environment (optional) | `environnementId` (unique, cascade), `valeurs` (AES-256-GCM), `dateMaj` |
+| `Client` | A customer | `name`, `logo?`, `description?` |
+| `AuthMethod` | Reusable authentication recipe | `name`, `definition` (JSON, section 5) |
+| `Solution` | A platform type | `name`, `logo?`, `formatUrlTenant`, `formatUrlApi` (templates with `{tenant}` and `{demo}`), `authMethodId` (restrict), `visualizer?` |
+| `Environment` | One tenant of a solution for a client | `clientId`, `solutionId` (both restrict), `classification`, `tenantName`, `active`, `demoTenant`, `comparatorValues` |
+| `Credential` | Encrypted secrets of one environment (optional) | `environmentId` (unique, cascade), `values` (AES-256-GCM), `updatedAt` |
 | `AppSettings` | Singleton (`id = "default"`) | `primaryColor`, `logo?`, `uiContrast` (`flat` / `soft` / `strong`), `confirmMethods`, `maxIterationItems` (0 = no cap), `defaultPageSize`, `supervisionConcurrency`, `bulkConcurrency`, `packRegistryUrl?` |
-| `ApiCapability` | Named output contract, e.g. `sources.list` | `cle` (unique, `a-z0-9._-`), `label`, `kind`, `contract` (`{ fields: [{ cle, type, required }] }`) |
-| `ApiRequestFolder` | Catalog folder tree per solution | `solutionId`, `parentId?`, `nom` (unique per parent), `ordre` |
+| `ApiCapability` | Named output contract, e.g. `sources.list` | `key` (unique, `a-z0-9._-`), `label`, `kind`, `contract` (`{ fields: [{ key, type, required }] }`) |
+| `ApiRequestFolder` | Catalog folder tree per solution | `solutionId`, `parentId?`, `name` (unique per parent), `position` |
 | `ApiRequest` | One catalog call | `solutionId`, `folderId?`, `capabilityId?`, `method`, `pathTemplate`, `headers`, `queryParams`, `bodyType`, `bodyTemplate?`, `params`, `pagination`, `extraction`, `requiresConfirmation?` (tri-state), `expectedStatus?` |
 | `ApiSequence` | A source call, then a call per item | `solutionId`, `capabilityId?`, `steps` |
 | `DashboardWidget` | Reusable widget per solution | `type`, `capabilityKey`, `aggregation`, `filter?`, `valueMappings`, `layout`, `severityField?`, `compliance?` |
-| `Dashboard` | Ordered selection of widgets | `solutionId`, `nom` (unique per solution), `widgetIds` |
-| `Procedure` | Markdown runbook per solution | `nom` (unique per solution), `contenu`, `tags` |
-| `BulkScenario` | Ordered steps replayed per CSV row (belongs to no solution) | `nom` (unique), `steps` |
+| `Dashboard` | Ordered selection of widgets | `solutionId`, `name` (unique per solution), `widgetIds` |
+| `Procedure` | Markdown runbook per solution | `name` (unique per solution), `content`, `tags` |
+| `BulkScenario` | Ordered steps replayed per CSV row (belongs to no solution) | `name` (unique), `steps` |
 | `FlowMatrix` | Architecture map per client and classification | `clientId` (cascade), `classification` (unique per client) |
-| `Zone` / `Systeme` / `Connexion` | Matrix content | zones nest through `parentId` (set null on delete); `Systeme`: `ip?`, `domaine?`, `zoneId?`; `Connexion`: `sourceId`, `destinationId`, `protocole`, `port` |
-| `FlowMatrixTemplate` | Reusable matrix, independent of any client | `nom` (unique), `contenu` (references by name) |
+| `Zone` / `System` / `Connection` | Matrix content | zones nest through `parentId` (set null on delete); `System`: `ip?`, `domain?`, `zoneId?`; `Connection`: `sourceId`, `destinationId`, `protocol`, `port` |
+| `FlowMatrixTemplate` | Reusable matrix, independent of any client | `name` (unique), `content` (references by name) |
 | `ComparatorType` | One comparable object type per solution | list, detail, update, create and delete capabilities; `matchPath`, `idPath`, `ignore`, `resolve`, `secrets`, `protectedPaths`, `parent?`, `referenceLookup?`, `writeEnabled`… |
-| `ComparatorSnapshot` | Undo record of one align action | `environnementId`, `typeId`, `objectName`, `action`, `before?`, `applied`, `undoneAt?` |
-| `AssistantSettings` | Singleton for the assistant | provider (`fournisseur`), models, CLI paths, `openaiCle?` (encrypted), action switches, `consignes`, web domains |
+| `ComparatorSnapshot` | Undo record of one align action | `environmentId`, `typeId`, `objectName`, `action`, `before?`, `applied`, `undoneAt?` |
+| `AssistantSettings` | Singleton for the assistant | `provider`, models, CLI paths, `openaiKey?` (encrypted), action switches, `instructions`, web domains |
 | `AssistantConversation` / `AssistantMessage` / `AssistantKnowledge` | Assistant history and knowledge base | |
-| `ActivityLog` | Journal of write requests | `methode`, `route`, `libelle?`, `statut` |
+| `ActivityLog` | Journal of write requests | `method`, `route`, `label?`, `status` |
 | `InstalledPack` | Version of each installed registry pack | `key`, `name`, `version`, `installedAt` |
 
 ### Deleting objects
@@ -155,7 +155,7 @@ Template values are escaped for their context (JSON or form-urlencoded), so a se
 
 Every outbound call shares one execution context (`loadEnvironnementExecutionContext`) and one HTTP client (`services/httpClient.ts`). That covers catalog requests, sequences, dashboards, health checks, the comparator, bulk operations and the visualizers. For each call, the pipeline:
 
-1. resolves the URL from `Solution.formatUrlApi`, `Environnement.nomTenant` and the `{demo}` marker;
+1. resolves the URL from `Solution.formatUrlApi`, `Environment.tenantName` and the `{demo}` marker;
 2. decrypts the environment's credential, and fails explicitly if there is none (for example, an imported environment);
 3. gets or refreshes the token, or builds the auth headers;
 4. **follows redirects itself.**
@@ -172,7 +172,7 @@ There is no generic proxy route. Every call is a catalog request with its confir
 - **What it checks:** authentication always (for `token_request`, getting a token proves both connectivity and credentials), then an optional API probe.
 - **Which probe:** the request carrying the `health.probe` capability on the solution. Failing that, the method's legacy `health_check` (deprecated, migrated to `health.probe` requests at start-up). Otherwise the environment is `unverified`.
 - **Statuses:** `ok`, `auth_failed`, `unreachable`, `unverified`, `error`.
-- **Endpoints:** `POST /api/environnements/:id/healthcheck` and `POST /api/healthcheck` (every active environment, optionally `?clientId=`).
+- **Endpoints:** `POST /api/environments/:id/healthcheck` and `POST /api/healthcheck` (every active environment, optionally `?clientId=`).
 - A probe that needs confirmation is never run in the background. It reports an error that asks the user to set the request to "never ask".
 
 ## 6. Modules

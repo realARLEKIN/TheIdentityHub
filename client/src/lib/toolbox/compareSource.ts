@@ -10,9 +10,9 @@ export type CompareSourceKind = "paste" | "upload" | "api";
 export type CompareSideMeta = {
   environnementNom: string;
   classification: string;
-  clientNom: string | null;
-  solutionNom: string;
-  requestNom: string;
+  clientName: string | null;
+  solutionName: string;
+  requestName: string;
   method: ApiMethod | null;
 };
 

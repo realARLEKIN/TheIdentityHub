@@ -40,7 +40,7 @@ export function SequenceList({
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     if (!q) return sequences;
-    return sequences.filter((s) => normalize(s.nom).includes(q));
+    return sequences.filter((s) => normalize(s.name).includes(q));
   }, [sequences, query]);
 
   function handleDrop(dragId: string, target: SortableDropTarget) {
@@ -85,11 +85,11 @@ export function SequenceList({
                 )}
               >
                 <Workflow className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{seq.nom}</span>
+                <span className="min-w-0 flex-1 truncate">{seq.name}</span>
                 {seq.capability && (
-                  <span className="shrink-0 text-primary" title={t("apiCatalog.capabilityTooltip", { key: seq.capability.cle })}>
+                  <span className="shrink-0 text-primary" title={t("apiCatalog.capabilityTooltip", { key: seq.capability.key })}>
                     <Sparkles aria-hidden className="size-3.5" />
-                    <span className="sr-only">{t("apiCatalog.capabilityTooltip", { key: seq.capability.cle })}</span>
+                    <span className="sr-only">{t("apiCatalog.capabilityTooltip", { key: seq.capability.key })}</span>
                   </span>
                 )}
               </button>

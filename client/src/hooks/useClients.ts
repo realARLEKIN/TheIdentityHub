@@ -33,7 +33,7 @@ export function useDeleteClient() {
     mutationFn: ({ id, cascade }: { id: string; cascade?: boolean }) => deleteClient(id, cascade),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
-      queryClient.invalidateQueries({ queryKey: ["environnements"] });
+      queryClient.invalidateQueries({ queryKey: ["environments"] });
     },
   });
 }

@@ -178,7 +178,7 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
               trailing={
                 <ColorCustomSwatch
                   value={current.primaryColor}
-                  actif={estCouleurPersonnalisee(current.primaryColor)}
+                  active={estCouleurPersonnalisee(current.primaryColor)}
                   onChange={(c) => set("primaryColor", c)}
                   ariaLabel={t("admin.branding.customLabel")}
                 />

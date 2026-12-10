@@ -100,10 +100,10 @@ const typeFields = {
   writeStatus: z.enum(["supported", "toVerify", "unsupported"]),
   writeEnabled: z.boolean(),
   note: z.string().max(2000).nullable(),
-  ordre: z.number().int(),
+  position: z.number().int(),
 };
 const updateTypeSchema = z.object(typeFields).partial();
-const createTypeSchema = z.object({ solutionId: z.string().trim().min(1), cle: z.string().trim().min(1).max(60), ...typeFields }).partial().required({ solutionId: true, cle: true, label: true, listCapability: true });
+const createTypeSchema = z.object({ solutionId: z.string().trim().min(1), key: z.string().trim().min(1).max(60), ...typeFields }).partial().required({ solutionId: true, key: true, label: true, listCapability: true });
 
 const toRow = (d: z.infer<typeof updateTypeSchema>): Prisma.ComparatorTypeUncheckedUpdateInput => {
   const json = (v: unknown) => (v === undefined ? undefined : v === null ? null : JSON.stringify(v));
@@ -126,8 +126,8 @@ const toRow = (d: z.infer<typeof updateTypeSchema>): Prisma.ComparatorTypeUnchec
 comparatorRouter.post(
   "/types",
   asyncHandler(async (req, res) => {
-    const { solutionId, cle, ...rest } = createTypeSchema.parse(req.body);
-    const data = { ...toRow(rest), solutionId, cle, label: rest.label, listCapability: rest.listCapability } as Prisma.ComparatorTypeUncheckedCreateInput;
+    const { solutionId, key, ...rest } = createTypeSchema.parse(req.body);
+    const data = { ...toRow(rest), solutionId, key, label: rest.label, listCapability: rest.listCapability } as Prisma.ComparatorTypeUncheckedCreateInput;
     const created = await prisma.comparatorType.create({ data });
     res.status(201).json(await getType(created.id));
   })
@@ -228,8 +228,8 @@ comparatorRouter.post(
 comparatorRouter.get(
   "/snapshots",
   asyncHandler(async (req, res) => {
-    const { environnementIds } = z.object({ environnementIds: z.string().trim().min(1) }).parse(req.query);
-    res.json(await listSnapshots(environnementIds.split(",")));
+    const { environmentIds } = z.object({ environmentIds: z.string().trim().min(1) }).parse(req.query);
+    res.json(await listSnapshots(environmentIds.split(",")));
   })
 );
 
@@ -246,8 +246,8 @@ comparatorRouter.post(
 comparatorRouter.get(
   "/values",
   asyncHandler(async (req, res) => {
-    const { environnementIds } = z.object({ environnementIds: z.string().trim().min(1) }).parse(req.query);
-    res.json(await getEnvValues(environnementIds.split(",").slice(0, 10)));
+    const { environmentIds } = z.object({ environmentIds: z.string().trim().min(1) }).parse(req.query);
+    res.json(await getEnvValues(environmentIds.split(",").slice(0, 10)));
   })
 );
 

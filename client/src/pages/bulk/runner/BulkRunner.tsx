@@ -15,7 +15,7 @@ import { calculerBesoins, selectionParDefaut } from "@/lib/bulk/besoins";
 import type { CatalogueBulk } from "@/lib/bulk/target";
 import { parseCsv } from "@/lib/toolbox/csv";
 import { useApiErrorMessage, useI18nMessage } from "@/lib/i18nMessage";
-import type { BulkPlan, BulkRowResult, BulkScenario, Environnement, FileInput } from "@/lib/types";
+import type { BulkPlan, BulkRowResult, BulkScenario, Environment, FileInput } from "@/lib/types";
 import { FILE_INPUT_MAX_BYTES, FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSize, formatBytes, readFileAsInput } from "@/lib/fileInput";
 import { BulkConfirmDialog, type BulkConfirmation } from "./BulkConfirmDialog";
 import { RunProgressPanel } from "./RunProgressPanel";
@@ -23,10 +23,10 @@ import { RunProgressPanel } from "./RunProgressPanel";
 /** Un fichier plus gros que ça n'est plus un extrait métier : mieux vaut le découper. */
 const MAX_LIGNES = 20000;
 
-type Fichier = { nom: string; columns: string[]; rows: Record<string, string>[]; delimiter: string };
+type Fichier = { name: string; columns: string[]; rows: Record<string, string>[]; delimiter: string };
 
-function libelleEnvironnement(env: Environnement): string {
-  return [env.nomTenant, env.classification].filter(Boolean).join(" · ");
+function libelleEnvironnement(env: Environment): string {
+  return [env.tenantName, env.classification].filter(Boolean).join(" · ");
 }
 
 /**
@@ -98,7 +98,7 @@ export function BulkRunner({
   }, [clientId]);
 
   const environnementsDuClient = useMemo(
-    () => (tousEnvironnements ?? []).filter((e) => e.clientId === clientId && e.actif),
+    () => (tousEnvironnements ?? []).filter((e) => e.clientId === clientId && e.active),
     [tousEnvironnements, clientId]
   );
 
@@ -115,12 +115,12 @@ export function BulkRunner({
     setSelection((precedente) => selectionParDefaut(besoins, precedente));
   }, [besoins]);
 
-  const environnementIds = useMemo(
+  const environmentIds = useMemo(
     () => (besoins ? besoins.solutions.map((s) => selection[s.id]).filter(Boolean) : []),
     [besoins, selection]
   );
 
-  const pret = !!besoins && besoins.choix.length === 0 && besoins.manquantes.length === 0 && environnementIds.length > 0;
+  const pret = !!besoins && besoins.choix.length === 0 && besoins.manquantes.length === 0 && environmentIds.length > 0;
 
   /**
    * Le plan est redemandé au serveur à chaque changement d'assiette : c'est LUI qui fait foi,
@@ -134,7 +134,7 @@ export function BulkRunner({
     }
     let vivant = true;
     planifier
-      .mutateAsync({ scenarioId, environnementIds, columns: fichier?.columns ?? [] })
+      .mutateAsync({ scenarioId, environmentIds, columns: fichier?.columns ?? [] })
       .then((p) => vivant && setPlan(p))
       .catch(() => vivant && setPlan(null));
     return () => {
@@ -142,7 +142,7 @@ export function BulkRunner({
     };
     // `planifier` est une mutation stable de react-query ; la lister relancerait la boucle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenarioId, pret, environnementIds.join(","), fichier]);
+  }, [scenarioId, pret, environmentIds.join(","), fichier]);
 
   /*
    * Fin d'un lot réel : les lignes sont relâchées. Le fichier déposé ne reste pas en mémoire
@@ -175,21 +175,21 @@ export function BulkRunner({
     const { columns, rows, delimiter } = parseCsv(texte, true);
     if (rows.length === 0) return toast.error(t("bulk.run.emptyFile"));
     if (rows.length > MAX_LIGNES) return toast.error(t("bulk.run.tooManyRows", { max: MAX_LIGNES }));
-    setFichier({ nom: file.name, columns, rows, delimiter });
+    setFichier({ name: file.name, columns, rows, delimiter });
     setFichierRelache(false);
     setApercu(null);
     setRunId(null);
   }
 
   async function executer(simulate: boolean, confirmed = false) {
-    if (!scenarioId || environnementIds.length === 0) return;
+    if (!scenarioId || environmentIds.length === 0) return;
     // Sans fichier, rien à lancer si le scénario lit des colonnes, et pas d'aperçu du tout.
     if (!fichier && (besoinFichier || simulate)) return;
     enAttente.current = { simulate };
     try {
       const issue = await lancer.mutateAsync({
         scenarioId,
-        environnementIds,
+        environmentIds,
         // Aucune ligne = une seule exécution du scénario (le serveur l'accepte s'il ne lit aucune colonne).
         rows: fichier?.rows ?? [],
         files: joints,
@@ -206,7 +206,7 @@ export function BulkRunner({
         return;
       }
       if (issue.kind === "confirm") {
-        setConfirmation({ methods: issue.methods, rows: issue.rows, environnements: issue.environnements });
+        setConfirmation({ methods: issue.methods, rows: issue.rows, environments: issue.environments });
         return;
       }
 
@@ -222,7 +222,7 @@ export function BulkRunner({
     () =>
       scenarios.map((s) => ({
         value: s.id,
-        label: s.availability && !s.availability.runnable ? `${s.nom} — ${t("bulk.run.notAvailable")}` : s.nom,
+        label: s.availability && !s.availability.runnable ? `${s.name} — ${t("bulk.run.notAvailable")}` : s.name,
       })),
     [scenarios, t]
   );
@@ -245,23 +245,23 @@ export function BulkRunner({
    * Vérifié AVANT de lancer, comme les colonnes : un nom introuvable bloque le lot.
    */
   const fichiersRequis = useMemo(() => {
-    const noms = new Set<string>();
+    const names = new Set<string>();
     let parametres = 0;
     for (const step of plan?.steps ?? []) {
       for (const param of step.params) {
         if (param.type !== "file" || !param.fedBy) continue;
         parametres++;
-        if (param.fedBy.kind === "constant" && param.fedBy.value?.trim()) noms.add(param.fedBy.value.trim());
+        if (param.fedBy.kind === "constant" && param.fedBy.value?.trim()) names.add(param.fedBy.value.trim());
         if (param.fedBy.kind === "column") {
           const colonne = param.fedBy.name;
-          for (const row of fichier?.rows ?? []) if (row[colonne]?.trim()) noms.add(row[colonne].trim());
+          for (const row of fichier?.rows ?? []) if (row[colonne]?.trim()) names.add(row[colonne].trim());
         }
       }
     }
-    return { parametres, noms };
+    return { parametres, names };
   }, [plan, fichier]);
   const nomsJoints = useMemo(() => new Set(joints.map((j) => j.name)), [joints]);
-  const fichiersManquants = [...fichiersRequis.noms].filter((n) => !nomsJoints.has(n));
+  const fichiersManquants = [...fichiersRequis.names].filter((n) => !nomsJoints.has(n));
   const totalJoints = joints.reduce((n, j) => n + fileInputSize(j), 0);
 
   async function onJoints(files: FileList | null) {
@@ -303,7 +303,7 @@ export function BulkRunner({
                 onValueChange={onClientChange}
                 className="w-full"
                 placeholder={t("bulk.run.clientPlaceholder")}
-                options={(clients ?? []).map((c) => ({ value: c.id, label: c.nom }))}
+                options={(clients ?? []).map((c) => ({ value: c.id, label: c.name }))}
               />
             </div>
             <div className="space-y-1">
@@ -359,30 +359,30 @@ export function BulkRunner({
                   onValueChange={(v) => setArbitrages((prev) => ({ ...prev, [choix.stepIndex]: v }))}
                   className="w-full"
                   placeholder={t("bulk.run.pickSolutionPlaceholder")}
-                  options={choix.candidates.map((c) => ({ value: c.id, label: c.nom }))}
+                  options={choix.candidates.map((c) => ({ value: c.id, label: c.name }))}
                 />
               </div>
             ))}
 
             {besoins.solutions.map((solution) => (
               <div key={solution.id} className="flex flex-wrap items-center gap-2">
-                <span className="w-40 shrink-0 truncate text-sm" title={solution.nom}>
-                  {solution.nom}
+                <span className="w-40 shrink-0 truncate text-sm" title={solution.name}>
+                  {solution.name}
                 </span>
-                {solution.environnements.length === 1 ? (
+                {solution.environments.length === 1 ? (
                   // Un seul environnement : rien à demander, on l'annonce simplement.
-                  <Badge variant="secondary">{libelleEnvironnement(solution.environnements[0])}</Badge>
+                  <Badge variant="secondary">{libelleEnvironnement(solution.environments[0])}</Badge>
                 ) : (
                   <div className="min-w-48 flex-1">
-                    <SearchableSelect aria-label={t("a11y.environmentFor", { name: solution.nom })}
+                    <SearchableSelect aria-label={t("a11y.environmentFor", { name: solution.name })}
                       value={selection[solution.id] ?? ""}
                       onValueChange={(v) => setSelection((prev) => ({ ...prev, [solution.id]: v }))}
                       className="w-full"
-                      options={solution.environnements.map((e) => ({ value: e.id, label: libelleEnvironnement(e) }))}
+                      options={solution.environments.map((e) => ({ value: e.id, label: libelleEnvironnement(e) }))}
                     />
                   </div>
                 )}
-                {solution.environnements.find((e) => e.id === selection[solution.id])?.classification.toLowerCase() ===
+                {solution.environments.find((e) => e.id === selection[solution.id])?.classification.toLowerCase() ===
                   "production" && <Badge variant="destructive">production</Badge>}
               </div>
             ))}
@@ -412,18 +412,18 @@ export function BulkRunner({
                     <Badge variant="secondary">{step.index + 1}</Badge>
                     {step.method && <span className="font-mono text-[11px] text-muted-foreground">{step.method}</span>}
                     <span className="min-w-0 flex-1 truncate font-medium">{step.label}</span>
-                    {step.solution && <Badge variant="outline">{step.solution.nom}</Badge>}
+                    {step.solution && <Badge variant="outline">{step.solution.name}</Badge>}
                     {step.requiresConfirmation && <Badge variant="outline">{t("bulk.run.mutating")}</Badge>}
                   </div>
                   {step.missingSolution && (
                     <p className="mt-1 text-destructive">
-                      {t("bulk.run.stepMissingSolution", { name: step.missingSolution.nom })}
+                      {t("bulk.run.stepMissingSolution", { name: step.missingSolution.name })}
                     </p>
                   )}
                   {step.ambiguousSolutions && (
                     <p className="mt-1 text-destructive">
                       {t("bulk.run.stepAmbiguous", {
-                        solutions: step.ambiguousSolutions.map((s) => s.nom).join(", "),
+                        solutions: step.ambiguousSolutions.map((s) => s.name).join(", "),
                       })}
                     </p>
                   )}
@@ -433,7 +433,7 @@ export function BulkRunner({
                   {step.missing.length > 0 && planAJuger && (
                     <p className="mt-1 text-destructive">
                       {t("bulk.run.missingParams", {
-                        params: step.missing.map((m) => `${m.label} (${m.cle})`).join(", "),
+                        params: step.missing.map((m) => `${m.label} (${m.key})`).join(", "),
                       })}
                     </p>
                   )}
@@ -494,7 +494,7 @@ export function BulkRunner({
               </Button>
               {fichier && (
                 <>
-                  <Badge variant="secondary">{fichier.nom}</Badge>
+                  <Badge variant="secondary">{fichier.name}</Badge>
                   <span className="text-xs text-muted-foreground">
                     {t("bulk.run.fileSummary", {
                       rows: fichier.rows.length,
@@ -546,7 +546,7 @@ export function BulkRunner({
                       <li key={j.name} className="flex items-center gap-2">
                         <span className="min-w-0 truncate font-mono">{j.name}</span>
                         <span className="shrink-0 text-muted-foreground">{formatBytes(fileInputSize(j), i18n.language)}</span>
-                        {!fichiersRequis.noms.has(j.name) && (
+                        {!fichiersRequis.names.has(j.name) && (
                           <span className="shrink-0 text-muted-foreground">{t("bulk.run.attachUnused")}</span>
                         )}
                         <Button
@@ -660,11 +660,11 @@ export function BulkRunner({
                 <li key={ligne.row} className="rounded-md border p-2 text-xs">
                   <p className="font-medium">{t("bulk.run.rowNumber", { row: ligne.row })}</p>
                   <ol className="mt-1 space-y-1">
-                    {(ligne.simulated ?? []).map((appel, i) => (
+                    {(ligne.simulated ?? []).map((call, i) => (
                       <li key={i} className="break-all">
-                        <span className="font-mono font-semibold">{appel.method}</span>{" "}
-                        <span className="font-mono">{appel.url}</span>
-                        {appel.body && <div className="mt-0.5 font-mono text-muted-foreground">{appel.body}</div>}
+                        <span className="font-mono font-semibold">{call.method}</span>{" "}
+                        <span className="font-mono">{call.url}</span>
+                        {call.body && <div className="mt-0.5 font-mono text-muted-foreground">{call.body}</div>}
                       </li>
                     ))}
                   </ol>

@@ -26,7 +26,7 @@ export function ApiCapabilitiesPage() {
   const duplicateCapability = useDuplicateCapability();
 
   const { lignes, sort, trier } = useTableSort(capabilities ?? [], {
-    cle: (c) => c.cle,
+    key: (c) => c.key,
     label: (c) => c.label,
     kind: (c) => t(`apiCapabilities.kinds.${c.kind}`),
     requetes: (c) => c.requestCount ?? 0,
@@ -44,8 +44,8 @@ export function ApiCapabilitiesPage() {
   /** On reste sur la liste : la copie y apparaît avec sa nouvelle clé, prête à être éditée. */
   async function onDuplicate(cap: ApiCapability) {
     try {
-      const copie = await duplicateCapability.mutateAsync({ id: cap.id, suffixe: t("common.copySuffix") });
-      toast.success(t("apiCapabilities.duplicateSuccess", { name: copie.label, cle: copie.cle }));
+      const copie = await duplicateCapability.mutateAsync({ id: cap.id, suffix: t("common.copySuffix") });
+      toast.success(t("apiCapabilities.duplicateSuccess", { name: copie.label, key: copie.key }));
     } catch (err) {
       toast.error(getErrorMessage(err, "common.duplicateFailed"));
     }
@@ -72,16 +72,16 @@ export function ApiCapabilitiesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableTableHead cle="cle" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="key" sort={sort} onSort={trier}>
                 {t("apiCapabilities.table.key")}
               </SortableTableHead>
-              <SortableTableHead cle="label" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="label" sort={sort} onSort={trier}>
                 {t("apiCapabilities.table.label")}
               </SortableTableHead>
-              <SortableTableHead cle="kind" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="kind" sort={sort} onSort={trier}>
                 {t("apiCapabilities.table.kind")}
               </SortableTableHead>
-              <SortableTableHead cle="requetes" sort={sort} onSort={trier} align="right">
+              <SortableTableHead sortKey="requetes" sort={sort} onSort={trier} align="right">
                 {t("apiCapabilities.table.requests")}
               </SortableTableHead>
               <TableHead className="w-32 text-right">{t("apiCapabilities.table.actions")}</TableHead>
@@ -107,7 +107,7 @@ export function ApiCapabilitiesPage() {
 
             {lignes.map((cap) => (
               <TableRow key={cap.id}>
-                <TableCell className="font-mono text-sm">{cap.cle}</TableCell>
+                <TableCell className="font-mono text-sm">{cap.key}</TableCell>
                 <TableCell className="font-medium">{cap.label}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{t(`apiCapabilities.kinds.${cap.kind}`)}</Badge>
@@ -120,7 +120,7 @@ export function ApiCapabilitiesPage() {
                     <CapabilityDialog
                       capability={cap}
                       trigger={
-                        <Button type="button" variant="ghost" size="icon" aria-label={t("a11y.editNamed", { name: cap.cle })} title={t("common.edit")}>
+                        <Button type="button" variant="ghost" size="icon" aria-label={t("a11y.editNamed", { name: cap.key })} title={t("common.edit")}>
                           <Pencil />
                         </Button>
                       }

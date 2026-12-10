@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils";
  * fonction, aussi bien à l'affichage (`MarkdownView`) qu'à l'impression (`printDocument`) :
  * c'est le seul endroit à protéger.
  */
-export function renderMarkdown(contenu: string): string {
+export function renderMarkdown(content: string): string {
   // `marked.parse` est synchrone tant qu'aucune extension asynchrone n'est enregistrée.
-  const brut = marked.parse(contenu, { async: false, gfm: true, breaks: false }) as string;
+  const brut = marked.parse(content, { async: false, gfm: true, breaks: false }) as string;
   return DOMPurify.sanitize(brut, {
     // Les liens externes s'ouvrent dans le navigateur du système : la cible est autorisée,
     // et `rel` est ajouté au rendu pour ne pas exposer `window.opener`.
@@ -28,8 +28,8 @@ export function renderMarkdown(contenu: string): string {
  * La mise en forme est portée par des classes explicites (`.markdown-body`) plutôt que par un
  * plugin de typographie : le projet n'utilise pas `@tailwindcss/typography`.
  */
-export function MarkdownView({ contenu, className }: { contenu: string; className?: string }) {
-  const html = useMemo(() => renderMarkdown(contenu), [contenu]);
+export function MarkdownView({ content, className }: { content: string; className?: string }) {
+  const html = useMemo(() => renderMarkdown(content), [content]);
 
   return (
     <div

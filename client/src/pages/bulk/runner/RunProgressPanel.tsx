@@ -117,7 +117,7 @@ export function RunProgressPanel({
                     {f.stepLabel}
                   </span>
                 </div>
-                {f.solutionNom && <p className="mt-0.5 text-muted-foreground">{f.solutionNom}</p>}
+                {f.solutionName && <p className="mt-0.5 text-muted-foreground">{f.solutionName}</p>}
                 <p className="mt-1 break-words text-muted-foreground">{motif(f)}</p>
               </li>
             ))}

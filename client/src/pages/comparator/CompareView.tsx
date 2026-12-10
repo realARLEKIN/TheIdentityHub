@@ -341,7 +341,7 @@ function AlignPanel({ input, diff, leftLabel, rightLabel, onDone }: { input: Ali
     setBusy(true);
     try {
       const r = await applyAlign({ ...createInput, confirmed: true });
-      toast.success(t(create ? "comparator.align.created" : del ? "comparator.align.deleted" : "comparator.align.updated", { name: r.nom, target: r.target.label }));
+      toast.success(t(create ? "comparator.align.created" : del ? "comparator.align.deleted" : "comparator.align.updated", { name: r.name, target: r.target.label }));
       if (r.missingSecrets.length) toast.warning(t("comparator.align.secretsToSet", { fields: r.missingSecrets.join(", ") }));
       setPlan(null);
       onDone();
@@ -432,14 +432,14 @@ function RecentChanges({ envs, onUndone }: { envs: { id: string; label: string; 
   const [undoing, setUndoing] = useState<string | null>(null);
   // Annuler réécrit l'objet sur l'environnement : même confirmation qu'une écriture.
   const [asking, setAsking] = useState<Snapshot | null>(null);
-  const askingEnv = envs.find((e) => e.id === asking?.environnementId);
+  const askingEnv = envs.find((e) => e.id === asking?.environmentId);
   if (!snaps.data?.length) return null;
   async function undo(id: string) {
     setAsking(null);
     setUndoing(id);
     try {
       const r = await undoSnapshot(id, true);
-      toast.success(t("comparator.align.undone", { name: r.nom }));
+      toast.success(t("comparator.align.undone", { name: r.name }));
       await snaps.refetch();
       onUndone();
     } catch (err) {

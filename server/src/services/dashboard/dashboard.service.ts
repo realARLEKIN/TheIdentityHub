@@ -30,11 +30,11 @@ import {
  */
 async function loadContractFields(capabilityKeys: string[]): Promise<Map<string, string[]>> {
   const capabilities = await prisma.apiCapability.findMany({
-    where: { cle: { in: capabilityKeys } },
-    select: { cle: true, contract: true },
+    where: { key: { in: capabilityKeys } },
+    select: { key: true, contract: true },
   });
   return new Map(
-    capabilities.map((c) => [c.cle, parseCapabilityContract(c.contract).fields.map((f) => f.cle)])
+    capabilities.map((c) => [c.key, parseCapabilityContract(c.contract).fields.map((f) => f.key)])
   );
 }
 
@@ -62,7 +62,7 @@ export function parseWidgets(raw: string): Widget[] {
 export type DashboardWidgetRow = {
   id: string;
   solutionId: string;
-  titre: string;
+  title: string;
   type: string;
   capabilityKey: string;
   aggregation: string;
@@ -71,7 +71,7 @@ export type DashboardWidgetRow = {
   layout: string;
   severityField: string | null;
   compliance: string | null;
-  ordre: number;
+  position: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -82,7 +82,7 @@ export function widgetRowToRuntime(row: DashboardWidgetRow): Widget {
     return widgetSchema.parse({
       id: row.id,
       type: row.type,
-      titre: row.titre,
+      title: row.title,
       capabilityKey: row.capabilityKey,
       aggregation: JSON.parse(row.aggregation),
       filter: row.filter ? JSON.parse(row.filter) : null,
@@ -92,13 +92,13 @@ export function widgetRowToRuntime(row: DashboardWidgetRow): Widget {
       layout: JSON.parse(row.layout),
     });
   } catch {
-    throw new HttpError(500, `Configuration illisible pour le widget « ${row.titre} »`);
+    throw new HttpError(500, `Configuration illisible pour le widget « ${row.title} »`);
   }
 }
 
 /** Représentation API d'un widget de catalogue : forme runtime + métadonnées d'entité. */
 export function widgetRowToApi(row: DashboardWidgetRow) {
-  return { ...widgetRowToRuntime(row), solutionId: row.solutionId, ordre: row.ordre };
+  return { ...widgetRowToRuntime(row), solutionId: row.solutionId, position: row.position };
 }
 
 /** Résout des références ordonnées vers les widgets runtime, en préservant l'ordre demandé. */
@@ -119,11 +119,11 @@ export type DashboardSource = {
 
 export type DashboardWidgetResult = {
   id: string;
-  titre: string;
+  title: string;
   type: Widget["type"];
   capabilityKey: string;
   /** Largeur en colonnes (1-4) déclarée à la configuration. */
-  largeur: number;
+  width: number;
   covered: boolean;
   data?: WidgetData;
   /** Détail ligne à ligne, pour la modale ouverte au clic sur la tuile — cf. `computeWidgetDetail`. */
@@ -134,7 +134,7 @@ export type DashboardWidgetResult = {
   compliance?: ComplianceVerdict;
 };
 
-export type DashboardResult = { id: string; nom: string; widgets: DashboardWidgetResult[] };
+export type DashboardResult = { id: string; name: string; widgets: DashboardWidgetResult[] };
 
 export type DashboardRunOutcome =
   | { confirmationRequired: true; capabilityKeys: string[] }
@@ -148,12 +148,12 @@ export type DashboardRunOutcome =
  * (qui affiche tous les dashboards d'un environnement) économe en appels.
  */
 export async function runDashboards(input: {
-  dashboards: { id: string; nom: string; widgets: Widget[] }[];
+  dashboards: { id: string; name: string; widgets: Widget[] }[];
   solutionId: string;
-  environnementId: string;
+  environmentId: string;
   confirmed: boolean;
 }): Promise<DashboardRunOutcome> {
-  const context = await loadEnvironnementExecutionContext(input.environnementId);
+  const context = await loadEnvironnementExecutionContext(input.environmentId);
   if (context.solutionId !== input.solutionId) {
     throw badRequest("Ce dashboard n'appartient pas à la solution de l'environnement ciblé");
   }
@@ -192,7 +192,7 @@ export async function runDashboards(input: {
   const concurrence = await getSupervisionConcurrency();
   const outcomes = new Map<string, CapabilityRunOutcome>();
   await mapBounded(capabilityKeys, concurrence, async (key) => {
-    outcomes.set(key, await runCapability(input.environnementId, key, {}, context, { confirmed: true }));
+    outcomes.set(key, await runCapability(input.environmentId, key, {}, context, { confirmed: true }));
   });
   const contractFieldsByKey = await loadContractFields(capabilityKeys);
 
@@ -215,17 +215,17 @@ export async function runDashboards(input: {
   // dashboard, ou de deux dashboards distincts, se nourrissent du même appel.
   const dashboards: DashboardResult[] = input.dashboards.map((dashboard) => ({
     id: dashboard.id,
-    nom: dashboard.nom,
+    name: dashboard.name,
     widgets: dashboard.widgets.map((widget) => {
       const outcome = outcomes.get(widget.capabilityKey)!;
       // `largeur` voyage avec le résultat : la mise en page est une propriété du widget,
       // et le consommateur (supervision) n'a pas la définition sous la main.
       const base = {
         id: widget.id,
-        titre: widget.titre,
+        title: widget.title,
         type: widget.type,
         capabilityKey: widget.capabilityKey,
-        largeur: widget.layout.w,
+        width: widget.layout.w,
       };
 
       // Solution qui n'implémente pas la capability : état explicite, jamais une erreur.

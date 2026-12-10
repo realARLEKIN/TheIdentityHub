@@ -37,16 +37,16 @@ export function useEnvironmentsOfActiveClient<E extends { id: string }>(envs: E[
  * - l'environnement change (lien profond, raccourci) → son client devient le client actif.
  * « Tous les clients » n'oublie rien.
  */
-export function useEnvironmentFollowsClient(environnementId: string, clear: () => void) {
+export function useEnvironmentFollowsClient(environmentId: string, clear: () => void) {
   const { clientId, setClientId } = useActiveClient();
   const { data: tous } = useEnvironnements();
   const clientPrecedent = useRef(clientId);
   useEffect(() => {
     const clientChange = clientPrecedent.current !== clientId;
     clientPrecedent.current = clientId;
-    const proprietaire = tous?.find((e) => e.id === environnementId)?.clientId;
-    if (!environnementId || !proprietaire || !clientId || proprietaire === clientId) return;
+    const proprietaire = tous?.find((e) => e.id === environmentId)?.clientId;
+    if (!environmentId || !proprietaire || !clientId || proprietaire === clientId) return;
     if (clientChange) clear();
     else setClientId(proprietaire);
-  }, [clientId, environnementId, tous]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clientId, environmentId, tous]); // eslint-disable-line react-hooks/exhaustive-deps
 }

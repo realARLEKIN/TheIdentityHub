@@ -7,14 +7,14 @@ const couleurSchema = z
 
 export const createZoneSchema = z.object({
   matrixId: z.string().trim().min(1),
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
-  couleur: couleurSchema.optional(),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  color: couleurSchema.optional(),
   /** Zone contenante, facultative : `null` (ou absent) = zone de premier niveau. */
   parentId: z.string().trim().min(1).nullish(),
 });
 
 export const updateZoneSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
-  couleur: couleurSchema.optional(),
+  name: z.string().trim().min(1).optional(),
+  color: couleurSchema.optional(),
   parentId: z.string().trim().min(1).nullable().optional(),
 });

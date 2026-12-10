@@ -52,7 +52,7 @@ export function useDeleteBulkScenario() {
 export function useDuplicateBulkScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateBulkScenario(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateBulkScenario(id, suffix),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [CLE] }),
   });
 }

@@ -26,14 +26,14 @@ import { SaveButton } from "@/components/SaveButton";
 
 type Mode = "edit" | "split" | "preview";
 
-type Draft = { solutionId: string; nom: string; contenu: string; tags: string[] };
+type Draft = { solutionId: string; name: string; content: string; tags: string[] };
 
 function initialDraft(procedure: Procedure | null, solutionParDefaut: string): Draft {
-  if (!procedure) return { solutionId: solutionParDefaut, nom: "", contenu: "", tags: [] };
+  if (!procedure) return { solutionId: solutionParDefaut, name: "", content: "", tags: [] };
   return {
     solutionId: procedure.solutionId,
-    nom: procedure.nom,
-    contenu: procedure.contenu,
+    name: procedure.name,
+    content: procedure.content,
     tags: [...procedure.tags],
   };
 }
@@ -71,8 +71,8 @@ export function ProcedureEditor({
   async function onSave() {
     const payload = {
       solutionId: draft.solutionId,
-      nom: draft.nom.trim(),
-      contenu: draft.contenu,
+      name: draft.name.trim(),
+      content: draft.content,
       tags: draft.tags,
     };
     try {
@@ -104,18 +104,18 @@ export function ProcedureEditor({
   /** La copie s'ouvre aussitôt : on duplique une procédure pour en rédiger une variante. */
   async function onDuplicate() {
     try {
-      const copie = await dupliquer.mutateAsync({ id: procedure!.id, suffixe: t("common.copySuffix") });
-      toast.success(t("procedures.duplicateSuccess", { name: copie.nom }));
+      const copie = await dupliquer.mutateAsync({ id: procedure!.id, suffix: t("common.copySuffix") });
+      toast.success(t("procedures.duplicateSuccess", { name: copie.name }));
       onSaved(copie.id);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("common.duplicateFailed"));
     }
   }
 
-  const MODES: { valeur: Mode; libelle: string; Icone: typeof Eye }[] = [
-    { valeur: "edit", libelle: t("procedures.modeEdit"), Icone: Pencil },
-    { valeur: "split", libelle: t("procedures.modeSplit"), Icone: Columns2 },
-    { valeur: "preview", libelle: t("procedures.modePreview"), Icone: Eye },
+  const MODES: { value: Mode; label: string; Icone: typeof Eye }[] = [
+    { value: "edit", label: t("procedures.modeEdit"), Icone: Pencil },
+    { value: "split", label: t("procedures.modeSplit"), Icone: Columns2 },
+    { value: "preview", label: t("procedures.modePreview"), Icone: Eye },
   ];
 
   return (
@@ -126,12 +126,12 @@ export function ProcedureEditor({
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="min-w-0 flex-1"
-          value={draft.nom}
+          value={draft.name}
           placeholder={t("procedures.namePlaceholder")}
-          onChange={(e) => setDraft({ ...draft, nom: e.target.value })}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
-        <SaveButton saved={modifier.isSuccess} type="button" size="sm" disabled={enCours || !draft.nom.trim()} onClick={onSave}>
+        <SaveButton saved={modifier.isSuccess} type="button" size="sm" disabled={enCours || !draft.name.trim()} onClick={onSave}>
           {isEdit ? t("common.save") : t("common.create")}
         </SaveButton>
         {isEdit && (
@@ -144,11 +144,11 @@ export function ProcedureEditor({
               variant="outline"
               onClick={() =>
                 printProcedure({
-                  titre: draft.nom.trim() || t("procedures.untitled"),
-                  solution: solutions.find((s) => s.id === draft.solutionId)?.nom,
+                  title: draft.name.trim() || t("procedures.untitled"),
+                  solution: solutions.find((s) => s.id === draft.solutionId)?.name,
                   tags: draft.tags,
-                  contenu: draft.contenu,
-                  labels: { genereLe: t("procedures.generatedOn"), langue: i18n.language },
+                  content: draft.content,
+                  labels: { genereLe: t("procedures.generatedOn"), language: i18n.language },
                 })
               }
             >
@@ -157,7 +157,7 @@ export function ProcedureEditor({
             <DuplicateButton size="icon" dirty={dirty} onDuplicate={onDuplicate} />
             <ConfirmDeleteButton
               onConfirm={onDelete}
-              title={t("procedures.deleteTitle", { name: procedure!.nom })}
+              title={t("procedures.deleteTitle", { name: procedure!.name })}
               description={t("procedures.deleteDescription")}
             />
           </>
@@ -172,7 +172,7 @@ export function ProcedureEditor({
             value={draft.solutionId}
             onValueChange={(id) => setDraft({ ...draft, solutionId: id })}
             placeholder={t("procedures.pickSolution")}
-            options={solutions.map((s) => ({ value: s.id, label: s.nom }))}
+            options={solutions.map((s) => ({ value: s.id, label: s.name }))}
           />
         </div>
         <div className="space-y-1">
@@ -186,15 +186,15 @@ export function ProcedureEditor({
       </div>
 
       <div className="flex items-center gap-1">
-        {MODES.map(({ valeur, libelle, Icone }) => (
+        {MODES.map(({ value, label, Icone }) => (
           <Button
-            key={valeur}
+            key={value}
             type="button"
             size="sm"
-            variant={mode === valeur ? "secondary" : "ghost"}
-            onClick={() => setMode(valeur)}
+            variant={mode === value ? "secondary" : "ghost"}
+            onClick={() => setMode(value)}
           >
-            <Icone /> {libelle}
+            <Icone /> {label}
           </Button>
         ))}
       </div>
@@ -205,20 +205,20 @@ export function ProcedureEditor({
         {mode !== "preview" && (
           <Textarea
             className="min-h-72 flex-1 resize-none font-mono text-xs"
-            value={draft.contenu}
+            value={draft.content}
             placeholder={t("procedures.contentPlaceholder")}
-            onChange={(e) => setDraft({ ...draft, contenu: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, content: e.target.value })}
           />
         )}
         {mode !== "edit" && (
           <div className="min-h-0 overflow-y-auto rounded-md border p-4">
-            <h1 className="mb-1 text-lg font-semibold">{draft.nom || t("procedures.untitled")}</h1>
+            <h1 className="mb-1 text-lg font-semibold">{draft.name || t("procedures.untitled")}</h1>
             <p className="mb-4 text-xs text-muted-foreground">
-              {solutions.find((s) => s.id === draft.solutionId)?.nom}
+              {solutions.find((s) => s.id === draft.solutionId)?.name}
               {draft.tags.length > 0 && ` · ${draft.tags.join(", ")}`}
             </p>
-            {draft.contenu.trim() ? (
-              <MarkdownView contenu={draft.contenu} />
+            {draft.content.trim() ? (
+              <MarkdownView content={draft.content} />
             ) : (
               <p className="text-sm text-muted-foreground">{t("procedures.emptyPreview")}</p>
             )}

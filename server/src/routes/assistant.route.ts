@@ -41,7 +41,7 @@ const TOURS_MAX = 40;
 
 async function exigerActif() {
   const reglages = await lireReglagesAssistant();
-  if (!reglages.actif) throw new HttpError(409, "L'assistant est désactivé (Administration → Assistant)");
+  if (!reglages.active) throw new HttpError(409, "L'assistant est désactivé (Administration → Assistant)");
   return reglages;
 }
 
@@ -49,15 +49,15 @@ async function exigerActif() {
 
 /** Réglages tels que le navigateur les voit : la clé OpenAI n'en sort jamais, seulement sa présence. */
 function reglagesPublics(row: Awaited<ReturnType<typeof lireReglagesAssistant>>) {
-  const { openaiCle, ...rest } = row;
-  return { ...rest, openaiCleDefinie: Boolean(openaiCle) };
+  const { openaiKey, ...rest } = row;
+  return { ...rest, openaiKeySet: Boolean(openaiKey) };
 }
 
 /** Clé OpenAI en clair, pour le seul appel à l'API. */
-function cleOpenAI(row: { openaiCle: string | null }): string {
-  if (!row.openaiCle) return "";
+function cleOpenAI(row: { openaiKey: string | null }): string {
+  if (!row.openaiKey) return "";
   try {
-    return decryptValues(row.openaiCle).cle ?? "";
+    return decryptValues(row.openaiKey).key ?? "";
   } catch {
     return ""; // clé maître changée : la clé est à ressaisir
   }
@@ -73,10 +73,10 @@ assistantRouter.get(
 assistantRouter.put(
   "/settings",
   asyncHandler(async (req, res) => {
-    const { openaiCle, ...data } = updateAssistantSettingsSchema.parse(req.body);
+    const { openaiKey, ...data } = updateAssistantSettingsSchema.parse(req.body);
     await lireReglagesAssistant();
-    const cle = openaiCle === undefined ? {} : { openaiCle: openaiCle === null ? null : encryptValues({ cle: openaiCle }) };
-    const row = await prisma.assistantSettings.update({ where: { id: ASSISTANT_SETTINGS_ID }, data: { ...data, ...cle } });
+    const key = openaiKey === undefined ? {} : { openaiKey: openaiKey === null ? null : encryptValues({ key: openaiKey }) };
+    const row = await prisma.assistantSettings.update({ where: { id: ASSISTANT_SETTINGS_ID }, data: { ...data, ...key } });
     invaliderReglagesAssistant();
     res.json(reglagesPublics(row));
   })
@@ -87,27 +87,27 @@ assistantRouter.get(
   "/status",
   asyncHandler(async (_req, res) => {
     const reglages = await lireReglagesAssistant();
-    if (reglages.fournisseur === "openai") {
+    if (reglages.provider === "openai") {
       const s = await statutOpenAI(reglages.openaiUrl, cleOpenAI(reglages));
       // Même forme que le statut du CLI Claude, plus le détail propre à OpenAI.
       res.json({
         provider: "openai",
         installe: s.joignable,
         version: null,
-        connecte: s.connecte,
-        methode: "api_key",
-        erreur: s.erreur,
-        cleDefinie: Boolean(reglages.openaiCle),
+        connected: s.connected,
+        method: "api_key",
+        error: s.error,
+        keySet: Boolean(reglages.openaiKey),
         modeles: s.modeles,
-        modeleDisponible: !reglages.openaiModele || !s.modeles.length || s.modeles.includes(reglages.openaiModele),
+        modelAvailable: !reglages.openaiModel || !s.modeles.length || s.modeles.includes(reglages.openaiModel),
       });
       return;
     }
-    if (reglages.fournisseur === "codex") {
-      res.json({ provider: "codex", ...(await statutCodex(reglages.cheminCodex)) });
+    if (reglages.provider === "codex") {
+      res.json({ provider: "codex", ...(await statutCodex(reglages.codexPath)) });
       return;
     }
-    res.json({ provider: "claude", ...(await statutClaude(reglages.cheminCli)) });
+    res.json({ provider: "claude", ...(await statutClaude(reglages.cliPath)) });
   })
 );
 
@@ -120,7 +120,7 @@ assistantRouter.get(
       orderBy: { updatedAt: "desc" },
       include: { _count: { select: { messages: true } } },
     });
-    res.json(rows.map(({ _count, ...c }) => ({ ...c, nbMessages: _count.messages })));
+    res.json(rows.map(({ _count, ...c }) => ({ ...c, messageCount: _count.messages })));
   })
 );
 
@@ -139,8 +139,8 @@ assistantRouter.get(
 assistantRouter.patch(
   "/conversations/:id",
   asyncHandler(async (req, res) => {
-    const { titre } = renameConversationSchema.parse(req.body);
-    res.json(await prisma.assistantConversation.update({ where: { id: req.params.id }, data: { titre } }));
+    const { title } = renameConversationSchema.parse(req.body);
+    res.json(await prisma.assistantConversation.update({ where: { id: req.params.id }, data: { title } }));
   })
 );
 
@@ -162,12 +162,12 @@ assistantRouter.post(
   "/conversations/:id/messages",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    const { contenu, page, langue } = sendMessageSchema.parse(req.body);
+    const { content, page, language } = sendMessageSchema.parse(req.body);
 
     const conversation =
       req.params.id === "new"
         ? await prisma.assistantConversation.create({
-            data: { titre: contenu.replace(/\s+/g, " ").slice(0, 80) },
+            data: { title: content.replace(/\s+/g, " ").slice(0, 80) },
           })
         : await prisma.assistantConversation.findUnique({ where: { id: req.params.id } });
     if (!conversation) throw notFound("Conversation");
@@ -175,14 +175,14 @@ assistantRouter.post(
 
     enCours.add(conversation.id);
     try {
-      await prisma.assistantMessage.create({ data: { conversationId: conversation.id, role: "user", contenu } });
+      await prisma.assistantMessage.create({ data: { conversationId: conversation.id, role: "user", content } });
       const historique = await prisma.assistantMessage.findMany({
         where: { conversationId: conversation.id },
         orderBy: { createdAt: "desc" },
         take: TOURS_MAX,
       });
-      const tours = historique.reverse().map((m) => ({ role: m.role as "user" | "assistant", contenu: avecResultats(m) }));
-      const systemPrompt = await construirePromptSysteme(reglages, page, langue);
+      const tours = historique.reverse().map((m) => ({ role: m.role as "user" | "assistant", content: avecResultats(m) }));
+      const systemPrompt = await construirePromptSysteme(reglages, page, language);
 
       res.status(200);
       res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
@@ -202,33 +202,33 @@ assistantRouter.post(
           systemPrompt,
           tours,
           signal: abandon.signal,
-          web: reglages.accesWeb ? { domains: parseDomains(reglages.domainesWeb) } : null,
+          web: reglages.webAccess ? { domains: parseDomains(reglages.webDomains) } : null,
           onTool: (tool: { name: string; detail: string }) => ecrire({ type: "tool", ...tool }),
           onDelta: (t: string) => ecrire({ type: "delta", text: t }),
         };
         // Fournisseur choisi dans Administration → Assistant (issue #1).
         const texte =
-          reglages.fournisseur === "openai"
+          reglages.provider === "openai"
             ? await streamOpenAI({
                 ...commun,
                 url: reglages.openaiUrl,
-                cle: cleOpenAI(reglages),
-                modele: reglages.openaiModele,
+                key: cleOpenAI(reglages),
+                model: reglages.openaiModel,
                 api: reglages.openaiApi === "chat" ? "chat" : "responses",
                 // Chat Completions n'a pas d'outil de recherche web : la réponse s'en passe.
                 web: reglages.openaiApi === "chat" ? null : commun.web,
               })
-            : reglages.fournisseur === "codex"
-              ? await streamCodex({ ...commun, cheminCli: reglages.cheminCodex, modele: reglages.codexModele })
-              : await streamClaude({ ...commun, cheminCli: reglages.cheminCli, modele: reglages.modele });
+            : reglages.provider === "codex"
+              ? await streamCodex({ ...commun, cliPath: reglages.codexPath, model: reglages.codexModel })
+              : await streamClaude({ ...commun, cliPath: reglages.cliPath, model: reglages.model });
         let message = await prisma.assistantMessage.create({
-          data: { conversationId: conversation.id, role: "assistant", contenu: texte || "(réponse vide)" },
+          data: { conversationId: conversation.id, role: "assistant", content: texte || "(réponse vide)" },
         });
-        if (reglages.actionsActives && reglages.actionsAuto && !abandon.signal.aborted) {
+        if (reglages.actionsEnabled && reglages.autoApply && !abandon.signal.aborted) {
           ecrire({ type: "tool", name: "auto-apply", detail: "" });
           try {
             const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
-            await appliquerAutomatiquement(message.id, message.contenu, base);
+            await appliquerAutomatiquement(message.id, message.content, base);
             message = (await prisma.assistantMessage.findUnique({ where: { id: message.id } })) ?? message;
           } catch (err) {
             // La réponse reste disponible : ses cartes se valident alors à la main.
@@ -255,23 +255,23 @@ assistantRouter.post(
  * Réponse de l'assistant telle qu'il la relira : on y ajoute ce qu'il est advenu de ses blocs
  * d'actions, pour qu'il sache ce qui existe désormais (et ne le recrée pas).
  */
-function avecResultats(m: { role: string; contenu: string; actionsEtat: string | null }): string {
-  const etat = lireEtat(m.actionsEtat);
-  if (m.role !== "assistant" || !Object.keys(etat).length) return m.contenu;
-  const lots = extraireLots(m.contenu);
+function avecResultats(m: { role: string; content: string; actionsState: string | null }): string {
+  const etat = lireEtat(m.actionsState);
+  if (m.role !== "assistant" || !Object.keys(etat).length) return m.content;
+  const lots = extraireLots(m.content);
   const resumes = Object.entries(etat)
     .map(([i, e]) => {
       const lot = lots[Number(i)]?.lot;
       if (!lot) return null;
-      const titre = `Bloc d'actions n°${Number(i) + 1}`;
-      if (e.autoIgnore && !e.resultats.length) {
+      const title = `Bloc d'actions n°${Number(i) + 1}`;
+      if (e.autoIgnore && !e.results.length) {
         const pourquoi = { errors: "il contient des erreurs de validation", credentials: "des credentials doivent être saisis", confirmation: "un appel soumis à confirmation", delete: "une suppression est toujours validée par l'utilisateur", critical: "il modifie un objet dont dépend une fonctionnalité clé" }[e.autoIgnore];
-        return `${titre} — NON appliqué automatiquement (${pourquoi}) : en attente de validation par l'utilisateur.`;
+        return `${title} — NON appliqué automatiquement (${pourquoi}) : en attente de validation par l'utilisateur.`;
       }
-      return `${titre} — résultat de l'application ${e.auto ? "AUTOMATIQUE (sans validation)" : "par l'utilisateur"} :\n${resumeApplication(lot, e.resultats)}`;
+      return `${title} — résultat de l'application ${e.auto ? "AUTOMATIQUE (sans validation)" : "par l'utilisateur"} :\n${resumeApplication(lot, e.results)}`;
     })
     .filter(Boolean);
-  return resumes.length ? `${m.contenu}\n\n${resumes.join("\n\n")}` : m.contenu;
+  return resumes.length ? `${m.content}\n\n${resumes.join("\n\n")}` : m.content;
 }
 
 async function messageAssistant(id: string) {
@@ -285,12 +285,12 @@ assistantRouter.get(
   "/messages/:id/actions",
   asyncHandler(async (req, res) => {
     const m = await messageAssistant(req.params.id);
-    const etat = lireEtat(m.actionsEtat);
+    const etat = lireEtat(m.actionsState);
     const blocs = await Promise.all(
-      extraireLots(m.contenu).map(async (b, index) =>
+      extraireLots(m.content).map(async (b, index) =>
         b.lot
           ? { index, lot: b.lot, apercu: await apercuLot(b.lot), etat: etat[String(index)] ?? null }
-          : { index, erreur: b.erreur, etat: null }
+          : { index, error: b.error, etat: null }
       )
     );
     res.json({ blocs });
@@ -309,41 +309,41 @@ assistantRouter.post(
   "/messages/:id/actions/:bloc/apply",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    if (!reglages.actionsActives) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    if (!reglages.actionsEnabled) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
     const { credentials } = applySchema.parse(req.body ?? {});
     const m = await messageAssistant(req.params.id);
     const index = Number(req.params.bloc);
-    const bloc = extraireLots(m.contenu)[index];
+    const bloc = extraireLots(m.content)[index];
     if (!bloc) throw notFound("Bloc d'actions");
-    if (!bloc.lot) throw new HttpError(400, `Bloc d'actions invalide : ${bloc.erreur}`);
+    if (!bloc.lot) throw new HttpError(400, `Bloc d'actions invalide : ${bloc.error}`);
 
-    const cle = `${m.id}:${index}`;
-    if (applicationsEnCours.has(cle)) throw new HttpError(409, "Application déjà en cours");
-    const etat = lireEtat(m.actionsEtat);
-    const precedent = etat[String(index)]?.resultats ?? [];
-    if (precedent.length && precedent.every((r) => r.statut === "ok")) throw new HttpError(409, "Ce bloc a déjà été appliqué");
+    const key = `${m.id}:${index}`;
+    if (applicationsEnCours.has(key)) throw new HttpError(409, "Application déjà en cours");
+    const etat = lireEtat(m.actionsState);
+    const precedent = etat[String(index)]?.results ?? [];
+    if (precedent.length && precedent.every((r) => r.status === "ok")) throw new HttpError(409, "Ce bloc a déjà été appliqué");
 
-    applicationsEnCours.add(cle);
+    applicationsEnCours.add(key);
     try {
       const apercu = await apercuLot(bloc.lot);
       // Les actions déjà appliquées ne comptent pas : leur aperçu peut avoir changé (objet créé).
-      const bloquantes = apercu.filter((a) => a.erreurs.length && !precedent.some((r) => r.index === a.index && r.statut === "ok"));
+      const bloquantes = apercu.filter((a) => a.errors.length && !precedent.some((r) => r.index === a.index && r.status === "ok"));
       if (bloquantes.length) throw new HttpError(400, "Le bloc contient des erreurs : corrigez-le avant de l'appliquer");
 
       const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
-      const resultats = await appliquerLot(bloc.lot, base, credentials, precedent);
+      const results = await appliquerLot(bloc.lot, base, credentials, precedent);
       // Relu juste avant l'écriture : un autre bloc du même message a pu être appliqué entre-temps.
-      const frais = lireEtat((await messageAssistant(m.id)).actionsEtat);
-      frais[String(index)] = { appliqueLe: new Date().toISOString(), resultats };
-      await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsEtat: JSON.stringify(frais) } });
-      res.json({ resultats });
+      const frais = lireEtat((await messageAssistant(m.id)).actionsState);
+      frais[String(index)] = { appliedAt: new Date().toISOString(), results };
+      await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsState: JSON.stringify(frais) } });
+      res.json({ results });
     } finally {
-      applicationsEnCours.delete(cle);
+      applicationsEnCours.delete(key);
     }
   })
 );
 
-const ajoutChampsSchema = z.object({ champs: z.array(z.string().min(1)).min(1).max(500) });
+const ajoutChampsSchema = z.object({ fields: z.array(z.string().min(1)).min(1).max(500) });
 
 /**
  * Après une découverte (`op: "discover"`) : ajoute au contrat de la capability les nouveaux
@@ -353,24 +353,24 @@ assistantRouter.post(
   "/messages/:id/actions/:bloc/discoveries/:action/add",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    if (!reglages.actionsActives) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
-    const { champs } = ajoutChampsSchema.parse(req.body);
+    if (!reglages.actionsEnabled) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    const { fields } = ajoutChampsSchema.parse(req.body);
     const m = await messageAssistant(req.params.id);
-    const etat = lireEtat(m.actionsEtat);
+    const etat = lireEtat(m.actionsState);
     const bloc = etat[req.params.bloc];
-    const resultat = bloc?.resultats.find((r) => r.index === Number(req.params.action));
-    if (!resultat?.decouverte || !resultat.id) throw notFound("Découverte");
+    const resultat = bloc?.results.find((r) => r.index === Number(req.params.action));
+    if (!resultat?.discovery || !resultat.id) throw notFound("Découverte");
 
     const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
-    const ajoutes = await ajouterChampsDecouverts(base, resultat.id, resultat.decouverte, champs).catch((err: unknown) => {
+    const addedFields = await ajouterChampsDecouverts(base, resultat.id, resultat.discovery, fields).catch((err: unknown) => {
       throw new HttpError(400, err instanceof Error ? err.message : String(err));
     });
-    const frais = lireEtat((await messageAssistant(m.id)).actionsEtat);
-    const cible = frais[req.params.bloc]?.resultats.find((r) => r.index === Number(req.params.action));
+    const frais = lireEtat((await messageAssistant(m.id)).actionsState);
+    const cible = frais[req.params.bloc]?.results.find((r) => r.index === Number(req.params.action));
     // Cumul : un premier ajout (mode automatique, ou un premier clic) n'efface pas le suivant.
-    if (cible?.decouverte) cible.decouverte.ajoutes = [...new Set([...(cible.decouverte.ajoutes ?? []), ...ajoutes])];
-    await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsEtat: JSON.stringify(frais) } });
-    res.json({ ajoutes });
+    if (cible?.discovery) cible.discovery.addedFields = [...new Set([...(cible.discovery.addedFields ?? []), ...addedFields])];
+    await prisma.assistantMessage.update({ where: { id: m.id }, data: { actionsState: JSON.stringify(frais) } });
+    res.json({ addedFields });
   })
 );
 
@@ -382,7 +382,7 @@ const knowledgeDto = ({ tags, ...rest }: KnowledgeRow) => ({ ...rest, tags: pars
 assistantRouter.get(
   "/knowledge",
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.assistantKnowledge.findMany({ orderBy: [{ actif: "desc" }, { updatedAt: "desc" }] });
+    const rows = await prisma.assistantKnowledge.findMany({ orderBy: [{ active: "desc" }, { updatedAt: "desc" }] });
     res.json(rows.map(knowledgeDto));
   })
 );

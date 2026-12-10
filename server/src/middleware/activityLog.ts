@@ -40,8 +40,8 @@ export function normaliserRoute(chemin: string): string {
 export function libelleDe(corps: unknown): string | null {
   if (!corps || typeof corps !== "object" || Array.isArray(corps)) return null;
   const o = corps as Record<string, unknown>;
-  for (const cle of ["nom", "titre", "label", "cle", "nomTenant"]) {
-    const v = o[cle];
+  for (const key of ["name", "title", "label", "key", "tenantName"]) {
+    const v = o[key];
     if (typeof v === "string" && v.trim()) return v.trim().slice(0, 160);
   }
   return null;
@@ -54,10 +54,10 @@ export function activityLog(req: Request, res: Response, next: NextFunction) {
     return next();
   }
 
-  let libelle: string | null = null;
+  let label: string | null = null;
   const json = res.json.bind(res);
   res.json = (corps: unknown) => {
-    libelle = libelleDe(corps);
+    label = libelleDe(corps);
     return json(corps);
   };
 
@@ -65,9 +65,9 @@ export function activityLog(req: Request, res: Response, next: NextFunction) {
     if (res.statusCode >= 400) return;
     void (async () => {
       const reglages = await reglagesAssistant();
-      if (!reglages.actif || !reglages.journalActif) return;
+      if (!reglages.active || !reglages.activityLogEnabled) return;
       await prisma.activityLog.create({
-        data: { methode: req.method, route: normaliserRoute(req.originalUrl.split("?")[0]), libelle, statut: res.statusCode },
+        data: { method: req.method, route: normaliserRoute(req.originalUrl.split("?")[0]), label, status: res.statusCode },
       });
       // Purge de temps en temps plutôt qu'à chaque écriture.
       if (++ecritures % 100 === 0) {

@@ -19,15 +19,15 @@ test("shared calls: only the ISC lists read by several features (identity model,
   assert.ok(usedElsewhere("comparator").has("isc.workflows.list"));
   assert.ok(usedElsewhere("schedules").has("isc.sources.list") && !usedElsewhere("schedules").has("isc.sources.schedules"));
   assert.deepEqual(otherFeatureFolders("comparator"), ["Identity model (visualizer)", "Background schedules (visualizer)"]);
-  assert.ok(KITS.saviynt.features.some((f) => f.key === "schedules" && f.catalog.some((c) => c.capability.cle === "sav.jobSchedules.list")));
+  assert.ok(KITS.saviynt.features.some((f) => f.key === "schedules" && f.catalog.some((c) => c.capability.key === "sav.jobSchedules.list")));
   assert.equal(packFolders(KITS.isc)[0], SHARED_FOLDER);
 });
 
 test("a shared call has one definition across features (merging them is safe)", () => {
   for (const kit of Object.values(KITS)) {
-    for (const cle of sharedKeys(kit)) {
-      const defs = kit.features.flatMap((f) => f.catalog).filter((c) => c.capability.cle === cle).map((c) => JSON.stringify(c));
-      assert.equal(new Set(defs).size, 1, cle);
+    for (const key of sharedKeys(kit)) {
+      const defs = kit.features.flatMap((f) => f.catalog).filter((c) => c.capability.key === key).map((c) => JSON.stringify(c));
+      assert.equal(new Set(defs).size, 1, key);
     }
   }
 });

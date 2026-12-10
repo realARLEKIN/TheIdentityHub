@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /** Comparaison insensible à la casse ET aux accents, comme le filtre de `SearchableSelect`. */
-function normaliser(valeur: string) {
-  return valeur
+function normaliser(value: string) {
+  return value
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLocaleLowerCase();

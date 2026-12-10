@@ -23,7 +23,7 @@ import { env } from "../config/env";
 
 export type CheckTarget = {
   solution: { id: string; formatUrlApi: string; authMethod: { definition: string } };
-  nomTenant: string;
+  tenantName: string;
   demoTenant: boolean;
   credentials: Record<string, string>;
   /**
@@ -76,7 +76,7 @@ export async function runCheckForTarget(target: CheckTarget): Promise<HealthResu
     authDefinition,
     credentials: target.credentials,
     resolvedApiUrl,
-    environnementId: target.tokenCacheKey,
+    environmentId: target.tokenCacheKey,
     timeoutMs: env.PROXY_TIMEOUT_MS,
     probeOverride,
   });

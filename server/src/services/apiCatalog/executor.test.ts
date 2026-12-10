@@ -50,16 +50,16 @@ after(async () => {
 /** Environnement en auth « basic », sans base : le contexte est fourni à la préparation. */
 function context(): import("./executor.service").EnvironnementExecutionContext {
   return {
-    environnementId: "env-test",
+    environmentId: "env-test",
     solutionId: "sol-test",
     authDefinition: {
       mode: "basic",
-      champs: [{ cle: "user", label: "User", secret: false }, { cle: "pass", label: "Pass", secret: true }],
+      fields: [{ key: "user", label: "User", secret: false }, { key: "pass", label: "Pass", secret: true }],
       injection: { header: "Authorization", value_template: "Basic {{base64(user:pass)}}" },
     },
     credentials: { user: "u", pass: "p" },
     resolvedApiUrl: base,
-    envContext: { tenant: "acme", classification: "test", clientNom: "Acme", solutionNom: "ISC" },
+    envContext: { tenant: "acme", classification: "test", clientName: "Acme", solutionName: "ISC", clientNom: "Acme", solutionNom: "ISC" },
     environnementNom: "Acme — ISC (test)",
     classification: "test",
   };
@@ -83,18 +83,18 @@ async function run(request: Partial<Def>, inputs: Record<string, unknown> = {}, 
     expectedStatus: null,
     ...request,
   } as Def;
-  const prepared = await executor.prepareApiRequest({ environnementId: ctx.environnementId, request: def, inputs, context: ctx });
+  const prepared = await executor.prepareApiRequest({ environmentId: ctx.environmentId, request: def, inputs, context: ctx });
   return executor.executePreparedRequest(prepared);
 }
 
-const param = (cle: string, required = false) => ({ cle, label: cle, type: "string" as const, required });
+const param = (key: string, required = false) => ({ key, label: key, type: "string" as const, required });
 
 test("corps JSON : une valeur avec guillemets et retours à la ligne reste du JSON valide", async () => {
   respond = () => ({ json: { ok: true } });
-  const nom = 'Dupont "le grand"\nligne 2 \\ fin';
-  const r = await run({ method: "POST", bodyType: "json", bodyTemplate: '{"nom":"{nom}"}', params: [param("nom", true)] }, { nom });
+  const name = 'Dupont "le grand"\nligne 2 \\ fin';
+  const r = await run({ method: "POST", bodyType: "json", bodyTemplate: '{"name":"{name}"}', params: [param("name", true)] }, { name });
   assert.equal(r.status, "ok");
-  assert.deepEqual(JSON.parse(received[0].body), { nom });
+  assert.deepEqual(JSON.parse(received[0].body), { name });
   assert.equal(received[0].headers["content-type"], "application/json");
 });
 
@@ -106,7 +106,7 @@ test("chemin : la valeur est encodée, elle ne peut pas changer de segment", asy
 
 test("paramètre de requête facultatif laissé vide : non envoyé ; renseigné : encodé", async () => {
   respond = () => ({ json: [] });
-  const request = { queryParams: [{ cle: "filters", valueTemplate: "{filters}" }], params: [param("filters")] };
+  const request = { queryParams: [{ key: "filters", valueTemplate: "{filters}" }], params: [param("filters")] };
   await run(request, {});
   assert.equal(received[0].url, "/api/items");
   await run(request, { filters: 'name eq "a&b"' });
@@ -163,13 +163,13 @@ test("erreur HTTP : statut et corps de l'erreur conservés", async () => {
 /* ─── Jeton révoqué : un seul renouvellement par exécution ──────────────────────────────── */
 
 /** Environnement en auth « token_request » : POST /oauth/token rend tok-1, tok-2… */
-function tokenContext(environnementId: string): import("./executor.service").EnvironnementExecutionContext {
+function tokenContext(environmentId: string): import("./executor.service").EnvironnementExecutionContext {
   return {
     ...context(),
-    environnementId,
+    environmentId,
     authDefinition: {
       mode: "token_request",
-      champs: [{ cle: "secret", label: "Secret", secret: true }],
+      fields: [{ key: "secret", label: "Secret", secret: true }],
       token_request: { method: "POST", path: "/oauth/token", headers: [], body_type: "none" },
       token_extraction: { token_path: "access_token", default_ttl_seconds: 600 },
       injection: { header: "Authorization", value_template: "Bearer {access_token}" },

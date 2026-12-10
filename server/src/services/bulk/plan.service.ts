@@ -22,14 +22,14 @@ import { resolveRequiresConfirmation } from "../apiCatalog/validation";
 export type EnvironnementDuLot = {
   id: string;
   solutionId: string;
-  solutionNom: string;
-  clientNom: string | null;
+  solutionName: string;
+  clientName: string | null;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
 };
 
 export type ParamNeed = {
-  cle: string;
+  key: string;
   label: string;
   type: string;
   required: boolean;
@@ -52,25 +52,25 @@ export type StepPlan = {
   /** `false` si la cible a disparu, si sa solution est hors du lot, ou si le choix est ambigu. */
   resolved: boolean;
   /** Solution qui sert l'étape, et environnement du lot retenu pour elle. */
-  solution?: { id: string; nom: string };
-  environnementId?: string;
+  solution?: { id: string; name: string };
+  environmentId?: string;
   /** Requête réellement exécutée (ou requête source d'une séquence). */
-  request?: { id: string; nom: string; definition: Omit<ApiRequestDefinition, "requiresConfirmation"> };
-  sequence?: { id: string; nom: string };
+  request?: { id: string; name: string; definition: Omit<ApiRequestDefinition, "requiresConfirmation"> };
+  sequence?: { id: string; name: string };
   method?: string;
   requiresConfirmation: boolean;
   params: ParamNeed[];
   /** Paramètres OBLIGATOIRES que rien n'alimente : ils bloquent le lancement. */
-  missing: { cle: string; label: string }[];
+  missing: { key: string; label: string }[];
   /** Colonnes citées par les correspondances mais absentes du fichier. */
   unknownColumns: string[];
   /** Solution exigée par la cible, mais dont aucun environnement n'est retenu. */
-  missingSolution?: { id: string; nom: string };
+  missingSolution?: { id: string; name: string };
   /**
    * Capability servie par PLUSIEURS solutions du lot : on ne choisit pas à la place de
    * l'utilisateur sur une opération de masse — l'étape doit épingler sa solution.
    */
-  ambiguousSolutions?: { id: string; nom: string }[];
+  ambiguousSolutions?: { id: string; name: string }[];
   outputs: { as: string; fromPath: string }[];
   onError: BulkStep["onError"];
 };
@@ -85,7 +85,7 @@ export type ScenarioPlan = {
   methods: string[];
   confirmationRequired: boolean;
   /** Solutions réellement impliquées par le plan. */
-  solutions: { id: string; nom: string }[];
+  solutions: { id: string; name: string }[];
 };
 
 /** Requête du catalogue chargée et désérialisée — sa solution est celle qu'elle porte. */
@@ -111,10 +111,10 @@ async function chargerSequence(id: string) {
 }
 
 /** Solutions du lot capables de servir une capability, dans l'ordre des environnements retenus. */
-async function solutionsQuiImplementent(key: string, environnements: EnvironnementDuLot[]) {
+async function solutionsQuiImplementent(key: string, environments: EnvironnementDuLot[]) {
   const vues = new Set<string>();
   const capables: EnvironnementDuLot[] = [];
-  for (const env of environnements) {
+  for (const env of environments) {
     if (vues.has(env.solutionId)) continue;
     vues.add(env.solutionId);
     const requete = await resolveCapability(env.solutionId, key);
@@ -126,7 +126,7 @@ async function solutionsQuiImplementent(key: string, environnements: Environneme
 
 export async function planScenario(
   steps: BulkStep[],
-  environnements: EnvironnementDuLot[],
+  environments: EnvironnementDuLot[],
   columns: string[]
 ): Promise<ScenarioPlan> {
   const confirmMethods = await getConfirmMethods();
@@ -140,14 +140,14 @@ export async function planScenario(
 
   // Un seul environnement par solution : le premier retenu pour elle sert toutes ses étapes.
   const envParSolution = new Map<string, EnvironnementDuLot>();
-  for (const env of environnements) {
+  for (const env of environments) {
     if (!envParSolution.has(env.solutionId)) envParSolution.set(env.solutionId, env);
   }
 
   for (const [index, step] of steps.entries()) {
     const plan: StepPlan = {
       index,
-      label: step.nom ?? "",
+      label: step.name ?? "",
       target: step.target,
       resolved: false,
       requiresConfirmation: false,
@@ -167,8 +167,8 @@ export async function planScenario(
       const requete = await chargerRequete(step.target.id);
       if (requete) {
         solutionId = requete.row.solutionId;
-        plan.request = { id: requete.row.id, nom: requete.row.nom, definition: requete.definition };
-        plan.label = plan.label || requete.row.nom;
+        plan.request = { id: requete.row.id, name: requete.row.name, definition: requete.definition };
+        plan.label = plan.label || requete.row.name;
         definition = requete.definition;
         requiresConfirmationBrut = requete.row.requiresConfirmation;
       }
@@ -176,45 +176,45 @@ export async function planScenario(
       const sequence = await chargerSequence(step.target.id);
       if (sequence) {
         solutionId = sequence.sequence.solutionId;
-        plan.sequence = { id: sequence.sequence.id, nom: sequence.sequence.nom };
+        plan.sequence = { id: sequence.sequence.id, name: sequence.sequence.name };
         plan.request = {
           id: sequence.requete.row.id,
-          nom: sequence.requete.row.nom,
+          name: sequence.requete.row.name,
           definition: sequence.requete.definition,
         };
-        plan.label = plan.label || sequence.sequence.nom;
+        plan.label = plan.label || sequence.sequence.name;
         definition = sequence.requete.definition;
         requiresConfirmationBrut = sequence.requete.row.requiresConfirmation;
       }
     } else {
       // Capability : servie par une solution du lot. Une épingle restreint le choix.
       const epingle = step.target.solutionId ?? null;
-      const candidats = (await solutionsQuiImplementent(step.target.key, environnements)).filter(
+      const candidats = (await solutionsQuiImplementent(step.target.key, environments)).filter(
         (e) => !epingle || e.solutionId === epingle
       );
 
       if (candidats.length > 1) {
-        plan.ambiguousSolutions = candidats.map((e) => ({ id: e.solutionId, nom: e.solutionNom }));
+        plan.ambiguousSolutions = candidats.map((e) => ({ id: e.solutionId, name: e.solutionName }));
       } else if (candidats.length === 1) {
         solutionId = candidats[0].solutionId;
         // Requête d'abord, séquence ensuite — même ordre que le résolveur.
         const requete = await resolveCapability(solutionId, step.target.key);
         if (requete) {
-          plan.request = { id: requete.id, nom: requete.nom, definition: requestToDefinition(requete) };
-          plan.label = plan.label || `${step.target.key} — ${requete.nom}`;
+          plan.request = { id: requete.id, name: requete.name, definition: requestToDefinition(requete) };
+          plan.label = plan.label || `${step.target.key} — ${requete.name}`;
           definition = plan.request.definition;
           requiresConfirmationBrut = requete.requiresConfirmation;
         } else {
           const sequence = await resolveCapabilitySequence(solutionId, step.target.key);
           const requeteSource = sequence ? await chargerSequence(sequence.id) : null;
           if (sequence && requeteSource) {
-            plan.sequence = { id: sequence.id, nom: sequence.nom };
+            plan.sequence = { id: sequence.id, name: sequence.name };
             plan.request = {
               id: requeteSource.requete.row.id,
-              nom: requeteSource.requete.row.nom,
+              name: requeteSource.requete.row.name,
               definition: requeteSource.requete.definition,
             };
-            plan.label = plan.label || `${step.target.key} — ${sequence.nom}`;
+            plan.label = plan.label || `${step.target.key} — ${sequence.name}`;
             definition = requeteSource.requete.definition;
             requiresConfirmationBrut = requeteSource.requete.row.requiresConfirmation;
           } else {
@@ -228,12 +228,12 @@ export async function planScenario(
     // --- Rattachement au lot ---------------------------------------------------------------
     if (solutionId) {
       const env = envParSolution.get(solutionId);
-      const solution = await prisma.solution.findUnique({ where: { id: solutionId }, select: { nom: true } });
-      plan.solution = { id: solutionId, nom: solution?.nom ?? solutionId };
+      const solution = await prisma.solution.findUnique({ where: { id: solutionId }, select: { name: true } });
+      plan.solution = { id: solutionId, name: solution?.name ?? solutionId };
       if (env) {
         plan.resolved = true;
-        plan.environnementId = env.id;
-        solutionsImpliquees.set(solutionId, plan.solution.nom);
+        plan.environmentId = env.id;
+        solutionsImpliquees.set(solutionId, plan.solution.name);
       } else {
         // La cible existe, mais aucun environnement du lot ne la porte : c'est une dépendance
         // manquante, pas une cible cassée — le message doit le dire autrement.
@@ -254,7 +254,7 @@ export async function planScenario(
 
       const parCle = new Map(step.mappings.map((m) => [m.param, m.source]));
       for (const param of definition.params) {
-        const source = parCle.get(param.cle);
+        const source = parCle.get(param.key);
         let fedBy: ParamNeed["fedBy"] = null;
 
         if (source?.kind === "column") {
@@ -271,18 +271,18 @@ export async function planScenario(
           if (aliasDisponibles.has(source.alias)) fedBy = { kind: "output", alias: source.alias };
         } else if (source?.kind === "constant") {
           fedBy = param.type === "file" ? { kind: "constant", value: source.value } : { kind: "constant" };
-        } else if (param.defaut !== undefined && param.defaut !== null && param.defaut !== "") {
+        } else if (param.defaultValue !== undefined && param.defaultValue !== null && param.defaultValue !== "") {
           fedBy = { kind: "default" };
         }
 
         plan.params.push({
-          cle: param.cle,
+          key: param.key,
           label: param.label,
           type: param.type,
           required: param.required,
           fedBy,
         });
-        if (param.required && fedBy === null) plan.missing.push({ cle: param.cle, label: param.label });
+        if (param.required && fedBy === null) plan.missing.push({ key: param.key, label: param.label });
       }
     }
 
@@ -309,7 +309,7 @@ export async function planScenario(
     requiredColumns,
     methods: [...methods],
     confirmationRequired,
-    solutions: [...solutionsImpliquees].map(([id, nom]) => ({ id, nom })),
+    solutions: [...solutionsImpliquees].map(([id, name]) => ({ id, name })),
   };
 }
 
@@ -348,16 +348,16 @@ export async function besoinsDuScenario(steps: BulkStep[]): Promise<{
  */
 export async function disponibilitePourClient(
   steps: BulkStep[],
-  solutionsDuClient: { id: string; nom: string }[]
+  solutionsDuClient: { id: string; name: string }[]
 ): Promise<{ runnable: boolean; missingSolutions: string[]; missingCapabilities: string[] }> {
   const besoins = await besoinsDuScenario(steps);
-  const dispo = new Map(solutionsDuClient.map((s) => [s.id, s.nom]));
+  const dispo = new Map(solutionsDuClient.map((s) => [s.id, s.name]));
 
   const missingSolutions: string[] = [];
   for (const id of besoins.solutionIds) {
     if (!dispo.has(id)) {
-      const solution = await prisma.solution.findUnique({ where: { id }, select: { nom: true } });
-      missingSolutions.push(solution?.nom ?? id);
+      const solution = await prisma.solution.findUnique({ where: { id }, select: { name: true } });
+      missingSolutions.push(solution?.name ?? id);
     }
   }
 

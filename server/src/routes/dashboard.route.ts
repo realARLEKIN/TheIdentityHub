@@ -19,10 +19,10 @@ export const dashboardRouter = Router();
 type DashboardRow = {
   id: string;
   solutionId: string;
-  nom: string;
+  name: string;
   description: string | null;
   widgetIds: string;
-  ordre: number;
+  position: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -36,14 +36,14 @@ function toApi(dashboard: DashboardRow) {
 /** Charge, dans l'ordre, les widgets runtime attachés à un ensemble de dashboards. */
 async function loadWidgetsForDashboards(
   dashboards: DashboardRow[]
-): Promise<{ id: string; nom: string; widgets: ReturnType<typeof resolveWidgetIds> }[]> {
+): Promise<{ id: string; name: string; widgets: ReturnType<typeof resolveWidgetIds> }[]> {
   const solutionIds = [...new Set(dashboards.map((d) => d.solutionId))];
   const rows = (await prisma.dashboardWidget.findMany({
     where: { solutionId: { in: solutionIds } },
   })) as DashboardWidgetRow[];
   return dashboards.map((d) => ({
     id: d.id,
-    nom: d.nom,
+    name: d.name,
     widgets: resolveWidgetIds(JSON.parse(d.widgetIds) as string[], rows),
   }));
 }
@@ -54,7 +54,7 @@ dashboardRouter.get(
     const { solutionId } = req.query;
     const dashboards = await prisma.dashboard.findMany({
       where: typeof solutionId === "string" ? { solutionId } : undefined,
-      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      orderBy: [{ position: "asc" }, { name: "asc" }],
     });
     res.json(dashboards.map(toApi));
   })
@@ -66,7 +66,7 @@ dashboardRouter.put(
   asyncHandler(async (req, res) => {
     const { items } = reorderDashboardsSchema.parse(req.body);
     await prisma.$transaction(
-      items.map((item, index) => prisma.dashboard.update({ where: { id: item.id }, data: { ordre: index } }))
+      items.map((item, index) => prisma.dashboard.update({ where: { id: item.id }, data: { position: index } }))
     );
     res.status(204).send();
   })
@@ -91,7 +91,7 @@ dashboardRouter.post(
     const dashboard = await prisma.dashboard.create({
       data: {
         solutionId: data.solutionId,
-        nom: data.nom,
+        name: data.name,
         description: data.description ?? null,
         widgetIds: JSON.stringify(data.widgetIds),
       },
@@ -110,7 +110,7 @@ dashboardRouter.put(
     const dashboard = await prisma.dashboard.update({
       where: { id: existing.id },
       data: {
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.widgetIds !== undefined ? { widgetIds: JSON.stringify(data.widgetIds) } : {}),
       },
@@ -138,15 +138,15 @@ dashboardRouter.delete(
 dashboardRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.dashboard.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Dashboard");
 
-    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
-      Boolean(await prisma.dashboard.findFirst({ where: { solutionId: source.solutionId, nom: candidat } }))
+    const name = await nomDeCopie(source.name, suffix, async (candidat) =>
+      Boolean(await prisma.dashboard.findFirst({ where: { solutionId: source.solutionId, name: candidat } }))
     );
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...colonnes } = source;
-    const copie = await prisma.dashboard.create({ data: { ...colonnes, nom } });
+    const copie = await prisma.dashboard.create({ data: { ...colonnes, name } });
     res.status(201).json(toApi(copie));
   })
 );
@@ -155,16 +155,16 @@ dashboardRouter.post(
  * Charge 428 : un dashboard agrège plusieurs sources, il n'y a donc pas d'URL unique à
  * montrer. On nomme les capabilities concernées, qui sont l'information utile pour décider.
  */
-async function confirmationPayload(environnementId: string, capabilityKeys: string[]) {
-  const context = await loadEnvironnementExecutionContext(environnementId);
+async function confirmationPayload(environmentId: string, capabilityKeys: string[]) {
+  const context = await loadEnvironnementExecutionContext(environmentId);
   return {
     error: "Confirmation requise avant d'exécuter les sources de ce dashboard",
     confirmationRequired: true,
     method: "",
     url: capabilityKeys.join(", "),
-    environnement: {
-      id: context.environnementId,
-      nom: context.environnementNom,
+    environment: {
+      id: context.environmentId,
+      name: context.environnementNom,
       classification: context.classification,
       tenant: context.envContext.tenant,
     },
@@ -186,18 +186,18 @@ dashboardRouter.post(
     const outcome = await runDashboards({
       dashboards: await loadWidgetsForDashboards([dashboard]),
       solutionId: dashboard.solutionId,
-      environnementId: data.environnementId,
+      environmentId: data.environmentId,
       confirmed: data.confirmed,
     });
 
     if (outcome.confirmationRequired) {
-      return res.status(428).json(await confirmationPayload(data.environnementId, outcome.capabilityKeys));
+      return res.status(428).json(await confirmationPayload(data.environmentId, outcome.capabilityKeys));
     }
 
     // Forme aplatie pour l'aperçu : un seul dashboard.
     res.json({
       dashboardId: dashboard.id,
-      nom: dashboard.nom,
+      name: dashboard.name,
       sources: outcome.sources,
       widgets: outcome.dashboards[0]?.widgets ?? [],
     });
@@ -218,11 +218,11 @@ dashboardRouter.post(
   "/run",
   asyncHandler(async (req, res) => {
     const data = runSupervisionSchema.parse(req.body);
-    const context = await loadEnvironnementExecutionContext(data.environnementId);
+    const context = await loadEnvironnementExecutionContext(data.environmentId);
 
     const rows = await prisma.dashboard.findMany({
       where: { solutionId: context.solutionId },
-      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      orderBy: [{ position: "asc" }, { name: "asc" }],
     });
     if (rows.length === 0) {
       return res.json({ sources: [], dashboards: [] });
@@ -243,12 +243,12 @@ dashboardRouter.post(
     const outcome = await runDashboards({
       dashboards: cibles,
       solutionId: context.solutionId,
-      environnementId: data.environnementId,
+      environmentId: data.environmentId,
       confirmed: data.confirmed,
     });
 
     if (outcome.confirmationRequired) {
-      return res.status(428).json(await confirmationPayload(data.environnementId, outcome.capabilityKeys));
+      return res.status(428).json(await confirmationPayload(data.environmentId, outcome.capabilityKeys));
     }
 
     res.json({ sources: outcome.sources, dashboards: outcome.dashboards });

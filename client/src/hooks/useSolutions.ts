@@ -51,7 +51,7 @@ export function useDeleteSolution() {
     mutationFn: ({ id, cascade }: { id: string; cascade?: boolean }) => deleteSolution(id, cascade),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["solutions"] });
-      queryClient.invalidateQueries({ queryKey: ["environnements"] });
+      queryClient.invalidateQueries({ queryKey: ["environments"] });
     },
   });
 }

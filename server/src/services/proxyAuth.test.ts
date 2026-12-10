@@ -30,7 +30,7 @@ after(() => server.close());
 
 const def: Def = {
   mode: "token_request",
-  champs: [{ cle: "client_id", label: "Id", secret: false }, { cle: "client_secret", label: "Secret", secret: true }],
+  fields: [{ key: "client_id", label: "Id", secret: false }, { key: "client_secret", label: "Secret", secret: true }],
   token_request: { method: "POST", path: "/oauth/token", headers: [], body_type: "form_urlencoded", body_template: "grant_type=client_credentials&client_id={client_id}&client_secret={client_secret}" },
   token_extraction: { token_path: "data.access_token", expires_in_path: "expires_in" },
   injection: { header: "Authorization", value_template: "Bearer {access_token}" },

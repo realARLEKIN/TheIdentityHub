@@ -11,17 +11,17 @@
 const CLE_BIENVENUE = "identityhub.welcome.v1";
 const CLE_VISITE = "identityhub.tour.v1";
 
-function lire(cle: string): string | null | undefined {
+function lire(key: string): string | null | undefined {
   try {
-    return localStorage.getItem(cle);
+    return localStorage.getItem(key);
   } catch {
     return undefined;
   }
 }
 
-function ecrire(cle: string, valeur: string) {
+function ecrire(key: string, value: string) {
   try {
-    localStorage.setItem(cle, valeur);
+    localStorage.setItem(key, value);
   } catch {
     // Préférence non persistée : sans conséquence au-delà d'une nouvelle proposition.
   }

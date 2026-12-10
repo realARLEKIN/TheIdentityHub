@@ -9,8 +9,8 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const appTheme = useAppTheme();
   useEffect(() => {
     // Un style d'ambiance impose sa couleur ; sinon, celle du Branding.
-    const couleur = THEME_PRESETS[appTheme].primary ?? settings?.primaryColor;
-    if (couleur) applyPrimaryColor(couleur);
+    const color = THEME_PRESETS[appTheme].primary ?? settings?.primaryColor;
+    if (color) applyPrimaryColor(color);
   }, [appTheme, settings?.primaryColor]);
 
   useEffect(() => {

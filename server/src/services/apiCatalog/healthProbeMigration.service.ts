@@ -31,7 +31,7 @@ export { HEALTH_PROBE_REQUEST_NAME } from "./healthProbe.util";
  * le démarrage (migration de confort). Retourne un petit résumé (utile aux logs/tests).
  */
 export async function migrateHealthChecksToProbes(): Promise<{ created: number; skipped: number }> {
-  const capability = await prisma.apiCapability.findUnique({ where: { cle: HEALTH_PROBE_CAPABILITY_KEY } });
+  const capability = await prisma.apiCapability.findUnique({ where: { key: HEALTH_PROBE_CAPABILITY_KEY } });
   if (!capability) {
     console.warn("[health.probe] Capability introuvable : migration du health check ignorée.");
     return { created: 0, skipped: 0 };
@@ -56,7 +56,7 @@ export async function migrateHealthChecksToProbes(): Promise<{ created: number; 
         const existing = await prisma.apiRequest.findFirst({
           where: {
             solutionId: solution.id,
-            OR: [{ capabilityId: capability.id }, { nom: HEALTH_PROBE_REQUEST_NAME }],
+            OR: [{ capabilityId: capability.id }, { name: HEALTH_PROBE_REQUEST_NAME }],
           },
           select: { id: true },
         });

@@ -8,14 +8,14 @@
  * jamais « Nom (copie) (copie) » qui s'allongerait à chaque itération.
  */
 export async function nomDeCopie(
-  nom: string,
-  suffixe: string,
+  name: string,
+  suffix: string,
   existe: (candidat: string) => Promise<boolean>
 ): Promise<string> {
-  const echappe = suffixe.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const base = nom.replace(new RegExp(`\\s\\(${echappe}(?:\\s\\d+)?\\)$`), "");
-  let candidat = `${base} (${suffixe})`;
-  for (let n = 2; await existe(candidat); n++) candidat = `${base} (${suffixe} ${n})`;
+  const echappe = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const base = name.replace(new RegExp(`\\s\\(${echappe}(?:\\s\\d+)?\\)$`), "");
+  let candidat = `${base} (${suffix})`;
+  for (let n = 2; await existe(candidat); n++) candidat = `${base} (${suffix} ${n})`;
   return candidat;
 }
 
@@ -28,18 +28,18 @@ export async function nomDeCopie(
  * ses accents. Une copie de copie repart de la clé de base, comme pour les noms.
  */
 export async function cleDeCopie(
-  cle: string,
-  suffixe: string,
+  key: string,
+  suffix: string,
   existe: (candidat: string) => Promise<boolean>
 ): Promise<string> {
   const slug =
-    suffixe
+    suffix
       .normalize("NFD")
       .replace(/\p{Diacritic}/gu, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "copy";
-  const base = cle.replace(new RegExp(`-${slug}(?:-\\d+)?$`), "");
+  const base = key.replace(new RegExp(`-${slug}(?:-\\d+)?$`), "");
   let candidat = `${base}-${slug}`;
   for (let n = 2; await existe(candidat); n++) candidat = `${base}-${slug}-${n}`;
   return candidat;

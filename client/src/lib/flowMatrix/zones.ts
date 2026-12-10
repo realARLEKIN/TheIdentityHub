@@ -8,29 +8,29 @@ import type { Zone } from "@/lib/types";
  * version antérieure au garde-fou) ne doit pas figer l'écran dans une récursion sans fin.
  */
 
-export type ZoneNoeud = { zone: Zone; enfants: ZoneNoeud[]; profondeur: number };
+export type ZoneNoeud = { zone: Zone; children: ZoneNoeud[]; profondeur: number };
 
 /** Arbre des zones, racines en premier, chaque niveau trié par nom. */
 export function arbreDesZones(zones: Zone[]): ZoneNoeud[] {
   const parParent = new Map<string | null, Zone[]>();
   for (const zone of zones) {
-    const cle = zone.parentId ?? null;
-    parParent.set(cle, [...(parParent.get(cle) ?? []), zone]);
+    const key = zone.parentId ?? null;
+    parParent.set(key, [...(parParent.get(key) ?? []), zone]);
   }
-  for (const liste of parParent.values()) liste.sort((a, b) => a.nom.localeCompare(b.nom));
+  for (const liste of parParent.values()) liste.sort((a, b) => a.name.localeCompare(b.name));
 
   const vues = new Set<string>();
   const construire = (parentId: string | null, profondeur: number): ZoneNoeud[] =>
     (parParent.get(parentId) ?? [])
       // Une zone déjà vue signale une boucle : on l'ignore plutôt que de la suivre à l'infini.
       .filter((zone) => !vues.has(zone.id) && vues.add(zone.id) !== undefined)
-      .map((zone) => ({ zone, enfants: construire(zone.id, profondeur + 1), profondeur }));
+      .map((zone) => ({ zone, children: construire(zone.id, profondeur + 1), profondeur }));
 
   const racines = construire(null, 0);
   // Une zone orpheline (parente supprimée entre-temps, ou boucle écartée) reste visible :
   // la faire disparaître de l'écran serait pire que de l'afficher à la racine.
   const orphelines = zones.filter((z) => !vues.has(z.id));
-  return [...racines, ...orphelines.map((zone) => ({ zone, enfants: [], profondeur: 0 }))];
+  return [...racines, ...orphelines.map((zone) => ({ zone, children: [], profondeur: 0 }))];
 }
 
 /** Parcours à plat de l'arbre, dans l'ordre d'affichage, chaque zone portant sa profondeur. */
@@ -39,7 +39,7 @@ export function zonesAPlat(zones: Zone[]): ZoneNoeud[] {
   const descendre = (noeuds: ZoneNoeud[]) => {
     for (const noeud of noeuds) {
       sortie.push(noeud);
-      descendre(noeud.enfants);
+      descendre(noeud.children);
     }
   };
   descendre(arbreDesZones(zones));
@@ -86,9 +86,9 @@ export const PALETTE_PROTOCOLES = [
   "#4d7c0f",
 ] as const;
 
-export function couleurDuProtocole(protocole: string): string {
-  const cle = protocole.trim().toUpperCase();
+export function couleurDuProtocole(protocol: string): string {
+  const key = protocol.trim().toUpperCase();
   let empreinte = 0;
-  for (let i = 0; i < cle.length; i += 1) empreinte = (empreinte * 31 + cle.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < key.length; i += 1) empreinte = (empreinte * 31 + key.charCodeAt(i)) >>> 0;
   return PALETTE_PROTOCOLES[empreinte % PALETTE_PROTOCOLES.length];
 }

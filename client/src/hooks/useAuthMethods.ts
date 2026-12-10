@@ -28,7 +28,7 @@ export function useUpdateAuthMethod(id: string) {
 export function useDuplicateAuthMethod() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateAuthMethod(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateAuthMethod(id, suffix),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth-methods"] }),
   });
 }
@@ -40,7 +40,7 @@ export function useDeleteAuthMethod() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["auth-methods"] });
       queryClient.invalidateQueries({ queryKey: ["solutions"] });
-      queryClient.invalidateQueries({ queryKey: ["environnements"] });
+      queryClient.invalidateQueries({ queryKey: ["environments"] });
     },
   });
 }

@@ -21,7 +21,7 @@ import type { SupervisionResult } from "@/lib/types";
 
 export type DerniereSupervision = {
   clientId: string;
-  environnementId: string;
+  environmentId: string;
   result: SupervisionResult;
   /**
    * Horodatage de l'exécution COMPLÈTE (ms). Un rafraîchissement ciblé ne le change pas — il
@@ -46,8 +46,8 @@ export function lireDerniereSupervision(): DerniereSupervision | null {
   return etat;
 }
 
-export function memoriserSupervision(valeur: DerniereSupervision) {
-  etat = valeur;
+export function memoriserSupervision(value: DerniereSupervision) {
+  etat = value;
   emettre();
 }
 

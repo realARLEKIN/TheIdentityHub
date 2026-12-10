@@ -26,15 +26,15 @@ after(async () => {
 });
 
 test("une solution sans environnement mais avec un catalogue compte comme ayant des dépendants", async () => {
-  const auth = await prisma.authMethod.create({ data: { nom: "a", definition: "{}" } });
+  const auth = await prisma.authMethod.create({ data: { name: "a", definition: "{}" } });
   const sol = await prisma.solution.create({
-    data: { nom: "s", formatUrlTenant: "x", formatUrlApi: "x", authMethodId: auth.id },
+    data: { name: "s", formatUrlTenant: "x", formatUrlApi: "x", authMethodId: auth.id },
   });
   assert.equal(mod.aDesDependants(await mod.compterDependantsSolutions([sol.id])), false);
 
-  await prisma.apiRequest.create({ data: { solutionId: sol.id, nom: "r", method: "GET", pathTemplate: "/x", headers: "[]", queryParams: "[]", params: "[]", pagination: "{}", extraction: "{}" } });
+  await prisma.apiRequest.create({ data: { solutionId: sol.id, name: "r", method: "GET", pathTemplate: "/x", headers: "[]", queryParams: "[]", params: "[]", pagination: "{}", extraction: "{}" } });
   const deps = await mod.compterDependantsSolutions([sol.id]);
-  assert.equal(deps.environnements, 0);
+  assert.equal(deps.environments, 0);
   assert.equal(deps.apiRequests, 1);
   assert.equal(mod.aDesDependants(deps), true);
 });

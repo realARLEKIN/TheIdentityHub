@@ -37,27 +37,27 @@ export class CompareCallError extends HttpError {}
 async function envPair(leftId: string, rightId: string) {
   if (leftId === rightId) throw badRequest("Choisissez deux environnements différents", msg("comparator.errors.sameEnvironment"));
   const [l, r] = await Promise.all([
-    prisma.environnement.findUnique({ where: { id: leftId }, include: { client: true, solution: true } }),
-    prisma.environnement.findUnique({ where: { id: rightId }, include: { client: true, solution: true } }),
+    prisma.environment.findUnique({ where: { id: leftId }, include: { client: true, solution: true } }),
+    prisma.environment.findUnique({ where: { id: rightId }, include: { client: true, solution: true } }),
   ]);
   if (!l || !r) throw badRequest("Environnement inconnu");
   if (l.solutionId !== r.solutionId) throw badRequest("Les deux environnements doivent appartenir à la même solution", msg("comparator.errors.differentSolutions"));
-  const label = (e: typeof l) => `${e.client.nom} · ${e.classification} (${e.nomTenant})`;
+  const label = (e: typeof l) => `${e.client.name} · ${e.classification} (${e.tenantName})`;
   return { left: l, right: r, solutionId: l.solutionId, labels: { left: label(l), right: label(r) } };
 }
 
 const asRows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : v && typeof v === "object" ? [v as Row] : []);
 const rawOf = (r: Row): Json => (r.raw && typeof r.raw === "object" ? r.raw : r);
 
-async function runOrThrow(envId: string, cle: string, inputs: Row, ctx: EnvironnementExecutionContext) {
-  const outcome = await runCapability(envId, cle, inputs, ctx);
-  if (!outcome.covered) throw new CompareCallError(409, `Capability ${cle} non implémentée`, msg("comparator.errors.missingCall", { key: cle }));
-  if (outcome.confirmationRequired) throw new CompareCallError(409, `Confirmation requise pour ${cle}`, msg("comparator.errors.confirmation", { key: cle }));
+async function runOrThrow(envId: string, key: string, inputs: Row, ctx: EnvironnementExecutionContext) {
+  const outcome = await runCapability(envId, key, inputs, ctx);
+  if (!outcome.covered) throw new CompareCallError(409, `Capability ${key} non implémentée`, msg("comparator.errors.missingCall", { key: key }));
+  if (outcome.confirmationRequired) throw new CompareCallError(409, `Confirmation requise pour ${key}`, msg("comparator.errors.confirmation", { key: key }));
   const r = outcome.result;
   // Échec HTTP, ou erreur métier renvoyée en 200 (Saviynt : errorCode ≠ "0") : jamais lue comme une liste vide.
   if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     const { status, detail } = describeFailure(r);
-    throw new CompareCallError(502, `Échec de ${cle} (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.callFailed", { key: cle, status, detail: detail ? ` — ${detail}` : "" }));
+    throw new CompareCallError(502, `Échec de ${key} (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.callFailed", { key: key, status, detail: detail ? ` — ${detail}` : "" }));
   }
   return { extracted: r.extracted, rawBody: r.rawBody };
 }
@@ -120,12 +120,12 @@ async function fetchObjects(envId: string, t: ComparatorTypeDto, ctx: Environnem
 /* ─── Valeurs propres à chaque environnement ─── */
 
 export async function loadEnvValues(envId: string): Promise<EnvValues> {
-  const e = await prisma.environnement.findUnique({ where: { id: envId }, select: { comparatorValues: true } });
+  const e = await prisma.environment.findUnique({ where: { id: envId }, select: { comparatorValues: true } });
   return parseValues(e?.comparatorValues);
 }
 
 export async function getEnvValues(ids: string[]): Promise<Record<string, EnvValues>> {
-  const rows = await prisma.environnement.findMany({ where: { id: { in: ids } }, select: { id: true, comparatorValues: true } });
+  const rows = await prisma.environment.findMany({ where: { id: { in: ids } }, select: { id: true, comparatorValues: true } });
   return Object.fromEntries(rows.map((r) => [r.id, parseValues(r.comparatorValues)]));
 }
 
@@ -133,9 +133,9 @@ export async function saveEnvValues(envId: string, raw: Record<string, string>):
   const values = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.trim(), v.trim()]).filter(([k, v]) => k && v));
   const error = validateValues(values);
   if (error) throw badRequest(error, msg("comparator.errors.invalidValues", { reason: error }));
-  const e = await prisma.environnement.findUnique({ where: { id: envId }, select: { id: true } });
+  const e = await prisma.environment.findUnique({ where: { id: envId }, select: { id: true } });
   if (!e) throw badRequest("Environnement inconnu");
-  await prisma.environnement.update({ where: { id: envId }, data: { comparatorValues: JSON.stringify(values) } });
+  await prisma.environment.update({ where: { id: envId }, data: { comparatorValues: JSON.stringify(values) } });
   // Les vues comparées de cet environnement ne valent plus : la prochaine lecture les refait.
   for (const k of [...cache.keys()]) if (k.split("|").includes(envId)) cache.delete(k);
   return values;
@@ -180,7 +180,7 @@ async function fetchRawObjects(envId: string, t: ComparatorTypeDto, ctx: Environ
 
 export type InventoryType = {
   typeId: string;
-  cle: string;
+  key: string;
   label: string;
   writeStatus: string;
   writeEnabled: boolean;
@@ -222,7 +222,7 @@ export async function runInventory(
 
   const out: InventoryType[] = [];
   await mapBounded(types, Math.max(1, Math.min(3, concurrency)), async (t) => {
-    const base = { typeId: t.id, cle: t.cle, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled };
+    const base = { typeId: t.id, key: t.key, label: t.label, writeStatus: t.writeStatus, writeEnabled: t.writeEnabled };
     if (foreign(t)) {
       out.push({
         ...base,

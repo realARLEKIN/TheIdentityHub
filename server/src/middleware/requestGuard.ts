@@ -30,8 +30,8 @@ const hotesAutorises = new Set(
 );
 
 /** Nom d'hôte d'un en-tête Host ou d'une origine, sans port ni crochets IPv6. */
-function nomHote(valeur: string): string {
-  const hote = valeur.trim().toLowerCase();
+function nomHote(value: string): string {
+  const hote = value.trim().toLowerCase();
   if (hote.startsWith("[")) return hote.slice(1, hote.indexOf("]"));
   return hote.split(":")[0];
 }
@@ -56,14 +56,14 @@ function origineAutorisee(origin: string, host: string | undefined): boolean {
     return false;
   }
   if (host && origine.host.toLowerCase() === host.toLowerCase()) return true;
-  const nom = nomHote(origine.host);
-  return HOTES_BOUCLE_LOCALE.has(nom) || hotesAutorises.has(nom);
+  const name = nomHote(origine.host);
+  return HOTES_BOUCLE_LOCALE.has(name) || hotesAutorises.has(name);
 }
 
 function hoteAutorise(host: string | undefined): boolean {
   if (!host) return false;
-  const nom = nomHote(host);
-  if (HOTES_BOUCLE_LOCALE.has(nom) || hotesAutorises.has(nom)) return true;
+  const name = nomHote(host);
+  if (HOTES_BOUCLE_LOCALE.has(name) || hotesAutorises.has(name)) return true;
   // Serveur exposé AVEC jeton et sans liste explicite : tout nom d'hôte est accepté. Le jeton
   // suffit alors contre le rebinding — le cookie est lié au nom d'hôte légitime et un domaine
   // piégé ne l'a pas.
@@ -78,10 +78,10 @@ function jetonValide(candidat: string | undefined): boolean {
   return crypto.timingSafeEqual(attendu, recu);
 }
 
-function lireCookie(req: Request, nom: string): string | undefined {
+function lireCookie(req: Request, name: string): string | undefined {
   for (const morceau of (req.headers.cookie ?? "").split(";")) {
-    const [cle, ...valeur] = morceau.trim().split("=");
-    if (cle === nom) return decodeURIComponent(valeur.join("="));
+    const [key, ...value] = morceau.trim().split("=");
+    if (key === name) return decodeURIComponent(value.join("="));
   }
   return undefined;
 }

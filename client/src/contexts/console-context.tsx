@@ -43,7 +43,7 @@ type ConsoleContextValue = {
   results: Record<string, HealthReport>;
   runningEnvIds: string[];
   isGlobalRunning: boolean;
-  runEnvCheck: (environnementId: string) => Promise<HealthReport | null>;
+  runEnvCheck: (environmentId: string) => Promise<HealthReport | null>;
   runGlobalCheck: (clientId?: string) => Promise<HealthReport[]>;
 };
 
@@ -89,7 +89,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const logReport = useCallback(
     (report: HealthReport) => {
       const source =
-        [report.clientNom, report.solutionNom].filter(Boolean).join(" · ") +
+        [report.clientName, report.solutionName].filter(Boolean).join(" · ") +
         (report.classification ? ` (${report.classification})` : "");
       for (const step of report.result.steps) {
         push({
@@ -107,7 +107,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         message: tMessage(report.result.message),
         detail: `${t(`healthCheck.status.${report.result.status}`)} · ${report.result.durationMs} ms`,
       });
-      setResults((prev) => ({ ...prev, [report.environnementId]: report }));
+      setResults((prev) => ({ ...prev, [report.environmentId]: report }));
     },
     [push, t, tMessage]
   );
@@ -150,10 +150,10 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   );
 
   const runEnvCheck = useCallback(
-    async (environnementId: string): Promise<HealthReport | null> => {
-      setRunningEnvIds((prev) => [...prev, environnementId]);
+    async (environmentId: string): Promise<HealthReport | null> => {
+      setRunningEnvIds((prev) => [...prev, environmentId]);
       try {
-        const report = await runEnvHealthCheck(environnementId);
+        const report = await runEnvHealthCheck(environmentId);
         logReport(report);
         return report;
       } catch (err) {
@@ -162,7 +162,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
         toast.error(message);
         return null;
       } finally {
-        setRunningEnvIds((prev) => prev.filter((id) => id !== environnementId));
+        setRunningEnvIds((prev) => prev.filter((id) => id !== environmentId));
       }
     },
     [apiErrorMessage, logReport, push, t]

@@ -44,8 +44,8 @@ export function texteBrut(markdown: string): string {
     .trim();
 }
 
-function slug(titre: string): string {
-  return titre
+function slug(title: string): string {
+  return title
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
@@ -53,7 +53,7 @@ function slug(titre: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-function section(titre: string, lignes: string[]): GuideSection {
+function section(title: string, lignes: string[]): GuideSection {
   const meta: Record<string, string> = {};
   const corps: string[] = [];
   for (const ligne of lignes) {
@@ -63,14 +63,14 @@ function section(titre: string, lignes: string[]): GuideSection {
       continue;
     }
     for (const paire of m[1].split(";")) {
-      const [cle, ...valeur] = paire.split("=");
-      if (cle?.trim()) meta[cle.trim()] = valeur.join("=").trim();
+      const [key, ...value] = paire.split("=");
+      if (key?.trim()) meta[key.trim()] = value.join("=").trim();
     }
   }
   const body = corps.join("\n").trim();
   return {
-    id: meta.id || slug(titre),
-    title: titre,
+    id: meta.id || slug(title),
+    title: title,
     route: meta.route || undefined,
     tourTarget: meta.tour || undefined,
     summary: texteBrut(body.split(/\n\s*\n/)[0] ?? ""),
@@ -81,12 +81,12 @@ function section(titre: string, lignes: string[]): GuideSection {
 export function parseGuide(markdown: string): Guide {
   const intro: string[] = [];
   const sections: GuideSection[] = [];
-  let courante: { titre: string; lignes: string[] } | null = null;
+  let courante: { title: string; lignes: string[] } | null = null;
 
   for (const ligne of markdown.replace(/\r\n/g, "\n").split("\n")) {
     if (ligne.startsWith("## ")) {
-      if (courante) sections.push(section(courante.titre, courante.lignes));
-      courante = { titre: ligne.slice(3).trim(), lignes: [] };
+      if (courante) sections.push(section(courante.title, courante.lignes));
+      courante = { title: ligne.slice(3).trim(), lignes: [] };
     } else if (courante) {
       courante.lignes.push(ligne);
     } else if (!ligne.startsWith("# ")) {
@@ -94,7 +94,7 @@ export function parseGuide(markdown: string): Guide {
       intro.push(ligne);
     }
   }
-  if (courante) sections.push(section(courante.titre, courante.lignes));
+  if (courante) sections.push(section(courante.title, courante.lignes));
 
   return { intro: intro.join("\n").trim(), sections };
 }

@@ -28,7 +28,7 @@ function findRequestNode(nodes: PostmanImportNode[], key: string): Extract<Postm
   for (const node of nodes) {
     if (node.kind === "request" && node.key === key) return node;
     if (node.kind === "folder") {
-      const found = findRequestNode(node.enfants, key);
+      const found = findRequestNode(node.children, key);
       if (found) return found;
     }
   }
@@ -135,7 +135,7 @@ export function PostmanImportDialog({
     // coche explicitement, en connaissance de ses motifs.
     const keys = new Set<string>();
     const visit = (nodes: PostmanImportNode[]) =>
-      nodes.forEach((n) => (n.kind === "folder" ? visit(n.enfants) : n.status === "importable" && keys.add(n.key)));
+      nodes.forEach((n) => (n.kind === "folder" ? visit(n.children) : n.status === "importable" && keys.add(n.key)));
     visit(first.tree);
     setSelected(keys);
   }
@@ -149,14 +149,14 @@ export function PostmanImportDialog({
     const issueKeys = new Set<string>();
     const visit = (nodes: PostmanImportNode[]) =>
       nodes.forEach((n) => {
-        if (n.kind === "folder") return visit(n.enfants);
+        if (n.kind === "folder") return visit(n.children);
         if (n.status === "importable") return;
         issueKeys.add(n.key);
         for (const reason of n.reasons) {
           const motif = reason.key.split(".").pop()!;
           const group = groups.get(motif) ?? { status: n.status, names: [] };
           if (n.status === "unsupported") group.status = "unsupported";
-          if (!group.names.includes(n.nom)) group.names.push(n.nom);
+          if (!group.names.includes(n.name)) group.names.push(n.name);
           groups.set(motif, group);
         }
       });
@@ -194,16 +194,16 @@ export function PostmanImportDialog({
     for (const f of plan.folders) {
       const parentReal = f.parentTempId ? realOf.get(f.parentTempId) : destinationId;
       const existing =
-        parentReal === undefined ? undefined : folders.find((x) => (x.parentId ?? null) === parentReal && x.nom === f.nom);
+        parentReal === undefined ? undefined : folders.find((x) => (x.parentId ?? null) === parentReal && x.name === f.name);
       realOf.set(f.tempId, existing?.id);
       if (existing) reusedFolders.add(f.tempId);
     }
-    const taken = new Set(requests.map((r) => r.nom));
-    const folderNom = new Map(plan.folders.map((f) => [f.tempId, f.nom]));
+    const taken = new Set(requests.map((r) => r.name));
+    const folderNom = new Map(plan.folders.map((f) => [f.tempId, f.name]));
     for (const r of plan.requests) {
-      const nom = uniqueRequestName(r.definition.nom, r.folderTempId ? folderNom.get(r.folderTempId)! : null, taken);
-      taken.add(nom);
-      if (nom !== r.definition.nom) renamed.set(r.key, nom);
+      const name = uniqueRequestName(r.definition.name, r.folderTempId ? folderNom.get(r.folderTempId)! : null, taken);
+      taken.add(name);
+      if (name !== r.definition.name) renamed.set(r.key, name);
     }
     return { reusedFolders, renamed };
   }, [plan, folders, requests, destinationId]);
@@ -237,8 +237,8 @@ export function PostmanImportDialog({
     const visit = (nodes: PostmanImportNode[]) =>
       nodes.forEach((n) => {
         if (n.kind !== "folder") return;
-        map.set(n.key, selectableRequestKeys(n.enfants));
-        visit(n.enfants);
+        map.set(n.key, selectableRequestKeys(n.children));
+        visit(n.children);
       });
     if (result) visit(result.tree);
     return map;
@@ -246,7 +246,7 @@ export function PostmanImportDialog({
   const tooltips = useMemo(() => {
     const map = new Map<string, string>();
     const visit = (nodes: PostmanImportNode[]) =>
-      nodes.forEach((n) => (n.kind === "folder" ? visit(n.enfants) : map.set(n.key, [...n.reasons, ...n.notes].map(tm).join("\n"))));
+      nodes.forEach((n) => (n.kind === "folder" ? visit(n.children) : map.set(n.key, [...n.reasons, ...n.notes].map(tm).join("\n"))));
     if (result) visit(result.tree);
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,20 +275,20 @@ export function PostmanImportDialog({
       });
       // Ce qui est importé SANS être fidèle à l'original reste visible après coup, dans la console.
       const partial = plan.requests
-        .map((r, i) => ({ node: findRequestNode(result!.tree, r.key), nom: res.requests[i]?.nom ?? r.definition.nom }))
+        .map((r, i) => ({ node: findRequestNode(result!.tree, r.key), name: res.requests[i]?.name ?? r.definition.name }))
         .filter((x) => x.node?.status === "partial");
       if (partial.length > 0) {
         push({
           level: "warn",
           source: result?.collectionNom,
           message: t("apiCatalog.postmanImport.consolePartial", { count: partial.length }),
-          detail: partial.map((x) => `${x.nom} : ${x.node!.reasons.map(tm).join(" ; ")}`).join("\n"),
+          detail: partial.map((x) => `${x.name} : ${x.node!.reasons.map(tm).join(" ; ")}`).join("\n"),
         });
       }
       onImported(res.arrivalFolderId);
       // Les exemples de réponse ne servent qu'ici : proposer un contrat de capability.
       const examples = plan.requests.map((r) => findRequestNode(result!.tree, r.key)?.example);
-      const next = res.requests.map((r, i) => ({ id: r.id, nom: r.nom, method: plan.requests[i].definition.method, example: examples[i] }));
+      const next = res.requests.map((r, i) => ({ id: r.id, name: r.name, method: plan.requests[i].definition.method, example: examples[i] }));
       if (next.some((r) => r.example !== undefined)) {
         setImported(next);
       } else {
@@ -298,13 +298,13 @@ export function PostmanImportDialog({
     } catch (err) {
       const i18n = err instanceof ApiError ? err.i18n : undefined;
       const detail = i18n ? t(i18n.key, i18n.params ?? {}) : err instanceof ApiError ? err.message : t("apiCatalog.postmanImport.failed");
-      const requestNom = i18n?.params?.requestNom;
-      toast.error(requestNom && !i18n?.key.startsWith("apiCatalog.errors.postman") ? t("apiCatalog.postmanImport.rejected", { name: requestNom, detail }) : detail);
+      const requestName = i18n?.params?.requestName;
+      toast.error(requestName && !i18n?.key.startsWith("apiCatalog.errors.postman") ? t("apiCatalog.postmanImport.rejected", { name: requestName, detail }) : detail);
     }
   }
 
   function hasIssue(node: PostmanImportNode): boolean {
-    return node.kind === "folder" ? node.enfants.some(hasIssue) : warnings.issueKeys.has(node.key);
+    return node.kind === "folder" ? node.children.some(hasIssue) : warnings.issueKeys.has(node.key);
   }
 
   function renderNodes(nodes: PostmanImportNode[], depth: number): React.ReactNode {
@@ -337,11 +337,11 @@ export function PostmanImportDialog({
                 indeterminate={count > 0 && count < keys.length}
                 disabled={keys.length === 0}
                 onCheckedChange={() => toggleKeys(keys, count < keys.length)}
-                aria-label={node.nom}
+                aria-label={node.name}
               />
               <Folder className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="truncate text-sm font-medium" title={node.description}>
-                {node.nom}
+                {node.name}
               </span>
               {reused && (
                 <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-muted-foreground" title={t("apiCatalog.postmanImport.mergedTooltip")}>
@@ -350,7 +350,7 @@ export function PostmanImportDialog({
                 </span>
               )}
             </div>
-            {!isCollapsed && renderNodes(node.enfants, depth + 1)}
+            {!isCollapsed && renderNodes(node.children, depth + 1)}
           </div>
         );
       }
@@ -600,7 +600,7 @@ const RequestRow = memo(function RequestRow({
       ) : (
         <span className="rounded border px-1 font-mono text-[11px] text-muted-foreground">{node.method}</span>
       )}
-      <span className="min-w-24 truncate">{node.nom}</span>
+      <span className="min-w-24 truncate">{node.name}</span>
       {/* Le nouveau nom cède la place en premier : le nom d'origine reste lisible. */}
       {renamedTo && (
         <span className="min-w-0 shrink-[3] truncate text-xs text-muted-foreground" title={renamedTo}>

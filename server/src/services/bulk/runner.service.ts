@@ -38,7 +38,7 @@ export type RowFailure = {
   stepIndex: number;
   stepLabel: string;
   /** Solution qui a refusé — utile dès qu'un scénario en traverse plusieurs. */
-  solutionNom?: string;
+  solutionName?: string;
   httpStatus?: number;
   /** Message à plat, seul écrit dans le CSV téléchargé (qui ne connaît aucune langue). */
   message: string;
@@ -164,21 +164,21 @@ function construireEntrees(
   const parCle = new Map(step.mappings.map((m) => [m.param, m]));
   const entrees: Record<string, unknown> = {};
   for (const param of plan.params) {
-    const valeur = valeurEntree(parCle.get(param.cle), row, alias);
-    if (valeur === undefined || valeur === "") continue;
+    const value = valeurEntree(parCle.get(param.key), row, alias);
+    if (value === undefined || value === "") continue;
     if (param.type === "file") {
-      const fichier = files.get(valeur.trim());
-      if (!fichier) throw new Error(`Fichier « ${valeur} » non joint au lot (paramètre ${param.cle})`);
-      entrees[param.cle] = fichier;
+      const fichier = files.get(value.trim());
+      if (!fichier) throw new Error(`Fichier « ${value} » non joint au lot (paramètre ${param.key})`);
+      entrees[param.key] = fichier;
     } else {
-      entrees[param.cle] = valeur;
+      entrees[param.key] = value;
     }
   }
   return entrees;
 }
 
 export type RunInput = {
-  scenario: { nom: string; steps: BulkStep[] };
+  scenario: { name: string; steps: BulkStep[] };
   plan: ScenarioPlan;
   rows: Record<string, string>[];
   simulate: boolean;
@@ -247,8 +247,8 @@ async function executer(state: RunState, input: RunInput) {
    * deux plateformes.
    */
   const contextes = new Map<string, EnvironnementExecutionContext>();
-  for (const environnementId of new Set(input.plan.steps.map((s) => s.environnementId).filter(Boolean))) {
-    contextes.set(environnementId!, await loadEnvironnementExecutionContext(environnementId!));
+  for (const environmentId of new Set(input.plan.steps.map((s) => s.environmentId).filter(Boolean))) {
+    contextes.set(environmentId!, await loadEnvironnementExecutionContext(environmentId!));
   }
 
   /**
@@ -283,7 +283,7 @@ async function executer(state: RunState, input: RunInput) {
           step,
           plan,
           entrees,
-          context: plan.environnementId ? contextes.get(plan.environnementId) : undefined,
+          context: plan.environmentId ? contextes.get(plan.environmentId) : undefined,
           simulate: input.simulate,
           memo,
           resultat,
@@ -298,8 +298,8 @@ async function executer(state: RunState, input: RunInput) {
               alias[output.as] = `${MARQUEUR_SIMULATION}${output.as}»`;
               continue;
             }
-            const valeur = getByPath(issue.extracted, output.fromPath);
-            if (valeur !== undefined && valeur !== null) alias[output.as] = String(valeur);
+            const value = getByPath(issue.extracted, output.fromPath);
+            if (value !== undefined && value !== null) alias[output.as] = String(value);
           }
           Object.assign(resultat.outputs, alias);
         } else {
@@ -308,7 +308,7 @@ async function executer(state: RunState, input: RunInput) {
             row: numero,
             stepIndex: i,
             stepLabel: plan.label,
-            solutionNom: plan.solution?.nom,
+            solutionName: plan.solution?.name,
             httpStatus: issue.httpStatus,
             message: issue.message,
             i18n: issue.i18n,
@@ -321,7 +321,7 @@ async function executer(state: RunState, input: RunInput) {
           row: numero,
           stepIndex: i,
           stepLabel: plan.label,
-          solutionNom: plan.solution?.nom,
+          solutionName: plan.solution?.name,
           message: e instanceof Error ? e.message : String(e),
         };
         if (step.onError === "stopRow") break;
@@ -365,14 +365,14 @@ async function jouerEtape(args: {
 }): Promise<IssueEtape> {
   const { state, step, plan, entrees, context, simulate, memo, resultat } = args;
 
-  if (!plan.resolved || !plan.request || !plan.environnementId || !context) {
+  if (!plan.resolved || !plan.request || !plan.environmentId || !context) {
     return { ok: false, message: `Étape non résolue sur ce lot : ${plan.label}` };
   }
 
   // --- Simulation : tout est résolu, rien n'est envoyé -----------------------------------
   if (simulate) {
     const prepared = await prepareApiRequest({
-      environnementId: plan.environnementId,
+      environmentId: plan.environmentId,
       request: { ...plan.request.definition, requiresConfirmation: false },
       inputs: entrees,
       context,
@@ -391,7 +391,7 @@ async function jouerEtape(args: {
 
   // La clé inclut l'environnement : deux tenants ne partagent jamais une réponse.
   // Un fichier entre dans la clé par son nom et sa taille, pas par son contenu (base64 volumineux).
-  const cle = `${plan.environnementId}:${plan.index}:${JSON.stringify(entrees, (_k, v) =>
+  const key = `${plan.environmentId}:${plan.index}:${JSON.stringify(entrees, (_k, v) =>
     v && typeof v === "object" && typeof (v as { base64?: unknown }).base64 === "string"
       ? `file:${(v as { name?: string }).name}:${(v as { base64: string }).base64.length}`
       : v
@@ -404,7 +404,7 @@ async function jouerEtape(args: {
    * toutes lancé la même recherche. En partageant l'appel en cours, la deuxième ligne qui
    * demande la même équipe attend le premier appel au lieu d'en émettre un second.
    */
-  const enCours = memoisable ? memo.get(cle) : undefined;
+  const enCours = memoisable ? memo.get(key) : undefined;
   if (enCours) {
     state.progress.callsSaved += 1;
     const cache = await enCours;
@@ -414,7 +414,7 @@ async function jouerEtape(args: {
   }
 
   const promesse = executerAvecReprise({ state, step, plan, entrees, context });
-  if (memoisable) memo.set(cle, promesse);
+  if (memoisable) memo.set(key, promesse);
 
   const execution = await promesse;
   if (execution.status === "ok") return { ok: true, extracted: execution.extracted };
@@ -459,10 +459,10 @@ async function executerCible(args: {
   context: EnvironnementExecutionContext;
 }): Promise<ExecutionResult> {
   const { step, plan, entrees, context } = args;
-  const environnementId = plan.environnementId!;
+  const environmentId = plan.environmentId!;
 
   if (step.target.kind === "capability") {
-    const outcome = await runCapability(environnementId, step.target.key, entrees, context, { confirmed: true });
+    const outcome = await runCapability(environmentId, step.target.key, entrees, context, { confirmed: true });
     if (!outcome.covered) {
       throw new Error(`Capability non couverte par cette solution : ${step.target.key}`);
     }
@@ -474,13 +474,13 @@ async function executerCible(args: {
     const sequence = await prisma.apiSequence.findUnique({ where: { id: plan.sequence.id } });
     if (!sequence) throw new Error("Séquence introuvable");
     const steps = await resolveSequenceSteps(sequence.solutionId, parseSequenceSteps(sequence.steps));
-    const outcome = await executeSequence({ environnementId, steps, inputs: entrees, confirmed: true, context });
+    const outcome = await executeSequence({ environmentId, steps, inputs: entrees, confirmed: true, context });
     if (outcome.confirmationRequired) throw new Error("Confirmation requise");
     return outcome.result;
   }
 
   const prepared = await prepareApiRequest({
-    environnementId,
+    environmentId,
     request: { ...plan.request!.definition, requiresConfirmation: false },
     inputs: entrees,
     context,

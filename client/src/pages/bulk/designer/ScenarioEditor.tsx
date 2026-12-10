@@ -59,16 +59,16 @@ const LIBELLES_SOURCE: Record<string, string> = {
 /** Valeur du sélecteur « servie par » quand aucune solution n'est épinglée. */
 const AUTO = "__auto";
 
-type DraftState = { nom: string; description: string; steps: BulkStep[] };
+type DraftState = { name: string; description: string; steps: BulkStep[] };
 
 function etapeVide(): BulkStep {
   return { target: { kind: "request", id: "" }, mappings: [], outputs: [], onError: "stopRow" };
 }
 
 function initialDraft(scenario: BulkScenario | null): DraftState {
-  if (!scenario) return { nom: "", description: "", steps: [etapeVide()] };
+  if (!scenario) return { name: "", description: "", steps: [etapeVide()] };
   return {
-    nom: scenario.nom,
+    name: scenario.name,
     description: scenario.description ?? "",
     // Copie en profondeur : le brouillon ne doit pas muter l'objet du cache de requêtes.
     steps: scenario.steps.map((s) => ({
@@ -126,10 +126,10 @@ export function ScenarioEditor({
     patchStep(index, { target, mappings: [] });
   }
 
-  function setTargetValue(index: number, valeur: string) {
+  function setTargetValue(index: number, value: string) {
     const courant = draft.steps[index].target;
     const target: BulkStepTarget =
-      courant.kind === "capability" ? { kind: "capability", key: valeur } : { kind: courant.kind, id: valeur };
+      courant.kind === "capability" ? { kind: "capability", key: value } : { kind: courant.kind, id: value };
     patchStep(index, { target, mappings: [] });
   }
 
@@ -148,18 +148,18 @@ export function ScenarioEditor({
   }
 
   function handleDrop(dragId: string, target: SortableDropTarget) {
-    const ordre = applyDropToGroups(
+    const position = applyDropToGroups(
       [{ groupId: STEP_GROUP, ids: draft.steps.map((_, i) => String(i)) }],
       dragId,
       target
     );
-    patch({ steps: ordre.map((o) => draft.steps[Number(o.id)]) });
+    patch({ steps: position.map((o) => draft.steps[Number(o.id)]) });
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = {
-      nom: draft.nom.trim(),
+      name: draft.name.trim(),
       description: draft.description.trim() || null,
       steps: draft.steps,
     };
@@ -191,8 +191,8 @@ export function ScenarioEditor({
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateScenario.mutateAsync({ id: scenario!.id, suffixe: t("common.copySuffix") });
-      toast.success(t("common.duplicateSuccess", { name: copie.nom }));
+      const copie = await duplicateScenario.mutateAsync({ id: scenario!.id, suffix: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.name }));
       onSaved(copie.id);
     } catch (err) {
       toast.error(getErrorMessage(err, "common.duplicateFailed"));
@@ -204,14 +204,14 @@ export function ScenarioEditor({
    * deux solutions ont souvent une requête du même nom (« Rechercher un utilisateur »).
    */
   const nomSolution = useMemo(
-    () => new Map(catalogue.solutions.map((s) => [s.id, s.nom])),
+    () => new Map(catalogue.solutions.map((s) => [s.id, s.name])),
     [catalogue.solutions]
   );
   const requestOptions = useMemo(
     () =>
       catalogue.requests.map((r) => ({
         value: r.id,
-        label: `${nomSolution.get(r.solutionId) ?? ""} · ${r.nom}`,
+        label: `${nomSolution.get(r.solutionId) ?? ""} · ${r.name}`,
       })),
     [catalogue.requests, nomSolution]
   );
@@ -219,12 +219,12 @@ export function ScenarioEditor({
     () =>
       catalogue.sequences.map((s) => ({
         value: s.id,
-        label: `${nomSolution.get(s.solutionId) ?? ""} · ${s.nom}`,
+        label: `${nomSolution.get(s.solutionId) ?? ""} · ${s.name}`,
       })),
     [catalogue.sequences, nomSolution]
   );
   const capabilityOptions = useMemo(
-    () => catalogue.capabilities.map((c) => ({ value: c.cle, label: `${c.cle} — ${c.label}` })),
+    () => catalogue.capabilities.map((c) => ({ value: c.key, label: `${c.key} — ${c.label}` })),
     [catalogue.capabilities]
   );
 
@@ -236,7 +236,7 @@ export function ScenarioEditor({
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Badge variant="outline">{t("bulk.designer.badge")}</Badge>
         <span className="min-w-0 flex-1 truncate font-medium">
-          {draft.nom.trim() || t("bulk.designer.newTitle")}
+          {draft.name.trim() || t("bulk.designer.newTitle")}
         </span>
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
         <SaveButton saved={updateScenario.isSuccess} type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
@@ -257,7 +257,7 @@ export function ScenarioEditor({
           <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="bulk-nom">{t("bulk.designer.nameLabel")}</Label>
-              <Input id="bulk-nom" value={draft.nom} onChange={(e) => patch({ nom: e.target.value })} required />
+              <Input id="bulk-nom" value={draft.name} onChange={(e) => patch({ name: e.target.value })} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="bulk-desc">{t("apiCatalog.general.descriptionLabel")}</Label>
@@ -336,8 +336,8 @@ export function ScenarioEditor({
                       {cible.solution && (
                         <p className="text-xs text-muted-foreground">
                           {cible.solutionIndicative
-                            ? t("bulk.designer.solutionAtRunTime", { name: cible.solution.nom })
-                            : t("bulk.designer.solutionFixed", { name: cible.solution.nom })}
+                            ? t("bulk.designer.solutionAtRunTime", { name: cible.solution.name })
+                            : t("bulk.designer.solutionFixed", { name: cible.solution.name })}
                         </p>
                       )}
 
@@ -359,7 +359,7 @@ export function ScenarioEditor({
                             className="w-full"
                             options={[
                               { value: AUTO, label: t("bulk.designer.servedByAuto") },
-                              ...solutionsPossibles.map((s) => ({ value: s.id, label: s.nom })),
+                              ...solutionsPossibles.map((s) => ({ value: s.id, label: s.name })),
                             ]}
                           />
                         </div>
@@ -369,9 +369,9 @@ export function ScenarioEditor({
                         <div className="space-y-1">
                           <Label className="text-xs">{t("bulk.designer.stepNameLabel")}</Label>
                           <Input
-                            value={step.nom ?? ""}
+                            value={step.name ?? ""}
                             placeholder={cible.label ?? ""}
-                            onChange={(e) => patchStep(index, { nom: e.target.value || undefined })}
+                            onChange={(e) => patchStep(index, { name: e.target.value || undefined })}
                           />
                         </div>
                         <div className="space-y-1">
@@ -400,26 +400,26 @@ export function ScenarioEditor({
                         <div className="space-y-2">
                           <p className="text-xs font-medium">{t("bulk.designer.mappingsTitle")}</p>
                           {cible.params.map((param) => {
-                            const mapping = step.mappings.find((m) => m.param === param.cle);
+                            const mapping = step.mappings.find((m) => m.param === param.key);
                             const kind = mapping?.source.kind ?? "none";
                             return (
-                              <div key={param.cle} className="flex flex-wrap items-center gap-2">
-                                <span className="w-40 shrink-0 truncate font-mono text-xs" title={param.cle}>
-                                  {param.cle}
+                              <div key={param.key} className="flex flex-wrap items-center gap-2">
+                                <span className="w-40 shrink-0 truncate font-mono text-xs" title={param.key}>
+                                  {param.key}
                                   {param.required && <span className="text-destructive"> *</span>}
                                 </span>
                                 <span className="text-muted-foreground">←</span>
                                 <Select
                                   value={kind}
                                   onValueChange={(v) => {
-                                    if (v === "none") return setSource(index, param.cle, null);
-                                    if (v === "column") return setSource(index, param.cle, { kind: "column", name: "" });
+                                    if (v === "none") return setSource(index, param.key, null);
+                                    if (v === "column") return setSource(index, param.key, { kind: "column", name: "" });
                                     if (v === "constant")
-                                      return setSource(index, param.cle, { kind: "constant", value: "" });
-                                    setSource(index, param.cle, { kind: "output", alias: alias[0] ?? "" });
+                                      return setSource(index, param.key, { kind: "constant", value: "" });
+                                    setSource(index, param.key, { kind: "output", alias: alias[0] ?? "" });
                                   }}
                                 >
-                                  <SelectTrigger aria-label={t("a11y.valueSource", { name: param.cle })} className="w-36">
+                                  <SelectTrigger aria-label={t("a11y.valueSource", { name: param.key })} className="w-36">
                                     <SelectValue>{(v: string) => t(LIBELLES_SOURCE[v] ?? v)}</SelectValue>
                                   </SelectTrigger>
                                   <SelectContent>
@@ -438,7 +438,7 @@ export function ScenarioEditor({
                                     value={mapping.source.name}
                                     placeholder={t("bulk.designer.columnPlaceholder")}
                                     onChange={(e) =>
-                                      setSource(index, param.cle, { kind: "column", name: e.target.value })
+                                      setSource(index, param.key, { kind: "column", name: e.target.value })
                                     }
                                   />
                                 )}
@@ -448,15 +448,15 @@ export function ScenarioEditor({
                                     value={mapping.source.value}
                                     placeholder={t(param.type === "file" ? "bulk.designer.fileConstantPlaceholder" : "bulk.designer.constantPlaceholder")}
                                     onChange={(e) =>
-                                      setSource(index, param.cle, { kind: "constant", value: e.target.value })
+                                      setSource(index, param.key, { kind: "constant", value: e.target.value })
                                     }
                                   />
                                 )}
                                 {mapping?.source.kind === "output" && (
                                   <div className="min-w-40 flex-1">
-                                    <SearchableSelect aria-label={t("a11y.valueSource", { name: param.cle })}
+                                    <SearchableSelect aria-label={t("a11y.valueSource", { name: param.key })}
                                       value={mapping.source.alias}
-                                      onValueChange={(v) => setSource(index, param.cle, { kind: "output", alias: v })}
+                                      onValueChange={(v) => setSource(index, param.key, { kind: "output", alias: v })}
                                       className="w-full"
                                       placeholder={t("bulk.designer.pickAlias")}
                                       options={alias.map((a) => ({ value: a, label: a }))}
@@ -548,9 +548,9 @@ export function ScenarioEditor({
               <Suspense fallback={<Skeleton className="h-64 w-full" />}>
                 <ScenarioDiagram
                   steps={draft.steps.map((step, index) => ({
-                    label: step.nom || cibles[index].label || t("bulk.designer.unresolvedStep"),
+                    label: step.name || cibles[index].label || t("bulk.designer.unresolvedStep"),
                     method: cibles[index].method,
-                    solution: cibles[index].solution?.nom,
+                    solution: cibles[index].solution?.name,
                     columns: step.mappings
                       .filter((m) => m.source.kind === "column")
                       .map((m) => (m.source as { name: string }).name)

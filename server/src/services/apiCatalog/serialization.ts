@@ -18,11 +18,11 @@ import { parseCapabilityContract } from "./validation";
  * SQLite du projet) et la forme exposée par l'API / consommée par le moteur d'exécution.
  */
 
-function parseOrThrow<S extends z.ZodTypeAny>(schema: S, raw: string, champ: string): z.infer<S> {
+function parseOrThrow<S extends z.ZodTypeAny>(schema: S, raw: string, field: string): z.infer<S> {
   try {
     return schema.parse(JSON.parse(raw));
   } catch {
-    throw new HttpError(500, `Champ "${champ}" illisible en base pour cette requête API`);
+    throw new HttpError(500, `Champ "${field}" illisible en base pour cette requête API`);
   }
 }
 
@@ -46,7 +46,7 @@ export function capabilityToApi(
  */
 export function requestToDefinition(request: ApiRequest): Omit<ApiRequestDefinition, "requiresConfirmation"> {
   return {
-    nom: request.nom,
+    name: request.name,
     method: request.method as ApiRequestDefinition["method"],
     pathTemplate: request.pathTemplate,
     headers: parseOrThrow(z.array(requestHeaderSchema), request.headers, "headers"),
@@ -69,9 +69,9 @@ type SequenceRow = {
   id: string;
   solutionId: string;
   capabilityId: string | null;
-  nom: string;
+  name: string;
   description: string | null;
-  ordre: number;
+  position: number;
   steps: string;
   createdAt: Date;
   updatedAt: Date;

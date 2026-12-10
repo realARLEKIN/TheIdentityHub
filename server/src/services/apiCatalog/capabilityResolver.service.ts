@@ -29,7 +29,7 @@ import {
  * plus ancienne (choix déterministe et stable dans le temps).
  */
 export async function resolveCapability(solutionId: string, capabilityKey: string): Promise<ApiRequest | null> {
-  const capability = await prisma.apiCapability.findUnique({ where: { cle: capabilityKey } });
+  const capability = await prisma.apiCapability.findUnique({ where: { key: capabilityKey } });
   if (!capability) return null;
 
   return prisma.apiRequest.findFirst({
@@ -42,8 +42,8 @@ export async function resolveCapability(solutionId: string, capabilityKey: strin
 export async function resolveCapabilitySequence(
   solutionId: string,
   capabilityKey: string
-): Promise<{ id: string; nom: string; steps: SequenceStep[] } | null> {
-  const capability = await prisma.apiCapability.findUnique({ where: { cle: capabilityKey } });
+): Promise<{ id: string; name: string; steps: SequenceStep[] } | null> {
+  const capability = await prisma.apiCapability.findUnique({ where: { key: capabilityKey } });
   if (!capability) return null;
 
   const sequence = await prisma.apiSequence.findFirst({
@@ -52,7 +52,7 @@ export async function resolveCapabilitySequence(
   });
   if (!sequence) return null;
 
-  return { id: sequence.id, nom: sequence.nom, steps: parseSequenceSteps(sequence.steps) };
+  return { id: sequence.id, name: sequence.name, steps: parseSequenceSteps(sequence.steps) };
 }
 
 /**
@@ -86,11 +86,11 @@ export type CapabilityRunOutcome =
   | {
       covered: true;
       confirmationRequired: true;
-      request: { id: string; nom: string };
+      request: { id: string; name: string };
       method: string;
       url: string;
     }
-  | { covered: true; confirmationRequired?: false; request: { id: string; nom: string }; result: ExecutionResult };
+  | { covered: true; confirmationRequired?: false; request: { id: string; name: string }; result: ExecutionResult };
 
 /**
  * Exécute la capability d'une Solution sur un Environnement donné.
@@ -99,13 +99,13 @@ export type CapabilityRunOutcome =
  *   (mêmes garanties de sanitisation des steps et d'absence de credential dans le contexte).
  */
 export async function runCapability(
-  environnementId: string,
+  environmentId: string,
   capabilityKey: string,
   inputs: Record<string, unknown> = {},
   context?: EnvironnementExecutionContext,
   options: { confirmed?: boolean } = {}
 ): Promise<CapabilityRunOutcome> {
-  const ctx = context ?? (await loadEnvironnementExecutionContext(environnementId));
+  const ctx = context ?? (await loadEnvironnementExecutionContext(environmentId));
 
   // Une capability est implémentée par une requête unitaire OU par une séquence. On tente
   // la requête d'abord ; à défaut, une séquence (chaînage/itération). Les deux exposent la
@@ -117,7 +117,7 @@ export async function runCapability(
     const requiresConfirmation = resolveRequiresConfirmation(request.method, request.requiresConfirmation, confirmMethods);
 
     const prepared = await prepareApiRequest({
-      environnementId,
+      environmentId,
       request: { ...requestToDefinition(request), requiresConfirmation },
       inputs,
       context: ctx,
@@ -130,14 +130,14 @@ export async function runCapability(
       return {
         covered: true,
         confirmationRequired: true,
-        request: { id: request.id, nom: request.nom },
+        request: { id: request.id, name: request.name },
         method: prepared.method,
         url: prepared.url,
       };
     }
 
     const result = await executePreparedRequest(prepared);
-    return { covered: true, request: { id: request.id, nom: request.nom }, result };
+    return { covered: true, request: { id: request.id, name: request.name }, result };
   }
 
   const sequence = await resolveCapabilitySequence(ctx.solutionId, capabilityKey);
@@ -145,7 +145,7 @@ export async function runCapability(
 
   const resolvedSteps = await resolveSequenceSteps(ctx.solutionId, sequence.steps);
   const outcome = await executeSequence({
-    environnementId,
+    environmentId,
     steps: resolvedSteps,
     inputs,
     confirmed: !!options.confirmed,
@@ -155,10 +155,10 @@ export async function runCapability(
     return {
       covered: true,
       confirmationRequired: true,
-      request: { id: sequence.id, nom: sequence.nom },
+      request: { id: sequence.id, name: sequence.name },
       method: outcome.method,
       url: outcome.url,
     };
   }
-  return { covered: true, request: { id: sequence.id, nom: sequence.nom }, result: outcome.result };
+  return { covered: true, request: { id: sequence.id, name: sequence.name }, result: outcome.result };
 }

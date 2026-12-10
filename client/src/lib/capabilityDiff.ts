@@ -46,7 +46,7 @@ function itemKey(item: unknown, index: number): string {
 
 function itemLabel(item: unknown, fallback: string): string {
   if (isRecord(item)) {
-    const name = item.name ?? item.nom ?? item.label;
+    const name = item.name ?? item.name ?? item.label;
     if (typeof name === "string" && name.trim()) return name;
   }
   return fallback;

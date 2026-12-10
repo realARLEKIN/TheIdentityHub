@@ -58,7 +58,7 @@ export function PlatformKitCards() {
                 </p>
                 {s && (
                   <p className="text-xs">
-                    {t("kits.solution", { name: s.nom })}
+                    {t("kits.solution", { name: s.name })}
                     {s.missingCalls > 0 && ` · ${t("kits.missingCalls", { count: s.missingCalls })}`}
                     {s.duplicates > 0 && ` · ${t("kits.duplicates", { count: s.duplicates })}`}
                     {s.legacyPackCalls > 0 && ` · ${t("kits.legacyPack", { count: s.legacyPackCalls })}`}
@@ -119,7 +119,7 @@ export function KitDialog({ kit, onClose, solutionId: initialSolutionId }: { kit
             <select className="h-8 rounded-md border bg-background px-2 text-sm" value={solutionId} onChange={(e) => setSolutionId(e.target.value)}>
               {kit.solutions.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.nom}
+                  {s.name}
                 </option>
               ))}
             </select>
@@ -158,7 +158,7 @@ function KitPlan({ kit, existing }: { kit: PlatformKit; existing: PlatformKit["s
   return (
     <ol className="list-decimal space-y-1.5 pl-5 text-sm">
       {existing ? (
-        <li>{t("kits.plan.reuse", { name: existing.nom })}</li>
+        <li>{t("kits.plan.reuse", { name: existing.name })}</li>
       ) : (
         <>
           <li>{t("kits.plan.auth", { name: kit.authMethodName, fields: kit.authFields.join(", ") })}</li>
@@ -184,10 +184,10 @@ function KitResult({ result }: { result: KitInstallResult }) {
   return (
     <div className="space-y-2 text-sm" role="status">
       <p className="flex items-center gap-1.5 font-medium text-success">
-        <CheckCircle2 aria-hidden className="size-4" /> {t(result.solution.created ? "kits.result.created" : "kits.result.updated", { name: result.solution.nom })}
+        <CheckCircle2 aria-hidden className="size-4" /> {t(result.solution.created ? "kits.result.created" : "kits.result.updated", { name: result.solution.name })}
       </p>
       <ul className="list-disc space-y-1 pl-5 text-xs">
-        {result.authMethod && <li>{t(result.authMethod.created ? "kits.result.authCreated" : "kits.result.authReused", { name: result.authMethod.nom })}</li>}
+        {result.authMethod && <li>{t(result.authMethod.created ? "kits.result.authCreated" : "kits.result.authReused", { name: result.authMethod.name })}</li>}
         {sharedCreated > 0 && <li>{t("kits.result.shared", { count: sharedCreated })}</li>}
         {result.features.map((f) => (
           <li key={f.key}>

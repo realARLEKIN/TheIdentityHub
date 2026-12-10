@@ -65,7 +65,7 @@ export function maskedCredentialContext(
 // ---------------------------------------------------------------------------
 
 export type EnvironnementExecutionContext = {
-  environnementId: string;
+  environmentId: string;
   solutionId: string;
   authDefinition: AuthDefinition;
   credentials: Record<string, string>;
@@ -81,35 +81,37 @@ export type EnvironnementExecutionContext = {
  * par la route proxy (ordre des vérifications compris).
  */
 export async function loadEnvironnementExecutionContext(
-  environnementId: string
+  environmentId: string
 ): Promise<EnvironnementExecutionContext> {
-  const environnement = await prisma.environnement.findUnique({
-    where: { id: environnementId },
+  const environment = await prisma.environment.findUnique({
+    where: { id: environmentId },
     include: { solution: { include: { authMethod: true } }, credential: true, client: true },
   });
 
-  if (!environnement || !environnement.solution) throw notFound("Environnement");
-  if (!environnement.actif) throw badRequest("Environnement désactivé");
-  if (!environnement.credential) throw badRequest("Aucun credential configuré pour cet environnement");
+  if (!environment || !environment.solution) throw notFound("Environnement");
+  if (!environment.active) throw badRequest("Environnement désactivé");
+  if (!environment.credential) throw badRequest("Aucun credential configuré pour cet environnement");
 
-  const authDefinition = authDefinitionSchema.parse(JSON.parse(environnement.solution.authMethod.definition));
-  const credentials = decryptCredentials(environnement.credential.valeurs);
-  const resolvedApiUrl = resolveTemplate(environnement.solution.formatUrlApi, envUrlContext(environnement));
+  const authDefinition = authDefinitionSchema.parse(JSON.parse(environment.solution.authMethod.definition));
+  const credentials = decryptCredentials(environment.credential.values);
+  const resolvedApiUrl = resolveTemplate(environment.solution.formatUrlApi, envUrlContext(environment));
 
   return {
-    environnementId: environnement.id,
-    solutionId: environnement.solutionId,
+    environmentId: environment.id,
+    solutionId: environment.solutionId,
     authDefinition,
     credentials,
     resolvedApiUrl,
     envContext: {
-      tenant: environnement.nomTenant,
-      classification: environnement.classification,
-      clientNom: environnement.client?.nom ?? "",
-      solutionNom: environnement.solution.nom,
+      tenant: environment.tenantName,
+      classification: environment.classification,
+      clientName: environment.client?.name ?? "",
+      solutionName: environment.solution.name,
+      clientNom: environment.client?.name ?? "",
+      solutionNom: environment.solution.name,
     },
-    environnementNom: `${environnement.client?.nom ?? ""} — ${environnement.solution.nom} (${environnement.classification})`,
-    classification: environnement.classification,
+    environnementNom: `${environment.client?.name ?? ""} — ${environment.solution.name} (${environment.classification})`,
+    classification: environment.classification,
   };
 }
 
@@ -175,10 +177,10 @@ export function isFileValue(value: unknown): value is FileValue {
   return typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "file";
 }
 
-function decodeFileInput(cle: string, raw: unknown, budget: { total: number }): FileValue {
+function decodeFileInput(key: string, raw: unknown, budget: { total: number }): FileValue {
   const parsed = fileInputSchema.safeParse(raw);
   if (!parsed.success) {
-    throw badRequest(`Le paramètre ${cle} attend un fichier`, msg("apiCatalog.errors.fileInputInvalid", { param: cle }));
+    throw badRequest(`Le paramètre ${key} attend un fichier`, msg("apiCatalog.errors.fileInputInvalid", { param: key }));
   }
   const data = Buffer.from(parsed.data.base64, "base64");
   if (data.length > FILE_INPUT_MAX_BYTES) {
@@ -199,16 +201,16 @@ function prepareInputs(
   const budget = { total: 0 };
 
   for (const param of params) {
-    const raw = inputs[param.cle] ?? (param.type !== "file" && param.defaut !== undefined && param.defaut !== "" ? param.defaut : undefined);
+    const raw = inputs[param.key] ?? (param.type !== "file" && param.defaultValue !== undefined && param.defaultValue !== "" ? param.defaultValue : undefined);
 
     if (raw === undefined || raw === null || raw === "") {
-      if (param.required) throw badRequest(`Paramètre obligatoire manquant : ${param.cle}`);
-      prepared[param.cle] = "";
+      if (param.required) throw badRequest(`Paramètre obligatoire manquant : ${param.key}`);
+      prepared[param.key] = "";
       continue;
     }
 
     if (param.type === "file") {
-      prepared[param.cle] = decodeFileInput(param.cle, raw, budget);
+      prepared[param.key] = decodeFileInput(param.key, raw, budget);
       continue;
     }
 
@@ -218,20 +220,20 @@ function prepareInputs(
       try {
         text = typeof raw === "string" ? JSON.stringify(JSON.parse(raw)) : JSON.stringify(raw);
       } catch {
-        throw badRequest(`Le paramètre ${param.cle} doit être du JSON valide`);
+        throw badRequest(`Le paramètre ${param.key} doit être du JSON valide`);
       }
-      prepared[param.cle] = new RawJson(text);
+      prepared[param.key] = new RawJson(text);
       continue;
     }
 
     if (param.type === "number") {
       const numeric = Number(raw);
-      if (Number.isNaN(numeric)) throw badRequest(`Le paramètre ${param.cle} doit être un nombre`);
-      prepared[param.cle] = numeric;
+      if (Number.isNaN(numeric)) throw badRequest(`Le paramètre ${param.key} doit être un nombre`);
+      prepared[param.key] = numeric;
     } else if (param.type === "boolean") {
-      prepared[param.cle] = raw === true || raw === "true";
+      prepared[param.key] = raw === true || raw === "true";
     } else {
-      prepared[param.cle] = String(raw);
+      prepared[param.key] = String(raw);
     }
   }
 
@@ -241,7 +243,7 @@ function prepareInputs(
 function appendQuery(url: string, entries: [string, string][]): string {
   if (entries.length === 0) return url;
   const separator = url.includes("?") ? "&" : "?";
-  const search = entries.map(([cle, value]) => `${encodeURIComponent(cle)}=${encodeURIComponent(value)}`).join("&");
+  const search = entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
   return `${url}${separator}${search}`;
 }
 
@@ -295,7 +297,7 @@ function buildMultipart(fields: MultipartField[]): { body: string | Buffer; cont
 
 /** Paramètres déclarés facultatifs et sans valeur par défaut. */
 function optionalParamKeys(params: ApiRequestDefinition["params"]): Set<string> {
-  return new Set(params.filter((p) => !p.required && (p.defaut === undefined || p.defaut === "")).map((p) => p.cle));
+  return new Set(params.filter((p) => !p.required && (p.defaultValue === undefined || p.defaultValue === "")).map((p) => p.key));
 }
 
 /**
@@ -316,12 +318,12 @@ function omittedWhenEmpty(template: string, optional: Set<string>, resolution: R
  * l'exécution) : permet de renvoyer l'URL cible résolue dans une réponse 428.
  */
 export async function prepareApiRequest(input: {
-  environnementId: string;
+  environmentId: string;
   request: ApiRequestDefinition;
   inputs: Record<string, unknown>;
   context?: EnvironnementExecutionContext;
 }): Promise<PreparedRequest> {
-  const context = input.context ?? (await loadEnvironnementExecutionContext(input.environnementId));
+  const context = input.context ?? (await loadEnvironnementExecutionContext(input.environmentId));
   const { request } = input;
 
   const resolution: ResolutionContext = {
@@ -336,12 +338,12 @@ export async function prepareApiRequest(input: {
     const optional = optionalParamKeys(request.params);
     const query: [string, string][] = request.queryParams
       .filter((param) => !omittedWhenEmpty(param.valueTemplate, optional, resolution))
-      .map((param) => [param.cle, resolveStrictTemplate(param.valueTemplate, resolution, "raw")]);
+      .map((param) => [param.key, resolveStrictTemplate(param.valueTemplate, resolution, "raw")]);
 
     const headers: Record<string, string> = {};
     for (const header of request.headers) {
       if (omittedWhenEmpty(header.valueTemplate, optional, resolution)) continue;
-      headers[header.nom] = resolveStrictTemplate(header.valueTemplate, resolution, "raw");
+      headers[header.name] = resolveStrictTemplate(header.valueTemplate, resolution, "raw");
     }
     setDefaultHeader(headers, "accept", "application/json");
 
@@ -357,12 +359,12 @@ export async function prepareApiRequest(input: {
       // Un champ dont la valeur est exactement un paramètre `file` devient une partie fichier ;
       // un champ dont la valeur est un paramètre facultatif laissé vide n'est pas envoyé.
       const fields: MultipartField[] = [];
-      for (const { cle, valeur } of parseFormBody(request.bodyTemplate ?? "")) {
-        if (omittedWhenEmpty(valeur, optional, resolution)) continue;
-        const name = resolveStrictTemplate(cle, resolution, "raw");
-        const only = /^\{(?:inputs\.)?([a-zA-Z0-9_]+)\}$/.exec(valeur.trim());
+      for (const { key, value } of parseFormBody(request.bodyTemplate ?? "")) {
+        if (omittedWhenEmpty(value, optional, resolution)) continue;
+        const name = resolveStrictTemplate(key, resolution, "raw");
+        const only = /^\{(?:inputs\.)?([a-zA-Z0-9_]+)\}$/.exec(value.trim());
         const file = only ? resolution.inputs[only[1]] : undefined;
-        fields.push(isFileValue(file) ? { name, file } : { name, value: resolveStrictTemplate(valeur, resolution, "raw") });
+        fields.push(isFileValue(file) ? { name, file } : { name, value: resolveStrictTemplate(value, resolution, "raw") });
       }
       const multipart = buildMultipart(fields);
       // Le Content-Type porte la frontière du corps : il est TOUJOURS celui du moteur, même si la
@@ -461,11 +463,11 @@ function mapItem(item: unknown, mapping: Record<string, string>): unknown {
   if (entries.length === 0) return item;
 
   const mapped: Record<string, unknown> = {};
-  for (const [champ, chemin] of entries) {
+  for (const [field, chemin] of entries) {
     // "." désigne l'élément source lui-même (utile pour un champ de contrat "raw").
     // `liste[].champ` traverse une liste et donne TOUTES ses valeurs ; un chemin sans marqueur
     // garde exactement la lecture d'avant (une seule valeur).
-    mapped[champ] =
+    mapped[field] =
       chemin.trim() === "." ? item : hasListMarker(chemin) ? getAllByPath(item, chemin) : getByPath(item, chemin);
   }
   return mapped;
@@ -500,7 +502,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
   let authHeaders: Record<string, string>;
   try {
     authHeaders = await buildAuthHeaders(
-      prepared.context.environnementId,
+      prepared.context.environmentId,
       prepared.context.authDefinition,
       prepared.context.credentials,
       prepared.context.resolvedApiUrl,
@@ -541,11 +543,11 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
       return outcome;
     }
     jetonRenouvele = true;
-    clearCachedToken(prepared.context.environnementId);
+    clearCachedToken(prepared.context.environmentId);
     try {
       Object.assign(
         headers,
-        await buildAuthHeaders(prepared.context.environnementId, prepared.context.authDefinition, prepared.context.credentials, prepared.context.resolvedApiUrl, timeoutMs)
+        await buildAuthHeaders(prepared.context.environmentId, prepared.context.authDefinition, prepared.context.credentials, prepared.context.resolvedApiUrl, timeoutMs)
       );
     } catch {
       // Nouveau jeton refusé : le 401 d'origine reste le résultat, il dit le vrai problème.
@@ -724,7 +726,7 @@ export async function executePreparedRequest(prepared: PreparedRequest): Promise
 
 /** Point d'entrée du runner : prépare puis exécute. */
 export async function executeApiRequest(input: {
-  environnementId: string;
+  environmentId: string;
   request: ApiRequestDefinition;
   inputs: Record<string, unknown>;
 }): Promise<ExecutionResult> {

@@ -63,19 +63,19 @@ Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procéd
 - Ne demande jamais de secret (mot de passe, client secret, jeton) et n'en écris jamais en clair : utilise les modèles \`{cle}\`.
 - Quand une réponse contient une règle ou une méthode réutilisable, suggère de cliquer sur le bouton Retenir sous ta réponse pour l'ajouter à la base de connaissances.`;
 
-function parseJson<T>(raw: string | null | undefined, defaut: T): T {
-  if (!raw) return defaut;
+function parseJson<T>(raw: string | null | undefined, defaultValue: T): T {
+  if (!raw) return defaultValue;
   try {
     return JSON.parse(raw) as T;
   } catch {
-    return defaut;
+    return defaultValue;
   }
 }
 
 /** « ⚠ lue par … » : signale qu'une modification peut casser une fonctionnalité clé. */
-function lueePar(cle: string | undefined): string {
-  if (!cle) return "";
-  const f = fonctionnalitesDe(cle).map((x) => `${{ visualizer: "modèle d'identité", comparator: "comparateur", schedules: "agenda des planifications" }[x.feature]} ${x.kit}`);
+function lueePar(key: string | undefined): string {
+  if (!key) return "";
+  const f = fonctionnalitesDe(key).map((x) => `${{ visualizer: "modèle d'identité", comparator: "comparateur", schedules: "agenda des planifications" }[x.feature]} ${x.kit}`);
   return f.length ? ` · ⚠ lue par : ${[...new Set(f)].join(", ")}` : "";
 }
 
@@ -86,32 +86,32 @@ function tronquer(texte: string, max: number): string {
 /** Instantané de la configuration — noms, structures et modèles, jamais de valeurs secrètes. */
 export async function blocConfiguration(): Promise<string> {
   const [authMethods, solutions, capabilities, requests, sequences, dashboards, widgets, procedures, scenarios, clients, folders, matrices, modeles, typesComparateur] = await Promise.all([
-    prisma.authMethod.findMany({ orderBy: { nom: "asc" } }),
-    prisma.solution.findMany({ orderBy: { nom: "asc" }, include: { authMethod: { select: { nom: true } } } }),
-    prisma.apiCapability.findMany({ orderBy: { cle: "asc" } }),
+    prisma.authMethod.findMany({ orderBy: { name: "asc" } }),
+    prisma.solution.findMany({ orderBy: { name: "asc" }, include: { authMethod: { select: { name: true } } } }),
+    prisma.apiCapability.findMany({ orderBy: { key: "asc" } }),
     prisma.apiRequest.findMany({
-      orderBy: [{ solutionId: "asc" }, { ordre: "asc" }, { nom: "asc" }],
-      include: { solution: { select: { nom: true } }, folder: { select: { nom: true } }, capability: { select: { cle: true } } },
+      orderBy: [{ solutionId: "asc" }, { position: "asc" }, { name: "asc" }],
+      include: { solution: { select: { name: true } }, folder: { select: { name: true } }, capability: { select: { key: true } } },
     }),
-    prisma.apiSequence.findMany({ orderBy: { nom: "asc" }, include: { solution: { select: { nom: true } }, capability: { select: { cle: true } } } }),
-    prisma.dashboard.findMany({ orderBy: { nom: "asc" }, include: { solution: { select: { nom: true } } } }),
-    prisma.dashboardWidget.findMany({ orderBy: { titre: "asc" }, include: { solution: { select: { nom: true } } } }),
-    prisma.procedure.findMany({ orderBy: { nom: "asc" }, include: { solution: { select: { nom: true } } } }),
-    prisma.bulkScenario.findMany({ orderBy: { nom: "asc" } }),
+    prisma.apiSequence.findMany({ orderBy: { name: "asc" }, include: { solution: { select: { name: true } }, capability: { select: { key: true } } } }),
+    prisma.dashboard.findMany({ orderBy: { name: "asc" }, include: { solution: { select: { name: true } } } }),
+    prisma.dashboardWidget.findMany({ orderBy: { title: "asc" }, include: { solution: { select: { name: true } } } }),
+    prisma.procedure.findMany({ orderBy: { name: "asc" }, include: { solution: { select: { name: true } } } }),
+    prisma.bulkScenario.findMany({ orderBy: { name: "asc" } }),
     prisma.client.findMany({
-      orderBy: { nom: "asc" },
-      include: { environnements: { include: { solution: { select: { nom: true } } } } },
+      orderBy: { name: "asc" },
+      include: { environments: { include: { solution: { select: { name: true } } } } },
     }),
-    prisma.apiRequestFolder.findMany({ orderBy: [{ solutionId: "asc" }, { ordre: "asc" }], include: { solution: { select: { nom: true } } } }),
+    prisma.apiRequestFolder.findMany({ orderBy: [{ solutionId: "asc" }, { position: "asc" }], include: { solution: { select: { name: true } } } }),
     prisma.flowMatrix.findMany({
       include: {
-        client: { select: { nom: true } },
-        zones: { select: { id: true, nom: true, parentId: true } },
-        systemes: { select: { id: true, nom: true, zoneId: true } },
+        client: { select: { name: true } },
+        zones: { select: { id: true, name: true, parentId: true } },
+        systems: { select: { id: true, name: true, zoneId: true } },
       },
     }),
-    prisma.flowMatrixTemplate.findMany({ orderBy: { nom: "asc" }, select: { id: true, nom: true, description: true } }),
-    prisma.comparatorType.findMany({ orderBy: [{ solutionId: "asc" }, { ordre: "asc" }], include: { solution: { select: { nom: true } } } }),
+    prisma.flowMatrixTemplate.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, description: true } }),
+    prisma.comparatorType.findMany({ orderBy: [{ solutionId: "asc" }, { position: "asc" }], include: { solution: { select: { name: true } } } }),
   ]);
 
   const l: string[] = [];
@@ -119,57 +119,57 @@ export async function blocConfiguration(): Promise<string> {
   l.push(`### Méthodes d'authentification (${authMethods.length})`);
   for (const a of authMethods) {
     // La définition ne contient que des modèles (`{client_secret}`) : aucune valeur secrète.
-    l.push(`- **${a.nom}** (id:${a.id}) : \`${tronquer(a.definition, 1500)}\``);
+    l.push(`- **${a.name}** (id:${a.id}) : \`${tronquer(a.definition, 1500)}\``);
   }
 
   l.push(`\n### Solutions (${solutions.length})`);
   for (const s of solutions) {
-    l.push(`- **${s.nom}** (id:${s.id}) — URL tenant \`${s.formatUrlTenant}\`, URL API \`${s.formatUrlApi}\`, authentification « ${s.authMethod.nom} »`);
+    l.push(`- **${s.name}** (id:${s.id}) — URL tenant \`${s.formatUrlTenant}\`, URL API \`${s.formatUrlApi}\`, authentification « ${s.authMethod.name} »`);
   }
 
   l.push(`\n### Capabilities (${capabilities.length})`);
   for (const c of capabilities) {
-    const champs = parseJson<{ fields?: { cle: string; type: string; required?: boolean }[] }>(c.contract, {}).fields ?? [];
+    const fields = parseJson<{ fields?: { key: string; type: string; required?: boolean }[] }>(c.contract, {}).fields ?? [];
     l.push(
-      `- \`${c.cle}\` (id:${c.id}, ${c.kind}) « ${c.label} »${c.description ? ` — ${c.description}` : ""} : ${champs.map((f) => `${f.cle}:${f.type}${f.required ? "*" : ""}`).join(", ") || "aucun champ"}${lueePar(c.cle)}`
+      `- \`${c.key}\` (id:${c.id}, ${c.kind}) « ${c.label} »${c.description ? ` — ${c.description}` : ""} : ${fields.map((f) => `${f.key}:${f.type}${f.required ? "*" : ""}`).join(", ") || "aucun champ"}${lueePar(c.key)}`
     );
   }
 
   if (folders.length) {
     l.push(`\n### Dossiers du catalogue (${folders.length})`);
-    for (const f of folders) l.push(`- [${f.solution.nom}] **${f.nom}** (id:${f.id}${f.parentId ? `, parent:${f.parentId}` : ""})`);
+    for (const f of folders) l.push(`- [${f.solution.name}] **${f.name}** (id:${f.id}${f.parentId ? `, parent:${f.parentId}` : ""})`);
   }
 
   l.push(`\n### Catalogue d'API (${requests.length} requêtes)`);
   for (const r of requests) {
-    const params = parseJson<{ cle: string }[]>(r.params, []).map((p) => p.cle);
+    const params = parseJson<{ key: string }[]>(r.params, []).map((p) => p.key);
     const pagination = parseJson<{ mode?: string }>(r.pagination, {}).mode;
     l.push(
-      `- [${r.solution.nom}${r.folder ? ` / ${r.folder.nom}` : ""}] **${r.nom}** (id:${r.id}) : \`${r.method} ${r.pathTemplate}\`` +
+      `- [${r.solution.name}${r.folder ? ` / ${r.folder.name}` : ""}] **${r.name}** (id:${r.id}) : \`${r.method} ${r.pathTemplate}\`` +
         (params.length ? ` · params ${params.join(", ")}` : "") +
         (pagination && pagination !== "none" ? ` · pagination ${pagination}` : "") +
-        (r.capability ? ` · implémente \`${r.capability.cle}\`` : "") +
-        lueePar(r.capability?.cle)
+        (r.capability ? ` · implémente \`${r.capability.key}\`` : "") +
+        lueePar(r.capability?.key)
     );
   }
 
   if (sequences.length) {
     l.push(`\n### Séquences (${sequences.length})`);
     for (const s of sequences) {
-      const etapes = parseJson<{ nom?: string; role?: string }[]>(s.steps, []);
+      const etapes = parseJson<{ name?: string; role?: string }[]>(s.steps, []);
       l.push(
-        `- [${s.solution.nom}] **${s.nom}** (id:${s.id}) : ${etapes.map((e) => `${e.nom ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implémente \`${s.capability.cle}\`` : ""}${lueePar(s.capability?.cle)}`
+        `- [${s.solution.name}] **${s.name}** (id:${s.id}) : ${etapes.map((e) => `${e.name ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implémente \`${s.capability.key}\`` : ""}${lueePar(s.capability?.key)}`
       );
     }
   }
 
   if (dashboards.length || widgets.length) {
     l.push(`\n### Dashboards (${dashboards.length}) et widgets (${widgets.length})`);
-    const titres = new Map(widgets.map((w) => [w.id, w.titre]));
+    const titres = new Map(widgets.map((w) => [w.id, w.title]));
     // Widgets dans l'ordre : pour compléter un dashboard existant plutôt que d'en créer un autre.
     for (const d of dashboards) {
       const ids = parseJson<string[]>(d.widgetIds, []);
-      l.push(`- Dashboard [${d.solution.nom}] **${d.nom}** (id:${d.id})${d.description ? ` — ${d.description}` : ""} : widgetIds ${JSON.stringify(ids)} (${ids.map((i) => titres.get(i) ?? "?").join(", ") || "vide"})`);
+      l.push(`- Dashboard [${d.solution.name}] **${d.name}** (id:${d.id})${d.description ? ` — ${d.description}` : ""} : widgetIds ${JSON.stringify(ids)} (${ids.map((i) => titres.get(i) ?? "?").join(", ") || "vide"})`);
     }
     for (const w of widgets) {
       // Définition complète : sans elle, l'assistant ne voit ni les correspondances (et leur sévérité,
@@ -182,63 +182,63 @@ export async function blocConfiguration(): Promise<string> {
         compliance: w.compliance ? parseJson(w.compliance, null) : null,
         layout: parseJson(w.layout, null),
       };
-      l.push(`- Widget [${w.solution.nom}] **${w.titre}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
+      l.push(`- Widget [${w.solution.name}] **${w.title}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
     }
   }
 
   if (typesComparateur.length) {
     l.push(`\n### Types d'objets du comparateur (${typesComparateur.length}) — lecture seule, gérés par les kits`);
-    for (const t of typesComparateur) l.push(`- [${t.solution.nom}] **${t.label}** (\`${t.cle}\`) : liste \`${t.listCapability}\`${t.detailCapability ? `, détail \`${t.detailCapability}\`` : ""}`);
+    for (const t of typesComparateur) l.push(`- [${t.solution.name}] **${t.label}** (\`${t.key}\`) : liste \`${t.listCapability}\`${t.detailCapability ? `, détail \`${t.detailCapability}\`` : ""}`);
   }
 
   if (scenarios.length) {
     l.push(`\n### Scénarios d'opérations en masse (${scenarios.length})`);
-    for (const s of scenarios) l.push(`- **${s.nom}** (id:${s.id})${s.description ? ` — ${s.description}` : ""} (${parseJson<unknown[]>(s.steps, []).length} étapes)`);
+    for (const s of scenarios) l.push(`- **${s.name}** (id:${s.id})${s.description ? ` — ${s.description}` : ""} (${parseJson<unknown[]>(s.steps, []).length} étapes)`);
   }
 
   if (procedures.length) {
     l.push(`\n### Procédures (${procedures.length})`);
     for (const p of procedures) {
       const tags = parseTags(p.tags);
-      const extrait = p.contenu.replace(/\s+/g, " ").trim().slice(0, 300);
-      l.push(`- [${p.solution.nom}] **${p.nom}** (id:${p.id})${tags.length ? ` (tags : ${tags.join(", ")})` : ""}${extrait ? ` — ${extrait}…` : ""}`);
+      const extrait = p.content.replace(/\s+/g, " ").trim().slice(0, 300);
+      l.push(`- [${p.solution.name}] **${p.name}** (id:${p.id})${tags.length ? ` (tags : ${tags.join(", ")})` : ""}${extrait ? ` — ${extrait}…` : ""}`);
     }
   }
 
   l.push(`\n### Clients et environnements (${clients.length} clients)`);
   for (const c of clients) {
-    const envs = c.environnements.map((e) => `${e.solution.nom} ${e.classification} « ${e.nomTenant} » (id:${e.id})${e.actif ? "" : " (désactivé)"}${e.demoTenant ? " (démo)" : ""}`);
-    l.push(`- **${c.nom}** (id:${c.id}) : ${envs.join(" ; ") || "aucun environnement"}`);
+    const envs = c.environments.map((e) => `${e.solution.name} ${e.classification} « ${e.tenantName} » (id:${e.id})${e.active ? "" : " (désactivé)"}${e.demoTenant ? " (démo)" : ""}`);
+    l.push(`- **${c.name}** (id:${c.id}) : ${envs.join(" ; ") || "aucun environnement"}`);
   }
 
   if (matrices.length) {
     l.push(`\n### Matrices de flux (${matrices.length})`);
     for (const m of matrices) {
-      l.push(`- [${m.client.nom}] matrice ${m.classification} (id:${m.id})`);
-      for (const z of m.zones) l.push(`  - zone « ${z.nom} » (id:${z.id}${z.parentId ? `, parent:${z.parentId}` : ""})`);
-      for (const s of m.systemes) l.push(`  - système « ${s.nom} » (id:${s.id}${s.zoneId ? `, zone:${s.zoneId}` : ""})`);
+      l.push(`- [${m.client.name}] matrice ${m.classification} (id:${m.id})`);
+      for (const z of m.zones) l.push(`  - zone « ${z.name} » (id:${z.id}${z.parentId ? `, parent:${z.parentId}` : ""})`);
+      for (const s of m.systems) l.push(`  - système « ${s.name} » (id:${s.id}${s.zoneId ? `, zone:${s.zoneId}` : ""})`);
     }
   }
 
   if (modeles.length) {
     l.push(`\n### Modèles de matrice (${modeles.length})`);
-    for (const m of modeles) l.push(`- **${m.nom}** (id:${m.id})${m.description ? ` — ${m.description}` : ""}`);
+    for (const m of modeles) l.push(`- **${m.name}** (id:${m.id})${m.description ? ` — ${m.description}` : ""}`);
   }
 
   return tronquer(l.join("\n"), BUDGET_CONFIGURATION);
 }
 
 async function blocConnaissances(reglages: AssistantSettingsRow): Promise<string | null> {
-  const fiches = await prisma.assistantKnowledge.findMany({ where: { actif: true }, orderBy: { updatedAt: "desc" } });
+  const fiches = await prisma.assistantKnowledge.findMany({ where: { active: true }, orderBy: { updatedAt: "desc" } });
   const parties: string[] = [];
-  if (reglages.consignes.trim()) parties.push(`### Consignes permanentes du configurateur\n${reglages.consignes.trim()}`);
+  if (reglages.instructions.trim()) parties.push(`### Consignes permanentes du configurateur\n${reglages.instructions.trim()}`);
   if (fiches.length) {
     parties.push(
       `### Fiches (${fiches.length})\n` +
         fiches
           .map((f) => {
             const tags = parseTags(f.tags);
-            return `#### ${f.titre} (id:${f.id})${tags.length ? ` [${tags.join(", ")}]` : ""}\n${f.contenu.trim()}`;
+            return `#### ${f.title} (id:${f.id})${tags.length ? ` [${tags.join(", ")}]` : ""}\n${f.content.trim()}`;
           })
           .join("\n\n")
     );
@@ -251,7 +251,7 @@ async function blocActivites(): Promise<string | null> {
   if (!lignes.length) return null;
   return lignes
     .reverse()
-    .map((a) => `- ${a.createdAt.toISOString().slice(0, 16).replace("T", " ")} · ${a.methode} ${a.route}${a.libelle ? ` · « ${a.libelle} »` : ""}`)
+    .map((a) => `- ${a.createdAt.toISOString().slice(0, 16).replace("T", " ")} · ${a.method} ${a.route}${a.label ? ` · « ${a.label} »` : ""}`)
     .join("\n");
 }
 
@@ -268,14 +268,14 @@ async function blocObjetAffiche(chemin: string): Promise<string | null> {
   const id = m[1];
   if (chemin.startsWith("/admin/solutions/")) {
     const s = await prisma.solution.findUnique({ where: { id }, include: { authMethod: true } });
-    return s ? `Solution affichée : ${JSON.stringify({ nom: s.nom, formatUrlTenant: s.formatUrlTenant, formatUrlApi: s.formatUrlApi, authMethod: s.authMethod.nom })}` : null;
+    return s ? `Solution affichée : ${JSON.stringify({ name: s.name, formatUrlTenant: s.formatUrlTenant, formatUrlApi: s.formatUrlApi, authMethod: s.authMethod.name })}` : null;
   }
   if (chemin.startsWith("/admin/auth-methods/")) {
     const a = await prisma.authMethod.findUnique({ where: { id } });
-    return a ? `Méthode d'authentification affichée « ${a.nom} » :\n\`\`\`json\n${a.definition}\n\`\`\`` : null;
+    return a ? `Méthode d'authentification affichée « ${a.name} » :\n\`\`\`json\n${a.definition}\n\`\`\`` : null;
   }
-  const c = await prisma.client.findUnique({ where: { id }, select: { nom: true } });
-  return c ? `Client affiché : « ${c.nom} »` : null;
+  const c = await prisma.client.findUnique({ where: { id }, select: { name: true } });
+  return c ? `Client affiché : « ${c.name} »` : null;
 }
 
 /** Libellés des boutons du chat, pour que l'assistant les cite tels que l'utilisateur les voit. */
@@ -291,14 +291,14 @@ const LIBELLES_EN: Record<string, string> = {
  * Consigne de langue placée en dernier, et rédigée dans la langue visée : le contexte étant en
  * français, un message court ou ambigu (« v1 ? ») faisait sinon répondre en français.
  */
-function consigneLangue(langue: "fr" | "en"): string {
-  return langue === "en"
+function consigneLangue(language: "fr" | "en"): string {
+  return language === "en"
     ? "## Response language\nThe user's interface is in ENGLISH. Always write your answers in English, including headings, explanations and action-block titles, even though the instructions and data above are in French and even when the user's message is short or ambiguous. Switch language only if the user explicitly asks or clearly writes whole sentences in another language. Quote button and screen names with their English labels."
     : "## Langue de réponse\nL'interface de l'utilisateur est en FRANÇAIS. Réponds toujours en français, même si son message est court ou ambigu ; ne change de langue que s'il le demande ou écrit clairement des phrases entières dans une autre langue.";
 }
 
-function blocInterface(langue: "fr" | "en"): string {
-  if (langue === "fr") {
+function blocInterface(language: "fr" | "en"): string {
+  if (language === "fr") {
     return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Lancer, Reprendre, Demander une correction).";
   }
   const libelles = Object.entries(LIBELLES_EN)
@@ -309,18 +309,18 @@ function blocInterface(langue: "fr" | "en"): string {
 
 export async function construirePromptSysteme(
   reglages: AssistantSettingsRow,
-  page?: { path: string; titre?: string },
-  langue: "fr" | "en" = "fr"
+  page?: { path: string; title?: string },
+  language: "fr" | "en" = "fr"
 ): Promise<string> {
-  const sections: string[] = [PRESENTATION, blocInterface(langue)];
+  const sections: string[] = [PRESENTATION, blocInterface(language)];
 
   const connaissances = await blocConnaissances(reglages);
   if (connaissances) sections.push(`## Base de connaissances du configurateur\n${connaissances}`);
 
-  if (reglages.inclureConfiguration) sections.push(`## Configuration actuelle d'Identity Hub\n${await blocConfiguration()}`);
+  if (reglages.includeConfiguration) sections.push(`## Configuration actuelle d'Identity Hub\n${await blocConfiguration()}`);
 
-  if (reglages.actionsActives) sections.push(documentationActions(reglages.suppressionsActives));
-  if (reglages.actionsActives && reglages.actionsAuto) {
+  if (reglages.actionsEnabled) sections.push(documentationActions(reglages.deletionsEnabled));
+  if (reglages.actionsEnabled && reglages.autoApply) {
     sections.push(`## Mode automatique ACTIVÉ
 L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un bloc est exécuté dès la fin de ta réponse. En conséquence :
 - N'ajoute un bloc que si l'utilisateur t'a demandé d'agir (créer, modifier, découvrir…), jamais pour une simple question ou une suggestion qu'il n'a pas demandée : dans ce cas, décris la proposition et demande-lui s'il la veut.
@@ -331,20 +331,20 @@ L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un blo
   }
 
   // OpenAI en Chat Completions : pas d'outil de recherche web, la section est omise (issue #1).
-  const webDisponible = reglages.accesWeb && !(reglages.fournisseur === "openai" && reglages.openaiApi === "chat");
+  const webDisponible = reglages.webAccess && !(reglages.provider === "openai" && reglages.openaiApi === "chat");
   if (webDisponible) {
-    const domaines = reglages.domainesWeb.split(/\s+/).filter(Boolean);
+    const domaines = reglages.webDomains.split(/\s+/).filter(Boolean);
     const outils =
-      reglages.fournisseur === "openai"
+      reglages.provider === "openai"
         ? `Tu disposes de la recherche web${domaines.length ? `, limitée à : ${domaines.join(", ")}` : ""}.`
-        : reglages.fournisseur === "codex"
+        : reglages.provider === "codex"
           ? `Tu disposes de la recherche web${domaines.length ? `. Ne consulte QUE ces domaines : ${domaines.join(", ")}` : ""}.`
         : `Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}.`;
     sections.push(`## Documentation en ligne
 ${outils} Utilise-les selon l'étape 3 de la méthode de travail : pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) qui n'est pas déjà dans le catalogue ou dont tu doutes, en particulier quand l'utilisateur évoque un changement récent — pas pour ce que la configuration montre déjà. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
   }
 
-  if (reglages.journalActif) {
+  if (reglages.activityLogEnabled) {
     const activites = await blocActivites();
     if (activites) sections.push(`## Activités récentes du configurateur (de la plus ancienne à la plus récente)\n${activites}`);
   }
@@ -352,11 +352,11 @@ ${outils} Utilise-les selon l'étape 3 de la méthode de travail : pour VÉRIFIE
   if (page?.path) {
     const objet = await blocObjetAffiche(page.path).catch(() => null);
     sections.push(
-      `## Écran ouvert\nChemin \`${page.path}\`${page.titre ? ` — « ${page.titre} »` : ""}${objet ? `\n${objet}` : ""}`
+      `## Écran ouvert\nChemin \`${page.path}\`${page.title ? ` — « ${page.title} »` : ""}${objet ? `\n${objet}` : ""}`
     );
   }
 
   sections.push(`Date du jour : ${new Date().toISOString().slice(0, 10)}.`);
-  sections.push(consigneLangue(langue));
+  sections.push(consigneLangue(language));
   return sections.join("\n\n");
 }

@@ -16,10 +16,10 @@ export type MatrixContenu = TemplateContenu;
 
 /** Capture le contenu d'une matrice existante, en références par nom. */
 export async function contenuDepuisMatrice(matrixId: string): Promise<MatrixContenu> {
-  const [zones, systemes, connexions] = await Promise.all([
-    prisma.zone.findMany({ where: { matrixId }, orderBy: { nom: "asc" } }),
-    prisma.systeme.findMany({ where: { matrixId }, include: { zone: true }, orderBy: { nom: "asc" } }),
-    prisma.connexion.findMany({
+  const [zones, systems, connections] = await Promise.all([
+    prisma.zone.findMany({ where: { matrixId }, orderBy: { name: "asc" } }),
+    prisma.system.findMany({ where: { matrixId }, include: { zone: true }, orderBy: { name: "asc" } }),
+    prisma.connection.findMany({
       where: { source: { matrixId } },
       include: { source: true, destination: true },
       orderBy: { createdAt: "asc" },
@@ -28,23 +28,23 @@ export async function contenuDepuisMatrice(matrixId: string): Promise<MatrixCont
 
   return {
     zones: zones.map((z) => ({
-      nom: z.nom,
-      couleur: z.couleur,
+      name: z.name,
+      color: z.color,
       // Par NOM, comme tout le reste du contenu : un identifiant n'aurait aucun sens dans un
       // modèle réappliqué à une autre matrice.
-      parent: z.parentId ? (zones.find((p) => p.id === z.parentId)?.nom ?? null) : null,
+      parent: z.parentId ? (zones.find((p) => p.id === z.parentId)?.name ?? null) : null,
     })),
-    systemes: systemes.map((s) => ({
-      nom: s.nom,
+    systems: systems.map((s) => ({
+      name: s.name,
       description: s.description,
       ip: s.ip,
-      domaine: s.domaine,
-      zone: s.zone?.nom ?? null,
+      domain: s.domain,
+      zone: s.zone?.name ?? null,
     })),
-    connexions: connexions.map((c) => ({
-      source: c.source.nom,
-      destination: c.destination.nom,
-      protocole: c.protocole,
+    connections: connections.map((c) => ({
+      source: c.source.name,
+      destination: c.destination.name,
+      protocol: c.protocol,
       port: c.port,
     })),
   };
@@ -62,58 +62,58 @@ export async function contenuDepuisMatrice(matrixId: string): Promise<MatrixCont
  */
 export async function appliquerContenu(
   matrixId: string,
-  contenu: MatrixContenu,
+  content: MatrixContenu,
   tx?: Prisma.TransactionClient
-): Promise<{ zones: number; systemes: number; connexions: number }> {
+): Promise<{ zones: number; systems: number; connections: number }> {
   const ecrire = async (db: Prisma.TransactionClient) => {
-    await db.connexion.deleteMany({ where: { source: { matrixId } } });
-    await db.systeme.deleteMany({ where: { matrixId } });
+    await db.connection.deleteMany({ where: { source: { matrixId } } });
+    await db.system.deleteMany({ where: { matrixId } });
     await db.zone.deleteMany({ where: { matrixId } });
 
     // Deux passes : toutes les zones sont créées d'abord, puis rattachées. Une zone peut
     // citer une parente déclarée APRÈS elle dans le document, et l'ordre du contenu n'a pas
     // à porter cette contrainte.
     const zoneIdByName = new Map<string, string>();
-    for (const zone of contenu.zones) {
-      const cree = await db.zone.create({ data: { matrixId, nom: zone.nom, couleur: zone.couleur } });
-      zoneIdByName.set(zone.nom, cree.id);
+    for (const zone of content.zones) {
+      const cree = await db.zone.create({ data: { matrixId, name: zone.name, color: zone.color } });
+      zoneIdByName.set(zone.name, cree.id);
     }
-    for (const zone of contenu.zones) {
+    for (const zone of content.zones) {
       if (!zone.parent) continue;
       const parentId = zoneIdByName.get(zone.parent);
-      if (parentId) await db.zone.update({ where: { id: zoneIdByName.get(zone.nom)! }, data: { parentId } });
+      if (parentId) await db.zone.update({ where: { id: zoneIdByName.get(zone.name)! }, data: { parentId } });
     }
 
     const systemeIdByName = new Map<string, string>();
-    for (const systeme of contenu.systemes) {
-      const cree = await db.systeme.create({
+    for (const system of content.systems) {
+      const cree = await db.system.create({
         data: {
           matrixId,
-          nom: systeme.nom,
-          description: systeme.description,
-          ip: systeme.ip,
-          domaine: systeme.domaine,
-          zoneId: systeme.zone ? zoneIdByName.get(systeme.zone) ?? null : null,
+          name: system.name,
+          description: system.description,
+          ip: system.ip,
+          domain: system.domain,
+          zoneId: system.zone ? zoneIdByName.get(system.zone) ?? null : null,
         },
       });
-      systemeIdByName.set(systeme.nom, cree.id);
+      systemeIdByName.set(system.name, cree.id);
     }
 
-    for (const connexion of contenu.connexions) {
-      await db.connexion.create({
+    for (const connection of content.connections) {
+      await db.connection.create({
         data: {
-          sourceId: systemeIdByName.get(connexion.source)!,
-          destinationId: systemeIdByName.get(connexion.destination)!,
-          protocole: connexion.protocole,
-          port: connexion.port,
+          sourceId: systemeIdByName.get(connection.source)!,
+          destinationId: systemeIdByName.get(connection.destination)!,
+          protocol: connection.protocol,
+          port: connection.port,
         },
       });
     }
 
     return {
-      zones: contenu.zones.length,
-      systemes: contenu.systemes.length,
-      connexions: contenu.connexions.length,
+      zones: content.zones.length,
+      systems: content.systems.length,
+      connections: content.connections.length,
     };
   };
 
@@ -135,6 +135,6 @@ export function parseContenu(raw: string): MatrixContenu {
   }
 }
 
-export function serialiseContenu(contenu: MatrixContenu): string {
-  return JSON.stringify(contenu);
+export function serialiseContenu(content: MatrixContenu): string {
+  return JSON.stringify(content);
 }

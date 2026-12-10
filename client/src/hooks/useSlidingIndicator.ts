@@ -31,7 +31,7 @@ export function useSlidingIndicator(
   indicateur: RefObject<HTMLElement | null>,
   selecteurActif: string,
   dependance: unknown,
-  cle?: string
+  key?: string
 ) {
   const precedente = useRef<Position | null>(null);
   const premierPassage = useRef(true);
@@ -39,10 +39,10 @@ export function useSlidingIndicator(
   // Au démontage : date de départ, pour qu'un remontage immédiat reprenne la position.
   useLayoutEffect(
     () => () => {
-      const derniere = cle ? memoire.get(cle) : undefined;
+      const derniere = key ? memoire.get(key) : undefined;
       if (derniere) derniere.quitteeA = performance.now();
     },
-    [cle]
+    [key]
   );
 
   useLayoutEffect(() => {
@@ -51,9 +51,9 @@ export function useSlidingIndicator(
     if (!zone || !barre) return;
 
     const mesurer = (): Position | null => {
-      const actif = zone.querySelector<HTMLElement>(selecteurActif);
-      if (!actif) return null;
-      return { left: actif.offsetLeft, top: actif.offsetTop, width: actif.offsetWidth, height: actif.offsetHeight };
+      const active = zone.querySelector<HTMLElement>(selecteurActif);
+      if (!active) return null;
+      return { left: active.offsetLeft, top: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
     };
     const poser = (p: Position | null) => {
       barre.style.opacity = p ? "1" : "0";
@@ -66,7 +66,7 @@ export function useSlidingIndicator(
 
     if (premierPassage.current) {
       premierPassage.current = false;
-      precedente.current = positionDeReprise(cle ? memoire.get(cle) : undefined, performance.now());
+      precedente.current = positionDeReprise(key ? memoire.get(key) : undefined, performance.now());
     }
     const cible = mesurer();
     poser(cible);
@@ -81,15 +81,15 @@ export function useSlidingIndicator(
       );
     }
     precedente.current = cible;
-    if (cle && cible) memoire.set(cle, { position: cible, quitteeA: -Infinity });
+    if (key && cible) memoire.set(key, { position: cible, quitteeA: -Infinity });
 
     const observateur = new ResizeObserver(() => {
       const p = mesurer();
       poser(p);
       precedente.current = p;
-      if (cle && p) memoire.set(cle, { position: p, quitteeA: -Infinity });
+      if (key && p) memoire.set(key, { position: p, quitteeA: -Infinity });
     });
     observateur.observe(zone);
     return () => observateur.disconnect();
-  }, [conteneur, indicateur, selecteurActif, dependance, cle]);
+  }, [conteneur, indicateur, selecteurActif, dependance, key]);
 }

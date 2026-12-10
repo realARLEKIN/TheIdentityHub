@@ -27,7 +27,7 @@ export const dashboardWidgetRouter = Router();
 /** Colonnes JSON sérialisées à l'écriture ; on ne persiste jamais de donnée d'exécution. */
 function serialize(data: {
   type: string;
-  titre: string;
+  title: string;
   capabilityKey: string;
   aggregation: unknown;
   filter?: unknown;
@@ -38,7 +38,7 @@ function serialize(data: {
 }) {
   return {
     type: data.type,
-    titre: data.titre,
+    title: data.title,
     capabilityKey: data.capabilityKey,
     aggregation: JSON.stringify(data.aggregation),
     filter: data.filter != null ? JSON.stringify(data.filter) : null,
@@ -55,7 +55,7 @@ dashboardWidgetRouter.get(
     const { solutionId } = req.query;
     const rows = await prisma.dashboardWidget.findMany({
       where: typeof solutionId === "string" ? { solutionId } : undefined,
-      orderBy: [{ ordre: "asc" }, { titre: "asc" }],
+      orderBy: [{ position: "asc" }, { title: "asc" }],
     });
     res.json(rows.map(widgetRowToApi));
   })
@@ -68,7 +68,7 @@ dashboardWidgetRouter.put(
     const { items } = reorderDashboardWidgetsSchema.parse(req.body);
     await prisma.$transaction(
       items.map((item, index) =>
-        prisma.dashboardWidget.update({ where: { id: item.id }, data: { ordre: index } })
+        prisma.dashboardWidget.update({ where: { id: item.id }, data: { position: index } })
       )
     );
     res.status(204).send();
@@ -92,7 +92,7 @@ dashboardWidgetRouter.post(
     if (!solution) throw badRequest("Solution inconnue");
 
     const row = await prisma.dashboardWidget.create({
-      data: { solutionId: data.solutionId, ordre: data.ordre ?? 0, ...serialize(data) },
+      data: { solutionId: data.solutionId, position: data.position ?? 0, ...serialize(data) },
     });
     res.status(201).json(widgetRowToApi(row));
   })
@@ -121,15 +121,15 @@ dashboardWidgetRouter.put(
 dashboardWidgetRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.dashboardWidget.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Widget");
 
-    const titre = await nomDeCopie(source.titre, suffixe, async (candidat) =>
-      Boolean(await prisma.dashboardWidget.findFirst({ where: { solutionId: source.solutionId, titre: candidat } }))
+    const title = await nomDeCopie(source.title, suffix, async (candidat) =>
+      Boolean(await prisma.dashboardWidget.findFirst({ where: { solutionId: source.solutionId, title: candidat } }))
     );
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...colonnes } = source;
-    const copie = await prisma.dashboardWidget.create({ data: { ...colonnes, titre } });
+    const copie = await prisma.dashboardWidget.create({ data: { ...colonnes, title } });
     res.status(201).json(widgetRowToApi(copie));
   })
 );
@@ -166,22 +166,22 @@ dashboardWidgetRouter.post(
     if (!row) throw notFound("Widget");
 
     const outcome = await runDashboards({
-      dashboards: [{ id: "preview", nom: "", widgets: [widgetRowToRuntime(row as DashboardWidgetRow)] }],
+      dashboards: [{ id: "preview", name: "", widgets: [widgetRowToRuntime(row as DashboardWidgetRow)] }],
       solutionId: row.solutionId,
-      environnementId: data.environnementId,
+      environmentId: data.environmentId,
       confirmed: data.confirmed,
     });
 
     if (outcome.confirmationRequired) {
-      const context = await loadEnvironnementExecutionContext(data.environnementId);
+      const context = await loadEnvironnementExecutionContext(data.environmentId);
       return res.status(428).json({
         error: "Confirmation requise avant d'exécuter la source de ce widget",
         confirmationRequired: true,
         method: "",
         url: outcome.capabilityKeys.join(", "),
-        environnement: {
-          id: context.environnementId,
-          nom: context.environnementNom,
+        environment: {
+          id: context.environmentId,
+          name: context.environnementNom,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },

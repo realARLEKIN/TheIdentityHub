@@ -27,7 +27,7 @@ import type {
   ApiRequest,
   ApiSequence,
   CapabilityImplementer,
-  Environnement,
+  Environment,
   RunConfirmation,
   SequenceRunResult,
   SequenceStep,
@@ -42,7 +42,7 @@ const ROW_STATUS = "__status";
 const ROW_ERROR = "__error";
 
 type DraftState = {
-  nom: string;
+  name: string;
   description: string;
   capabilityId: string | null;
   steps: SequenceStep[];
@@ -50,18 +50,18 @@ type DraftState = {
 
 function initialDraft(sequence: ApiSequence | null): DraftState {
   if (!sequence) {
-    return { nom: "", description: "", capabilityId: null, steps: [{ role: "source", requestId: "", inputBindings: [] }] };
+    return { name: "", description: "", capabilityId: null, steps: [{ role: "source", requestId: "", inputBindings: [] }] };
   }
   return {
-    nom: sequence.nom,
+    name: sequence.name,
     description: sequence.description ?? "",
     capabilityId: sequence.capabilityId,
     steps: sequence.steps.map((s) => ({ ...s, inputBindings: s.inputBindings.map((b) => ({ ...b })) })),
   };
 }
 
-function environmentLabel(env: Environnement): string {
-  const parts = [env.client?.nom, env.solution?.nom].filter(Boolean).join(" · ");
+function environmentLabel(env: Environment): string {
+  const parts = [env.client?.name, env.solution?.name].filter(Boolean).join(" · ");
   return `${parts} (${env.classification})`;
 }
 
@@ -73,20 +73,20 @@ function formatCell(value: unknown): string {
 
 export function SequenceEditor({
   solutionId,
-  solutionNom,
+  solutionName,
   sequence,
   requests,
   capabilities,
-  environnements,
+  environments,
   onSaved,
   onDeleted,
 }: {
   solutionId: string;
-  solutionNom: string;
+  solutionName: string;
   sequence: ApiSequence | null;
   requests: ApiRequest[];
   capabilities: ApiCapability[];
-  environnements: Environnement[];
+  environments: Environment[];
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -99,7 +99,7 @@ export function SequenceEditor({
   const [draft, setDraft] = useState<DraftState>(() => initialDraft(sequence));
   const initialSnapshot = useRef(JSON.stringify(initialDraft(sequence)));
   const [runnerOpen, setRunnerOpen] = useState(true);
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const [result, setResult] = useState<SequenceRunResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
@@ -111,7 +111,7 @@ export function SequenceEditor({
 
   const dirty = JSON.stringify(draft) !== initialSnapshot.current;
   const requestById = useMemo(() => new Map(requests.map((r) => [r.id, r])), [requests]);
-  const requestOptions = useMemo(() => requests.map((r) => ({ value: r.id, label: r.nom })), [requests]);
+  const requestOptions = useMemo(() => requests.map((r) => ({ value: r.id, label: r.name })), [requests]);
 
   function patch(p: Partial<DraftState>) {
     setDraft((prev) => ({ ...prev, ...p }));
@@ -154,13 +154,13 @@ export function SequenceEditor({
    */
   const candidatDetection: CapabilityImplementer | undefined =
     isEdit && sequence && !dirty
-      ? { id: sequence.id, nom: sequence.nom, type: "sequence", method: null, solutionId, solutionNom }
+      ? { id: sequence.id, name: sequence.name, type: "sequence", method: null, solutionId, solutionName }
       : undefined;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = {
-      nom: draft.nom.trim(),
+      name: draft.name.trim(),
       description: draft.description.trim() || null,
       capabilityId: draft.capabilityId,
       steps: draft.steps,
@@ -193,11 +193,11 @@ export function SequenceEditor({
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateSequence.mutateAsync({ id: sequence!.id, suffixe: t("common.copySuffix") });
+      const copie = await duplicateSequence.mutateAsync({ id: sequence!.id, suffix: t("common.copySuffix") });
       toast.success(
         sequence!.capabilityId
-          ? t("common.duplicateUnbound", { name: copie.nom })
-          : t("common.duplicateSuccess", { name: copie.nom })
+          ? t("common.duplicateUnbound", { name: copie.name })
+          : t("common.duplicateSuccess", { name: copie.name })
       );
       onSaved(copie.id);
     } catch (err) {
@@ -206,28 +206,28 @@ export function SequenceEditor({
   }
 
   async function execute(confirmed: boolean) {
-    if (!sequence || !environnementId) return;
-    const env = environnements.find((e) => e.id === environnementId);
-    const envLabel = env ? environmentLabel(env) : environnementId;
+    if (!sequence || !environmentId) return;
+    const env = environments.find((e) => e.id === environmentId);
+    const envLabel = env ? environmentLabel(env) : environmentId;
     if (!confirmed) {
-      push({ level: "info", source: sequence.nom, message: t("apiCatalog.console.start", { name: sequence.nom, environment: envLabel }) });
+      push({ level: "info", source: sequence.name, message: t("apiCatalog.console.start", { name: sequence.name, environment: envLabel }) });
     }
     try {
-      const res = await runSequence.mutateAsync({ sequenceId: sequence.id, environnementId, inputs: {}, confirmed });
+      const res = await runSequence.mutateAsync({ sequenceId: sequence.id, environmentId, inputs: {}, confirmed });
       setConfirmation(null);
       setResult(res);
       for (const step of res.steps) {
         push({
           level: step.ok ? "info" : "error",
-          source: sequence.nom,
+          source: sequence.name,
           message: tMessage(step.label),
           detail: [step.detail ? tMessage(step.detail) : null, step.durationMs ? `${step.durationMs} ms` : null].filter(Boolean).join(" · ") || undefined,
         });
       }
       push({
         level: res.status === "ok" && !res.itemErrors ? "success" : res.status === "ok" ? "warn" : "error",
-        source: sequence.nom,
-        message: t("apiCatalog.console.success", { name: sequence.nom, message: tMessage(res.message) }),
+        source: sequence.name,
+        message: t("apiCatalog.console.success", { name: sequence.name, message: tMessage(res.message) }),
       });
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
@@ -247,15 +247,15 @@ export function SequenceEditor({
   }, [rows]);
 
   const isSaving = createSequence.isPending || updateSequence.isPending;
-  const canRun = isEdit && !dirty && !!environnementId;
+  const canRun = isEdit && !dirty && !!environmentId;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <UnsavedChangesGuard dirty={dirty} />
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <Badge variant="outline">{t("apiCatalog.sequence.badge")}</Badge>
-        <span className="min-w-0 flex-1 truncate font-medium">{draft.nom.trim() || t("apiCatalog.sequence.newTitle")}</span>
-        {draft.capabilityId && selectedCapability && <Badge variant="outline">{selectedCapability.cle}</Badge>}
+        <span className="min-w-0 flex-1 truncate font-medium">{draft.name.trim() || t("apiCatalog.sequence.newTitle")}</span>
+        {draft.capabilityId && selectedCapability && <Badge variant="outline">{selectedCapability.key}</Badge>}
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
         <SaveButton saved={updateSequence.isSuccess} type="submit" form="sequence-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
@@ -275,13 +275,13 @@ export function SequenceEditor({
           <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="seq-nom">{t("apiCatalog.request.nameLabel")}</Label>
-              <Input id="seq-nom" value={draft.nom} onChange={(e) => patch({ nom: e.target.value })} required />
+              <Input id="seq-nom" value={draft.name} onChange={(e) => patch({ name: e.target.value })} required />
             </div>
             <CapabilityPicker
               capabilities={capabilities}
               value={draft.capabilityId}
               onChange={(capabilityId) => patch({ capabilityId })}
-              nomSuggere={draft.nom}
+              nomSuggere={draft.name}
               candidat={candidatDetection}
               avertirEnregistrer={!candidatDetection}
             />
@@ -339,11 +339,11 @@ export function SequenceEditor({
                               {t("apiCatalog.sequence.bindingsHint", { fields: fields.join(", ") || t("apiCatalog.sequence.noFields") })}
                             </p>
                             {req.params.map((param) => {
-                              const binding = step.inputBindings.find((b) => b.param === param.cle);
+                              const binding = step.inputBindings.find((b) => b.param === param.key);
                               return (
-                                <div key={param.cle} className="flex items-center gap-2">
-                                  <span className="w-40 shrink-0 truncate font-mono text-xs" title={param.cle}>
-                                    {param.cle}
+                                <div key={param.key} className="flex items-center gap-2">
+                                  <span className="w-40 shrink-0 truncate font-mono text-xs" title={param.key}>
+                                    {param.key}
                                     {param.required && <span className="text-destructive"> *</span>}
                                   </span>
                                   <span className="text-muted-foreground">←</span>
@@ -353,7 +353,7 @@ export function SequenceEditor({
                                     value={binding?.fromPath ?? ""}
                                     options={fields}
                                     placeholder={t("apiCatalog.sequence.fromPathPlaceholder")}
-                                    onValueChange={(fromPath) => setBinding(index, param.cle, fromPath)}
+                                    onValueChange={(fromPath) => setBinding(index, param.key, fromPath)}
                                   />
                                 </div>
                               );
@@ -392,11 +392,11 @@ export function SequenceEditor({
                   <div className="space-y-1">
                     <Label>{t("apiCatalog.runner.environmentLabel")}</Label>
                     <SearchableSelect aria-label={t("apiCatalog.runner.environmentLabel")}
-                      value={environnementId}
+                      value={environmentId}
                       onValueChange={setEnvironnementId}
                       className="w-full"
                       placeholder={t("apiCatalog.runner.pickEnvironment")}
-                      options={environnements.map((e) => ({ value: e.id, label: environmentLabel(e) }))}
+                      options={environments.map((e) => ({ value: e.id, label: environmentLabel(e) }))}
                     />
                   </div>
                   <Button type="button" size="sm" disabled={!canRun || runSequence.isPending} onClick={() => execute(false)}>
@@ -424,7 +424,7 @@ export function SequenceEditor({
                         className: "w-24",
                         // Trier sur le statut regroupe les lignes en erreur : c'est
                         // précisément ce qu'on cherche après un balayage de 500 items.
-                        valeur: (row) => row[ROW_STATUS],
+                        value: (row) => row[ROW_STATUS],
                         rendu: (row) => (
                           <Badge
                             variant={row[ROW_STATUS] === "error" ? "destructive" : "secondary"}

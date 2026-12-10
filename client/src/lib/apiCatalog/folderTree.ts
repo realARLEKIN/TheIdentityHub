@@ -40,15 +40,15 @@ export function descendantIds(folders: ApiRequestFolder[], rootId: string): Set<
 /** Chemin lisible d'un dossier : `v1 / Users`. */
 export function folderPath(folders: ApiRequestFolder[], id: string | null): string {
   const byId = new Map(folders.map((f) => [f.id, f]));
-  const noms: string[] = [];
+  const names: string[] = [];
   let courant = id;
   for (let pas = 0; courant && pas <= folders.length; pas += 1) {
     const folder = byId.get(courant);
     if (!folder) break;
-    noms.unshift(folder.nom);
+    names.unshift(folder.name);
     courant = folder.parentId;
   }
-  return noms.join(" / ");
+  return names.join(" / ");
 }
 
 /** Dossiers en ordre d'arbre (parent puis ses enfants), avec leur chemin et leur profondeur. */
@@ -60,7 +60,7 @@ export function flattenFolderTree(folders: ApiRequestFolder[]): { folder: ApiReq
     for (const folder of children.get(parentId) ?? []) {
       if (seen.has(folder.id)) continue;
       seen.add(folder.id);
-      const path = prefix ? `${prefix} / ${folder.nom}` : folder.nom;
+      const path = prefix ? `${prefix} / ${folder.name}` : folder.name;
       out.push({ folder, path, depth });
       walk(folder.id, path, depth + 1);
     }

@@ -54,7 +54,7 @@ export function useDeleteProcedure() {
 export function useDuplicateProcedure() {
   const invalider = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateProcedure(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateProcedure(id, suffix),
     onSuccess: invalider,
   });
 }

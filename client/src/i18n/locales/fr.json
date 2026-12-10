@@ -190,7 +190,7 @@
       "new": "Nouvelle matrice",
       "classificationPlaceholder": "Classification (production, development…)",
       "empty": "Aucune matrice de flux. Créez-en une par classification (production, development…).",
-      "counts": "{{zones}} zones · {{systemes}} systèmes",
+      "counts": "{{zones}} zones · {{systems}} systèmes",
       "deleteTitle": "Supprimer la matrice « {{classification}} » ?",
       "deleteDescription": "Ses zones, systèmes et connexions seront définitivement supprimés.",
       "createSuccess": "Matrice créée",
@@ -451,7 +451,7 @@
       },
       "import": {
         "chooseFile": "Choisir un fichier de package (.json)",
-        "summary": "{{authMethods}} méthode(s), {{solutions}} solution(s), {{clients}} client(s), {{environnements}} environnement(s)",
+        "summary": "{{authMethods}} méthode(s), {{solutions}} solution(s), {{clients}} client(s), {{environments}} environnement(s)",
         "invalidFile": "Fichier de package invalide",
         "previewTitle": "Aperçu de l'import",
         "table": {
@@ -569,7 +569,7 @@
     "importButton": "Importer (Excel)",
     "exportFailed": "Échec de l'export",
     "importFailed": "Échec de l'import",
-    "importSuccess": "Import terminé : {{zones}} zone(s), {{systemes}} système(s), {{connexions}} connexion(s)",
+    "importSuccess": "Import terminé : {{zones}} zone(s), {{systems}} système(s), {{connections}} connexion(s)",
     "tabs": {
       "zones": "Zones",
       "systemes": "Systèmes",
@@ -1030,7 +1030,7 @@
       "folderDuplicateRoot": "Un dossier « {{name}} » existe déjà à la racine",
       "folderDeleteConflictIn": "Impossible de supprimer « {{name}} » : son sous-dossier « {{child}} » remonterait dans « {{parent}} », qui contient déjà un dossier de ce nom. Renommez l'un des deux.",
       "folderDeleteConflictRoot": "Impossible de supprimer « {{name}} » : son sous-dossier « {{child}} » remonterait à la racine, qui contient déjà un dossier de ce nom. Renommez l'un des deux.",
-      "postmanRequestInvalid": "La requête « {{requestNom}} » a une définition invalide : rien n'a été importé.",
+      "postmanRequestInvalid": "La requête « {{requestName}} » a une définition invalide : rien n'a été importé.",
       "postmanInvalidTree": "Arborescence de dossiers invalide dans l'import : rien n'a été importé.",
       "capabilityKeyTaken": "La clé de capability « {{key}} » est déjà prise : rien n'a été rattaché.",
       "fileInputInvalid": "Le paramètre « {{param}} » attend un fichier.",
@@ -1273,7 +1273,7 @@
       "mappingUpdateFailed": "Les champs ont été ajoutés au contrat, mais la mise à jour du mapping d'extraction de la requête a échoué.",
       "listField": "liste"
     },
-    "duplicateSuccess": "Copie créée : {{name}} (clé {{cle}}). Aucune requête ni séquence ne l’implémente encore."
+    "duplicateSuccess": "Copie créée : {{name}} (clé {{key}}). Aucune requête ni séquence ne l’implémente encore."
   },
   "capability": {
     "confirmationRequired": "« {{name}} » demande une confirmation : non exécutée automatiquement."
@@ -1893,7 +1893,7 @@
     "descriptionLabel": "Description",
     "noDescription": "Sans description",
     "empty": "Aucun modèle pour l’instant. Créez-en un, ou partez d’une matrice existante via « Définir comme modèle ».",
-    "counts": "{{zones}} zone(s), {{systemes}} système(s), {{connexions}} connexion(s)",
+    "counts": "{{zones}} zone(s), {{systems}} système(s), {{connections}} connexion(s)",
     "createSuccess": "Modèle créé",
     "createFromMatrixSuccess": "Modèle créé à partir de cette matrice",
     "saveSuccess": "Modèle enregistré",

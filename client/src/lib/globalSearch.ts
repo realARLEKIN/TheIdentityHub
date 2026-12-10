@@ -6,7 +6,7 @@
  */
 export const SEARCH_GROUPS = [
   "client",
-  "environnement",
+  "environment",
   "page",
   "action",
   "solution",

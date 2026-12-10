@@ -9,12 +9,12 @@ datasource db {
 
 model Client {
   id             String          @id @default(cuid())
-  nom            String
+  name            String
   logo           String?
   description    String?
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
-  environnements Environnement[]
+  environments Environment[]
   flowMatrices   FlowMatrix[]
 
   @@map("clients")
@@ -22,7 +22,7 @@ model Client {
 
 model AuthMethod {
   id         String     @id @default(cuid())
-  nom        String
+  name        String
   // Schéma de champs de credentials + mode d'injection (token_request | basic | custom), sérialisé en JSON (SQLite ne supporte pas le type Json natif de Prisma)
   definition String
   createdAt  DateTime   @default(now()) @map("created_at")
@@ -34,7 +34,7 @@ model AuthMethod {
 
 model Solution {
   id                String             @id @default(cuid())
-  nom               String
+  name               String
   logo              String?
   formatUrlTenant   String             @map("format_url_tenant")
   formatUrlApi      String             @map("format_url_api")
@@ -45,7 +45,7 @@ model Solution {
   visualizer        String?            @map("visualizer")
   createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt         DateTime           @updatedAt @map("updated_at")
-  environnements    Environnement[]
+  environments    Environment[]
   apiRequests       ApiRequest[]
   apiRequestFolders ApiRequestFolder[]
   apiSequences      ApiSequence[]
@@ -58,15 +58,15 @@ model Solution {
   @@map("solutions")
 }
 
-model Environnement {
+model Environment {
   id             String      @id @default(cuid())
   clientId       String      @map("client_id")
   client         Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
   solutionId     String      @map("solution_id")
   solution       Solution    @relation(fields: [solutionId], references: [id], onDelete: Restrict)
   classification String
-  nomTenant      String      @map("nom_tenant")
-  actif          Boolean     @default(true)
+  tenantName      String      @map("tenant_name")
+  active          Boolean     @default(true)
   // Tenant de démonstration : substitue `-demo` au marqueur {demo} des URL de la Solution
   // (SailPoint ISC sert ses tenants de démo sur identitynow-demo.com). Porté par
   // l'environnement et non par la Solution : c'est un tenant donné qui est de démo, pas
@@ -81,7 +81,7 @@ model Environnement {
 
   @@index([clientId])
   @@index([solutionId])
-  @@map("environnements")
+  @@map("environments")
 }
 
 // Ligne singleton (id fixe "default") portant le branding de l'application
@@ -117,11 +117,11 @@ model AppSettings {
 
 model Credential {
   id              String        @id @default(cuid())
-  environnementId String        @unique @map("environnement_id")
-  environnement   Environnement @relation(fields: [environnementId], references: [id], onDelete: Cascade)
+  environmentId String        @unique @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
   // Blob chiffré AES-256-GCM (iv + authTag + ciphertext encodés) — une entrée par champ de auth_definition.champs
-  valeurs         String
-  dateMaj         DateTime      @updatedAt @map("date_maj")
+  values         String
+  updatedAt         DateTime      @updatedAt @map("updated_at")
 
   @@map("credentials")
 }
@@ -136,7 +136,7 @@ model FlowMatrix {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
   zones          Zone[]
-  systemes       Systeme[]
+  systems       System[]
 
   @@unique([clientId, classification])
   @@index([clientId])
@@ -155,12 +155,12 @@ model FlowMatrix {
 // tout leur CRUD pour un contenu qui s'écrit et se lit d'un bloc, et que rien n'interroge.
 model FlowMatrixTemplate {
   id          String   @id @default(cuid())
-  nom         String   @unique
+  name         String   @unique
   description String?
-  // JSON : { zones: [{ nom, couleur }],
-  //          systemes: [{ nom, description, ip, domaine, zone }],
-  //          connexions: [{ source, destination, protocole, port }] }
-  contenu     String
+  // JSON : { zones: [{ name, color }],
+  //          systemes: [{ name, description, ip, domain, zone }],
+  //          connexions: [{ source, destination, protocol, port }] }
+  content     String
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -172,17 +172,17 @@ model Zone {
   id        String     @id @default(cuid())
   matrixId  String     @map("matrix_id")
   matrix    FlowMatrix @relation(fields: [matrixId], references: [id], onDelete: Cascade)
-  nom       String
-  couleur   String     @default("#64748b")
+  name       String
+  color   String     @default("#64748b")
   // Zone contenante, facultative : une zone sans parent est à la racine. Supprimer un parent
   // ne supprime pas ses enfants (ils remontent à la racine), comme un système dont la zone
   // disparaît repasse « hors zone ».
   parentId  String?    @map("parent_id")
   parent    Zone?      @relation("ZoneParent", fields: [parentId], references: [id], onDelete: SetNull)
-  enfants   Zone[]     @relation("ZoneParent")
+  children   Zone[]     @relation("ZoneParent")
   createdAt DateTime   @default(now()) @map("created_at")
   updatedAt DateTime   @updatedAt @map("updated_at")
-  systemes  Systeme[]
+  systems  System[]
 
   @@index([matrixId])
   @@index([parentId])
@@ -190,36 +190,36 @@ model Zone {
 }
 
 // Matrice de flux — un système applicatif/serveur, optionnellement localisé dans une Zone
-model Systeme {
+model System {
   id                    String      @id @default(cuid())
   matrixId              String      @map("matrix_id")
   matrix                FlowMatrix  @relation(fields: [matrixId], references: [id], onDelete: Cascade)
   zoneId                String?     @map("zone_id")
   zone                  Zone?       @relation(fields: [zoneId], references: [id], onDelete: SetNull)
-  nom                   String
+  name                   String
   description           String?
   ip                    String?
-  domaine               String?
+  domain               String?
   createdAt             DateTime    @default(now()) @map("created_at")
   updatedAt             DateTime    @updatedAt @map("updated_at")
-  connexionsSource      Connexion[] @relation("ConnexionSource")
-  connexionsDestination Connexion[] @relation("ConnexionDestination")
+  sourceConnections      Connection[] @relation("ConnectionSource")
+  destinationConnections Connection[] @relation("ConnectionDestination")
 
   @@index([matrixId])
   @@index([zoneId])
-  @@map("systemes")
+  @@map("systems")
 }
 
 // Catalogue d'appels API — contrat de sortie stable qu'une requête peut implémenter.
 // Les features consomment une capability (par sa clé), jamais un id de requête.
 model ApiCapability {
   id          String        @id @default(cuid())
-  cle         String        @unique
+  key         String        @unique
   label       String
   description String?
   // "collection" | "item" | "scalar"
   kind        String
-  // Contrat de sortie sérialisé en JSON : { fields: [{ cle, type, required }] }
+  // Contrat de sortie sérialisé en JSON : { fields: [{ key, type, required }] }
   // (SQLite ne supporte pas le type Json natif de Prisma)
   contract    String
   createdAt   DateTime      @default(now()) @map("created_at")
@@ -243,14 +243,14 @@ model ApiRequestFolder {
   solution   Solution           @relation(fields: [solutionId], references: [id], onDelete: Cascade)
   parentId   String?            @map("parent_id")
   parent     ApiRequestFolder?  @relation("FolderParent", fields: [parentId], references: [id], onDelete: SetNull)
-  enfants    ApiRequestFolder[] @relation("FolderParent")
-  nom        String
-  ordre      Int                @default(0)
+  children    ApiRequestFolder[] @relation("FolderParent")
+  name        String
+  position      Int                @default(0)
   createdAt  DateTime           @default(now()) @map("created_at")
   updatedAt  DateTime           @updatedAt @map("updated_at")
   requests   ApiRequest[]
 
-  @@unique([solutionId, parentId, nom])
+  @@unique([solutionId, parentId, name])
   @@index([solutionId])
   @@index([parentId])
   @@map("api_request_folders")
@@ -269,23 +269,23 @@ model ApiRequest {
   capabilityId String?           @map("capability_id")
   capability   ApiCapability?    @relation(fields: [capabilityId], references: [id], onDelete: SetNull)
 
-  nom                  String
+  name                  String
   description          String?
   // Rang au sein de son dossier (ou de la racine) pour le classement manuel par glisser-déposer.
   // Départage par `nom` à égalité, ce qui préserve l'ordre historique des requêtes non encore triées.
-  ordre                Int      @default(0)
+  position                Int      @default(0)
   // GET | HEAD | POST | PUT | PATCH | DELETE
   method               String
   // Chemin relatif à l'URL API résolue, ex: "/v3/sources/{sourceId}"
   pathTemplate         String   @map("path_template")
-  // JSON : [{ nom, valueTemplate }]
+  // JSON : [{ name, valueTemplate }]
   headers              String
-  // JSON : [{ cle, valueTemplate }]
+  // JSON : [{ key, valueTemplate }]
   queryParams          String   @map("query_params")
   // none | json | form_urlencoded
   bodyType             String   @default("none") @map("body_type")
   bodyTemplate         String?  @map("body_template")
-  // JSON : [{ cle, label, type, required, defaut }]
+  // JSON : [{ key, label, type, required, defaultValue }]
   params               String
   // JSON : { mode: "none" | "offset_limit" | "next_link", ... }
   pagination           String
@@ -301,7 +301,7 @@ model ApiRequest {
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
-  @@unique([solutionId, nom])
+  @@unique([solutionId, name])
   @@index([solutionId])
   @@index([folderId])
   @@index([capabilityId])
@@ -320,17 +320,17 @@ model ApiSequence {
   capabilityId String?        @map("capability_id")
   capability   ApiCapability? @relation(fields: [capabilityId], references: [id], onDelete: SetNull)
 
-  nom         String
+  name         String
   description String?
   // Rang dans la liste des séquences (classement manuel par glisser-déposer), départagé par `nom`.
-  ordre       Int      @default(0)
-  // JSON : étapes ordonnées [{ nom, role: "source" | "iterate", itemAlias, ...définition de requête }].
+  position       Int      @default(0)
+  // JSON : étapes ordonnées [{ name, role: "source" | "iterate", itemAlias, ...définition de requête }].
   // Sérialisé comme les autres objets complexes du catalogue (SQLite sans type Json natif).
   steps       String
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  @@unique([solutionId, nom])
+  @@unique([solutionId, name])
   @@index([solutionId])
   @@index([capabilityId])
   @@map("api_sequences")
@@ -346,18 +346,18 @@ model Dashboard {
   solutionId String   @map("solution_id")
   solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
 
-  nom         String
+  name         String
   description String?
   // JSON : string[] — ids ORDONNÉS de DashboardWidget attachés. Un widget est un objet de
   // catalogue réutilisable (comme une requête composée par une séquence) ; le dashboard n'en
   // retient qu'une sélection ordonnée, pas la définition.
   widgetIds   String   @default("[]") @map("widget_ids")
   // Rang d'affichage (glisser-déposer) — pilote l'ordre de rendu en Supervision.
-  ordre       Int      @default(0)
+  position       Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  @@unique([solutionId, nom])
+  @@unique([solutionId, name])
   @@index([solutionId])
   @@map("dashboards")
 }
@@ -372,7 +372,7 @@ model DashboardWidget {
   solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
 
   // Titre = libellé de catalogue ET titre affiché sur la carte.
-  titre         String
+  title         String
   // stat | gauge | pie | bar | table
   type          String
   capabilityKey String   @map("capability_key")
@@ -387,7 +387,7 @@ model DashboardWidget {
   // NULL = widget non évalué (aucun indicateur affiché), le comportement d'origine.
   compliance    String?
   // Rang de catalogue (glisser-déposer), départagé par titre.
-  ordre         Int      @default(0)
+  position         Int      @default(0)
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -401,15 +401,15 @@ model Procedure {
   solutionId String   @map("solution_id")
   solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
 
-  nom       String
+  name       String
   // Corps de la procédure, en Markdown.
-  contenu   String
+  content   String
   // JSON : string[] — tags libres, saisis à la volée (pas d'entité Tag à administrer).
   tags      String   @default("[]")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@unique([solutionId, nom])
+  @@unique([solutionId, name])
   @@index([solutionId])
   @@map("procedures")
 }
@@ -422,15 +422,15 @@ model Procedure {
 // les lignes retenues transitent, le temps de l'exécution.
 model BulkScenario {
   id          String   @id @default(cuid())
-  nom         String   @unique
+  name         String   @unique
   description String?
   // JSON : étapes ORDONNÉES. Chaque étape porte SA cible, donc sa solution — un scénario
   // peut en enchaîner plusieurs (lire une identité ici, ouvrir un ticket là).
-  // [{ nom?, target: { kind: "request" | "sequence", id } | { kind: "capability", key, solutionId? },
+  // [{ name?, target: { kind: "request" | "sequence", id } | { kind: "capability", key, solutionId? },
   //    mappings: [{ param, source }], outputs: [{ as, fromPath }], onError: "stopRow" | "continue" }]
   steps       String
   // Rang d'affichage (glisser-déposer), départagé par `nom`.
-  ordre       Int      @default(0)
+  position       Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -438,20 +438,20 @@ model BulkScenario {
 }
 
 // Matrice de flux — connexion dirigée entre deux Systèmes d'une même matrice
-model Connexion {
+model Connection {
   id            String   @id @default(cuid())
   sourceId      String   @map("source_id")
-  source        Systeme  @relation("ConnexionSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  source        System  @relation("ConnectionSource", fields: [sourceId], references: [id], onDelete: Cascade)
   destinationId String   @map("destination_id")
-  destination   Systeme  @relation("ConnexionDestination", fields: [destinationId], references: [id], onDelete: Cascade)
-  protocole     String
+  destination   System  @relation("ConnectionDestination", fields: [destinationId], references: [id], onDelete: Cascade)
+  protocol     String
   port          String
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@index([sourceId])
   @@index([destinationId])
-  @@map("connexions")
+  @@map("connections")
 }
 
 
@@ -464,36 +464,36 @@ model Connexion {
 model AssistantSettings {
   id                   String   @id @default("default")
   // Coupe tout : bouton masqué, routes de conversation refusées, journal non alimenté.
-  actif                Boolean  @default(true)
+  active                Boolean  @default(true)
   // Modèle transmis au CLI (`--model`) : alias ("sonnet", "opus", "haiku") ou nom complet.
   // Vide = modèle par défaut du CLI.
-  modele               String   @default("")
+  model               String   @default("")
   // Chemin de l'exécutable `claude`. Vide = résolu par le PATH.
-  cheminCli            String   @default("") @map("chemin_cli")
+  cliPath            String   @default("") @map("cli_path")
   // Injecte un instantané de la configuration (solutions, catalogue, capabilities…) dans le contexte.
-  inclureConfiguration Boolean  @default(true) @map("inclure_configuration")
+  includeConfiguration Boolean  @default(true) @map("include_configuration")
   // Alimente le journal d'activité ET l'injecte dans le contexte.
-  journalActif         Boolean  @default(true) @map("journal_actif")
+  activityLogEnabled         Boolean  @default(true) @map("activity_log_enabled")
   // Autorise l'assistant à PROPOSER des créations / modifications d'objets (blocs `ih-actions`),
   // appliquées seulement sur clic de l'utilisateur.
-  actionsActives       Boolean  @default(true) @map("actions_actives")
+  actionsEnabled       Boolean  @default(true) @map("actions_enabled")
   // Applique les actions proposées SANS validation (sauf credentials à saisir, appel soumis à
   // confirmation, bloc invalide). Désactivé par défaut.
-  actionsAuto          Boolean  @default(false) @map("actions_auto")
+  autoApply          Boolean  @default(false) @map("auto_apply")
   // Autorise l'assistant à proposer des SUPPRESSIONS (objet + dépendances), toujours validées
   // d'un clic, même en mode automatique. Désactivé par défaut.
-  suppressionsActives  Boolean  @default(false) @map("suppressions_actives")
+  deletionsEnabled  Boolean  @default(false) @map("deletions_enabled")
   // Consignes libres ajoutées au prompt système (style de réponse, conventions maison…).
-  consignes            String   @default("")
+  instructions            String   @default("")
   // Accès web en lecture (WebSearch, WebFetch) pour vérifier la documentation des éditeurs.
-  accesWeb             Boolean  @default(true) @map("acces_web")
+  webAccess             Boolean  @default(true) @map("web_access")
   // Domaines que WebFetch peut lire, un par ligne. Vide = tout domaine.
-  domainesWeb          String   @default("developer.sailpoint.com\ndocumentation.sailpoint.com\ndocs.saviynt.com\nlearn.microsoft.com") @map("domaines_web")
+  webDomains          String   @default("developer.sailpoint.com\ndocumentation.sailpoint.com\ndocs.saviynt.com\nlearn.microsoft.com") @map("web_domains")
   // Fournisseur du modèle (issue #1) : "claude" (CLI Claude Code, abonnement Claude) ou "openai"
   // (API OpenAI ou compatible, clé d'API).
-  fournisseur          String   @default("claude")
+  provider          String   @default("claude")
   // Modèle OpenAI (ex. un nom renvoyé par /v1/models). Vide = à choisir.
-  openaiModele         String   @default("") @map("openai_modele")
+  openaiModel         String   @default("") @map("openai_model")
   // URL de base de l'API. Vide = https://api.openai.com/v1 ; sinon Azure OpenAI, passerelle
   // d'entreprise ou point d'accès compatible.
   openaiUrl            String   @default("") @map("openai_url")
@@ -501,12 +501,12 @@ model AssistantSettings {
   // pour les points d'accès compatibles qui n'ont que celle-ci).
   openaiApi            String   @default("responses") @map("openai_api")
   // Clé d'API chiffrée (AES-256-GCM, clé maître de l'application), jamais renvoyée au navigateur.
-  openaiCle            String?  @map("openai_cle")
+  openaiKey            String?  @map("openai_key")
   // Fournisseur "codex" : CLI Codex d'OpenAI connecté avec un compte ChatGPT (abonnement, sans clé).
   // Modèle transmis au CLI (`-m`). Vide = modèle par défaut du CLI.
-  codexModele          String   @default("") @map("codex_modele")
+  codexModel          String   @default("") @map("codex_model")
   // Chemin de l'exécutable `codex`. Vide = résolu par le PATH.
-  cheminCodex          String   @default("") @map("chemin_codex")
+  codexPath          String   @default("") @map("codex_path")
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("assistant_settings")
@@ -514,7 +514,7 @@ model AssistantSettings {
 
 model AssistantConversation {
   id        String             @id @default(cuid())
-  titre     String
+  title     String
   createdAt DateTime           @default(now()) @map("created_at")
   updatedAt DateTime           @updatedAt @map("updated_at")
   messages  AssistantMessage[]
@@ -528,10 +528,10 @@ model AssistantMessage {
   conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   // "user" | "assistant"
   role           String
-  contenu        String
+  content        String
   // JSON : { [indexDuBloc]: { appliqueLe, resultats } } — état d'application des blocs
   // d'actions de ce message (empêche une double application, rapporté à l'assistant).
-  actionsEtat    String?               @map("actions_etat")
+  actionsState    String?               @map("actions_state")
   createdAt      DateTime              @default(now()) @map("created_at")
 
   @@index([conversationId])
@@ -543,11 +543,11 @@ model AssistantMessage {
 // ainsi que l'assistant « apprend » les pratiques maison, sans entraînement de modèle.
 model AssistantKnowledge {
   id        String   @id @default(cuid())
-  titre     String
-  contenu   String
+  title     String
+  content   String
   // JSON : string[]
   tags      String   @default("[]")
-  actif     Boolean  @default(true)
+  active     Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -559,11 +559,11 @@ model AssistantKnowledge {
 // jamais le corps de la requête, qui peut porter des credentials.
 model ActivityLog {
   id        String   @id @default(cuid())
-  methode   String
+  method   String
   // Route normalisée, identifiants remplacés par `:id` (ex. "api-catalog/requests/:id").
   route     String
-  libelle   String?
-  statut    Int
+  label   String?
+  status    Int
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([createdAt])
@@ -577,9 +577,9 @@ model ComparatorType {
   id               String   @id @default(cuid())
   solutionId       String   @map("solution_id")
   solution         Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
-  cle              String
+  key              String
   label            String
-  ordre            Int      @default(0)
+  position            Int      @default(0)
   // Capability qui liste les objets (champ `raw` = objet complet) ; capability de détail facultative (paramètre `id`).
   listCapability   String   @map("list_capability")
   detailCapability String?  @map("detail_capability")
@@ -622,7 +622,7 @@ model ComparatorType {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  @@unique([solutionId, cle])
+  @@unique([solutionId, key])
   @@index([solutionId])
   @@map("comparator_types")
 }
@@ -630,7 +630,7 @@ model ComparatorType {
 // Comparateur — état d'un objet juste AVANT une écriture du comparateur, pour pouvoir l'annuler.
 model ComparatorSnapshot {
   id              String   @id @default(cuid())
-  environnementId String   @map("environnement_id")
+  environmentId String   @map("environment_id")
   typeId          String   @map("type_id")
   typeLabel       String   @map("type_label")
   objectId        String?  @map("object_id")
@@ -644,7 +644,7 @@ model ComparatorSnapshot {
   undoneAt        DateTime? @map("undone_at")
   createdAt       DateTime @default(now()) @map("created_at")
 
-  @@index([environnementId])
+  @@index([environmentId])
   @@map("comparator_snapshots")
 }
 

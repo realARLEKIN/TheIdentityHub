@@ -12,13 +12,13 @@ const LEVEL: Record<IscCapabilityStatus["status"], ConsoleLevel> = { ok: "info",
  * tenant (capability, requête qui l'implémente, éléments lus, nombre d'appels, durée, erreur),
  * puis un résumé — la même forme que la supervision et les dashboards.
  */
-export function useIscCallLog(environnementId: string) {
+export function useIscCallLog(environmentId: string) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
   const { push } = useConsole();
   const { data: envs } = useIscEnvironments();
-  const env = envs?.find((e) => e.id === environnementId);
-  const source = env ? `${env.clientNom} · ${env.classification} (${env.nomTenant}) · ${t("nav.iscIdentity")}` : t("nav.iscIdentity");
+  const env = envs?.find((e) => e.id === environmentId);
+  const source = env ? `${env.clientName} · ${env.classification} (${env.tenantName}) · ${t("nav.iscIdentity")}` : t("nav.iscIdentity");
   const text = useCallback((m: IscCapabilityStatus["message"]) => (m === undefined ? "" : typeof m === "string" ? m : tMessage(m)), [tMessage]);
 
   /** `what` : l'action (« Chargement du modèle », « Balayage du profil Employees »…). */
@@ -30,7 +30,7 @@ export function useIscCallLog(environnementId: string) {
         push({
           level: LEVEL[s.status] ?? "info",
           source,
-          message: `${what} — ${s.cle}${s.implementedBy ? ` (${s.implementedBy})` : ""}${s.status !== "ok" ? ` — ${text(s.message) || t(`visualizer.isc.console.status.${s.status}`)}` : ""}`,
+          message: `${what} — ${s.key}${s.implementedBy ? ` (${s.implementedBy})` : ""}${s.status !== "ok" ? ` — ${text(s.message) || t(`visualizer.isc.console.status.${s.status}`)}` : ""}`,
           detail:
             [
               t("visualizer.isc.console.calls", { count: s.calls }),

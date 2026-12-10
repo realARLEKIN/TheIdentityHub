@@ -13,12 +13,12 @@ const DEBUTS_DANGEREUX = ["=", "+", "-", "@", "\t", "\r"];
  * ne doit pas s'exécuter parce qu'on la rouvre dans Excel. Préfixée d'une apostrophe, elle
  * reste lisible et redevient du texte.
  */
-function neutraliser(valeur: string): string {
-  return DEBUTS_DANGEREUX.some((d) => valeur.startsWith(d)) ? `'${valeur}` : valeur;
+function neutraliser(value: string): string {
+  return DEBUTS_DANGEREUX.some((d) => value.startsWith(d)) ? `'${value}` : value;
 }
 
-function cellule(valeur: unknown): string {
-  const texte = valeur === null || valeur === undefined ? "" : String(valeur);
+function cellule(value: unknown): string {
+  const texte = value === null || value === undefined ? "" : String(value);
   const sur = neutraliser(texte);
   return /[",;\n\r]/.test(sur) ? `"${sur.replace(/"/g, '""')}"` : sur;
 }

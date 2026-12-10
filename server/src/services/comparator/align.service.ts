@@ -59,7 +59,7 @@ export type AlignInput = {
 };
 
 export type AlignPlan = {
-  target: { environnementId: string; label: string; production: boolean };
+  target: { environmentId: string; label: string; production: boolean };
   objectName: string;
   objectId: string | null;
   method: string;
@@ -244,7 +244,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   if (!request) throw new HttpError(409, `Capability ${capability} non implémentée`, msg("comparator.errors.missingCall", { key: capability }));
   const confirmMethods = await getConfirmMethods();
   const prepared = await prepareApiRequest({
-    environnementId: targetEnv.id,
+    environmentId: targetEnv.id,
     request: { ...requestToDefinition(request), requiresConfirmation: resolveRequiresConfirmation(request.method, request.requiresConfirmation, confirmMethods) },
     inputs,
   });
@@ -257,7 +257,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     parent,
     paths: input.paths,
     plan: {
-      target: { environnementId: targetEnv.id, label: toRight ? pair.labels.right : pair.labels.left, production },
+      target: { environmentId: targetEnv.id, label: toRight ? pair.labels.right : pair.labels.left, production },
       objectName: name,
       objectId: input.action === "create" ? null : String(inputs.id),
       method: prepared.method,
@@ -283,7 +283,7 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
   }
   const snapshot = await prisma.comparatorSnapshot.create({
     data: {
-      environnementId: p.target.environnementId,
+      environmentId: p.target.environmentId,
       typeId: t.id,
       typeLabel: t.label,
       objectId: p.objectId,
@@ -293,7 +293,7 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
       applied: JSON.stringify({ paths, direction: input.direction, body: p.body, ...(parent ? { parent } : {}) }),
     },
   });
-  const outcome = await runCapability(p.target.environnementId, capability, inputs, undefined, { confirmed: true });
+  const outcome = await runCapability(p.target.environmentId, capability, inputs, undefined, { confirmed: true });
   if (!outcome.covered) throw new HttpError(409, `Capability ${capability} non implémentée`, msg("comparator.errors.missingCall", { key: capability }));
   if (outcome.confirmationRequired) throw new HttpError(428, "Confirmation requise");
   const r = outcome.result;
@@ -309,13 +309,13 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
     const { status, detail } = describeFailure(r);
     throw new HttpError(502, `L'écriture a échoué (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.writeFailed", { status, detail: detail ? ` — ${detail}` : "" }));
   }
-  return { nom: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
+  return { name: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
 }
 
 /** L'objet tel qu'il est maintenant sur l'environnement : par l'id quand il en a un, sinon par le nom (sous son parent, s'il en a un). */
-async function currentObject(environnementId: string, t: ComparatorTypeDto, objectId: string | null, objectName: string, parent: ParentRef | null): Promise<Json | undefined> {
+async function currentObject(environmentId: string, t: ComparatorTypeDto, objectId: string | null, objectName: string, parent: ParentRef | null): Promise<Json | undefined> {
   const inputs = t.parent && parent ? { [t.parent.param]: parent.id } : {};
-  const ctxList = await runCapability(environnementId, t.listCapability, inputs, undefined, { confirmed: true });
+  const ctxList = await runCapability(environmentId, t.listCapability, inputs, undefined, { confirmed: true });
   const rows = ctxList.covered && !ctxList.confirmationRequired && ctxList.result.status === "ok" && Array.isArray(ctxList.result.extracted) ? (ctxList.result.extracted as Row[]) : [];
   const cfg = compareConfig(t);
   return rows
@@ -345,10 +345,10 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   if (s.undoneAt) throw new HttpError(409, "Déjà annulé", msg("comparator.errors.alreadyUndone"));
   let t = await getType(s.typeId);
   if (!undoable(s, t)) throw new HttpError(409, "Cette écriture ne s'annule pas ici", msg("comparator.errors.cannotUndoCreate"));
-  const env = await prisma.environnement.findUnique({ where: { id: s.environnementId } });
+  const env = await prisma.environment.findUnique({ where: { id: s.environmentId } });
   if (!env) throw notFound("Environnement");
   // Défaire une création supprime un objet : confirmation exigée partout, comme une suppression.
-  if ((isProduction(env.classification) || s.action === "create") && !confirmed) throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: env.nomTenant }));
+  if ((isProduction(env.classification) || s.action === "create") && !confirmed) throw new HttpError(428, "Confirmation requise", msg("comparator.errors.confirmRequired", { target: env.tenantName }));
   try {
     t = withExtras(t, await loadEnvValues(env.id));
   } catch (err) {
@@ -402,16 +402,16 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
     throw new HttpError(502, `L'annulation a échoué (${f.status}${f.detail ? ` — ${f.detail}` : ""})`, msg("comparator.errors.writeFailed", { status: f.status, detail: f.detail ? ` — ${f.detail}` : "" }));
   }
   await prisma.comparatorSnapshot.update({ where: { id: s.id }, data: { undoneAt: new Date() } });
-  return { nom: s.objectName, undone: true, action: s.action };
+  return { name: s.objectName, undone: true, action: s.action };
 }
 
-export async function listSnapshots(environnementIds: string[]) {
-  const rows = await prisma.comparatorSnapshot.findMany({ where: { environnementId: { in: environnementIds } }, orderBy: { createdAt: "desc" }, take: 50 });
+export async function listSnapshots(environmentIds: string[]) {
+  const rows = await prisma.comparatorSnapshot.findMany({ where: { environmentId: { in: environmentIds } }, orderBy: { createdAt: "desc" }, take: 50 });
   const types = await prisma.comparatorType.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.typeId))] } }, select: { id: true, updateCapability: true, createCapability: true, deleteCapability: true } });
   const byId = new Map(types.map((t) => [t.id, t]));
   return rows.map((r) => ({
     id: r.id,
-    environnementId: r.environnementId,
+    environmentId: r.environmentId,
     typeLabel: r.typeLabel,
     objectName: r.objectName,
     action: r.action,

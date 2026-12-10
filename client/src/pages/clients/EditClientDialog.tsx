@@ -51,7 +51,7 @@ export function EditClientDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const editClientSchema = z.object({
-    nom: z.string().trim().min(1, t("clients.dialog.nameRequired")),
+    name: z.string().trim().min(1, t("clients.dialog.nameRequired")),
     description: z.string().trim().optional(),
   });
   type EditClientForm = z.infer<typeof editClientSchema>;
@@ -59,7 +59,7 @@ export function EditClientDialog({
   const form = useForm<EditClientForm>({
     // `values` (et non `defaultValues`) : le formulaire se resynchronise sur le client
     // rechargé, y compris après un enregistrement ou une réouverture de la modale.
-    values: { nom: client.nom, description: client.description ?? "" },
+    values: { name: client.name, description: client.description ?? "" },
     resolver: zodResolver(editClientSchema),
   });
 
@@ -108,7 +108,7 @@ export function EditClientDialog({
         </DialogHeader>
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
           <div className="flex items-center gap-4">
-            <EntityAvatar logo={client.logo} name={client.nom} size="lg" />
+            <EntityAvatar logo={client.logo} name={client.name} size="lg" />
             <Button
               type="button"
               variant="outline"
@@ -127,10 +127,10 @@ export function EditClientDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="nom">{t("clientDetail.info.nameLabel")}</Label>
-            <Input id="nom" {...form.register("nom")} />
-            {form.formState.errors.nom && (
-              <p className="text-sm text-destructive">{form.formState.errors.nom.message}</p>
+            <Label htmlFor="name">{t("clientDetail.info.nameLabel")}</Label>
+            <Input id="name" {...form.register("name")} />
+            {form.formState.errors.name && (
+              <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
             )}
           </div>
           <div className="space-y-2">

@@ -34,7 +34,7 @@ import { isStructuredComparable, type CompareSideState } from "./compareSource";
  */
 
 type JsonNoeud =
-  | { t: "obj"; entrees: { cle: string; valeur: JsonNoeud }[] }
+  | { t: "obj"; entrees: { key: string; value: JsonNoeud }[] }
   | { t: "tab"; elements: JsonNoeud[] }
   | { t: "lit"; brut: string };
 
@@ -43,35 +43,35 @@ function analyserJson(texte: string): JsonNoeud {
   const espaces = () => {
     while (i < texte.length && (texte[i] === " " || texte[i] === "\t" || texte[i] === "\n" || texte[i] === "\r")) i++;
   };
-  const erreur = () => new Error(`JSON inattendu à la position ${i}`);
+  const error = () => new Error(`JSON inattendu à la position ${i}`);
 
   const chaine = (): string => {
     const debut = i++;
     while (i < texte.length && texte[i] !== '"') i += texte[i] === "\\" ? 2 : 1;
-    if (i >= texte.length) throw erreur();
+    if (i >= texte.length) throw error();
     i++;
     return texte.slice(debut, i);
   };
 
-  const valeur = (): JsonNoeud => {
+  const value = (): JsonNoeud => {
     espaces();
     const c = texte[i];
     if (c === "{") {
       i++;
-      const entrees: { cle: string; valeur: JsonNoeud }[] = [];
+      const entrees: { key: string; value: JsonNoeud }[] = [];
       espaces();
       if (texte[i] === "}") return i++, { t: "obj", entrees };
       for (;;) {
         espaces();
-        if (texte[i] !== '"') throw erreur();
-        const cle = chaine();
+        if (texte[i] !== '"') throw error();
+        const key = chaine();
         espaces();
-        if (texte[i++] !== ":") throw erreur();
-        entrees.push({ cle, valeur: valeur() });
+        if (texte[i++] !== ":") throw error();
+        entrees.push({ key, value: value() });
         espaces();
         if (texte[i] === ",") { i++; continue; }
         if (texte[i] === "}") return i++, { t: "obj", entrees };
-        throw erreur();
+        throw error();
       }
     }
     if (c === "[") {
@@ -80,24 +80,24 @@ function analyserJson(texte: string): JsonNoeud {
       espaces();
       if (texte[i] === "]") return i++, { t: "tab", elements };
       for (;;) {
-        elements.push(valeur());
+        elements.push(value());
         espaces();
         if (texte[i] === ",") { i++; continue; }
         if (texte[i] === "]") return i++, { t: "tab", elements };
-        throw erreur();
+        throw error();
       }
     }
     if (c === '"') return { t: "lit", brut: chaine() };
     // Nombre, true, false, null : recopiés tels qu'écrits — un « 1.0 » reste « 1.0 ».
     const debut = i;
     while (i < texte.length && /[-+.0-9a-zA-Z]/.test(texte[i])) i++;
-    if (i === debut) throw erreur();
+    if (i === debut) throw error();
     return { t: "lit", brut: texte.slice(debut, i) };
   };
 
-  const racine = valeur();
+  const racine = value();
   espaces();
-  if (i !== texte.length) throw erreur();
+  if (i !== texte.length) throw error();
   return racine;
 }
 
@@ -126,20 +126,20 @@ function imprimerJson(noeud: JsonNoeud, niveau: number, trierCles: boolean): str
   if (trierCles) {
     // Tri STABLE sur la clé décodée : deux clés en double restent côte à côte, dans leur ordre
     // d'origine — un doublon reste visible, il n'est pas fondu.
-    const decodee = (cle: string) => {
+    const decodee = (key: string) => {
       try {
-        return JSON.parse(cle) as string;
+        return JSON.parse(key) as string;
       } catch {
-        return cle;
+        return key;
       }
     };
     entrees = [...entrees].sort((a, b) => {
-      const x = decodee(a.cle);
-      const y = decodee(b.cle);
+      const x = decodee(a.key);
+      const y = decodee(b.key);
       return x < y ? -1 : x > y ? 1 : 0;
     });
   }
-  return `{\n${entrees.map((e) => `${retraitEnfant}${e.cle}: ${imprimerJson(e.valeur, niveau + 1, trierCles)}`).join(",\n")}\n${retrait}}`;
+  return `{\n${entrees.map((e) => `${retraitEnfant}${e.key}: ${imprimerJson(e.value, niveau + 1, trierCles)}`).join(",\n")}\n${retrait}}`;
 }
 
 /** Forme canonique d'un texte JSON, ou `null` s'il ne se laisse pas analyser. */
@@ -423,14 +423,14 @@ export function foldRows(rows: SideBySideRow[], contexte: number, deplies: Reado
     }
     let fin = i;
     while (fin < rows.length && rows[fin].type === "equal") fin++;
-    const avant = i === 0 ? 0 : contexte;
-    const apres = fin === rows.length ? 0 : contexte;
-    const caches = fin - i - avant - apres;
+    const before = i === 0 ? 0 : contexte;
+    const after = fin === rows.length ? 0 : contexte;
+    const caches = fin - i - before - after;
     // Un pli d'une seule ligne prendrait autant de place que la ligne elle-même.
     if (caches > 1 && !deplies.has(i)) {
-      for (let k = i; k < i + avant; k++) items.push({ kind: "row", row: rows[k] });
+      for (let k = i; k < i + before; k++) items.push({ kind: "row", row: rows[k] });
       items.push({ kind: "fold", start: i, count: caches });
-      for (let k = fin - apres; k < fin; k++) items.push({ kind: "row", row: rows[k] });
+      for (let k = fin - after; k < fin; k++) items.push({ kind: "row", row: rows[k] });
     } else {
       for (let k = i; k < fin; k++) items.push({ kind: "row", row: rows[k] });
     }

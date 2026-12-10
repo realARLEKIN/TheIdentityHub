@@ -45,7 +45,7 @@ export function dossierAssistant(): string {
  */
 export function environnementEnfant(): NodeJS.ProcessEnv {
   const e = { ...process.env };
-  for (const cle of ["MASTER_KEY", "ACCESS_TOKEN", "DATABASE_URL"]) delete e[cle];
+  for (const key of ["MASTER_KEY", "ACCESS_TOKEN", "DATABASE_URL"]) delete e[key];
   return e;
 }
 
@@ -70,16 +70,16 @@ export function lancer(executable: string, args: string[], cwd: string = dossier
   return spawn(executable, args, options);
 }
 
-function executable(cheminCli: string): string {
-  return cheminCli.trim() || "claude";
+function executable(cliPath: string): string {
+  return cliPath.trim() || "claude";
 }
 
 /** Exécution courte (version, statut d'authentification), sortie complète en retour. */
-function executerCourt(cheminCli: string, args: string[], delaiMs = 20_000): Promise<{ code: number | null; stdout: string; stderr: string }> {
+function executerCourt(cliPath: string, args: string[], delaiMs = 20_000): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     let enfant: ChildProcess;
     try {
-      enfant = lancer(executable(cheminCli), args);
+      enfant = lancer(executable(cliPath), args);
     } catch (err) {
       reject(err);
       return;
@@ -104,38 +104,38 @@ function executerCourt(cheminCli: string, args: string[], delaiMs = 20_000): Pro
 export type ClaudeStatus = {
   installe: boolean;
   version: string | null;
-  connecte: boolean;
+  connected: boolean;
   /** "oauth_token" (abonnement Claude), "api_key"… tel que rapporté par le CLI. */
-  methode: string | null;
-  erreur: string | null;
+  method: string | null;
+  error: string | null;
 };
 
 /** Le CLI répond-il, et est-il connecté à un compte ? */
-export async function statutClaude(cheminCli: string): Promise<ClaudeStatus> {
+export async function statutClaude(cliPath: string): Promise<ClaudeStatus> {
   let version: string | null = null;
   try {
-    const v = await executerCourt(cheminCli, ["--version"]);
+    const v = await executerCourt(cliPath, ["--version"]);
     // `cmd.exe` répond 1 (et non ENOENT) quand la commande est introuvable.
-    if (v.code !== 0) return { installe: false, version: null, connecte: false, methode: null, erreur: (v.stderr || v.stdout).trim() || null };
+    if (v.code !== 0) return { installe: false, version: null, connected: false, method: null, error: (v.stderr || v.stdout).trim() || null };
     version = v.stdout.trim().split(/\r?\n/)[0] || null;
   } catch (err) {
-    return { installe: false, version: null, connecte: false, methode: null, erreur: err instanceof Error ? err.message : String(err) };
+    return { installe: false, version: null, connected: false, method: null, error: err instanceof Error ? err.message : String(err) };
   }
 
   try {
-    const s = await executerCourt(cheminCli, ["auth", "status"]);
+    const s = await executerCourt(cliPath, ["auth", "status"]);
     const json = JSON.parse(s.stdout.slice(s.stdout.indexOf("{")));
     return {
       installe: true,
       version,
-      connecte: json.loggedIn === true,
-      methode: typeof json.authMethod === "string" ? json.authMethod : null,
-      erreur: null,
+      connected: json.loggedIn === true,
+      method: typeof json.authMethod === "string" ? json.authMethod : null,
+      error: null,
     };
   } catch (err) {
     // Version trop ancienne pour `auth status`, ou sortie inattendue : on ne conclut pas à
     // l'absence de connexion — le premier message le dira.
-    return { installe: true, version, connecte: false, methode: null, erreur: err instanceof Error ? err.message : String(err) };
+    return { installe: true, version, connected: false, method: null, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -147,13 +147,13 @@ export async function statutClaude(cheminCli: string): Promise<ClaudeStatus> {
 export function composerMessage(tours: ClaudeTurn[]): string {
   const dernier = tours[tours.length - 1];
   const precedents = tours.slice(0, -1);
-  if (precedents.length === 0) return dernier.contenu;
+  if (precedents.length === 0) return dernier.content;
   const historique = precedents
-    .map((t) => `<${t.role === "user" ? "utilisateur" : "assistant"}>\n${t.contenu}\n</${t.role === "user" ? "utilisateur" : "assistant"}>`)
+    .map((t) => `<${t.role === "user" ? "utilisateur" : "assistant"}>\n${t.content}\n</${t.role === "user" ? "utilisateur" : "assistant"}>`)
     .join("\n");
   return (
     `Historique de la conversation en cours (pour contexte) :\n<historique>\n${historique}\n</historique>\n\n` +
-    `Nouveau message de l'utilisateur, auquel répondre :\n${dernier.contenu}`
+    `Nouveau message de l'utilisateur, auquel répondre :\n${dernier.content}`
   );
 }
 
@@ -165,8 +165,8 @@ function classerErreur(texte: string): ClaudeErrorCode {
 }
 
 export type StreamOptions = {
-  cheminCli: string;
-  modele: string;
+  cliPath: string;
+  model: string;
   systemPrompt: string;
   tours: ClaudeTurn[];
   onDelta: (texte: string) => void;
@@ -216,7 +216,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
     "--disable-slash-commands",
     "--no-session-persistence",
   ];
-  if (opts.modele.trim()) args.push("--model", opts.modele.trim());
+  if (opts.model.trim()) args.push("--model", opts.model.trim());
   if (opts.web) {
     // Pré-autorisés : sans hôte pour répondre aux demandes de permission (mode -p), tout autre
     // appel serait refusé — WebFetch hors des domaines listés compris.
@@ -228,7 +228,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
     return await new Promise<string>((resolve, reject) => {
       let enfant: ChildProcess;
       try {
-        enfant = lancer(executable(opts.cheminCli), args);
+        enfant = lancer(executable(opts.cliPath), args);
       } catch (err) {
         reject(new ClaudeCliError("cli_not_found", err instanceof Error ? err.message : String(err)));
         return;
@@ -287,7 +287,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
             opts.onTool?.({ name: String(c.name), detail });
           }
         } else if (evt.type === "result") {
-          if (evt.is_error) erreurResultat = typeof evt.result === "string" && evt.result ? evt.result : String(evt.subtype ?? "erreur");
+          if (evt.is_error) erreurResultat = typeof evt.result === "string" && evt.result ? evt.result : String(evt.subtype ?? "error");
           else if (typeof evt.result === "string") texteFinal = evt.result;
         }
       };

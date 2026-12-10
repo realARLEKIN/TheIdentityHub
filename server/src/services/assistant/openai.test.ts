@@ -18,7 +18,7 @@ const fakeFetch = (status: number, body: ReadableStream<Uint8Array> | string, se
     if (seen) Object.assign(seen, { url: String(url), init });
     return new Response(body, { status, headers: { "Content-Type": typeof body === "string" ? "application/json" : "text/event-stream" } });
   }) as typeof fetch;
-const base = { url: "", cle: "sk-test", modele: "gpt-test", systemPrompt: "SYS", tours: [{ role: "user" as const, contenu: "Hello" }] };
+const base = { url: "", key: "sk-test", model: "gpt-test", systemPrompt: "SYS", tours: [{ role: "user" as const, content: "Hello" }] };
 
 test("Responses API: streams text deltas and reports web searches once", async () => {
   const seen: { url?: string; init?: RequestInit } = {};
@@ -79,7 +79,7 @@ test("errors map to the assistant's codes, with the API's message", async () => 
     streamOpenAI({ ...base, api: "responses", onDelta: () => {}, fetchImpl: fakeFetch(200, sse([{ type: "response.failed", response: { error: { message: "Server overloaded" } } }])) }),
     (e: unknown) => e instanceof OpenAIError && /overloaded/.test(e.message)
   );
-  await assert.rejects(streamOpenAI({ ...base, cle: "", api: "responses", onDelta: () => {} }), (e: unknown) => e instanceof OpenAIError && e.code === "not_logged_in");
+  await assert.rejects(streamOpenAI({ ...base, key: "", api: "responses", onDelta: () => {} }), (e: unknown) => e instanceof OpenAIError && e.code === "not_logged_in");
 });
 
 test("stop button aborts the request", async () => {
@@ -97,10 +97,10 @@ test("helpers: base URL, Azure header, request body without web, status", async 
   assert.equal(baseUrl(" https://x.example/v1/ "), "https://x.example/v1");
   assert.equal(authHeaders("https://myres.openai.azure.com/openai/v1", "k")["api-key"], "k");
   assert.equal(authHeaders("", "k")["api-key"], undefined);
-  assert.equal(requestBody({ api: "responses", modele: "m", systemPrompt: "s", tours: [], web: null }).tools, undefined);
+  assert.equal(requestBody({ api: "responses", model: "m", systemPrompt: "s", tours: [], web: null }).tools, undefined);
   const ok = await statutOpenAI("", "sk", fakeFetch(200, JSON.stringify({ data: [{ id: "gpt-b" }, { id: "gpt-a" }] })));
-  assert.deepEqual([ok.connecte, ok.modeles], [true, ["gpt-a", "gpt-b"]]);
+  assert.deepEqual([ok.connected, ok.modeles], [true, ["gpt-a", "gpt-b"]]);
   const bad = await statutOpenAI("", "sk", fakeFetch(401, JSON.stringify({ error: { message: "Incorrect API key" } })));
-  assert.deepEqual([bad.connecte, bad.code, bad.erreur], [false, "not_logged_in", "Incorrect API key"]);
+  assert.deepEqual([bad.connected, bad.code, bad.error], [false, "not_logged_in", "Incorrect API key"]);
   assert.equal((await statutOpenAI("", "")).code, "not_logged_in");
 });

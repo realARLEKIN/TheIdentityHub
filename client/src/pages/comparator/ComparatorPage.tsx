@@ -77,10 +77,10 @@ export function ComparatorPage() {
   const setPair = (l: string, r: string) => setParams((p) => ({ ...Object.fromEntries(p), left: l, right: r }), { replace: true });
 
   const { data: envs } = useEnvironnements();
-  const active = useMemo(() => (envs ?? []).filter((e) => e.actif), [envs]);
+  const active = useMemo(() => (envs ?? []).filter((e) => e.active), [envs]);
   const left = active.find((e) => e.id === leftId);
   const right = active.find((e) => e.id === rightId);
-  const label = (e: (typeof active)[number]) => `${e.client?.nom ?? ""} · ${e.classification} (${e.nomTenant})`;
+  const label = (e: (typeof active)[number]) => `${e.client?.name ?? ""} · ${e.classification} (${e.tenantName})`;
 
   /*
    * Client actif : les listes s'en tiennent à ses environnements. « Autre client… » ouvre tous
@@ -219,7 +219,7 @@ export function ComparatorPage() {
                 setPair(id, keepRight);
               }}
               placeholder={t("comparator.pickLeft")}
-              options={[...proposables.map((e) => ({ value: e.id, label: `${label(e)} — ${e.solution?.nom ?? ""}` })), ...autreOption]}
+              options={[...proposables.map((e) => ({ value: e.id, label: `${label(e)} — ${e.solution?.name ?? ""}` })), ...autreOption]}
             />
           </EnvBox>
           <Button variant="outline" size="icon-sm" className="rounded-full" disabled={!left || !right} onClick={() => setPair(rightId, leftId)} title={t("comparator.swap")} aria-label={t("comparator.swap")}>
@@ -253,8 +253,8 @@ export function ComparatorPage() {
 
       {!left ? (
         <PairSuggestions
-          clientNom={client?.nom ?? null}
-          paires={paires.map(([a, b]) => ({ a, b, label: `${a.solution?.nom ?? ""} · ${a.classification} ↔ ${b.classification}` }))}
+          clientName={client?.name ?? null}
+          paires={paires.map(([a, b]) => ({ a, b, label: `${a.solution?.name ?? ""} · ${a.classification} ↔ ${b.classification}` }))}
           onPick={(a, b) => setPair(a, b)}
           onOtherClient={() => setAutresClients(true)}
         />
@@ -342,7 +342,7 @@ export function ComparatorPage() {
             />
           </TabsContent>
           <TabsContent value="types" className="min-h-0">
-            <TypesView solutionId={solutionId} solutionName={left.solution?.nom ?? ""} types={types.data ?? []} loading={types.isLoading} error={types.error} />
+            <TypesView solutionId={solutionId} solutionName={left.solution?.name ?? ""} types={types.data ?? []} loading={types.isLoading} error={types.error} />
           </TabsContent>
         </Tabs>
       )}
@@ -387,26 +387,26 @@ function OptionToggle({ checked, label, hint, onChange }: { checked: boolean; la
  * jamais de lancement automatique. « Autre client… » pour comparer entre clients.
  */
 function PairSuggestions({
-  clientNom,
+  clientName,
   paires,
   onPick,
   onOtherClient,
 }: {
-  clientNom: string | null;
+  clientName: string | null;
   paires: { a: { id: string }; b: { id: string }; label: string }[];
   onPick: (leftId: string, rightId: string) => void;
   onOtherClient: () => void;
 }) {
   const { t } = useTranslation();
-  const titre = !clientNom
+  const title = !clientName
     ? t("comparator.intro")
     : paires.length === 1
-      ? t("comparator.suggestOne", { client: clientNom })
+      ? t("comparator.suggestOne", { client: clientName })
       : paires.length > 1
-        ? t("comparator.suggestMany", { client: clientNom })
-        : t("comparator.suggestNone", { client: clientNom });
+        ? t("comparator.suggestMany", { client: clientName })
+        : t("comparator.suggestNone", { client: clientName });
   return (
-    <EmptyState icon={GitCompareArrows} title={titre} description={clientNom ? t("comparator.intro") : undefined}>
+    <EmptyState icon={GitCompareArrows} title={title} description={clientName ? t("comparator.intro") : undefined}>
       {paires.length > 0 && (
         <ul className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={t("comparator.suggestedPairs")}>
           {paires.map((p) => (
@@ -418,7 +418,7 @@ function PairSuggestions({
           ))}
         </ul>
       )}
-      {clientNom && (
+      {clientName && (
         <Button variant="link" size="inline" className="text-sm" onClick={onOtherClient}>
           {t("comparator.otherClient")}
         </Button>

@@ -23,8 +23,8 @@ export async function exportProcedures(db: Db, solutionIds: string[]): Promise<E
   return rows.map((r) => ({
     ref: r.id,
     solutionRef: r.solutionId,
-    nom: r.nom,
-    contenu: r.contenu,
+    name: r.name,
+    content: r.content,
     tags: parseTags(r.tags),
   }));
 }
@@ -41,21 +41,21 @@ function parseTags(raw: string): string[] {
 export async function previewProcedures(
   db: Db,
   items: ExportedProcedure[],
-  solutions: { ref: string; nom: string }[]
+  solutions: { ref: string; name: string }[]
 ): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
-  const solutionNomByRef = new Map(solutions.map((s) => [s.ref, s.nom]));
+  const solutionNomByRef = new Map(solutions.map((s) => [s.ref, s.name]));
 
   for (const item of items) {
-    const solutionNom = solutionNomByRef.get(item.solutionRef);
-    const solution = solutionNom ? await db.solution.findFirst({ where: { nom: solutionNom } }) : null;
+    const solutionName = solutionNomByRef.get(item.solutionRef);
+    const solution = solutionName ? await db.solution.findFirst({ where: { name: solutionName } }) : null;
     const existing = solution
-      ? await db.procedure.findFirst({ where: { solutionId: solution.id, nom: item.nom } })
+      ? await db.procedure.findFirst({ where: { solutionId: solution.id, name: item.name } })
       : null;
     preview.push({
       type: "procedure",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -74,14 +74,14 @@ export async function applyProcedures(
   for (const item of items) {
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
-      throw badRequest(`Dépendance manquante : la solution de la procédure "${item.nom}" n'est pas incluse dans le package`);
+      throw badRequest(`Dépendance manquante : la solution de la procédure "${item.name}" n'est pas incluse dans le package`);
     }
 
-    const data = { solutionId, contenu: item.contenu, tags: JSON.stringify(item.tags) };
-    const existing = await db.procedure.findFirst({ where: { solutionId, nom: item.nom } });
+    const data = { solutionId, content: item.content, tags: JSON.stringify(item.tags) };
+    const existing = await db.procedure.findFirst({ where: { solutionId, name: item.name } });
 
     if (!existing) {
-      await db.procedure.create({ data: { nom: item.nom, ...data } });
+      await db.procedure.create({ data: { name: item.name, ...data } });
       result.created++;
       continue;
     }
@@ -93,10 +93,10 @@ export async function applyProcedures(
       await db.procedure.update({ where: { id: existing.id }, data });
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (candidate) =>
-        !!(await db.procedure.findFirst({ where: { solutionId, nom: candidate } }))
+      const name = await makeUniqueName(item.name, async (candidate) =>
+        !!(await db.procedure.findFirst({ where: { solutionId, name: candidate } }))
       );
-      await db.procedure.create({ data: { nom, ...data } });
+      await db.procedure.create({ data: { name, ...data } });
       result.duplicated++;
     }
   }

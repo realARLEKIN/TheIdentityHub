@@ -20,8 +20,8 @@ export function supportsDemoPlaceholder(...formats: string[]): boolean {
 }
 
 /** Aperçu de l'URL d'API d'un environnement, marqueurs {tenant} et {demo} substitués. */
-export function resolveEnvUrl(formatUrlApi: string, nomTenant: string, demoTenant: boolean): string {
+export function resolveEnvUrl(formatUrlApi: string, tenantName: string, demoTenant: boolean): string {
   return formatUrlApi
-    .replace(/\{tenant\}/g, nomTenant)
+    .replace(/\{tenant\}/g, tenantName)
     .replace(/\{demo\}/g, demoTenant ? DEMO_SUFFIX : "");
 }

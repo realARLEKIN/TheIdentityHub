@@ -88,14 +88,14 @@ export function WidgetEditor({
 }) {
   const { t } = useTranslation();
 
-  const capability = capabilities.find((c) => c.cle === widget.capabilityKey) ?? null;
+  const capability = capabilities.find((c) => c.key === widget.capabilityKey) ?? null;
 
   /**
    * Champs proposables : le contrat de la capability (connu SANS exécuter quoi que ce soit)
    * plus `__status`, que les séquences posent sur chaque ligne.
    */
   const fields = useMemo(() => {
-    const list = (capability?.contract.fields ?? []).map((f) => f.cle);
+    const list = (capability?.contract.fields ?? []).map((f) => f.key);
     return [...list, "__status"];
   }, [capability]);
 
@@ -112,14 +112,14 @@ export function WidgetEditor({
    * sous-champ : `a[].b[].c` → liste `a[].b`, sous-champ `c`.
    */
   const listes = useMemo(() => {
-    const champs = capability?.contract.fields ?? [];
+    const fields = capability?.contract.fields ?? [];
     const map = new Map<string, Set<string>>();
-    for (const f of champs) {
-      if (f.type === "array") map.set(f.cle, new Set());
+    for (const f of fields) {
+      if (f.type === "array") map.set(f.key, new Set());
     }
-    for (const f of champs) {
-      const coupure = f.cle.lastIndexOf(`${LIST_MARKER}.`);
-      if (coupure > 0) map.get(f.cle.slice(0, coupure))?.add(f.cle.slice(coupure + LIST_MARKER.length + 1));
+    for (const f of fields) {
+      const coupure = f.key.lastIndexOf(`${LIST_MARKER}.`);
+      if (coupure > 0) map.get(f.key.slice(0, coupure))?.add(f.key.slice(coupure + LIST_MARKER.length + 1));
     }
     return map;
   }, [capability]);
@@ -171,7 +171,7 @@ export function WidgetEditor({
   const mapping = widget.valueMappings.find((m) => m.field === mappingField);
 
   /** Correspondances d'un champ donné — réutilisé par l'agrégation ET par le champ de sévérité. */
-  function setMappingEntriesForField(field: string, entries: { value: string; label: string; couleur?: string }[]) {
+  function setMappingEntriesForField(field: string, entries: { value: string; label: string; color?: string }[]) {
     const others = widget.valueMappings.filter((m) => m.field !== field);
     patch({ valueMappings: field ? [...others, { field, entries }] : others });
   }
@@ -205,9 +205,9 @@ export function WidgetEditor({
         <div className="flex items-center gap-2">
           <Input
             className="min-w-0 flex-1"
-            value={widget.titre}
+            value={widget.title}
             placeholder={t("dashboards.widget.titlePlaceholder")}
-            onChange={(e) => patch({ titre: e.target.value })}
+            onChange={(e) => patch({ title: e.target.value })}
           />
           <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label={t("a11y.removeWidget")} title={t("a11y.removeWidget")}>
             <Trash2 />
@@ -232,7 +232,7 @@ export function WidgetEditor({
             value={widget.capabilityKey}
             onValueChange={(v) => patch({ capabilityKey: v })}
             placeholder={t("dashboards.widget.pickCapability")}
-            options={capabilities.map((c) => ({ value: c.cle, label: `${c.label} (${c.cle})` }))}
+            options={capabilities.map((c) => ({ value: c.key, label: `${c.label} (${c.key})` }))}
           />
         </div>
         <div className="space-y-1">
@@ -498,7 +498,7 @@ function ComplianceEditor({
 
   // Défaut à l'activation : le cas le plus courant — un décompte de violations, conforme à 0.
   // Sur un ratio, l'inverse est bien plus fréquent (un taux de couverture), d'où l'autre sens.
-  const defaut: Compliance = estRatio
+  const defaultValue: Compliance = estRatio
     ? { direction: "higher_is_better", good: 95, warning: 80 }
     : { direction: "lower_is_better", good: 0, warning: 5 };
 
@@ -508,7 +508,7 @@ function ComplianceEditor({
         <Checkbox
           className="mt-0.5"
           checked={compliance !== null}
-          onCheckedChange={(v) => patch({ compliance: v === true ? defaut : null })}
+          onCheckedChange={(v) => patch({ compliance: v === true ? defaultValue : null })}
         />
         <span>
           <span className="font-medium">{t("dashboards.compliance.enable")}</span>
@@ -783,8 +783,8 @@ function MappingEntriesEditor({
   onChange,
 }: {
   field: string;
-  entries: { value: string; label: string; couleur?: string }[];
-  onChange: (entries: { value: string; label: string; couleur?: string }[]) => void;
+  entries: { value: string; label: string; color?: string }[];
+  onChange: (entries: { value: string; label: string; color?: string }[]) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -798,7 +798,7 @@ function MappingEntriesEditor({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onChange([...entries, { value: "", label: "", couleur: "neutral" }])}
+          onClick={() => onChange([...entries, { value: "", label: "", color: "neutral" }])}
         >
           <Plus /> {t("dashboards.widget.addMapping")}
         </Button>
@@ -820,8 +820,8 @@ function MappingEntriesEditor({
           />
           <SearchableSelect aria-label={t("a11y.color")}
             className="w-36"
-            value={entry.couleur ?? "neutral"}
-            onValueChange={(couleur) => onChange(entries.map((x, i) => (i === index ? { ...x, couleur } : x)))}
+            value={entry.color ?? "neutral"}
+            onValueChange={(color) => onChange(entries.map((x, i) => (i === index ? { ...x, color } : x)))}
             options={STATUS_ROLES.map((role) => ({ value: role, label: t(`dashboards.colors.${role}`) }))}
           />
           <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon" onClick={() => onChange(entries.filter((_, i) => i !== index))}>

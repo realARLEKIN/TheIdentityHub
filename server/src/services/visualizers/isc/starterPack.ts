@@ -25,7 +25,7 @@ export type PackScope = "tenant" | "perSource" | "job" | "onDemand";
 
 export type PackEntry = {
   capability: {
-    cle: string;
+    key: string;
     label: string;
     description: string;
     kind: "collection" | "item" | "scalar";
@@ -37,27 +37,27 @@ export type PackEntry = {
   /** Rôle dans le visualiseur, affiché dans l'onglet « Appels API ». */
   usage: { fr: string; en: string };
   request: Omit<ApiRequestDefinition, "requiresConfirmation"> & {
-    nom: string;
+    name: string;
     description: string;
     requiresConfirmation: boolean | null;
   };
 };
 
-const f = (cle: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({
-  cle,
-  label: cle,
+const f = (key: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({
+  key,
+  label: key,
   type,
   required,
 });
 
 const paged = { mode: "offset_limit" as const, offsetParam: "offset", limitParam: "limit", pageSize: 250, startOffset: 0 };
 const none = { mode: "none" as const };
-const sourceIdParam = { cle: "sourceId", label: "Source ID", type: "string" as const, required: true };
-const jobIdParam = { cle: "jobId", label: "Export job ID", type: "string" as const, required: true };
-const json = [{ nom: "Accept", valueTemplate: "application/json" }];
+const sourceIdParam = { key: "sourceId", label: "Source ID", type: "string" as const, required: true };
+const jobIdParam = { key: "jobId", label: "Export job ID", type: "string" as const, required: true };
+const json = [{ name: "Accept", valueTemplate: "application/json" }];
 
 function req(
-  nom: string,
+  name: string,
   description: string,
   method: ApiRequestDefinition["method"],
   pathTemplate: string,
@@ -65,7 +65,7 @@ function req(
 ): PackEntry["request"] {
   const { mapping, ...rest } = options;
   return {
-    nom,
+    name,
     description,
     method,
     pathTemplate,
@@ -82,15 +82,15 @@ function req(
   };
 }
 
-const queryParam = { cle: "query", label: "Search query (ISC syntax)", type: "string" as const, required: true };
-const limitParam = { cle: "limit", label: "Page size (max 250)", type: "number" as const, required: false, defaut: "25" };
-const offsetParam = { cle: "offset", label: "Offset", type: "number" as const, required: false, defaut: "0" };
-const filtersParam = { cle: "filters", label: "Filter (ISC syntax)", type: "string" as const, required: true };
+const queryParam = { key: "query", label: "Search query (ISC syntax)", type: "string" as const, required: true };
+const limitParam = { key: "limit", label: "Page size (max 250)", type: "number" as const, required: false, defaultValue: "25" };
+const offsetParam = { key: "offset", label: "Offset", type: "number" as const, required: false, defaultValue: "0" };
+const filtersParam = { key: "filters", label: "Filter (ISC syntax)", type: "string" as const, required: true };
 
 export const ISC_STARTER_PACK: PackEntry[] = [
   {
     capability: {
-      cle: "isc.sources.list",
+      key: "isc.sources.list",
       label: "ISC — Sources",
       description: "Sources of the tenant, with their connector and authoritative flag.",
       kind: "collection",
@@ -106,7 +106,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.sources.schemas",
+      key: "isc.sources.schemas",
       label: "ISC — Source schemas",
       description: "Schemas of one source (account schema attributes). Parameter: sourceId.",
       kind: "collection",
@@ -122,7 +122,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.identityProfiles.list",
+      key: "isc.identityProfiles.list",
       label: "ISC — Identity profiles",
       description: "Identity profiles with their authoritative source and attribute mappings.",
       kind: "collection",
@@ -147,7 +147,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.identityAttributes.list",
+      key: "isc.identityAttributes.list",
       label: "ISC — Identity attributes",
       description: "Identity attribute catalog (name, type, searchable, system).",
       kind: "collection",
@@ -179,7 +179,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.transforms.list",
+      key: "isc.transforms.list",
       label: "ISC — Transforms",
       description: "Every transform definition of the tenant.",
       kind: "collection",
@@ -195,7 +195,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.provisioningPolicies.list",
+      key: "isc.provisioningPolicies.list",
       label: "ISC — Provisioning policies",
       description: "Provisioning policies of one source (every usage type). Parameter: sourceId.",
       kind: "collection",
@@ -211,7 +211,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.attributeSync.get",
+      key: "isc.attributeSync.get",
       label: "ISC — Attribute sync config",
       description: "Attribute synchronization configuration of one source. Parameter: sourceId.",
       kind: "item",
@@ -221,14 +221,14 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     required: true,
     usage: { fr: "Synchronisation attribut d'identité → attribut de compte", en: "Identity → account attribute sync" },
     request: req("ISC - Source attribute sync config", "Attribute sync configuration of a source (all attributes, enabled or not). Experimental in the Identity Security API: sent with X-SailPoint-Experimental.", "GET", "/sources/v1/{sourceId}/attribute-sync-config", {
-      headers: [...json, { nom: "X-SailPoint-Experimental", valueTemplate: "true" }],
+      headers: [...json, { name: "X-SailPoint-Experimental", valueTemplate: "true" }],
       params: [sourceIdParam],
       mapping: { sourceId: "source.id", sourceName: "source.name", attributes: "attributes", raw: "." },
     }),
   },
   {
     capability: {
-      cle: "isc.connectorRules.list",
+      key: "isc.connectorRules.list",
       label: "ISC — Connector rules",
       description: "Connector rules with their source code.",
       kind: "collection",
@@ -243,7 +243,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.spConfig.exportStart",
+      key: "isc.spConfig.exportStart",
       label: "ISC — Start rules export",
       description: "Starts an SP-Config export of the cloud rules. Read-only despite the POST.",
       kind: "item",
@@ -267,7 +267,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.spConfig.exportStatus",
+      key: "isc.spConfig.exportStatus",
       label: "ISC — Rules export status",
       description: "Status of an SP-Config export job. Parameter: jobId.",
       kind: "item",
@@ -283,7 +283,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.spConfig.exportDownload",
+      key: "isc.spConfig.exportDownload",
       label: "ISC — Rules export download",
       description: "Result of a completed SP-Config export. Parameter: jobId.",
       kind: "item",
@@ -299,7 +299,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.identities.search",
+      key: "isc.identities.search",
       label: "ISC — Search identities",
       description: "Identities matching an ISC search query, with their identity attributes and account list. Parameters: query, limit, offset.",
       kind: "collection",
@@ -331,8 +331,8 @@ export const ISC_STARTER_PACK: PackEntry[] = [
       {
         params: [queryParam, limitParam, offsetParam],
         queryParams: [
-          { cle: "limit", valueTemplate: "{limit}" },
-          { cle: "offset", valueTemplate: "{offset}" },
+          { key: "limit", valueTemplate: "{limit}" },
+          { key: "offset", valueTemplate: "{offset}" },
         ],
         bodyType: "json",
         bodyTemplate: JSON.stringify({ indices: ["identities"], query: { query: "{query}" }, sort: ["name"] }, null, 2),
@@ -356,7 +356,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
   },
   {
     capability: {
-      cle: "isc.accounts.list",
+      key: "isc.accounts.list",
       label: "ISC — Accounts",
       description: "Accounts with all their attributes, filtered (e.g. identityId eq \"…\"). Parameter: filters.",
       kind: "collection",
@@ -379,7 +379,7 @@ export const ISC_STARTER_PACK: PackEntry[] = [
     usage: { fr: "Onglet Identités : comptes source et cible d'une identité, avec leurs attributs", en: "Identities tab: source and target accounts of an identity, with their attributes" },
     request: req("ISC - List accounts", "Accounts matching a filter, with their attributes (paginated).", "GET", "/accounts/v1", {
       params: [filtersParam],
-      queryParams: [{ cle: "filters", valueTemplate: "{filters}" }],
+      queryParams: [{ key: "filters", valueTemplate: "{filters}" }],
       pagination: paged,
       mapping: {
         id: "id",

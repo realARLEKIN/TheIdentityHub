@@ -25,8 +25,8 @@ export function useIscReadiness(solutionId: string | undefined) {
 }
 
 /** Dernier chargement gardé en mémoire par le serveur (comme la dernière supervision). */
-export function useIscLastLoad(environnementId: string | undefined) {
-  return useQuery({ queryKey: ["visualizers", "isc", "load", environnementId], queryFn: () => getLastIscLoad(environnementId!), enabled: Boolean(environnementId) });
+export function useIscLastLoad(environmentId: string | undefined) {
+  return useQuery({ queryKey: ["visualizers", "isc", "load", environmentId], queryFn: () => getLastIscLoad(environmentId!), enabled: Boolean(environmentId) });
 }
 
 export function useInstallIscPack() {
@@ -45,7 +45,7 @@ export function useLoadIscModel() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: loadIscModel,
-    onSuccess: (data) => qc.setQueryData(["visualizers", "isc", "load", data.environnement.id], data),
+    onSuccess: (data) => qc.setQueryData(["visualizers", "isc", "load", data.environment.id], data),
   });
 }
 
@@ -55,20 +55,20 @@ export function useLoadIscModel() {
  */
 const DATA_QUERY = { retry: false, gcTime: 60_000, refetchOnWindowFocus: false } as const;
 
-export function useIscIdentitySearch(p: { environnementId: string; profileId: string; q: string; offset: number; limit?: number } | null) {
+export function useIscIdentitySearch(p: { environmentId: string; profileId: string; q: string; offset: number; limit?: number } | null) {
   return useQuery({
     queryKey: ["visualizers", "isc", "data", "search", p],
     queryFn: () => searchIscIdentities(p!),
-    enabled: Boolean(p?.environnementId && p.profileId),
+    enabled: Boolean(p?.environmentId && p.profileId),
     ...DATA_QUERY,
   });
 }
 
-export function useIscIdentityAnalysis(environnementId: string, identityId: string | null, profileId?: string) {
+export function useIscIdentityAnalysis(environmentId: string, identityId: string | null, profileId?: string) {
   return useQuery({
-    queryKey: ["visualizers", "isc", "data", "identity", environnementId, identityId, profileId],
-    queryFn: () => getIscIdentityAnalysis(environnementId, identityId!, profileId),
-    enabled: Boolean(environnementId && identityId),
+    queryKey: ["visualizers", "isc", "data", "identity", environmentId, identityId, profileId],
+    queryFn: () => getIscIdentityAnalysis(environmentId, identityId!, profileId),
+    enabled: Boolean(environmentId && identityId),
     ...DATA_QUERY,
   });
 }

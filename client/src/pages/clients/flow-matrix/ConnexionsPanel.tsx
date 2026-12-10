@@ -25,18 +25,18 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api";
-import type { Connexion } from "@/lib/types";
+import type { Connection } from "@/lib/types";
 
 function SystemeSelect({
   value,
   onChange,
-  systemes,
+  systems,
   placeholder,
   className,
 }: {
   value: string;
   onChange: (value: string) => void;
-  systemes: { id: string; nom: string }[] | undefined;
+  systems: { id: string; name: string }[] | undefined;
   placeholder: string;
   className?: string;
 }) {
@@ -46,20 +46,20 @@ function SystemeSelect({
       onValueChange={onChange}
       className={className}
       placeholder={placeholder}
-      options={(systemes ?? []).map((s) => ({ value: s.id, label: s.nom }))}
+      options={(systems ?? []).map((s) => ({ value: s.id, label: s.name }))}
     />
   );
 }
 
 export function EditConnexionDialog({
   matrixId,
-  connexion,
+  connection,
   trigger,
   open: openControle,
   onOpenChange: onOpenChangeControle,
 }: {
   matrixId: string;
-  connexion: Connexion;
+  connection: Connection;
   /** Absent quand la boîte est pilotée de l'extérieur (clic dans le diagramme). */
   trigger?: React.ReactElement;
   open?: boolean;
@@ -70,27 +70,27 @@ export function EditConnexionDialog({
   const controle = openControle !== undefined;
   const open = controle ? openControle : openInterne;
   const setOpen = (v: boolean) => (controle ? onOpenChangeControle?.(v) : setOpenInterne(v));
-  const { data: systemes } = useSystemes(matrixId);
-  const [sourceId, setSourceId] = useState(connexion.sourceId);
-  const [destinationId, setDestinationId] = useState(connexion.destinationId);
-  const [protocole, setProtocole] = useState(connexion.protocole);
-  const [port, setPort] = useState(connexion.port);
+  const { data: systems } = useSystemes(matrixId);
+  const [sourceId, setSourceId] = useState(connection.sourceId);
+  const [destinationId, setDestinationId] = useState(connection.destinationId);
+  const [protocol, setProtocole] = useState(connection.protocol);
+  const [port, setPort] = useState(connection.port);
   const updateConnexion = useUpdateConnexion(matrixId);
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
-      setSourceId(connexion.sourceId);
-      setDestinationId(connexion.destinationId);
-      setProtocole(connexion.protocole);
-      setPort(connexion.port);
+      setSourceId(connection.sourceId);
+      setDestinationId(connection.destinationId);
+      setProtocole(connection.protocol);
+      setPort(connection.port);
     }
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await updateConnexion.mutateAsync({ id: connexion.id, data: { sourceId, destinationId, protocole, port } });
+      await updateConnexion.mutateAsync({ id: connection.id, data: { sourceId, destinationId, protocol, port } });
       toast.success(t("flowMatrix.connexions.updateSuccess"));
       setOpen(false);
     } catch (err) {
@@ -112,7 +112,7 @@ export function EditConnexionDialog({
               <SystemeSelect
                 value={sourceId}
                 onChange={setSourceId}
-                systemes={systemes}
+                systems={systems}
                 placeholder={t("flowMatrix.connexions.systemPlaceholder")}
                 className="w-full"
               />
@@ -122,7 +122,7 @@ export function EditConnexionDialog({
               <SystemeSelect
                 value={destinationId}
                 onChange={setDestinationId}
-                systemes={systemes}
+                systems={systems}
                 placeholder={t("flowMatrix.connexions.systemPlaceholder")}
                 className="w-full"
               />
@@ -131,7 +131,7 @@ export function EditConnexionDialog({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="conn-protocole">{t("flowMatrix.connexions.protocolLabel")}</Label>
-              <Input id="conn-protocole" value={protocole} onChange={(e) => setProtocole(e.target.value)} required />
+              <Input id="conn-protocole" value={protocol} onChange={(e) => setProtocole(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="conn-port">{t("flowMatrix.connexions.portLabel")}</Label>
@@ -154,23 +154,23 @@ export function EditConnexionDialog({
 
 export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
   const { t } = useTranslation();
-  const { data: connexions, isLoading } = useConnexions(matrixId);
-  const { data: systemes } = useSystemes(matrixId);
+  const { data: connections, isLoading } = useConnexions(matrixId);
+  const { data: systems } = useSystemes(matrixId);
   const createConnexion = useCreateConnexion(matrixId);
   const deleteConnexion = useDeleteConnexion(matrixId);
 
   const [sourceId, setSourceId] = useState("");
   const [destinationId, setDestinationId] = useState("");
-  const [protocole, setProtocole] = useState("");
+  const [protocol, setProtocole] = useState("");
   const [port, setPort] = useState("");
 
-  const canAdd = sourceId && destinationId && sourceId !== destinationId && protocole.trim() && port.trim();
+  const canAdd = sourceId && destinationId && sourceId !== destinationId && protocol.trim() && port.trim();
 
   async function onQuickAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!canAdd) return;
     try {
-      await createConnexion.mutateAsync({ sourceId, destinationId, protocole: protocole.trim(), port: port.trim() });
+      await createConnexion.mutateAsync({ sourceId, destinationId, protocol: protocol.trim(), port: port.trim() });
       setProtocole("");
       setPort("");
     } catch (err) {
@@ -187,13 +187,13 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
     }
   }
 
-  const hasEnoughSystemes = (systemes?.length ?? 0) >= 2;
+  const hasEnoughSystemes = (systems?.length ?? 0) >= 2;
 
   return (
     <PanelShell
       icon={Waypoints}
       title={t("flowMatrix.tabs.connexions")}
-      count={connexions?.length ?? 0}
+      count={connections?.length ?? 0}
       addLabel={t("flowMatrix.connexions.new")}
       canAdd={hasEnoughSystemes}
       form={
@@ -202,21 +202,21 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
             <SystemeSelect
               value={sourceId}
               onChange={setSourceId}
-              systemes={systemes}
+              systems={systems}
               placeholder={t("flowMatrix.connexions.sourceLabel")}
               className="h-8 w-full"
             />
             <SystemeSelect
               value={destinationId}
               onChange={setDestinationId}
-              systemes={systemes}
+              systems={systems}
               placeholder={t("flowMatrix.connexions.destinationLabel")}
               className="h-8 w-full"
             />
           </div>
           <div className="flex items-center gap-2">
             <Input
-              value={protocole}
+              value={protocol}
               onChange={(e) => setProtocole(e.target.value)}
               placeholder={t("flowMatrix.connexions.protocolLabel")}
               className="h-8"
@@ -236,17 +236,17 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
     >
       {isLoading && <Skeleton className="h-8 w-full" />}
       {!isLoading && !hasEnoughSystemes && <PanelEmpty>{t("flowMatrix.connexions.needTwoSystemes")}</PanelEmpty>}
-      {!isLoading && hasEnoughSystemes && connexions?.length === 0 && (
+      {!isLoading && hasEnoughSystemes && connections?.length === 0 && (
         <PanelEmpty>{t("flowMatrix.connexions.empty")}</PanelEmpty>
       )}
-      {connexions?.map((connexion) => (
+      {connections?.map((connection) => (
         <PanelRow
-          key={connexion.id}
+          key={connection.id}
           actions={
             <>
               <EditConnexionDialog
                 matrixId={matrixId}
-                connexion={connexion}
+                connection={connection}
                 trigger={
                   <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.edit")} title={t("common.edit")}>
                     <Pencil />
@@ -257,7 +257,7 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
                 size="icon-xs"
                 title={t("flowMatrix.connexions.deleteTitle")}
                 description={t("flowMatrix.connexions.deleteDescription")}
-                onConfirm={() => onDelete(connexion.id)}
+                onConfirm={() => onDelete(connection.id)}
               />
             </>
           }
@@ -267,12 +267,12 @@ export function ConnexionsPanel({ matrixId }: { matrixId: string }) {
               pourtant l'information première. */}
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="min-w-0 truncate">{connexion.source?.nom}</span>
+              <span className="min-w-0 truncate">{connection.source?.name}</span>
               <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate">{connexion.destination?.nom}</span>
+              <span className="min-w-0 truncate">{connection.destination?.name}</span>
             </div>
             <span className="font-mono text-[11px] text-muted-foreground">
-              {connexion.protocole}/{connexion.port}
+              {connection.protocol}/{connection.port}
             </span>
           </div>
         </PanelRow>

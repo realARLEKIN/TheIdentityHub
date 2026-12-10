@@ -40,7 +40,7 @@ function useZoom() {
   useEffect(() => setFacteur(lireZoom()), []);
 
   useEffect(() => {
-    const regler = (valeur: number) => setFacteur(appliquerZoom(valeur));
+    const regler = (value: number) => setFacteur(appliquerZoom(value));
     const surMolette = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
@@ -70,7 +70,7 @@ function useZoom() {
     };
   }, []);
 
-  return { facteur, regler: (valeur: number) => setFacteur(appliquerZoom(valeur)) };
+  return { facteur, regler: (value: number) => setFacteur(appliquerZoom(value)) };
 }
 
 /**
@@ -94,7 +94,7 @@ export function DisplayMenu() {
   const choix = (THEMES as readonly string[]).includes(theme ?? "") ? (theme as Theme) : "system";
   // L'icône reflète ce qui est AFFICHÉ (sombre/clair), pas le réglage.
   const Icone = monte ? ICONS[resolvedTheme === "dark" ? "dark" : "light"] : Monitor;
-  const langue = i18n.resolvedLanguage?.startsWith("fr") ? "fr" : "en";
+  const language = i18n.resolvedLanguage?.startsWith("fr") ? "fr" : "en";
   const pourcent = enPourcentage(facteur);
 
   return (
@@ -103,7 +103,7 @@ export function DisplayMenu() {
         <Icone />
         <span className="flex-1">{t("nav.display")}</span>
         <span className="text-xs text-sidebar-foreground/60 uppercase">
-          {langue}
+          {language}
           {facteur !== ZOOM_DEFAUT && ` · ${t("zoom.percent", { percent: pourcent })}`}
         </span>
       </DropdownMenuTrigger>
@@ -140,7 +140,7 @@ export function DisplayMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t("language.label")}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={langue} onValueChange={(value) => i18n.changeLanguage(value)}>
+          <DropdownMenuRadioGroup value={language} onValueChange={(value) => i18n.changeLanguage(value)}>
             {(["fr", "en"] as const).map((code) => (
               <DropdownMenuRadioItem key={code} value={code} closeOnClick={false}>
                 <FlagIcon code={code} />

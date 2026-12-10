@@ -38,7 +38,7 @@ export type FileInput = z.infer<typeof fileInputSchema>;
 // ---------------------------------------------------------------------------
 
 const contractFieldSchema = z.object({
-  cle: z.string().trim().min(1),
+  key: z.string().trim().min(1),
   label: z.string().trim().min(1).optional(),
   type: z.enum(["string", "number", "boolean", "object", "array"]).default("string"),
   required: z.boolean().default(false),
@@ -57,7 +57,7 @@ const capabilityCleSchema = z
   .regex(/^[a-z0-9]+([._-][a-z0-9]+)*$/, "Clé invalide (minuscules, chiffres, séparés par . _ ou -)");
 
 export const createCapabilitySchema = z.object({
-  cle: capabilityCleSchema,
+  key: capabilityCleSchema,
   label: z.string().trim().min(1, "Le label est obligatoire"),
   description: z.string().trim().optional(),
   kind: z.enum(CAPABILITY_KINDS),
@@ -65,7 +65,7 @@ export const createCapabilitySchema = z.object({
 });
 
 export const updateCapabilitySchema = z.object({
-  cle: capabilityCleSchema.optional(),
+  key: capabilityCleSchema.optional(),
   label: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   kind: z.enum(CAPABILITY_KINDS).optional(),
@@ -79,15 +79,15 @@ export const updateCapabilitySchema = z.object({
 // `parentId` null ou absent = racine du catalogue de la Solution.
 export const createFolderSchema = z.object({
   solutionId: z.string().trim().min(1),
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
   parentId: z.string().trim().min(1).nullable().optional(),
-  ordre: z.number().int().optional(),
+  position: z.number().int().optional(),
 });
 
 export const updateFolderSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   parentId: z.string().trim().min(1).nullable().optional(),
-  ordre: z.number().int().optional(),
+  position: z.number().int().optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -130,17 +130,17 @@ export const reorderFoldersSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export const requestHeaderSchema = z.object({
-  nom: z.string().trim().min(1),
+  name: z.string().trim().min(1),
   valueTemplate: z.string(),
 });
 
 export const requestQueryParamSchema = z.object({
-  cle: z.string().trim().min(1),
+  key: z.string().trim().min(1),
   valueTemplate: z.string(),
 });
 
 export const requestParamSchema = z.object({
-  cle: z
+  key: z
     .string()
     .trim()
     .min(1)
@@ -148,7 +148,7 @@ export const requestParamSchema = z.object({
   label: z.string().trim().min(1),
   type: z.enum(PARAM_TYPES).default("string"),
   required: z.boolean().default(false),
-  defaut: z.string().optional(),
+  defaultValue: z.string().optional(),
 });
 
 // Plafond de sécurité en dur côté executor : 1000 éléments, quelle que soit la taille de page.
@@ -208,14 +208,14 @@ export const requestDraftSchema = z.object(requestCoreShape);
 export const createApiRequestSchema = z.object({
   solutionId: z.string().trim().min(1),
   folderId: z.string().trim().min(1).nullable().optional(),
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
   description: z.string().trim().nullable().optional(),
   ...requestCoreShape,
 });
 
 export const updateApiRequestSchema = z.object({
   folderId: z.string().trim().min(1).nullable().optional(),
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   method: z.enum(API_METHODS).optional(),
   pathTemplate: z.string().trim().min(1).optional(),
@@ -235,7 +235,7 @@ export const runRequestSchema = z
   .object({
     requestId: z.string().trim().min(1).optional(),
     requestDraft: requestDraftSchema.optional(),
-    environnementId: z.string().trim().min(1),
+    environmentId: z.string().trim().min(1),
     inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
@@ -257,7 +257,7 @@ export const detectFieldsSchema = z
     requestId: z.string().trim().min(1).optional(),
     requestDraft: requestDraftSchema.optional(),
     sequenceId: z.string().trim().min(1).optional(),
-    environnementId: z.string().trim().min(1),
+    environmentId: z.string().trim().min(1),
     inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
@@ -327,14 +327,14 @@ const sequenceStepsSchema = z
 
 export const createApiSequenceSchema = z.object({
   solutionId: z.string().trim().min(1),
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
   description: z.string().trim().nullable().optional(),
   capabilityId: z.string().trim().min(1).nullable().optional(),
   steps: sequenceStepsSchema,
 });
 
 export const updateApiSequenceSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   capabilityId: z.string().trim().min(1).nullable().optional(),
   steps: sequenceStepsSchema.optional(),
@@ -349,7 +349,7 @@ export const runSequenceSchema = z
   .object({
     sequenceId: z.string().trim().min(1).optional(),
     sequenceDraft: sequenceDraftSchema.optional(),
-    environnementId: z.string().trim().min(1),
+    environmentId: z.string().trim().min(1),
     inputs: z.record(z.string(), z.unknown()).default({}),
     confirmed: z.boolean().default(false),
   })
@@ -361,7 +361,7 @@ export const runSequenceSchema = z
 
 /** Définition exécutable d'une requête : depuis la base OU construite à la volée (brouillon). */
 export type ApiRequestDefinition = {
-  nom?: string;
+  name?: string;
   method: (typeof API_METHODS)[number];
   pathTemplate: string;
   headers: z.infer<typeof requestHeaderSchema>[];
@@ -393,7 +393,7 @@ export const postmanImportSchema = z.object({
       z.object({
         tempId: z.string().trim().min(1),
         parentTempId: z.string().trim().min(1).nullable(),
-        nom: z.string().trim().min(1),
+        name: z.string().trim().min(1),
       })
     )
     .max(POSTMAN_IMPORT_MAX_REQUESTS),
@@ -407,7 +407,7 @@ export const postmanImportSchema = z.object({
 export const importedRequestDefinitionSchema = requestDraftSchema
   .omit({ capabilityId: true, requiresConfirmation: true, expectedStatus: true })
   .extend({
-    nom: z.string().trim().min(1, "Le nom est obligatoire"),
+    name: z.string().trim().min(1, "Le nom est obligatoire"),
     description: z.string().trim().nullable().optional(),
   });
 

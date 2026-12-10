@@ -27,7 +27,7 @@ export function HealthStatusBadge({
   showLabel?: boolean;
 }) {
   const { t } = useTranslation();
-  const changements = useChangePulse(loading ? "…" : status);
+  const changes = useChangePulse(loading ? "…" : status);
 
   if (loading) {
     return (
@@ -43,10 +43,10 @@ export function HealthStatusBadge({
   const { icon: Icon, className } = CONFIG[status];
   return (
     <span
-      key={changements}
+      key={changes}
       className={cn(
         "inline-flex items-center gap-1 text-xs font-medium",
-        changements > 0 && "duration-(--motion-base) ease-standard animate-in fade-in-0 zoom-in-50",
+        changes > 0 && "duration-(--motion-base) ease-standard animate-in fade-in-0 zoom-in-50",
         className
       )}
     >

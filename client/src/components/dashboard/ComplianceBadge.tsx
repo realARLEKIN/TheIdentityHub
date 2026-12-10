@@ -14,10 +14,10 @@ import type { ComplianceVerdict } from "@/lib/types";
  * Les couleurs sont les jetons de STATUT du thème (`--viz-good/warning/critical`), les mêmes
  * que ceux dont le contraste a été vérifié en clair comme en sombre.
  */
-const CONFIG: Record<ComplianceVerdict["level"], { icon: typeof CheckCircle2; couleur: string }> = {
-  good: { icon: CheckCircle2, couleur: "var(--viz-good)" },
-  warning: { icon: TriangleAlert, couleur: "var(--viz-warning)" },
-  critical: { icon: XCircle, couleur: "var(--viz-critical)" },
+const CONFIG: Record<ComplianceVerdict["level"], { icon: typeof CheckCircle2; color: string }> = {
+  good: { icon: CheckCircle2, color: "var(--viz-good)" },
+  warning: { icon: TriangleAlert, color: "var(--viz-warning)" },
+  critical: { icon: XCircle, color: "var(--viz-critical)" },
 };
 
 export function ComplianceBadge({
@@ -28,18 +28,18 @@ export function ComplianceBadge({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const { icon: Icon, couleur } = CONFIG[verdict.level];
+  const { icon: Icon, color } = CONFIG[verdict.level];
 
   // La valeur jugée figure dans l'infobulle : sur un ratio ou un tableau, elle n'est pas
   // celle qu'affiche la tuile, et sans elle le verdict paraîtrait sorti de nulle part.
-  const valeur =
+  const value =
     verdict.unit === "percent" ? `${verdict.value.toFixed(1).replace(/\.0$/, "")} %` : String(verdict.value);
 
   return (
     <span
       className={cn("inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap", className)}
-      style={{ color: couleur }}
-      title={t("dashboards.compliance.evaluated", { value: valeur })}
+      style={{ color: color }}
+      title={t("dashboards.compliance.evaluated", { value: value })}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden />
       {t(`dashboards.compliance.level.${verdict.level}`)}

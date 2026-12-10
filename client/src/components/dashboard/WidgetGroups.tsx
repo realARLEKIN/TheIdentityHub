@@ -19,10 +19,10 @@ import type { DashboardWidgetResult, WidgetType } from "@/lib/types";
  */
 
 /** Familles, dans l'ordre d'affichage : du plus dense au plus encombrant. */
-const GROUPES: { cle: string; types: readonly WidgetType[] }[] = [
-  { cle: "figures", types: ["stat", "gauge"] },
-  { cle: "charts", types: ["pie", "bar"] },
-  { cle: "tables", types: ["table"] },
+const GROUPES: { key: string; types: readonly WidgetType[] }[] = [
+  { key: "figures", types: ["stat", "gauge"] },
+  { key: "charts", types: ["pie", "bar"] },
+  { key: "tables", types: ["table"] },
 ];
 
 export function WidgetGroups({
@@ -47,7 +47,7 @@ export function WidgetGroups({
   // Répartition en une passe, ordre d'origine conservé. Un type qui n'appartiendrait à
   // aucune famille (type ajouté plus tard, groupe oublié ici) atterrit dans un dernier
   // paquet sans titre : mieux vaut un widget mal rangé qu'un widget disparu de l'écran.
-  const paquets = GROUPES.map((g) => ({ cle: g.cle, widgets: [] as DashboardWidgetResult[] }));
+  const paquets = GROUPES.map((g) => ({ key: g.key, widgets: [] as DashboardWidgetResult[] }));
   const orphelins: DashboardWidgetResult[] = [];
   for (const widget of widgets) {
     const index = GROUPES.findIndex((g) => g.types.includes(widget.type));
@@ -61,16 +61,16 @@ export function WidgetGroups({
   const avecTitres = remplis.length > 1;
 
   const sections = [
-    ...remplis.map((p) => ({ titre: avecTitres ? t(`dashboards.groups.${p.cle}`) : null, widgets: p.widgets })),
-    ...(orphelins.length > 0 ? [{ titre: null, widgets: orphelins }] : []),
+    ...remplis.map((p) => ({ title: avecTitres ? t(`dashboards.groups.${p.key}`) : null, widgets: p.widgets })),
+    ...(orphelins.length > 0 ? [{ title: null, widgets: orphelins }] : []),
   ];
 
   return (
     <div className="space-y-4">
       {sections.map((section, index) => (
         <div key={index} className="space-y-2">
-          {section.titre && (
-            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.titre}</h3>
+          {section.title && (
+            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.title}</h3>
           )}
           <div className="ih-stagger grid grid-cols-1 items-start gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
             {section.widgets.map((widget) => {
@@ -78,8 +78,8 @@ export function WidgetGroups({
               return (
                 <WidgetCard
                   key={widget.id}
-                  titre={widget.titre}
-                  className={widgetSpan(widget.largeur)}
+                  title={widget.title}
+                  className={widgetSpan(widget.width)}
                   onOpenDetail={cliquable ? () => onOpenDetail!(widget) : undefined}
                   // Un tableau n'a pas de valeur unique : sa pastille se pose près du titre.
                   compliance={widget.type === "table" ? widget.compliance : undefined}

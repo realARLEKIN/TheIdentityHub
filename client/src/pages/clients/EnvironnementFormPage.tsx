@@ -23,16 +23,16 @@ import { EnvironnementForm } from "./EnvironnementForm";
  */
 export function EnvironnementFormPage() {
   const { t } = useTranslation();
-  const { clientId, environnementId } = useParams<{ clientId: string; environnementId: string }>();
+  const { clientId, environmentId } = useParams<{ clientId: string; environmentId: string }>();
 
   const { data: client } = useClient(clientId);
-  const { data: environnement } = useEnvironnement(environnementId);
+  const { data: environment } = useEnvironnement(environmentId);
   const supprimer = useDeleteEnvironnement();
   const navigate = useNavigate();
 
   async function onDelete() {
     try {
-      await supprimer.mutateAsync(environnementId!);
+      await supprimer.mutateAsync(environmentId!);
       toast.success(t("environnementForm.deleteSuccess"));
       // Retour à la fiche client : rester sur l'écran d'un objet qui n'existe plus n'aurait
       // plus rien à afficher.
@@ -44,8 +44,8 @@ export function EnvironnementFormPage() {
 
   useSetBreadcrumb([
     { label: t("nav.clients"), href: "/clients" },
-    { label: client?.nom ?? "…", href: `/clients/${clientId}` },
-    { label: environnement?.solution?.nom ?? "…" },
+    { label: client?.name ?? "…", href: `/clients/${clientId}` },
+    { label: environment?.solution?.name ?? "…" },
   ]);
 
   return (
@@ -55,7 +55,7 @@ export function EnvironnementFormPage() {
     <div className="space-y-6">
       <PageHeader
         title={t("environnementForm.titleEdit")}
-        description={client ? t("environnementForm.clientLabel", { name: client.nom }) : undefined}
+        description={client ? t("environnementForm.clientLabel", { name: client.name }) : undefined}
         actions={
           /* La suppression se tient à côté de l'interrupteur « actif », parce que c'est là
              qu'on vient quand on ne veut plus d'un tenant — et que désactiver était jusqu'ici
@@ -65,8 +65,8 @@ export function EnvironnementFormPage() {
              définitive pour se présenter ici en icône muette et ailleurs en bouton nommé. */
           <ConfirmDeleteButton
             title={t("environnementForm.deleteTitle", {
-              name: environnement?.solution?.nom ?? "",
-              tenant: environnement?.nomTenant ?? "",
+              name: environment?.solution?.name ?? "",
+              tenant: environment?.tenantName ?? "",
             })}
             description={t("environnementForm.deleteDescription")}
             onConfirm={onDelete}
@@ -84,7 +84,7 @@ export function EnvironnementFormPage() {
           {/* Le formulaire garde SA largeur de lecture : des champs étirés sur 1600 px seraient
               illisibles. C'est la page qui s'élargit, pas la saisie. */}
           <div className="max-w-2xl">
-            <EnvironnementForm clientId={clientId} environnementId={environnementId} />
+            <EnvironnementForm clientId={clientId} environmentId={environmentId} />
           </div>
         </CardContent>
       </Card>

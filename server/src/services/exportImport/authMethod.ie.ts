@@ -5,17 +5,17 @@ import { Db, emptyApplyResult, ExportedAuthMethod, ImportApplyResult, ImportDeci
 export async function exportAuthMethods(db: Db, ids: string[]): Promise<ExportedAuthMethod[]> {
   if (ids.length === 0) return [];
   const rows = await db.authMethod.findMany({ where: { id: { in: ids } } });
-  return rows.map((r) => ({ ref: r.id, nom: r.nom, definition: authDefinitionSchema.parse(JSON.parse(r.definition)) }));
+  return rows.map((r) => ({ ref: r.id, name: r.name, definition: authDefinitionSchema.parse(JSON.parse(r.definition)) }));
 }
 
 export async function previewAuthMethods(db: Db, items: ExportedAuthMethod[]): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
   for (const item of items) {
-    const existing = await db.authMethod.findFirst({ where: { nom: item.nom } });
+    const existing = await db.authMethod.findFirst({ where: { name: item.name } });
     preview.push({
       type: "authMethod",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -32,11 +32,11 @@ export async function applyAuthMethods(
   const result = emptyApplyResult();
 
   for (const item of items) {
-    const existing = await db.authMethod.findFirst({ where: { nom: item.nom } });
+    const existing = await db.authMethod.findFirst({ where: { name: item.name } });
     const definition = JSON.stringify(item.definition);
 
     if (!existing) {
-      const created = await db.authMethod.create({ data: { nom: item.nom, definition } });
+      const created = await db.authMethod.create({ data: { name: item.name, definition } });
       refMap.set(item.ref, created.id);
       result.created++;
       continue;
@@ -51,8 +51,8 @@ export async function applyAuthMethods(
       refMap.set(item.ref, updated.id);
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (name) => !!(await db.authMethod.findFirst({ where: { nom: name } })));
-      const created = await db.authMethod.create({ data: { nom, definition } });
+      const name = await makeUniqueName(item.name, async (name) => !!(await db.authMethod.findFirst({ where: { name: name } })));
+      const created = await db.authMethod.create({ data: { name, definition } });
       refMap.set(item.ref, created.id);
       result.duplicated++;
     }

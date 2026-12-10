@@ -79,10 +79,10 @@ function validatePackage(pkg: ExportPackage) {
 export async function buildExportPackage(selection: ExportSelection): Promise<ExportPackage> {
   // Un Client sélectionné entraîne ses Environnements (sans credentials), qui entraînent
   // à leur tour leurs Solutions, qui entraînent enfin leurs AuthMethods — cascade en 3 niveaux.
-  const clientEnvironnements = await prisma.environnement.findMany({
+  const clientEnvironnements = await prisma.environment.findMany({
     where: { clientId: { in: selection.clientIds } },
   });
-  const environnementIds = clientEnvironnements.map((e) => e.id);
+  const environmentIds = clientEnvironnements.map((e) => e.id);
 
   // Un tableau de bord entraîne sa Solution : sans elle, il serait inapplicable à l'import.
   const dashboards = await exportDashboards(prisma, selection.dashboardIds);
@@ -123,7 +123,7 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
   // Les widgets citent des capabilities par CLÉ : on embarque leur définition pour que le
   // contrat voyage avec le tableau de bord, même sans le catalogue de la solution.
   const dashboardCapabilities = await prisma.apiCapability.findMany({
-    where: { cle: { in: capabilityKeysOfDashboards(dashboards) } },
+    where: { key: { in: capabilityKeysOfDashboards(dashboards) } },
     select: { id: true },
   });
 
@@ -137,11 +137,11 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
     )
   );
 
-  const [authMethods, solutions, clients, environnements, apiCapabilities, flowMatrixTemplates] = await Promise.all([
+  const [authMethods, solutions, clients, environments, apiCapabilities, flowMatrixTemplates] = await Promise.all([
     exportAuthMethods(prisma, authMethodIds),
     exportSolutions(prisma, solutionIds),
     exportClients(prisma, selection.clientIds),
-    exportEnvironnements(prisma, environnementIds),
+    exportEnvironnements(prisma, environmentIds),
     exportApiCapabilities(prisma, capabilityIds),
     exportFlowMatrixTemplates(prisma, selection.flowMatrixTemplateIds),
   ]);
@@ -153,7 +153,7 @@ export async function buildExportPackage(selection: ExportSelection): Promise<Ex
     authMethods,
     solutions,
     clients,
-    environnements,
+    environments,
     apiCapabilities,
     apiRequestFolders,
     apiRequests,
@@ -171,7 +171,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     authMethods,
     solutions,
     clients,
-    environnements,
+    environments,
     apiCapabilities,
     apiRequests,
     apiSequences,
@@ -196,7 +196,7 @@ export async function previewImportPackage(pkg: ExportPackage): Promise<ImportPr
     ...authMethods,
     ...solutions,
     ...clients,
-    ...environnements,
+    ...environments,
     ...apiCapabilities,
     ...apiRequests,
     ...apiSequences,
@@ -214,7 +214,7 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
     const authMethods = await applyAuthMethods(tx, pkg.authMethods, decisions);
     const solutions = await applySolutions(tx, pkg.solutions, decisions, authMethods.refMap);
     const clients = await applyClients(tx, pkg.clients, decisions);
-    const environnements = await applyEnvironnements(tx, pkg.environnements, decisions, clients.refMap, solutions.refMap);
+    const environments = await applyEnvironnements(tx, pkg.environments, decisions, clients.refMap, solutions.refMap);
 
     // Catalogue : capabilities d'abord (référencées par les requêtes), puis les dossiers
     // (référencés par les requêtes), puis les requêtes.
@@ -260,7 +260,7 @@ export async function applyImportPackage(pkg: ExportPackage, decisions: ImportDe
     return [
       solutions.result,
       clients.result,
-      environnements,
+      environments,
       apiCapabilities.result,
       apiFolders.result,
       apiRequests.result,

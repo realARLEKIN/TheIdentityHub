@@ -18,13 +18,13 @@ function kitFolders(kit: PlatformKit, sharedLabel: string) {
  * Solution, le premier chemin mène au marché des packs.
  */
 export function CatalogStart({
-  solutionNom,
+  solutionName,
   kit,
   onSetUpKit,
   onImportPostman,
   onNewRequest,
 }: {
-  solutionNom: string;
+  solutionName: string;
   kit: PlatformKit | undefined;
   onSetUpKit: () => void;
   onImportPostman: () => void;
@@ -38,7 +38,7 @@ export function CatalogStart({
           <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Package aria-hidden className="size-5" />
           </div>
-          <h2 className="text-base font-semibold">{t("apiCatalog.start.title", { solution: solutionNom })}</h2>
+          <h2 className="text-base font-semibold">{t("apiCatalog.start.title", { solution: solutionName })}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {kit ? t("apiCatalog.start.kitDescription", { kit: kit.label }) : t("apiCatalog.start.noKitDescription")}
           </p>

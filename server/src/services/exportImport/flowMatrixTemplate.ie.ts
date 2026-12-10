@@ -27,9 +27,9 @@ export async function exportFlowMatrixTemplates(db: Db, templateIds: string[]): 
   const rows = await db.flowMatrixTemplate.findMany({ where: { id: { in: templateIds } } });
   return rows.map((r) => ({
     ref: r.id,
-    nom: r.nom,
+    name: r.name,
     description: r.description,
-    contenu: parseContenu(r.contenu),
+    content: parseContenu(r.content),
   }));
 }
 
@@ -39,11 +39,11 @@ export async function previewFlowMatrixTemplates(
 ): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
   for (const item of items) {
-    const existing = await db.flowMatrixTemplate.findUnique({ where: { nom: item.nom } });
+    const existing = await db.flowMatrixTemplate.findUnique({ where: { name: item.name } });
     preview.push({
       type: "flowMatrixTemplate",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -61,15 +61,15 @@ export async function applyFlowMatrixTemplates(
   for (const item of items) {
     // `parent` est absent des packages antérieurs à la version 13 : une zone sans parente
     // déclarée est une zone de premier niveau, ce qui est exactement ce qu'ils décrivaient.
-    const contenu = {
-      ...item.contenu,
-      zones: item.contenu.zones.map((z) => ({ ...z, parent: z.parent ?? null })),
+    const content = {
+      ...item.content,
+      zones: item.content.zones.map((z) => ({ ...z, parent: z.parent ?? null })),
     };
-    const data = { description: item.description, contenu: serialiseContenu(contenu) };
-    const existing = await db.flowMatrixTemplate.findUnique({ where: { nom: item.nom } });
+    const data = { description: item.description, content: serialiseContenu(content) };
+    const existing = await db.flowMatrixTemplate.findUnique({ where: { name: item.name } });
 
     if (!existing) {
-      await db.flowMatrixTemplate.create({ data: { nom: item.nom, ...data } });
+      await db.flowMatrixTemplate.create({ data: { name: item.name, ...data } });
       result.created++;
       continue;
     }
@@ -81,10 +81,10 @@ export async function applyFlowMatrixTemplates(
       await db.flowMatrixTemplate.update({ where: { id: existing.id }, data });
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (candidate) =>
-        !!(await db.flowMatrixTemplate.findUnique({ where: { nom: candidate } }))
+      const name = await makeUniqueName(item.name, async (candidate) =>
+        !!(await db.flowMatrixTemplate.findUnique({ where: { name: candidate } }))
       );
-      await db.flowMatrixTemplate.create({ data: { nom, ...data } });
+      await db.flowMatrixTemplate.create({ data: { name, ...data } });
       result.duplicated++;
     }
   }

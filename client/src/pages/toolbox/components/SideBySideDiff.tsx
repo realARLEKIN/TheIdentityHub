@@ -175,25 +175,25 @@ export function SideBySideDiff({
             {
               cote: "gauche",
               Icone: CircleMinus,
-              titre: t("toolbox.compare.diff.removedCount", { count: resume.removed }),
+              title: t("toolbox.compare.diff.removedCount", { count: resume.removed }),
               lignes: lignesGauche,
               texte: leftText,
-              couleur: "text-destructive",
+              color: "text-destructive",
             },
             {
               cote: "droite",
               Icone: CirclePlus,
-              titre: t("toolbox.compare.diff.addedCount", { count: resume.added }),
+              title: t("toolbox.compare.diff.addedCount", { count: resume.added }),
               lignes: lignesDroite,
               texte: rightText,
-              couleur: "text-success",
+              color: "text-success",
             },
           ] as const
-        ).map(({ cote, Icone, titre, lignes, texte, couleur }) => (
+        ).map(({ cote, Icone, title, lignes, texte, color }) => (
           <div key={cote} className={cn("flex min-w-0 flex-wrap items-center gap-3 px-3 py-2", cote === "droite" && "border-l")}>
-            <span className={cn("flex items-center gap-1.5 font-medium", couleur)}>
+            <span className={cn("flex items-center gap-1.5 font-medium", color)}>
               <Icone className="size-4" aria-hidden />
-              {titre}
+              {title}
             </span>
             <span className="ml-auto text-muted-foreground tabular-nums">
               {t("toolbox.compare.diff.lineCount", { count: lignes })}

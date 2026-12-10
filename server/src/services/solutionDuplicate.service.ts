@@ -42,7 +42,7 @@ function sansIdentite<T extends { id: string; createdAt: Date; updatedAt: Date }
 
 export async function dupliquerSolution(input: {
   sourceId: string;
-  suffixe: string;
+  suffix: string;
   methodeAuth: ChoixMethodeAuth;
 }): Promise<{
   solutionId: string;
@@ -57,15 +57,15 @@ export async function dupliquerSolution(input: {
 
       const authMethodId =
         input.methodeAuth === "duplicate"
-          ? (await dupliquerAuthMethod(tx, source.authMethodId, input.suffixe)).id
+          ? (await dupliquerAuthMethod(tx, source.authMethodId, input.suffix)).id
           : source.authMethodId;
 
-      const nom = await nomDeCopie(source.nom, input.suffixe, async (candidat) =>
-        Boolean(await tx.solution.findFirst({ where: { nom: candidat } }))
+      const name = await nomDeCopie(source.name, input.suffix, async (candidat) =>
+        Boolean(await tx.solution.findFirst({ where: { name: candidat } }))
       );
       const solution = await tx.solution.create({
         data: {
-          nom,
+          name,
           // Le logo est un fichier jamais supprimé par l'application : le partager est sûr.
           logo: source.logo,
           formatUrlTenant: source.formatUrlTenant,

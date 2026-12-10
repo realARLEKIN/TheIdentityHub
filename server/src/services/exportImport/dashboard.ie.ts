@@ -35,7 +35,7 @@ export async function exportDashboards(db: Db, dashboardIds: string[]): Promise<
   return rows.map((r) => ({
     ref: r.id,
     solutionRef: r.solutionId,
-    nom: r.nom,
+    name: r.name,
     description: r.description,
     widgets: resolveWidgetIds(JSON.parse(r.widgetIds) as string[], widgetRows),
   }));
@@ -49,21 +49,21 @@ export function capabilityKeysOfDashboards(dashboards: ExportedDashboard[]): str
 export async function previewDashboards(
   db: Db,
   items: ExportedDashboard[],
-  solutions: { ref: string; nom: string }[]
+  solutions: { ref: string; name: string }[]
 ): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
-  const solutionNomByRef = new Map(solutions.map((s) => [s.ref, s.nom]));
+  const solutionNomByRef = new Map(solutions.map((s) => [s.ref, s.name]));
 
   for (const item of items) {
-    const solutionNom = solutionNomByRef.get(item.solutionRef);
-    const solution = solutionNom ? await db.solution.findFirst({ where: { nom: solutionNom } }) : null;
+    const solutionName = solutionNomByRef.get(item.solutionRef);
+    const solution = solutionName ? await db.solution.findFirst({ where: { name: solutionName } }) : null;
     const existing = solution
-      ? await db.dashboard.findFirst({ where: { solutionId: solution.id, nom: item.nom } })
+      ? await db.dashboard.findFirst({ where: { solutionId: solution.id, name: item.name } })
       : null;
     preview.push({
       type: "dashboard",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -83,8 +83,8 @@ async function materializeWidgets(db: Db, solutionId: string, widgets: Widget[])
     const row = await db.dashboardWidget.create({
       data: {
         solutionId,
-        ordre: index,
-        titre: w.titre,
+        position: index,
+        title: w.title,
         type: w.type,
         capabilityKey: w.capabilityKey,
         aggregation: JSON.stringify(w.aggregation),
@@ -111,7 +111,7 @@ export async function applyDashboards(
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
       throw badRequest(
-        `Dépendance manquante : la solution du tableau de bord "${item.nom}" n'est pas incluse dans le package`
+        `Dépendance manquante : la solution du tableau de bord "${item.name}" n'est pas incluse dans le package`
       );
     }
 
@@ -119,15 +119,15 @@ export async function applyDashboards(
     // configuration de widgets arbitraire en base. `widgets` est transporté en ligne (v6+).
     const widgets = z.array(widgetSchema).safeParse(item.widgets ?? []);
     if (!widgets.success) {
-      throw badRequest(`Configuration de widgets invalide pour le tableau de bord "${item.nom}"`);
+      throw badRequest(`Configuration de widgets invalide pour le tableau de bord "${item.name}"`);
     }
 
-    const existing = await db.dashboard.findFirst({ where: { solutionId, nom: item.nom } });
+    const existing = await db.dashboard.findFirst({ where: { solutionId, name: item.name } });
 
     if (!existing) {
       const widgetIds = await materializeWidgets(db, solutionId, widgets.data);
       await db.dashboard.create({
-        data: { solutionId, nom: item.nom, description: item.description, widgetIds: JSON.stringify(widgetIds) },
+        data: { solutionId, name: item.name, description: item.description, widgetIds: JSON.stringify(widgetIds) },
       });
       result.created++;
       continue;
@@ -144,12 +144,12 @@ export async function applyDashboards(
       });
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (candidate) =>
-        !!(await db.dashboard.findFirst({ where: { solutionId, nom: candidate } }))
+      const name = await makeUniqueName(item.name, async (candidate) =>
+        !!(await db.dashboard.findFirst({ where: { solutionId, name: candidate } }))
       );
       const widgetIds = await materializeWidgets(db, solutionId, widgets.data);
       await db.dashboard.create({
-        data: { solutionId, nom, description: item.description, widgetIds: JSON.stringify(widgetIds) },
+        data: { solutionId, name, description: item.description, widgetIds: JSON.stringify(widgetIds) },
       });
       result.duplicated++;
     }

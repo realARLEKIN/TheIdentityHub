@@ -55,9 +55,9 @@ export function FlowMatrixTemplatePage() {
   const fichierRef = useRef<HTMLInputElement>(null);
   const [exportEnCours, setExportEnCours] = useState(false);
 
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const [description, setDescription] = useState("");
-  const [contenu, setContenu] = useState<TemplateContenu>(CONTENU_TEMPLATE_VIDE);
+  const [content, setContenu] = useState<TemplateContenu>(CONTENU_TEMPLATE_VIDE);
   const [charge, setCharge] = useState(false);
 
   // Ouvrir la copie change seulement l'identifiant de la route : le composant n'est PAS remonté.
@@ -71,19 +71,19 @@ export function FlowMatrixTemplatePage() {
   // pas écraser le travail en cours.
   useEffect(() => {
     if (!template || charge) return;
-    setNom(template.nom);
+    setNom(template.name);
     setDescription(template.description ?? "");
-    setContenu(template.contenu);
+    setContenu(template.content);
     setCharge(true);
   }, [template, charge]);
 
   useSetBreadcrumb([
     { label: t("nav.configuration") },
     { label: t("flowMatrixTemplates.title"), href: "/admin/flow-matrix-templates" },
-    { label: template?.nom ?? "…" },
+    { label: template?.name ?? "…" },
   ]);
 
-  const apercu = useMemo(() => contenuVersApercu(contenu), [contenu]);
+  const apercu = useMemo(() => contenuVersApercu(content), [content]);
 
   // Ce que le SCHÉMA a ouvert. Distinct de l'état des listes latérales : les deux chemins mènent
   // aux mêmes boîtes, mais une seule est ouverte à la fois, donc les faire cohabiter ne coûte rien.
@@ -108,13 +108,13 @@ export function FlowMatrixTemplatePage() {
   const dirty =
     charge &&
     !!template &&
-    (nom !== template.nom ||
+    (name !== template.name ||
       description !== (template.description ?? "") ||
-      JSON.stringify(contenu) !== JSON.stringify(template.contenu));
+      JSON.stringify(content) !== JSON.stringify(template.content));
 
   async function onSave() {
     try {
-      await updateTemplate.mutateAsync({ nom: nom.trim(), description: description.trim() || null, contenu });
+      await updateTemplate.mutateAsync({ name: name.trim(), description: description.trim() || null, content });
       toast.success(t("flowMatrixTemplates.saveSuccess"));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("flowMatrixTemplates.saveFailed"));
@@ -128,7 +128,7 @@ export function FlowMatrixTemplatePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `flow-matrix-template-${template?.nom ?? templateId}.xlsx`;
+      a.download = `flow-matrix-template-${template?.name ?? templateId}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -145,12 +145,12 @@ export function FlowMatrixTemplatePage() {
       const maj = await importTemplate.mutateAsync(file);
       // Le contenu importé fait foi : on réarme l'amorçage pour que l'écran reparte de ce qui
       // vient d'être enregistré, au lieu de garder la version en cours d'édition.
-      setContenu(maj.contenu);
+      setContenu(maj.content);
       toast.success(
         t("flowMatrix.importSuccess", {
           zones: maj.counts.zones,
-          systemes: maj.counts.systemes,
-          connexions: maj.counts.connexions,
+          systems: maj.counts.systems,
+          connections: maj.counts.connections,
         })
       );
     } catch (err) {
@@ -162,8 +162,8 @@ export function FlowMatrixTemplatePage() {
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateTemplate.mutateAsync({ id: templateId!, suffixe: t("common.copySuffix") });
-      toast.success(t("common.duplicateSuccess", { name: copie.nom }));
+      const copie = await duplicateTemplate.mutateAsync({ id: templateId!, suffix: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.name }));
       navigate(`/admin/flow-matrix-templates/${copie.id}`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("common.duplicateFailed"));
@@ -176,7 +176,7 @@ export function FlowMatrixTemplatePage() {
     <div className="flex h-full min-h-0 flex-col">
       <UnsavedChangesGuard dirty={dirty} />
       <PageHeader
-        title={template.nom}
+        title={template.name}
         description={t("flowMatrixTemplates.editDescription")}
         actions={
           <div className="flex flex-wrap items-center gap-1">
@@ -193,7 +193,7 @@ export function FlowMatrixTemplatePage() {
             </Button>
             <input ref={fichierRef} type="file" accept=".xlsx" className="hidden" onChange={onFichierChoisi} />
             <DuplicateButton size="icon" dirty={dirty} onDuplicate={onDuplicate} />
-            <SaveButton saved={updateTemplate.isSuccess} type="button" onClick={onSave} disabled={!nom.trim() || updateTemplate.isPending}>
+            <SaveButton saved={updateTemplate.isSuccess} type="button" onClick={onSave} disabled={!name.trim() || updateTemplate.isPending}>
               <Save /> {t("common.save")}
             </SaveButton>
           </div>
@@ -203,8 +203,8 @@ export function FlowMatrixTemplatePage() {
       <Card className="mb-4">
         <CardContent className="grid gap-4 pt-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="nom">{t("flowMatrixTemplates.nameLabel")}</Label>
-            <Input id="nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+            <Label htmlFor="name">{t("flowMatrixTemplates.nameLabel")}</Label>
+            <Input id="name" value={name} onChange={(e) => setNom(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="description">{t("flowMatrixTemplates.descriptionLabel")}</Label>
@@ -223,30 +223,30 @@ export function FlowMatrixTemplatePage() {
           matrixId=""
           interactions={interactions}
           zones={apercu.zones}
-          systemes={apercu.systemes}
-          connexions={apercu.connexions}
+          systems={apercu.systems}
+          connections={apercu.connections}
         />
         <div className="flex flex-col gap-3 overflow-y-auto pr-1 xl:h-full xl:min-h-0 xl:w-[380px] xl:shrink-0 xl:overflow-hidden">
-          <TemplateContentEditor contenu={contenu} onChange={setContenu} />
+          <TemplateContentEditor content={content} onChange={setContenu} />
         </div>
       </div>
 
       {/* Boîtes ouvertes DEPUIS le schéma. Ce sont les mêmes composants que ceux des listes. */}
       <NewTemplateConnexionDialog
-        contenu={contenu}
+        content={content}
         paire={paireEnCours}
         onClose={() => setPaireEnCours(null)}
         onChange={setContenu}
       />
       <EditTemplateSystemeDialog
-        contenu={contenu}
-        systeme={contenu.systemes.find((s) => s.nom === systemeDuSchema) ?? null}
+        content={content}
+        system={content.systems.find((s) => s.name === systemeDuSchema) ?? null}
         open={systemeDuSchema !== null}
         onOpenChange={(v) => !v && setSystemeDuSchema(null)}
         onChange={setContenu}
       />
       <EditTemplateConnexionDialog
-        contenu={contenu}
+        content={content}
         index={connexionDuSchema}
         open={connexionDuSchema !== null}
         onOpenChange={(v) => !v && setConnexionDuSchema(null)}

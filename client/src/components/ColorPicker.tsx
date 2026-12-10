@@ -63,11 +63,11 @@ export function ColorSwatchInput({
  * voulu, elle apporte une variante claire là où les quatre autres sont profondes.
  */
 export const COULEURS_PRIMAIRES = [
-  { hex: "#2563EB", cle: "blue" },
-  { hex: "#7C3AED", cle: "violet" },
-  { hex: "#0F766E", cle: "teal" },
-  { hex: "#F59E0B", cle: "amber" },
-  { hex: "#BE123C", cle: "rose" },
+  { hex: "#2563EB", key: "blue" },
+  { hex: "#7C3AED", key: "violet" },
+  { hex: "#0F766E", key: "teal" },
+  { hex: "#F59E0B", key: "amber" },
+  { hex: "#BE123C", key: "rose" },
 ] as const;
 
 /** Comparaison de couleurs insensible à la casse : `#2563eb` et `#2563EB` sont la même. */
@@ -84,9 +84,9 @@ export function estCouleurPersonnalisee(
 }
 
 /** Coche lisible sur la couleur : encre sombre sur une teinte claire, blanche sinon. */
-function ClasseCoche({ couleur }: { couleur: string }) {
+function ClasseCoche({ color }: { color: string }) {
   return (
-    <Check className={cn("size-4", estCouleurClaire(couleur) ? "text-black/80" : "text-white")} aria-hidden />
+    <Check className={cn("size-4", estCouleurClaire(color) ? "text-black/80" : "text-white")} aria-hidden />
   );
 }
 
@@ -106,14 +106,14 @@ function ClasseCoche({ couleur }: { couleur: string }) {
  */
 export function ColorCustomSwatch({
   value,
-  actif,
+  active,
   onChange,
   className,
   ariaLabel,
 }: {
   value: string;
   /** La couleur courante est-elle celle-ci (aucune proposition retenue) ? */
-  actif: boolean;
+  active: boolean;
   onChange: (hex: string) => void;
   className?: string;
   ariaLabel?: string;
@@ -132,13 +132,13 @@ export function ColorCustomSwatch({
         className={cn(
           "flex size-full items-center justify-center rounded-lg transition-shadow",
           "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-hover:shadow-md",
-          actif
+          active
             ? "shadow-sm ring-1 ring-black/15 ring-inset dark:ring-white/20"
             : "border-2 border-dashed border-input text-muted-foreground"
         )}
-        style={actif ? { backgroundColor: value } : undefined}
+        style={active ? { backgroundColor: value } : undefined}
       >
-        {actif ? <ClasseCoche couleur={value} /> : <Plus className="size-4" aria-hidden />}
+        {active ? <ClasseCoche color={value} /> : <Plus className="size-4" aria-hidden />}
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ export function ColorPresets({
   value: string;
   onChange: (hex: string) => void;
   label: string;
-  presets?: readonly { hex: string; cle: string }[];
+  presets?: readonly { hex: string; key: string }[];
   /** Case ajoutée en fin de rangée — la couleur sur mesure, pour qu'elle se lise avec les autres. */
   trailing?: React.ReactNode;
 }) {
@@ -169,21 +169,21 @@ export function ColorPresets({
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => {
-          const actif = memeCouleur(value, preset.hex);
+          const active = memeCouleur(value, preset.hex);
           return (
             <button
               key={preset.hex}
               type="button"
               onClick={() => onChange(preset.hex)}
               aria-label={preset.hex}
-              aria-pressed={actif}
+              aria-pressed={active}
               title={preset.hex}
               className="flex size-9 items-center justify-center rounded-lg shadow-sm ring-1 ring-black/15 transition-shadow ring-inset outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring dark:ring-white/20"
               style={{ backgroundColor: preset.hex }}
             >
               {/* Coche blanche ou sombre selon la clarté du fond, pour rester lisible sur
                   l'ambre comme sur le violet. */}
-              {actif && <ClasseCoche couleur={preset.hex} />}
+              {active && <ClasseCoche color={preset.hex} />}
             </button>
           );
         })}

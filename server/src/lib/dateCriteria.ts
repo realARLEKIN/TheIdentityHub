@@ -18,8 +18,8 @@ export type DateOperator = (typeof DATE_OPERATORS)[number];
 export const DATE_FORMATS = ["auto", "dmy", "mdy", "ymd", "unix_s", "unix_ms"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
-export function isDateOperator(operateur: string): operateur is DateOperator {
-  return (DATE_OPERATORS as readonly string[]).includes(operateur);
+export function isDateOperator(operator: string): operator is DateOperator {
+  return (DATE_OPERATORS as readonly string[]).includes(operator);
 }
 
 /** Une date lue dans la donnée. `jour` : jour civil LOCAL, `AAAA-MM-JJ`. */
@@ -28,7 +28,7 @@ export type LectureDate = { instant: number; jour: string };
 /** Référence résolue. `precision` dit si la comparaison porte sur des jours ou des instants. */
 export type ReferenceDate = { instant: number; jour: string; precision: "jour" | "instant" };
 
-const pad = (n: number, largeur = 2) => String(n).padStart(largeur, "0");
+const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 function jourLocal(d: Date): string {
   return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -109,15 +109,15 @@ function lireNumerique(texte: string, format: "auto" | "dmy" | "mdy" | "ymd"): L
  * Lit une valeur de la donnée comme date, selon le format du critère. `null` si ce n'est pas
  * une date lisible : le critère n'est alors pas satisfait.
  */
-export function lireDate(valeur: unknown, format: DateFormat = "auto"): LectureDate | null {
-  if (valeur === null || valeur === undefined || typeof valeur === "boolean") return null;
+export function lireDate(value: unknown, format: DateFormat = "auto"): LectureDate | null {
+  if (value === null || value === undefined || typeof value === "boolean") return null;
 
   if (format === "unix_s" || format === "unix_ms") {
     const n =
-      typeof valeur === "number"
-        ? valeur
-        : typeof valeur === "string" && /^-?\d+(\.\d+)?$/.test(valeur.trim())
-          ? Number(valeur.trim())
+      typeof value === "number"
+        ? value
+        : typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim())
+          ? Number(value.trim())
           : Number.NaN;
     if (!Number.isFinite(n)) return null;
     const d = new Date(format === "unix_s" ? n * 1000 : n);
@@ -125,8 +125,8 @@ export function lireDate(valeur: unknown, format: DateFormat = "auto"): LectureD
   }
 
   // Hors horodatage, un nombre n'est pas une date : 20260915 n'est pas un jour.
-  if (typeof valeur !== "string") return null;
-  const texte = valeur.trim();
+  if (typeof value !== "string") return null;
+  const texte = value.trim();
   return lireIso(texte) ?? lireNumerique(texte, format);
 }
 
@@ -204,18 +204,18 @@ export function resoudreReference(expression: string, format: DateFormat, mainte
  * civils — « au plus tard aujourd'hui » inclut tout aujourd'hui ; `date_on` compare toujours
  * des jours.
  */
-export function comparerDates(operateur: DateOperator, donnee: LectureDate, reference: ReferenceDate): boolean {
-  if (operateur === "date_on") return donnee.jour === reference.jour;
+export function comparerDates(operator: DateOperator, donnee: LectureDate, reference: ReferenceDate): boolean {
+  if (operator === "date_on") return donnee.jour === reference.jour;
   if (reference.precision === "jour") {
     const [a, b] = [donnee.jour, reference.jour];
-    if (operateur === "date_before") return a < b;
-    if (operateur === "date_after") return a > b;
-    if (operateur === "date_on_or_before") return a <= b;
+    if (operator === "date_before") return a < b;
+    if (operator === "date_after") return a > b;
+    if (operator === "date_on_or_before") return a <= b;
     return a >= b;
   }
   const [a, b] = [donnee.instant, reference.instant];
-  if (operateur === "date_before") return a < b;
-  if (operateur === "date_after") return a > b;
-  if (operateur === "date_on_or_before") return a <= b;
+  if (operator === "date_before") return a < b;
+  if (operator === "date_after") return a > b;
+  if (operator === "date_on_or_before") return a <= b;
   return a >= b;
 }

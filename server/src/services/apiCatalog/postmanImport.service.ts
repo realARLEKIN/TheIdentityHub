@@ -22,29 +22,29 @@ export type PostmanImportResult = {
   requestsCreated: number;
   renamed: { from: string; to: string }[];
   /** Requêtes créées (id, nom final), dans l'ordre de la charge reçue — pour les rattacher ensuite. */
-  requests: { id: string; nom: string }[];
+  requests: { id: string; name: string }[];
   /** Dossier où l'import est arrivé (regroupement ou destination), `null` = racine. */
   arrivalFolderId: string | null;
 };
 
 /** Même règle que `uniqueRequestName` du module client `postman.ts` — à garder identiques. */
-export function uniqueRequestName(nom: string, folderNom: string | null, taken: Set<string>): string {
-  if (!taken.has(nom)) return nom;
-  const qualified = folderNom ? `${nom} (${folderNom})` : null;
+export function uniqueRequestName(name: string, folderNom: string | null, taken: Set<string>): string {
+  if (!taken.has(name)) return name;
+  const qualified = folderNom ? `${name} (${folderNom})` : null;
   if (qualified && !taken.has(qualified)) return qualified;
-  const base = qualified ?? nom;
+  const base = qualified ?? name;
   let n = 2;
   while (taken.has(`${base} (${n})`)) n++;
   return `${base} (${n})`;
 }
 
 /** Erreur d'une requête nommée : la clé i18n d'origine, augmentée du nom de la requête. */
-function rejectRequest(nom: string, err: unknown): never {
+function rejectRequest(name: string, err: unknown): never {
   if (err instanceof HttpError) {
     throw new HttpError(
       err.status,
-      `Requête « ${nom} » : ${err.message}`,
-      err.i18n ? { key: err.i18n.key, params: { ...(err.i18n.params ?? {}), requestNom: nom } } : msg("apiCatalog.errors.postmanRequestInvalid", { requestNom: nom })
+      `Requête « ${name} » : ${err.message}`,
+      err.i18n ? { key: err.i18n.key, params: { ...(err.i18n.params ?? {}), requestName: name } } : msg("apiCatalog.errors.postmanRequestInvalid", { requestName: name })
     );
   }
   throw err;
@@ -56,19 +56,19 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
   // 1. Validation intégrale AVANT toute écriture.
   const definitions = data.requests.map((item, index) => {
     const parsed = importedRequestDefinitionSchema.safeParse(item.definition);
-    const nomBrut = (item.definition as { nom?: unknown } | null)?.nom;
-    const nom = typeof nomBrut === "string" && nomBrut.trim() ? nomBrut.trim() : `#${index + 1}`;
+    const nomBrut = (item.definition as { name?: unknown } | null)?.name;
+    const name = typeof nomBrut === "string" && nomBrut.trim() ? nomBrut.trim() : `#${index + 1}`;
     if (!parsed.success) {
       throw new HttpError(
         400,
-        `Requête « ${nom} » : définition invalide`,
-        msg("apiCatalog.errors.postmanRequestInvalid", { requestNom: nom })
+        `Requête « ${name} » : définition invalide`,
+        msg("apiCatalog.errors.postmanRequestInvalid", { requestName: name })
       );
     }
     try {
       assertTemplatesAreSafe(parsed.data);
     } catch (err) {
-      rejectRequest(parsed.data.nom, err);
+      rejectRequest(parsed.data.name, err);
     }
     return { folderTempId: item.folderTempId, definition: parsed.data };
   });
@@ -104,46 +104,46 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
     const nomOf = new Map<string, string>();
     for (const [index, folder] of data.folders.entries()) {
       const parentId = folder.parentTempId ? realId.get(folder.parentTempId)! : data.destinationFolderId;
-      const existing = await tx.apiRequestFolder.findFirst({ where: { solutionId: data.solutionId, parentId, nom: folder.nom } });
+      const existing = await tx.apiRequestFolder.findFirst({ where: { solutionId: data.solutionId, parentId, name: folder.name } });
       let id: string;
       if (existing) {
         id = existing.id;
         result.foldersReused++;
       } else {
-        const max = await tx.apiRequestFolder.aggregate({ where: { solutionId: data.solutionId, parentId }, _max: { ordre: true } });
-        id = (await tx.apiRequestFolder.create({ data: { solutionId: data.solutionId, parentId, nom: folder.nom, ordre: (max._max.ordre ?? -1) + 1 } })).id;
+        const max = await tx.apiRequestFolder.aggregate({ where: { solutionId: data.solutionId, parentId }, _max: { position: true } });
+        id = (await tx.apiRequestFolder.create({ data: { solutionId: data.solutionId, parentId, name: folder.name, position: (max._max.position ?? -1) + 1 } })).id;
         result.foldersCreated++;
       }
       realId.set(folder.tempId, id);
-      nomOf.set(folder.tempId, folder.nom);
+      nomOf.set(folder.tempId, folder.name);
       // Le premier dossier de premier niveau est le point d'arrivée quand l'import est regroupé.
       if (index === 0 && !folder.parentTempId && data.folders.filter((f) => !f.parentTempId).length === 1) result.arrivalFolderId = id;
     }
 
     // 3. Requêtes : noms rendus uniques (D2), rangées après le contenu existant de leur dossier.
-    const taken = new Set((await tx.apiRequest.findMany({ where: { solutionId: data.solutionId }, select: { nom: true } })).map((r) => r.nom));
+    const taken = new Set((await tx.apiRequest.findMany({ where: { solutionId: data.solutionId }, select: { name: true } })).map((r) => r.name));
     const nextOrdre = new Map<string | null, number>();
     for (const item of definitions) {
       const folderId = item.folderTempId ? realId.get(item.folderTempId)! : data.destinationFolderId;
       if (!nextOrdre.has(folderId)) {
-        const max = await tx.apiRequest.aggregate({ where: { solutionId: data.solutionId, folderId }, _max: { ordre: true } });
-        nextOrdre.set(folderId, (max._max.ordre ?? -1) + 1);
+        const max = await tx.apiRequest.aggregate({ where: { solutionId: data.solutionId, folderId }, _max: { position: true } });
+        nextOrdre.set(folderId, (max._max.position ?? -1) + 1);
       }
-      const ordre = nextOrdre.get(folderId)!;
-      nextOrdre.set(folderId, ordre + 1);
+      const position = nextOrdre.get(folderId)!;
+      nextOrdre.set(folderId, position + 1);
 
       const def = item.definition;
-      const nom = uniqueRequestName(def.nom, item.folderTempId ? nomOf.get(item.folderTempId)! : null, taken);
-      taken.add(nom);
-      if (nom !== def.nom) result.renamed.push({ from: def.nom, to: nom });
+      const name = uniqueRequestName(def.name, item.folderTempId ? nomOf.get(item.folderTempId)! : null, taken);
+      taken.add(name);
+      if (name !== def.name) result.renamed.push({ from: def.name, to: name });
 
       const created = await tx.apiRequest.create({
         data: {
           solutionId: data.solutionId,
           folderId,
-          nom,
+          name,
           description: def.description ?? null,
-          ordre,
+          position,
           method: def.method,
           pathTemplate: def.pathTemplate,
           headers: JSON.stringify(def.headers),
@@ -157,7 +157,7 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
           expectedStatus: null,
         },
       });
-      result.requests.push({ id: created.id, nom });
+      result.requests.push({ id: created.id, name });
       result.requestsCreated++;
     }
 

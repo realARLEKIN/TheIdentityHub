@@ -10,7 +10,7 @@ import {
 import { UnsavedChangesDialog, useUnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { EnvironnementForm } from "./EnvironnementForm";
 import { EnvironnementCreatedDialog } from "./EnvironnementCreatedDialog";
-import type { Environnement, HealthResult } from "@/lib/types";
+import type { Environment, HealthResult } from "@/lib/types";
 
 /**
  * Création d'un environnement en fenêtre modale, depuis la fiche client.
@@ -37,7 +37,7 @@ export function NewEnvironnementDialog({
   // l'état d'ouverture de la modale. Ce garde-fou compte double sur ce formulaire-ci —
   // il peut contenir des identifiants, qu'on ne retape pas volontiers deux fois.
   const [dirty, setDirty] = useState(false);
-  const [cree, setCree] = useState<{ environnement: Environnement; result: HealthResult | null } | null>(null);
+  const [cree, setCree] = useState<{ environment: Environment; result: HealthResult | null } | null>(null);
   const { handleOpenChange, guardProps } = useUnsavedChangesGuard({
     isDirty: dirty,
     // Remis à zéro à la fermeture : le formulaire étant démonté, il ne signalera plus rien
@@ -63,12 +63,12 @@ export function NewEnvironnementDialog({
           <EnvironnementForm
             clientId={clientId}
             onDirtyChange={setDirty}
-            onCreated={(environnement, result) => {
+            onCreated={(environment, result) => {
               // Le formulaire se referme et cède la place à la confirmation : deux modales
               // superposées cacheraient justement le message qu'on vient afficher.
               setDirty(false);
               onOpenChange(false);
-              setCree({ environnement, result });
+              setCree({ environment, result });
             }}
             onCancel={() => onOpenChange(false)}
           />
@@ -80,7 +80,7 @@ export function NewEnvironnementDialog({
         du cycle de vie d'une modale qu'on vient précisément de refermer. */}
     <EnvironnementCreatedDialog
       clientId={clientId}
-      environnement={cree?.environnement ?? null}
+      environment={cree?.environment ?? null}
       result={cree?.result ?? null}
       open={cree !== null}
       onOpenChange={(next) => !next && setCree(null)}

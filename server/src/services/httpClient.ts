@@ -52,8 +52,8 @@ export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs
 
       if (suivante.origin !== urlCourante.origin) {
         const conserves = new Headers();
-        headers.forEach((valeur, nom) => {
-          if (EN_TETES_INTER_ORIGINES.has(nom.toLowerCase())) conserves.set(nom, valeur);
+        headers.forEach((value, name) => {
+          if (EN_TETES_INTER_ORIGINES.has(name.toLowerCase())) conserves.set(name, value);
         });
         headers = conserves;
       }

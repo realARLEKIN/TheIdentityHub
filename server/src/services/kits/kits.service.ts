@@ -23,11 +23,11 @@ const kitOf = (key: string): Kit => {
   return kit;
 };
 
-async function rootFolder(solutionId: string, nom: string, create: boolean) {
-  const found = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, nom } });
+async function rootFolder(solutionId: string, name: string, create: boolean) {
+  const found = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, name } });
   if (found || !create) return found;
-  const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { ordre: "desc" } });
-  return prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, nom, ordre: (last?.ordre ?? -1) + 1 } });
+  const last = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null }, orderBy: { position: "desc" } });
+  return prisma.apiRequestFolder.create({ data: { solutionId, parentId: null, name, position: (last?.position ?? -1) + 1 } });
 }
 
 /** Ids de requêtes cités ailleurs (étapes de séquence, opérations en masse, procédures) : jamais supprimées. */
@@ -35,9 +35,9 @@ async function referencedText(solutionId: string): Promise<string> {
   const [sequences, bulk, procedures] = await Promise.all([
     prisma.apiSequence.findMany({ where: { solutionId }, select: { steps: true } }),
     prisma.bulkScenario.findMany({ select: { steps: true } }),
-    prisma.procedure.findMany({ where: { solutionId }, select: { contenu: true } }),
+    prisma.procedure.findMany({ where: { solutionId }, select: { content: true } }),
   ]);
-  return [...sequences.map((s) => s.steps), ...bulk.map((b) => b.steps), ...procedures.map((p) => p.contenu)].join("\n");
+  return [...sequences.map((s) => s.steps), ...bulk.map((b) => b.steps), ...procedures.map((p) => p.content)].join("\n");
 }
 
 export type MergeReport = { removed: string[]; moved: string[]; kept: string[] };
@@ -51,36 +51,36 @@ export type MergeReport = { removed: string[]; moved: string[]; kept: string[] }
  */
 export async function mergeDuplicates(solutionId: string, kit: Kit): Promise<MergeReport> {
   const report: MergeReport = { removed: [], moved: [], kept: [] };
-  const keys = [...new Set(kit.features.flatMap((f) => f.catalog.map((c) => c.capability.cle)))];
+  const keys = [...new Set(kit.features.flatMap((f) => f.catalog.map((c) => c.capability.key)))];
   const shared = new Set(sharedKeys(kit));
-  const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: packFolders(kit) } }, select: { id: true, nom: true } });
+  const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, name: { in: packFolders(kit) } }, select: { id: true, name: true } });
   const packFolderIds = new Set(folders.map((f) => f.id));
   const requests = await prisma.apiRequest.findMany({
-    where: { solutionId, capability: { cle: { in: keys } } },
+    where: { solutionId, capability: { key: { in: keys } } },
     orderBy: { createdAt: "asc" },
-    select: { id: true, nom: true, folderId: true, capability: { select: { cle: true } } },
+    select: { id: true, name: true, folderId: true, capability: { select: { key: true } } },
   });
   const cited = await referencedText(solutionId);
   const byKey = new Map<string, typeof requests>();
-  for (const r of requests) byKey.set(r.capability!.cle, [...(byKey.get(r.capability!.cle) ?? []), r]);
+  for (const r of requests) byKey.set(r.capability!.key, [...(byKey.get(r.capability!.key) ?? []), r]);
 
-  for (const [cle, list] of byKey) {
+  for (const [key, list] of byKey) {
     const [keep, ...extra] = list;
     for (const r of extra) {
       if (r.folderId && packFolderIds.has(r.folderId) && !cited.includes(r.id)) {
         await prisma.apiRequest.delete({ where: { id: r.id } });
-        report.removed.push(r.nom);
-      } else report.kept.push(r.nom);
+        report.removed.push(r.name);
+      } else report.kept.push(r.name);
     }
-    const sharedFolderId = folders.find((f) => f.nom === SHARED_FOLDER)?.id;
-    if (shared.has(cle) && keep.folderId && packFolderIds.has(keep.folderId) && keep.folderId !== sharedFolderId) {
+    const sharedFolderId = folders.find((f) => f.name === SHARED_FOLDER)?.id;
+    if (shared.has(key) && keep.folderId && packFolderIds.has(keep.folderId) && keep.folderId !== sharedFolderId) {
       const sf = await rootFolder(solutionId, SHARED_FOLDER, true);
       if (sf && !folders.some((f) => f.id === sf.id)) {
-        folders.push({ id: sf.id, nom: SHARED_FOLDER });
+        folders.push({ id: sf.id, name: SHARED_FOLDER });
         packFolderIds.add(sf.id);
       }
       await prisma.apiRequest.update({ where: { id: keep.id }, data: { folderId: sf!.id } });
-      report.moved.push(keep.nom);
+      report.moved.push(keep.name);
     }
   }
   return report;
@@ -88,16 +88,16 @@ export async function mergeDuplicates(solutionId: string, kit: Kit): Promise<Mer
 
 /** Solutions d'une plateforme : son nom de kit, ou une plateforme détectée identique. */
 async function solutionsOf(kit: Kit) {
-  const all = await prisma.solution.findMany({ orderBy: { nom: "asc" }, select: { id: true, nom: true, visualizer: true } });
+  const all = await prisma.solution.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, visualizer: true } });
   const out: typeof all = [];
-  for (const s of all) if (s.nom === kit.solution.nom || (await detectPlatform(s.id)) === kit.key) out.push(s);
+  for (const s of all) if (s.name === kit.solution.name || (await detectPlatform(s.id)) === kit.key) out.push(s);
   // La Solution du kit d'abord : c'est elle que l'accueil met à jour par défaut.
-  return out.sort((a, b) => Number(b.nom === kit.solution.nom) - Number(a.nom === kit.solution.nom));
+  return out.sort((a, b) => Number(b.name === kit.solution.name) - Number(a.name === kit.solution.name));
 }
 
 export type KitSolutionStatus = {
   id: string;
-  nom: string;
+  name: string;
   /** Appels du kit que la Solution n'implémente pas encore. */
   missingCalls: number;
   totalCalls: number;
@@ -114,29 +114,29 @@ export type KitSolutionStatus = {
 export async function kitStatus() {
   return Promise.all(
     Object.values(KITS).map(async (kit) => {
-      const keys = [...new Set(kit.features.flatMap((f) => f.catalog.map((c) => c.capability.cle)))];
-      const typeKeys = COMPARATOR_PACKS[kit.key].types.map((t) => t.cle);
+      const keys = [...new Set(kit.features.flatMap((f) => f.catalog.map((c) => c.capability.key)))];
+      const typeKeys = COMPARATOR_PACKS[kit.key].types.map((t) => t.key);
       const solutions: KitSolutionStatus[] = [];
       for (const s of await solutionsOf(kit)) {
         const implemented = await implementedCapabilities(s.id);
-        const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId: s.id, parentId: null, nom: { in: packFolders(kit) } }, select: { id: true } });
-        const reqs = await prisma.apiRequest.findMany({ where: { solutionId: s.id, capability: { cle: { in: keys } } }, orderBy: { createdAt: "asc" }, select: { id: true, folderId: true, capability: { select: { cle: true } } } });
+        const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId: s.id, parentId: null, name: { in: packFolders(kit) } }, select: { id: true } });
+        const reqs = await prisma.apiRequest.findMany({ where: { solutionId: s.id, capability: { key: { in: keys } } }, orderBy: { createdAt: "asc" }, select: { id: true, folderId: true, capability: { select: { key: true } } } });
         const cited = await referencedText(s.id);
         const seen = new Set<string>();
         let duplicates = 0;
         for (const r of reqs) {
-          if (seen.has(r.capability!.cle) && folders.some((f) => f.id === r.folderId) && !cited.includes(r.id)) duplicates++;
-          seen.add(r.capability!.cle);
+          if (seen.has(r.capability!.key) && folders.some((f) => f.id === r.folderId) && !cited.includes(r.id)) duplicates++;
+          seen.add(r.capability!.key);
         }
-        const types = await prisma.comparatorType.findMany({ where: { solutionId: s.id }, select: { cle: true } });
+        const types = await prisma.comparatorType.findMany({ where: { solutionId: s.id }, select: { key: true } });
         const legacy = kit.key === "isc" ? (await prisma.apiRequest.findMany({ where: { solutionId: s.id }, select: { pathTemplate: true, folderId: true } })).filter((r) => LEGACY_ISC_PATH.test(r.pathTemplate)) : [];
         const inPack = (r: { folderId: string | null }) => folders.some((f) => f.id === r.folderId);
         solutions.push({
           id: s.id,
-          nom: s.nom,
+          name: s.name,
           missingCalls: keys.filter((k) => !implemented.has(k)).length,
           totalCalls: keys.length,
-          missingTypes: typeKeys.filter((k) => !types.some((t) => t.cle === k)).length,
+          missingTypes: typeKeys.filter((k) => !types.some((t) => t.key === k)).length,
           duplicates,
           legacyPackCalls: legacy.filter(inPack).length,
           legacyOwnCalls: legacy.filter((r) => !inPack(r)).length,
@@ -145,9 +145,9 @@ export async function kitStatus() {
       return {
         key: kit.key,
         label: kit.label,
-        solutionName: kit.solution.nom,
-        authMethodName: kit.authMethod.nom,
-        authFields: kit.authMethod.definition.champs.map((c) => c.label),
+        solutionName: kit.solution.name,
+        authMethodName: kit.authMethod.name,
+        authFields: kit.authMethod.definition.fields.map((c) => c.label),
         urlApi: kit.solution.formatUrlApi,
         features: kit.features.map((f) => ({ key: f.key, folder: f.folder, calls: f.catalog.length })),
         sharedCalls: sharedKeys(kit).length,
@@ -165,7 +165,7 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   // 1-2. Solution existante (choisie, ou celle du kit), sinon méthode d'authentification + Solution.
   let solution = opts.solutionId
     ? await prisma.solution.findUnique({ where: { id: opts.solutionId } })
-    : (await prisma.solution.findFirst({ where: { nom: kit.solution.nom } })) ?? null;
+    : (await prisma.solution.findFirst({ where: { name: kit.solution.name } })) ?? null;
   if (opts.solutionId && !solution) throw notFound("Solution");
   if (solution) {
     const platform = await detectPlatform(solution.id);
@@ -174,15 +174,15 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
       solution = null; // homonyme d'une autre plateforme : une Solution du kit est créée à côté
     }
   }
-  let authMethod: { id: string; nom: string; created: boolean } | null = null;
+  let authMethod: { id: string; name: string; created: boolean } | null = null;
   let solutionCreated = false;
   if (!solution) {
-    const existing = await prisma.authMethod.findFirst({ where: { nom: kit.authMethod.nom } });
-    const am = existing ?? (await prisma.authMethod.create({ data: { nom: kit.authMethod.nom, definition: JSON.stringify(kit.authMethod.definition) } }));
-    authMethod = { id: am.id, nom: am.nom, created: !existing };
-    let nom = kit.solution.nom;
-    for (let n = 2; await prisma.solution.findFirst({ where: { nom } }); n++) nom = `${kit.solution.nom} (${n})`;
-    solution = await prisma.solution.create({ data: { nom, formatUrlTenant: kit.solution.formatUrlTenant, formatUrlApi: kit.solution.formatUrlApi, authMethodId: am.id, visualizer: kit.solution.visualizer } });
+    const existing = await prisma.authMethod.findFirst({ where: { name: kit.authMethod.name } });
+    const am = existing ?? (await prisma.authMethod.create({ data: { name: kit.authMethod.name, definition: JSON.stringify(kit.authMethod.definition) } }));
+    authMethod = { id: am.id, name: am.name, created: !existing };
+    let name = kit.solution.name;
+    for (let n = 2; await prisma.solution.findFirst({ where: { name } }); n++) name = `${kit.solution.name} (${n})`;
+    solution = await prisma.solution.create({ data: { name, formatUrlTenant: kit.solution.formatUrlTenant, formatUrlApi: kit.solution.formatUrlApi, authMethodId: am.id, visualizer: kit.solution.visualizer } });
     solutionCreated = true;
   } else if (kit.solution.visualizer && !solution.visualizer) {
     solution = await prisma.solution.update({ where: { id: solution.id }, data: { visualizer: kit.solution.visualizer } });
@@ -191,24 +191,24 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
 
   // Empreinte des requêtes de la Solution, sans leurs dates ni leur place (les déplacements sont comptés par la fusion) : en mise à jour, seules celles que le kit
   // change vraiment (ici ou dans l'installation d'une fonctionnalité) sont comptées comme réécrites.
-  const prints = async () => new Map((await prisma.apiRequest.findMany({ where: { solutionId } })).map(({ createdAt: _c, updatedAt: _u, folderId: _f, ordre: _o, ...r }) => [r.id, JSON.stringify(r)]));
+  const prints = async () => new Map((await prisma.apiRequest.findMany({ where: { solutionId } })).map(({ createdAt: _c, updatedAt: _u, folderId: _f, position: _o, ...r }) => [r.id, JSON.stringify(r)]));
   const before = opts.refresh ? await prints() : new Map<string, string>();
   // 3. Doublons laissés par des installations séparées.
   const merged = await mergeDuplicates(solutionId, kit);
 
   // 4. Appels partagés, une seule fois.
-  const sharedResult: { cle: string; outcome: string; message?: string }[] = [];
+  const sharedResult: { key: string; outcome: string; message?: string }[] = [];
   const keys = sharedKeys(kit);
   if (keys.length) {
     const implemented = await implementedCapabilities(solutionId);
-    const entries = keys.map((k) => kit.features.flatMap((f) => f.catalog).find((c) => c.capability.cle === k)!);
-    const needed = entries.filter((e) => !implemented.has(e.capability.cle));
+    const entries = keys.map((k) => kit.features.flatMap((f) => f.catalog).find((c) => c.capability.key === k)!);
+    const needed = entries.filter((e) => !implemented.has(e.capability.key));
     const folder = needed.length ? await rootFolder(solutionId, SHARED_FOLDER, true) : null;
     for (const [i, e] of entries.entries()) {
       try {
-        sharedResult.push({ cle: e.capability.cle, outcome: await installCall(solutionId, folder?.id ?? "", e, i, implemented) });
+        sharedResult.push({ key: e.capability.key, outcome: await installCall(solutionId, folder?.id ?? "", e, i, implemented) });
       } catch (err) {
-        sharedResult.push({ cle: e.capability.cle, outcome: "error", message: err instanceof Error ? err.message : String(err) });
+        sharedResult.push({ key: e.capability.key, outcome: "error", message: err instanceof Error ? err.message : String(err) });
       }
     }
   }
@@ -218,10 +218,10 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   for (const f of kit.features) {
     if (f.key === "schedules") {
       const r = await installSchedulePack(solutionId);
-      features.push({ key: f.key, created: r.calls.filter((x) => x.outcome === "created").length, already: r.calls.filter((x) => x.outcome === "already").length, updated: 0, errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.cle}: ${x.message}`) });
+      features.push({ key: f.key, created: r.calls.filter((x) => x.outcome === "created").length, already: r.calls.filter((x) => x.outcome === "already").length, updated: 0, errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.key}: ${x.message}`) });
     } else if (f.key === "visualizer") {
       const r = await installStarterPack(solutionId);
-      features.push({ key: f.key, created: r.items.filter((x) => x.outcome === "created").length, already: r.items.filter((x) => x.outcome === "already").length, updated: 0, errors: r.items.filter((x) => x.outcome === "error").map((x) => `${x.cle}: ${x.message}`) });
+      features.push({ key: f.key, created: r.items.filter((x) => x.outcome === "created").length, already: r.items.filter((x) => x.outcome === "already").length, updated: 0, errors: r.items.filter((x) => x.outcome === "error").map((x) => `${x.key}: ${x.message}`) });
     } else {
       const r = await installPack(solutionId, kit.key, opts.refresh ?? false);
       features.push({
@@ -229,7 +229,7 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
         created: r.calls.filter((x) => x.outcome === "created").length,
         already: r.calls.filter((x) => x.outcome === "already").length,
         updated: r.calls.filter((x) => x.outcome === "updated").length,
-        errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.cle}: ${x.message}`),
+        errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.key}: ${x.message}`),
         types: { created: r.types.filter((x) => x.outcome === "created").length, updated: r.types.filter((x) => x.outcome === "updated").length },
       });
     }
@@ -240,8 +240,8 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   let refreshed = 0;
   if (opts.refresh) {
     const implemented = await implementedCapabilities(solutionId);
-    const entries = [...new Map(kit.features.flatMap((f) => f.catalog).map((c) => [c.capability.cle, c])).values()];
-    const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, nom: { in: packFolders(kit) } }, select: { id: true } });
+    const entries = [...new Map(kit.features.flatMap((f) => f.catalog).map((c) => [c.capability.key, c])).values()];
+    const folders = await prisma.apiRequestFolder.findMany({ where: { solutionId, parentId: null, name: { in: packFolders(kit) } }, select: { id: true } });
     for (const folder of folders) {
       for (const [i, e] of entries.entries()) {
         try {
@@ -258,7 +258,7 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
 
   return {
     kit: kit.key,
-    solution: { id: solutionId, nom: solution.nom, created: solutionCreated },
+    solution: { id: solutionId, name: solution.name, created: solutionCreated },
     authMethod,
     shared: sharedResult,
     features,

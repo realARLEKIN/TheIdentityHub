@@ -20,7 +20,7 @@ function toApi(solution: { authMethod?: { definition: string; [k: string]: unkno
 solutionsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const solutions = await prisma.solution.findMany({ orderBy: { nom: "asc" }, include: { authMethod: true } });
+    const solutions = await prisma.solution.findMany({ orderBy: { name: "asc" }, include: { authMethod: true } });
     res.json(solutions.map(toApi));
   })
 );
@@ -54,8 +54,8 @@ solutionsRouter.post(
 solutionsRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe, authMethod } = duplicateSolutionSchema.parse(req.body ?? {});
-    const issue = await dupliquerSolution({ sourceId: req.params.id, suffixe, methodeAuth: authMethod });
+    const { suffix, authMethod } = duplicateSolutionSchema.parse(req.body ?? {});
+    const issue = await dupliquerSolution({ sourceId: req.params.id, suffix, methodeAuth: authMethod });
     const solution = await prisma.solution.findUnique({ where: { id: issue.solutionId }, include: { authMethod: true } });
     res.status(201).json({ solution: toApi(solution!), authMethodDupliquee: issue.authMethodDupliquee, copie: issue.copie });
   })
@@ -100,7 +100,7 @@ solutionsRouter.delete(
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.environnement.deleteMany({ where: { solutionId: solution.id } });
+      await tx.environment.deleteMany({ where: { solutionId: solution.id } });
       await tx.solution.delete({ where: { id: solution.id } });
     });
     res.status(204).send();

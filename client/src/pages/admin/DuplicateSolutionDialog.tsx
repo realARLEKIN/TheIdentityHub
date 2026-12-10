@@ -38,14 +38,14 @@ export function DuplicateSolutionDialog({ solution }: { solution: Solution }) {
 
   const lancer = async () => {
     try {
-      const issue = await dupliquer.mutateAsync({ id: solution.id, suffixe: t("common.copySuffix"), authMethod: choix });
+      const issue = await dupliquer.mutateAsync({ id: solution.id, suffix: t("common.copySuffix"), authMethod: choix });
       toast.success(
         issue.authMethodDupliquee
           ? t("admin.solutions.duplicate.successWithMethod", {
-              name: issue.solution.nom,
-              method: issue.solution.authMethod?.nom ?? "",
+              name: issue.solution.name,
+              method: issue.solution.authMethod?.name ?? "",
             })
-          : t("admin.solutions.duplicate.success", { name: issue.solution.nom })
+          : t("admin.solutions.duplicate.success", { name: issue.solution.name })
       );
       setOuvert(false);
       navigate(`/admin/solutions/${issue.solution.id}`);
@@ -54,15 +54,15 @@ export function DuplicateSolutionDialog({ solution }: { solution: Solution }) {
     }
   };
 
-  const options: { valeur: Choix; titre: string; detail: string }[] = [
+  const options: { value: Choix; title: string; detail: string }[] = [
     {
-      valeur: "reuse",
-      titre: t("admin.solutions.duplicate.reuse", { method: solution.authMethod?.nom ?? "" }),
+      value: "reuse",
+      title: t("admin.solutions.duplicate.reuse", { method: solution.authMethod?.name ?? "" }),
       detail: t("admin.solutions.duplicate.reuseHint"),
     },
     {
-      valeur: "duplicate",
-      titre: t("admin.solutions.duplicate.duplicateMethod"),
+      value: "duplicate",
+      title: t("admin.solutions.duplicate.duplicateMethod"),
       detail: t("admin.solutions.duplicate.duplicateMethodHint"),
     },
   ];
@@ -87,7 +87,7 @@ export function DuplicateSolutionDialog({ solution }: { solution: Solution }) {
       <Dialog open={ouvert} onOpenChange={(o) => !dupliquer.isPending && setOuvert(o)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("admin.solutions.duplicate.title", { name: solution.nom })}</DialogTitle>
+            <DialogTitle>{t("admin.solutions.duplicate.title", { name: solution.name })}</DialogTitle>
             <DialogDescription>{t("admin.solutions.duplicate.description")}</DialogDescription>
           </DialogHeader>
 
@@ -95,22 +95,22 @@ export function DuplicateSolutionDialog({ solution }: { solution: Solution }) {
             <legend className="mb-2 text-sm font-medium">{t("admin.solutions.duplicate.authLegend")}</legend>
             {options.map((o) => (
               <label
-                key={o.valeur}
+                key={o.value}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50",
-                  choix === o.valeur && "border-primary bg-primary/5"
+                  choix === o.value && "border-primary bg-primary/5"
                 )}
               >
                 <input
                   type="radio"
                   name="duplicate-auth"
-                  value={o.valeur}
-                  checked={choix === o.valeur}
-                  onChange={() => setChoix(o.valeur)}
+                  value={o.value}
+                  checked={choix === o.value}
+                  onChange={() => setChoix(o.value)}
                   className="mt-0.5 accent-primary"
                 />
                 <span className="grid min-w-0 gap-0.5">
-                  <span className="font-medium break-words">{o.titre}</span>
+                  <span className="font-medium break-words">{o.title}</span>
                   <span className="text-xs text-muted-foreground">{o.detail}</span>
                 </span>
               </label>

@@ -97,7 +97,7 @@ function DefineAsTemplateDialog({
 }) {
   const { t } = useTranslation();
   const createTemplate = useCreateFlowMatrixTemplate();
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const [description, setDescription] = useState("");
 
   // Amorce le nom sur la classification : c'est le point de départ le plus probable.
@@ -112,10 +112,10 @@ function DefineAsTemplateDialog({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!nom.trim()) return;
+    if (!name.trim()) return;
     try {
       await createTemplate.mutateAsync({
-        nom: nom.trim(),
+        name: name.trim(),
         description: description.trim() || null,
         fromMatrixId: matrixId,
       });
@@ -137,7 +137,7 @@ function DefineAsTemplateDialog({
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="space-y-2">
               <Label htmlFor="template-nom">{t("flowMatrixTemplates.nameLabel")}</Label>
-              <Input id="template-nom" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus />
+              <Input id="template-nom" value={name} onChange={(e) => setNom(e.target.value)} autoFocus />
             </div>
             <div className="space-y-2">
               <Label htmlFor="template-description">{t("flowMatrixTemplates.descriptionLabel")}</Label>
@@ -151,7 +151,7 @@ function DefineAsTemplateDialog({
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={!nom.trim() || createTemplate.isPending}>
+              <Button type="submit" disabled={!name.trim() || createTemplate.isPending}>
                 {t("common.create")}
               </Button>
             </DialogFooter>
@@ -187,8 +187,8 @@ function ApplyTemplateDialog({
       toast.success(
         t("flowMatrix.importSuccess", {
           zones: result.zones,
-          systemes: result.systemes,
-          connexions: result.connexions,
+          systems: result.systems,
+          connections: result.connections,
         })
       );
       setOpen(false);
@@ -216,10 +216,10 @@ function ApplyTemplateDialog({
               placeholder={t("flowMatrixTemplates.pickTemplate")}
               options={(templates ?? []).map((tpl) => ({
                 value: tpl.id,
-                label: `${tpl.nom} (${t("flowMatrixTemplates.counts", {
+                label: `${tpl.name} (${t("flowMatrixTemplates.counts", {
                   zones: tpl.counts.zones,
-                  systemes: tpl.counts.systemes,
-                  connexions: tpl.counts.connexions,
+                  systems: tpl.counts.systems,
+                  connections: tpl.counts.connections,
                 })})`,
               }))}
             />

@@ -19,7 +19,7 @@ import { ApiError } from "@/lib/api";
 import type { DeleteDependents } from "@/lib/types";
 
 const DEPENDENT_LABEL_KEYS: Record<keyof DeleteDependents, string> = {
-  environnements: "deleteDialog.dependents.environnements",
+  environments: "deleteDialog.dependents.environnements",
   flowMatrices: "deleteDialog.dependents.flowMatrices",
   solutions: "deleteDialog.dependents.solutions",
   apiRequests: "deleteDialog.dependents.apiRequests",

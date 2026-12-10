@@ -56,10 +56,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(minuterie);
   }, [pathname]);
 
-  const valeur = useMemo(() => ({ start }), [start]);
+  const value = useMemo(() => ({ start }), [start]);
 
   return (
-    <TourContext.Provider value={valeur}>
+    <TourContext.Provider value={value}>
       {children}
 
       <Dialog open={proposition} onOpenChange={(open) => !open && plusTard()}>

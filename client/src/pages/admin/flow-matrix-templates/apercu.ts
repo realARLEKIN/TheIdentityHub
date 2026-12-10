@@ -1,4 +1,4 @@
-import type { Connexion, Systeme, TemplateContenu, Zone } from "@/lib/types";
+import type { Connection, System, TemplateContenu, Zone } from "@/lib/types";
 
 /**
  * Projette le contenu d'un modèle vers les formes attendues par `FlowMatrixDiagram`.
@@ -14,8 +14,8 @@ import type { Connexion, Systeme, TemplateContenu, Zone } from "@/lib/types";
 
 const ID_MATRICE_FICTIVE = "apercu-modele";
 
-const idZone = (nom: string) => `zone:${nom}`;
-const idSysteme = (nom: string) => `systeme:${nom}`;
+const idZone = (name: string) => `zone:${name}`;
+const idSysteme = (name: string) => `systeme:${name}`;
 
 /* Chemin INVERSE : le schéma rend un identifiant synthétique quand on clique un système ou une
    connexion, et l'éditeur ne connaît que des noms (et le rang d'une connexion). Ces deux
@@ -35,48 +35,48 @@ export function indexDeConnexionApercu(id: string): number | null {
 /** Champs de date exigés par les types, sans signification ici. */
 const DATES = { createdAt: "", updatedAt: "" };
 
-export function contenuVersApercu(contenu: TemplateContenu): {
+export function contenuVersApercu(content: TemplateContenu): {
   zones: Zone[];
-  systemes: Systeme[];
-  connexions: Connexion[];
+  systems: System[];
+  connections: Connection[];
 } {
-  const zones: Zone[] = contenu.zones.map((z) => ({
-    id: idZone(z.nom),
+  const zones: Zone[] = content.zones.map((z) => ({
+    id: idZone(z.name),
     matrixId: ID_MATRICE_FICTIVE,
-    nom: z.nom,
-    couleur: z.couleur,
+    name: z.name,
+    color: z.color,
     // Le parent est nommé dans le contenu ; l'aperçu lui rend son identifiant fictif, pour que
     // le schéma montre la même imbrication que la matrice à laquelle le modèle s'appliquera.
     parentId: z.parent ? idZone(z.parent) : null,
     ...DATES,
   }));
 
-  const zoneParNom = new Map(zones.map((z) => [z.nom, z]));
+  const zoneParNom = new Map(zones.map((z) => [z.name, z]));
 
-  const systemes: Systeme[] = contenu.systemes.map((s) => ({
-    id: idSysteme(s.nom),
+  const systems: System[] = content.systems.map((s) => ({
+    id: idSysteme(s.name),
     matrixId: ID_MATRICE_FICTIVE,
     zoneId: s.zone ? idZone(s.zone) : null,
     zone: s.zone ? zoneParNom.get(s.zone) ?? null : null,
-    nom: s.nom,
+    name: s.name,
     description: s.description,
     ip: s.ip,
-    domaine: s.domaine,
+    domain: s.domain,
     ...DATES,
   }));
 
-  const systemeParNom = new Map(systemes.map((s) => [s.nom, s]));
+  const systemeParNom = new Map(systems.map((s) => [s.name, s]));
 
-  const connexions: Connexion[] = contenu.connexions.map((c, index) => ({
+  const connections: Connection[] = content.connections.map((c, index) => ({
     id: `connexion:${index}`,
     sourceId: idSysteme(c.source),
     destinationId: idSysteme(c.destination),
     source: systemeParNom.get(c.source),
     destination: systemeParNom.get(c.destination),
-    protocole: c.protocole,
+    protocol: c.protocol,
     port: c.port,
     ...DATES,
   }));
 
-  return { zones, systemes, connexions };
+  return { zones, systems, connections };
 }

@@ -50,9 +50,9 @@ export function ActionCard({
         <p className="flex items-center gap-2 font-medium text-destructive">
           <AlertTriangle className="size-4" /> {t("assistant.actions.invalidBlock")}
         </p>
-        <p className="text-xs text-muted-foreground">{b.erreur}</p>
+        <p className="text-xs text-muted-foreground">{b.error}</p>
         {onAskFix && (
-          <Button variant="outline" size="sm" onClick={() => onAskFix(t("assistant.actions.fixPrompt", { errors: b.erreur }))}>
+          <Button variant="outline" size="sm" onClick={() => onAskFix(t("assistant.actions.fixPrompt", { errors: b.error }))}>
             <Wand2 /> {t("assistant.actions.askFix")}
           </Button>
         )}
@@ -61,26 +61,26 @@ export function ActionCard({
   }
 
   const lot = b.lot;
-  const resultats = b.etat?.resultats ?? [];
-  const resultat = (i: number): ActionResult | undefined => resultats.find((r) => r.index === i);
-  const toutApplique = resultats.length > 0 && resultats.every((r) => r.statut === "ok");
-  const echec = resultats.some((r) => r.statut === "erreur");
+  const results = b.etat?.results ?? [];
+  const resultat = (i: number): ActionResult | undefined => results.find((r) => r.index === i);
+  const toutApplique = results.length > 0 && results.every((r) => r.status === "ok");
+  const echec = results.some((r) => r.status === "error");
   // Une action déjà appliquée ne bloque plus, même si son aperçu a changé depuis.
-  const erreurs = (b.apercu ?? []).filter((a) => a.erreurs.length && resultat(a.index)?.statut !== "ok");
+  const errors = (b.apercu ?? []).filter((a) => a.errors.length && resultat(a.index)?.status !== "ok");
   // Un lot fait uniquement de découvertes n'écrit rien : « Lancer » plutôt qu'« Appliquer ».
   const queDecouvertes = lot.actions.every((a) => a.op === "discover");
   // Un lot qui supprime : bouton rouge « Supprimer », jamais un simple « Appliquer ».
   const supprime = lot.actions.some((a) => a.op === "delete");
   const credentialsManquants = (b.apercu ?? []).some(
-    (a) => resultat(a.index)?.statut !== "ok" && a.credentials?.some((c) => !credentials[String(a.index)]?.[c.cle]?.trim())
+    (a) => resultat(a.index)?.status !== "ok" && a.credentials?.some((c) => !credentials[String(a.index)]?.[c.key]?.trim())
   );
 
   async function appliquer() {
     setEnCours(true);
     try {
-      const { resultats: r } = await applyMessageActions(messageId, bloc, credentials);
-      const ok = r.filter((x) => x.statut === "ok").length;
-      if (r.some((x) => x.statut === "erreur")) toast.error(t("assistant.actions.partial", { ok, total: r.length }));
+      const { results: r } = await applyMessageActions(messageId, bloc, credentials);
+      const ok = r.filter((x) => x.status === "ok").length;
+      if (r.some((x) => x.status === "error")) toast.error(t("assistant.actions.partial", { ok, total: r.length }));
       else toast.success(t("assistant.actions.applied", { count: ok }));
       // Les écrans de l'application (listes, catalogue…) doivent refléter les nouveaux objets.
       await qc.invalidateQueries();
@@ -94,8 +94,8 @@ export function ActionCard({
 
   function demanderCorrection() {
     const details = [
-      ...erreurs.map((a) => `- action ${a.index + 1} (${a.op} ${a.type}${a.nom ? ` « ${a.nom} »` : ""}) : ${a.erreurs.join(" ; ")}`),
-      ...resultats.filter((r) => r.statut === "erreur").map((r) => `- action ${r.index + 1} : ${r.erreur}`),
+      ...errors.map((a) => `- action ${a.index + 1} (${a.op} ${a.type}${a.name ? ` « ${a.name} »` : ""}) : ${a.errors.join(" ; ")}`),
+      ...results.filter((r) => r.status === "error").map((r) => `- action ${r.index + 1} : ${r.error}`),
     ].join("\n");
     onAskFix?.(t("assistant.actions.fixPrompt", { errors: details }));
   }
@@ -104,7 +104,7 @@ export function ActionCard({
     <Cadre>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-medium">{lot.titre || t("assistant.actions.defaultTitle")}</p>
+          <p className="font-medium">{lot.title || t("assistant.actions.defaultTitle")}</p>
           <p className="text-xs text-muted-foreground">{t("assistant.actions.count", { count: lot.actions.length })}</p>
         </div>
         {toutApplique ? (
@@ -113,7 +113,7 @@ export function ActionCard({
           </Badge>
         ) : null}
       </div>
-      {b.etat?.autoIgnore && !resultats.length && (
+      {b.etat?.autoIgnore && !results.length && (
         <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {t("assistant.actions.autoSkipped", { reason: t(`assistant.actions.autoSkip_${b.etat.autoIgnore}`) })}
@@ -141,7 +141,7 @@ export function ActionCard({
             size="sm"
             variant={supprime ? "destructive" : "default"}
             onClick={appliquer}
-            disabled={enCours || erreurs.length > 0 || credentialsManquants}
+            disabled={enCours || errors.length > 0 || credentialsManquants}
           >
             {enCours ? <Loader2 className="animate-spin" /> : supprime ? <Trash2 /> : queDecouvertes ? <Play /> : <Check />}
             {echec
@@ -153,7 +153,7 @@ export function ActionCard({
                   : t("assistant.actions.apply")}
           </Button>
         )}
-        {(erreurs.length > 0 || echec) && onAskFix && (
+        {(errors.length > 0 || echec) && onAskFix && (
           <Button variant="outline" size="sm" onClick={demanderCorrection}>
             <Wand2 /> {t("assistant.actions.askFix")}
           </Button>
@@ -199,50 +199,50 @@ function LigneAction({
   const [details, setDetails] = useState(false);
   const Icone = a.op === "create" ? Plus : a.op === "discover" ? ScanSearch : a.op === "delete" ? Trash2 : Pencil;
   const { data: settings } = useAssistantSettings();
-  const fait = resultat?.statut === "ok";
+  const fait = resultat?.status === "ok";
 
   return (
     <li
       className={cn(
         "rounded-md border px-2.5 py-1.5",
-        ((a.erreurs.length && !fait) || a.op === "delete") && "border-destructive/50 bg-destructive/5"
+        ((a.errors.length && !fait) || a.op === "delete") && "border-destructive/50 bg-destructive/5"
       )}
     >
       <div className="flex items-center gap-2">
         <Icone className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-xs text-muted-foreground">{t(`assistant.actions.types.${a.type}`, { defaultValue: a.typeLabel })}</span>
-        <span className="min-w-0 flex-1 truncate font-medium">{a.nom ?? resultat?.nom ?? "—"}</span>
-        {a.changements && (
+        <span className="min-w-0 flex-1 truncate font-medium">{a.name ?? resultat?.name ?? "—"}</span>
+        {a.changes && (
           <Button type="button" variant="link" size="inline" className="text-xs" onClick={() => setDetails((d) => !d)}>
-            {t("assistant.actions.changes", { count: a.changements.length })}
+            {t("assistant.actions.changes", { count: a.changes.length })}
           </Button>
         )}
-        {resultat?.statut === "ok" && a.op === "delete" ? (
+        {resultat?.status === "ok" && a.op === "delete" ? (
           <span className="flex shrink-0 items-center gap-1 text-xs text-destructive">
             <Trash2 className="size-3.5" /> {t("assistant.actions.deletedDone")}
           </span>
-        ) : resultat?.statut === "ok" &&
-          (resultat.lien ? (
-            <Link to={resultat.lien} onClick={onNavigate} className="flex shrink-0 items-center gap-1 text-xs text-success hover:underline">
+        ) : resultat?.status === "ok" &&
+          (resultat.link ? (
+            <Link to={resultat.link} onClick={onNavigate} className="flex shrink-0 items-center gap-1 text-xs text-success hover:underline">
               <Check className="size-3.5" /> {t("assistant.actions.open")}
             </Link>
           ) : (
             <Check className="size-3.5 shrink-0 text-success" />
           ))}
-        {resultat?.statut === "erreur" && <X className="size-3.5 shrink-0 text-destructive" />}
-        {resultat?.statut === "ignore" && <CircleSlash className="size-3.5 shrink-0 text-muted-foreground" />}
+        {resultat?.status === "error" && <X className="size-3.5 shrink-0 text-destructive" />}
+        {resultat?.status === "ignore" && <CircleSlash className="size-3.5 shrink-0 text-muted-foreground" />}
       </div>
 
-      {a.erreurs.length > 0 && !fait && (
+      {a.errors.length > 0 && !fait && (
         <ul className="mt-1 list-disc pl-5 text-xs text-destructive">
-          {a.erreurs.map((e) => (
+          {a.errors.map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
       )}
-      {resultat?.statut === "erreur" && <p className="mt-1 text-xs text-destructive">{resultat.erreur}</p>}
+      {resultat?.status === "error" && <p className="mt-1 text-xs text-destructive">{resultat.error}</p>}
 
-      {a.op === "delete" && !fait && settings && !settings.suppressionsActives && (
+      {a.op === "delete" && !fait && settings && !settings.deletionsEnabled && (
         <p className="mt-1 text-xs">
           {t("assistant.actions.deletionsOff")}{" "}
           <Link to="/admin/assistant" onClick={onNavigate} className="text-primary hover:underline">
@@ -250,46 +250,46 @@ function LigneAction({
           </Link>
         </p>
       )}
-      {a.op === "delete" && (fait || !a.erreurs.length) && <Dependances liste={resultat?.dependances ?? a.dependances ?? []} />}
+      {a.op === "delete" && (fait || !a.errors.length) && <Dependances liste={resultat?.dependencies ?? a.dependencies ?? []} />}
       {a.impacts && !fait && (
-        <div className={cn("mt-1.5 rounded-md border px-2 py-1.5 text-xs", a.critique ? "border-warning/40 bg-warning/10" : "border-border")}>
-          <p className={cn("font-medium", a.critique && "text-warning")}>{t(a.critique ? "assistant.actions.impactCritical" : "assistant.actions.impactTitle")}</p>
+        <div className={cn("mt-1.5 rounded-md border px-2 py-1.5 text-xs", a.critical ? "border-warning/40 bg-warning/10" : "border-border")}>
+          <p className={cn("font-medium", a.critical && "text-warning")}>{t(a.critical ? "assistant.actions.impactCritical" : "assistant.actions.impactTitle")}</p>
           <ul className="space-y-0.5 pl-3">
             {a.impacts.map((i) => (
               <li key={i.kind}>
                 <span className="font-medium">{t(`assistant.actions.impact_${i.kind}`)}</span>
-                <span className="text-muted-foreground"> — {i.noms.join(", ")}</span>
+                <span className="text-muted-foreground"> — {i.names.join(", ")}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {a.decouverte && !resultat?.decouverte && (
+      {a.discovery && !resultat?.discovery && (
         <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
           <p>
             {t("assistant.actions.discoverRuns", {
-              call: a.decouverte.appel ? `${a.decouverte.implementeur} (${a.decouverte.appel})` : a.decouverte.implementeur,
-              environment: a.decouverte.environnement,
+              call: a.discovery.call ? `${a.discovery.implementer} (${a.discovery.call})` : a.discovery.implementer,
+              environment: a.discovery.environment,
             })}
           </p>
-          {a.decouverte.confirmation && (
+          {a.discovery.confirmation && (
             <p className="flex items-center gap-1 text-warning">
               <AlertTriangle className="size-3" /> {t("assistant.actions.discoverConfirm")}
             </p>
           )}
         </div>
       )}
-      {resultat?.decouverte && <ResultatDecouverte messageId={messageId} bloc={bloc} index={a.index} d={resultat.decouverte} />}
+      {resultat?.discovery && <ResultatDecouverte messageId={messageId} bloc={bloc} index={a.index} d={resultat.discovery} />}
 
-      {details && a.changements && (
+      {details && a.changes && (
         <table className="mt-1.5 w-full table-fixed text-xs">
           <tbody>
-            {a.changements.map((c) => (
-              <tr key={c.champ} className="align-top">
-                <td className="w-1/4 truncate py-0.5 pr-2 font-mono text-muted-foreground" title={c.champ}>{c.champ}</td>
-                <td className="w-3/8 py-0.5 pr-2 break-all text-muted-foreground line-through">{court(c.avant)}</td>
-                <td className="w-3/8 py-0.5 break-all">{court(c.apres)}</td>
+            {a.changes.map((c) => (
+              <tr key={c.field} className="align-top">
+                <td className="w-1/4 truncate py-0.5 pr-2 font-mono text-muted-foreground" title={c.field}>{c.field}</td>
+                <td className="w-3/8 py-0.5 pr-2 break-all text-muted-foreground line-through">{court(c.before)}</td>
+                <td className="w-3/8 py-0.5 break-all">{court(c.after)}</td>
               </tr>
             ))}
           </tbody>
@@ -301,13 +301,13 @@ function LigneAction({
           <p className="text-xs text-muted-foreground">{t("assistant.actions.credentialsHint")}</p>
           {a.credentials.map((c) => (
             <Input
-              key={c.cle}
+              key={c.key}
               type={c.secret ? "password" : "text"}
               autoComplete="off"
               placeholder={c.label}
               aria-label={c.label}
-              value={credentials[c.cle] ?? ""}
-              onChange={(e) => onCredentials({ ...credentials, [c.cle]: e.target.value })}
+              value={credentials[c.key] ?? ""}
+              onChange={(e) => onCredentials({ ...credentials, [c.key]: e.target.value })}
               className="h-7 text-xs"
             />
           ))}
@@ -324,16 +324,16 @@ function LigneAction({
 function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; bloc: number; index: number; d: DiscoveryResult }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const ajoutes = new Set(d.ajoutes ?? []);
+  const addedFields = new Set(d.addedFields ?? []);
   // Après un ajout partiel (mode automatique : premier niveau seulement), le reste reste à cocher.
-  const restants = d.nouveaux.filter((f) => !ajoutes.has(f.cle));
-  const [selection, setSelection] = useState<Set<string>>(() => new Set(ajoutes.size ? [] : restants.map((f) => f.cle)));
+  const restants = d.newFields.filter((f) => !addedFields.has(f.key));
+  const [selection, setSelection] = useState<Set<string>>(() => new Set(addedFields.size ? [] : restants.map((f) => f.key)));
   const [enCours, setEnCours] = useState(false);
 
   async function ajouter() {
     setEnCours(true);
     try {
-      const { ajoutes: r } = await addDiscoveredFields(messageId, bloc, index, [...selection].filter((c) => !ajoutes.has(c)));
+      const { addedFields: r } = await addDiscoveredFields(messageId, bloc, index, [...selection].filter((c) => !addedFields.has(c)));
       toast.success(t("assistant.actions.discoverAdded", { count: r.length }));
       await qc.invalidateQueries();
     } catch (err) {
@@ -343,11 +343,11 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
     }
   }
 
-  function basculer(cle: string) {
+  function basculer(key: string) {
     setSelection((prev) => {
       const next = new Set(prev);
-      if (next.has(cle)) next.delete(cle);
-      else next.add(cle);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   }
@@ -355,25 +355,25 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
   return (
     <div className="mt-1.5 space-y-1.5 text-xs">
       <p className="text-muted-foreground">
-        {d.implementeurNom} · {d.environnement} · {t("assistant.actions.discoverSampled", { count: d.sampledItems })}
+        {d.implementerName} · {d.environment} · {t("assistant.actions.discoverSampled", { count: d.sampledItems })}
       </p>
-      {d.nouveaux.length === 0 ? (
+      {d.newFields.length === 0 ? (
         <p className="flex items-center gap-1 text-success">
           <Check className="size-3.5" /> {t("assistant.actions.discoverNone")}
         </p>
       ) : (
         <>
-          <p className="font-medium">{t("assistant.actions.discoverNew", { count: d.nouveaux.length })}</p>
+          <p className="font-medium">{t("assistant.actions.discoverNew", { count: d.newFields.length })}</p>
           <ul className="space-y-0.5">
-            {d.nouveaux.map((f) => (
-              <li key={f.cle}>
+            {d.newFields.map((f) => (
+              <li key={f.key}>
                 <label className="flex items-center gap-2">
-                  {ajoutes.has(f.cle) ? (
+                  {addedFields.has(f.key) ? (
                     <Check className="size-3.5 text-success" />
                   ) : (
-                    <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.cle)} onChange={() => basculer(f.cle)} />
+                    <input type="checkbox" className="size-3.5 accent-primary" checked={selection.has(f.key)} onChange={() => basculer(f.key)} />
                   )}
-                  <span className="font-mono">{f.cle}</span>
+                  <span className="font-mono">{f.key}</span>
                   <Badge variant="outline" className="h-5 px-1 text-[11px]">{f.type}</Badge>
                   {f.presentInAll && <span className="text-muted-foreground">{t("assistant.actions.discoverAlways")}</span>}
                 </label>
@@ -382,14 +382,14 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
           </ul>
         </>
       )}
-      {d.absents.length > 0 && (
+      {d.missingFields.length > 0 && (
         <p className="text-muted-foreground">
-          {t("assistant.actions.discoverMissing")} <span className="font-mono">{d.absents.join(", ")}</span>
+          {t("assistant.actions.discoverMissing")} <span className="font-mono">{d.missingFields.join(", ")}</span>
         </p>
       )}
-      {ajoutes.size > 0 && (
+      {addedFields.size > 0 && (
         <Badge variant="secondary" className="gap-1">
-          <Check className="size-3" /> {t("assistant.actions.discoverAdded", { count: ajoutes.size })}
+          <Check className="size-3" /> {t("assistant.actions.discoverAdded", { count: addedFields.size })}
         </Badge>
       )}
       {restants.length > 0 && (
@@ -398,8 +398,8 @@ function ResultatDecouverte({ messageId, bloc, index, d }: { messageId: string; 
             {enCours ? <Loader2 className="animate-spin" /> : <Plus />}
             {t("assistant.actions.discoverAdd", { count: selection.size })}
           </Button>
-          {d.implementeurType === "request" && (
-            <p className="text-muted-foreground">{t("assistant.actions.discoverAddHint", { name: d.implementeurNom })}</p>
+          {d.implementerType === "request" && (
+            <p className="text-muted-foreground">{t("assistant.actions.discoverAddHint", { name: d.implementerName })}</p>
           )}
         </div>
       )}
@@ -412,29 +412,29 @@ function Dependances({ liste }: { liste: Dependency[] }) {
   const { t } = useTranslation();
   if (!liste.length) return <p className="mt-1 text-xs text-muted-foreground">{t("assistant.actions.depNone")}</p>;
   const groupes = [
-    { effet: "supprime", titre: t("assistant.actions.depDeleted"), classe: "text-destructive" },
-    { effet: "detache", titre: t("assistant.actions.depUnlinked"), classe: "text-muted-foreground" },
-    { effet: "casse", titre: t("assistant.actions.depBroken"), classe: "text-warning" },
+    { effect: "deleted", title: t("assistant.actions.depDeleted"), classe: "text-destructive" },
+    { effect: "detached", title: t("assistant.actions.depUnlinked"), classe: "text-muted-foreground" },
+    { effect: "broken", title: t("assistant.actions.depBroken"), classe: "text-warning" },
   ] as const;
   return (
     <div className="mt-1.5 space-y-1 text-xs">
-      {groupes.map(({ effet, titre, classe }) => {
-        const deps = liste.filter((d) => d.effet === effet);
+      {groupes.map(({ effect, title, classe }) => {
+        const deps = liste.filter((d) => d.effect === effect);
         if (!deps.length) return null;
         return (
-          <div key={effet}>
-            <p className={cn("font-medium", classe)}>{titre}</p>
+          <div key={effect}>
+            <p className={cn("font-medium", classe)}>{title}</p>
             <ul className="space-y-0.5 pl-3">
               {deps.map((d) => (
                 <li key={d.type}>
                   <span className="font-medium">
                     {d.total} × {t(`assistant.actions.types.${d.type}`, { defaultValue: d.type })}
                   </span>
-                  {d.noms.length > 0 && (
+                  {d.names.length > 0 && (
                     <span className="text-muted-foreground">
                       {" "}
-                      — {d.noms.join(", ")}
-                      {d.total > d.noms.length ? "…" : ""}
+                      — {d.names.join(", ")}
+                      {d.total > d.names.length ? "…" : ""}
                     </span>
                   )}
                 </li>

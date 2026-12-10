@@ -17,8 +17,8 @@ import { ajouterChampsDecouverts } from "./discovery.service";
  * Une découverte appliquée ajoute aussi au contrat ses nouveaux champs de premier niveau
  * (les sous-champs `objet.cle` restent à cocher dans la carte, pour ne pas dupliquer un objet).
  */
-export async function appliquerAutomatiquement(messageId: string, contenu: string, base: string): Promise<number> {
-  const blocs = extraireLots(contenu);
+export async function appliquerAutomatiquement(messageId: string, content: string, base: string): Promise<number> {
+  const blocs = extraireLots(content);
   if (!blocs.some((b) => b.lot)) return 0;
 
   const etat: EtatActions = {};
@@ -29,36 +29,36 @@ export async function appliquerAutomatiquement(messageId: string, contenu: strin
     // Une suppression n'est jamais appliquée sans clic, quel que soit le mode.
     const raison = apercu.some((a) => a.op === "delete")
       ? "delete"
-      : apercu.some((a) => a.erreurs.length)
+      : apercu.some((a) => a.errors.length)
       ? "errors"
-      : apercu.some((a) => a.critique)
+      : apercu.some((a) => a.critical)
       ? "critical"
       : apercu.some((a) => a.credentials?.length)
         ? "credentials"
-        : apercu.some((a) => a.decouverte?.confirmation)
+        : apercu.some((a) => a.discovery?.confirmation)
           ? "confirmation"
           : null;
     if (raison) {
-      etat[String(index)] = { appliqueLe: "", resultats: [], autoIgnore: raison };
+      etat[String(index)] = { appliedAt: "", results: [], autoIgnore: raison };
       continue;
     }
 
-    const resultats = await appliquerLot(bloc.lot, base);
-    for (const r of resultats) {
-      if (r.statut !== "ok" || !r.decouverte || !r.id) continue;
-      const premierNiveau = r.decouverte.nouveaux.filter((f) => !f.cle.includes(".")).map((f) => f.cle);
+    const results = await appliquerLot(bloc.lot, base);
+    for (const r of results) {
+      if (r.status !== "ok" || !r.discovery || !r.id) continue;
+      const premierNiveau = r.discovery.newFields.filter((f) => !f.key.includes(".")).map((f) => f.key);
       if (!premierNiveau.length) continue;
       try {
-        r.decouverte.ajoutes = await ajouterChampsDecouverts(base, r.id, r.decouverte, premierNiveau);
+        r.discovery.addedFields = await ajouterChampsDecouverts(base, r.id, r.discovery, premierNiveau);
       } catch (err) {
         console.error("Assistant (mode automatique) : ajout des champs découverts impossible :", err);
       }
     }
-    etat[String(index)] = { appliqueLe: new Date().toISOString(), resultats, auto: true };
+    etat[String(index)] = { appliedAt: new Date().toISOString(), results, auto: true };
     appliques++;
   }
 
-  const frais = lireEtat((await prisma.assistantMessage.findUnique({ where: { id: messageId } }))?.actionsEtat);
-  await prisma.assistantMessage.update({ where: { id: messageId }, data: { actionsEtat: JSON.stringify({ ...frais, ...etat }) } });
+  const frais = lireEtat((await prisma.assistantMessage.findUnique({ where: { id: messageId } }))?.actionsState);
+  await prisma.assistantMessage.update({ where: { id: messageId }, data: { actionsState: JSON.stringify({ ...frais, ...etat }) } });
   return appliques;
 }

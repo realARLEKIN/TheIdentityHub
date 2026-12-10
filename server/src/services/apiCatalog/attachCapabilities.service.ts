@@ -16,8 +16,8 @@ import { assertCapabilityCoverage } from "./validation";
 export async function attachCapabilities(body: unknown): Promise<{ created: number; attached: number }> {
   const data = attachCapabilitiesSchema.parse(body);
 
-  const cles = data.items.flatMap((item) => (item.create ? [item.create.cle] : []));
-  const doublon = cles.find((cle, index) => cles.indexOf(cle) !== index);
+  const cles = data.items.flatMap((item) => (item.create ? [item.create.key] : []));
+  const doublon = cles.find((key, index) => cles.indexOf(key) !== index);
   if (doublon) {
     throw new HttpError(409, `Clé de capability en double : ${doublon}`, msg("apiCatalog.errors.capabilityKeyTaken", { key: doublon }));
   }
@@ -32,21 +32,21 @@ export async function attachCapabilities(body: unknown): Promise<{ created: numb
 
       let capabilityId: string;
       if (item.create) {
-        if (await tx.apiCapability.findUnique({ where: { cle: item.create.cle } })) {
-          throw new HttpError(409, `La clé de capability « ${item.create.cle} » existe déjà`, msg("apiCatalog.errors.capabilityKeyTaken", { key: item.create.cle }));
+        if (await tx.apiCapability.findUnique({ where: { key: item.create.key } })) {
+          throw new HttpError(409, `La clé de capability « ${item.create.key} » existe déjà`, msg("apiCatalog.errors.capabilityKeyTaken", { key: item.create.key }));
         }
         const contract = JSON.stringify(item.create.contract);
-        assertCapabilityCoverage(contract, item.extraction, item.create.cle);
+        assertCapabilityCoverage(contract, item.extraction, item.create.key);
         capabilityId = (
           await tx.apiCapability.create({
-            data: { cle: item.create.cle, label: item.create.label, description: item.create.description, kind: item.create.kind, contract },
+            data: { key: item.create.key, label: item.create.label, description: item.create.description, kind: item.create.kind, contract },
           })
         ).id;
         created++;
       } else {
         const capability = await tx.apiCapability.findUnique({ where: { id: item.capabilityId! } });
         if (!capability) throw badRequest("Capability inconnue", msg("apiCatalog.errors.capabilityUnknown"));
-        assertCapabilityCoverage(capability.contract, item.extraction, capability.cle);
+        assertCapabilityCoverage(capability.contract, item.extraction, capability.key);
         capabilityId = capability.id;
       }
 

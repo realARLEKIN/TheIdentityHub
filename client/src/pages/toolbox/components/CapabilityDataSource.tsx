@@ -35,7 +35,7 @@ export function CapabilityDataSource({
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
   const { data: capabilities } = useCapabilities();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const runApiRequest = useRunApiRequest();
   const runSequence = useRunSequence();
 
@@ -43,7 +43,7 @@ export function CapabilityDataSource({
 
   const [capabilityId, setCapabilityId] = useState("");
   const [implementerId, setImplementerId] = useState("");
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,8 +63,8 @@ export function CapabilityDataSource({
   // Environnements de la SOLUTION de l'implémenteur choisi : une requête/séquence ne s'exécute
   // que là où elle est déclarée, jamais sur un environnement d'une autre solution.
   const envDispo = useMemo(
-    () => (environnements ?? []).filter((e) => e.solutionId === implementerChoisi?.solutionId),
-    [environnements, implementerChoisi]
+    () => (environments ?? []).filter((e) => e.solutionId === implementerChoisi?.solutionId),
+    [environments, implementerChoisi]
   );
 
   useEffect(() => {
@@ -86,13 +86,13 @@ export function CapabilityDataSource({
   const isPending = runApiRequest.isPending || runSequence.isPending;
 
   async function lancer(confirmed = false) {
-    if (!implementerChoisi || !environnementId) return;
+    if (!implementerChoisi || !environmentId) return;
     setError(null);
     try {
       const res =
         implementerChoisi.type === "sequence"
-          ? await runSequence.mutateAsync({ sequenceId: implementerChoisi.id, environnementId, inputs: {}, confirmed })
-          : await runApiRequest.mutateAsync({ requestId: implementerChoisi.id, environnementId, inputs: {}, confirmed });
+          ? await runSequence.mutateAsync({ sequenceId: implementerChoisi.id, environmentId, inputs: {}, confirmed })
+          : await runApiRequest.mutateAsync({ requestId: implementerChoisi.id, environmentId, inputs: {}, confirmed });
       setConfirmation(null);
 
       if (res.status !== "ok") {
@@ -106,7 +106,7 @@ export function CapabilityDataSource({
       // `itemErrors` n'existe que sur `SequenceRunResult` (itération) — absent pour une requête
       // simple, jamais `undefined` par erreur de frappe : on le lit uniquement quand c'est une séquence.
       const itemErrors = implementerChoisi.type === "sequence" ? (res as { itemErrors?: number }).itemErrors : undefined;
-      onData(res.extracted, implementerChoisi.nom, { truncated: res.truncated, itemErrors });
+      onData(res.extracted, implementerChoisi.name, { truncated: res.truncated, itemErrors });
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
         setConfirmation(err.confirmation);
@@ -130,7 +130,7 @@ export function CapabilityDataSource({
                 value={capabilityId}
                 onValueChange={setCapabilityId}
                 placeholder={t("toolbox.dataQuality.capabilitySource.capabilityPlaceholder")}
-                options={collectionCapabilities.map((c) => ({ value: c.id, label: `${c.label} (${c.cle})` }))}
+                options={collectionCapabilities.map((c) => ({ value: c.id, label: `${c.label} (${c.key})` }))}
               />
             </div>
             {showImplementerPicker && (
@@ -143,7 +143,7 @@ export function CapabilityDataSource({
                   disabled={!capabilityId || (implementers ?? []).length === 0}
                   options={(implementers ?? []).map((r) => ({
                     value: r.id,
-                    label: r.type === "sequence" ? `${r.nom} · ${r.solutionNom} (séquence)` : `${r.nom} · ${r.solutionNom}`,
+                    label: r.type === "sequence" ? `${r.name} · ${r.solutionName} (séquence)` : `${r.name} · ${r.solutionName}`,
                   }))}
                 />
               </div>
@@ -152,13 +152,13 @@ export function CapabilityDataSource({
               <Label className="text-xs">{t("toolbox.dataQuality.capabilitySource.environmentLabel")}</Label>
               <SearchableSelect aria-label={t("toolbox.dataQuality.capabilitySource.environmentLabel")}
                 className="w-full"
-                value={environnementId}
+                value={environmentId}
                 onValueChange={setEnvironnementId}
                 disabled={!implementerId || envDispo.length === 0}
                 placeholder={t("toolbox.dataQuality.capabilitySource.environmentPlaceholder")}
                 options={envDispo.map((e) => ({
                   value: e.id,
-                  label: `${e.client?.nom ?? ""} · ${e.classification} (${e.nomTenant})`,
+                  label: `${e.client?.name ?? ""} · ${e.classification} (${e.tenantName})`,
                 }))}
               />
             </div>
@@ -171,7 +171,7 @@ export function CapabilityDataSource({
             <p className="text-xs text-muted-foreground">{t("toolbox.dataQuality.capabilitySource.noEnvironment")}</p>
           )}
 
-          <Button type="button" size="sm" onClick={() => lancer(false)} disabled={!environnementId || isPending}>
+          <Button type="button" size="sm" onClick={() => lancer(false)} disabled={!environmentId || isPending}>
             {isPending ? <Loader2 className="animate-spin" /> : <Download />}
             {isPending ? t("toolbox.dataQuality.capabilitySource.running") : t("toolbox.dataQuality.capabilitySource.run")}
           </Button>

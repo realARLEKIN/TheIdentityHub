@@ -39,8 +39,8 @@ export function RunConfirmDialog({
     if (confirmation) setTenantInput("");
   }, [confirmation]);
 
-  const isProduction = confirmation?.environnement.classification.toLowerCase() === "production";
-  const tenantConfirmed = !isProduction || tenantInput.trim() === confirmation?.environnement.tenant;
+  const isProduction = confirmation?.environment.classification.toLowerCase() === "production";
+  const tenantConfirmed = !isProduction || tenantInput.trim() === confirmation?.environment.tenant;
 
   return (
     <AlertDialog open={confirmation !== null} onOpenChange={(open) => !open && onCancel()}>
@@ -63,15 +63,15 @@ export function RunConfirmDialog({
               </div>
               <div className="flex gap-2">
                 <dt className="w-28 shrink-0 text-muted-foreground">{t("apiCatalog.confirm.environmentLabel")}</dt>
-                <dd className="min-w-0 break-words">{confirmation.environnement.nom}</dd>
+                <dd className="min-w-0 break-words">{confirmation.environment.name}</dd>
               </div>
               <div className="flex gap-2">
                 <dt className="w-28 shrink-0 text-muted-foreground">{t("apiCatalog.confirm.classificationLabel")}</dt>
-                <dd>{confirmation.environnement.classification}</dd>
+                <dd>{confirmation.environment.classification}</dd>
               </div>
               <div className="flex gap-2">
                 <dt className="w-28 shrink-0 text-muted-foreground">{t("apiCatalog.confirm.tenantLabel")}</dt>
-                <dd className="font-mono">{confirmation.environnement.tenant}</dd>
+                <dd className="font-mono">{confirmation.environment.tenant}</dd>
               </div>
             </dl>
 

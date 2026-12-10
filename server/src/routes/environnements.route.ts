@@ -38,13 +38,13 @@ async function toApi(env: {
   clientId: string;
   solutionId: string;
   classification: string;
-  nomTenant: string;
-  actif: boolean;
+  tenantName: string;
+  active: boolean;
   createdAt: Date;
   updatedAt: Date;
   client?: unknown;
   solution?: SolutionWithAuthMethod | null;
-  credential?: { valeurs: string } | null;
+  credential?: { values: string } | null;
 }) {
   const { solution, credential, ...rest } = env;
   let credentials: Record<string, string> | null = null;
@@ -53,7 +53,7 @@ async function toApi(env: {
     const authDefinition = parseAuthDefinition(solution.authMethod.definition);
     // Indéchiffrable (MASTER_KEY changée, base restaurée ailleurs) : l'environnement reste listé,
     // sans credentials, pour que l'utilisateur puisse les ressaisir au lieu d'un écran en erreur.
-    credentials = decryptOrNull(() => decryptAndMaskCredentials(authDefinition, credential.valeurs));
+    credentials = decryptOrNull(() => decryptAndMaskCredentials(authDefinition, credential.values));
   }
 
   return {
@@ -69,24 +69,24 @@ environnementsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const { clientId } = req.query;
-    const environnements = await prisma.environnement.findMany({
+    const environments = await prisma.environment.findMany({
       where: typeof clientId === "string" ? { clientId } : undefined,
       orderBy: { createdAt: "desc" },
       include: { client: true, solution: solutionWithAuthMethod, credential: true },
     });
-    res.json(await Promise.all(environnements.map(toApi)));
+    res.json(await Promise.all(environments.map(toApi)));
   })
 );
 
 environnementsRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
-    const environnement = await prisma.environnement.findUnique({
+    const environment = await prisma.environment.findUnique({
       where: { id: req.params.id },
       include: { client: true, solution: solutionWithAuthMethod, credential: true },
     });
-    if (!environnement) throw notFound("Environnement");
-    res.json(await toApi(environnement));
+    if (!environment) throw notFound("Environnement");
+    res.json(await toApi(environment));
   })
 );
 
@@ -108,19 +108,19 @@ environnementsRouter.post(
     const encrypted = validateAndEncryptCredentials(authDefinition, data.credentials);
 
     const created = await prisma.$transaction(async (tx) => {
-      const environnement = await tx.environnement.create({
+      const environment = await tx.environment.create({
         data: {
           clientId: data.clientId,
           solutionId: data.solutionId,
           classification: data.classification,
-          nomTenant: data.nomTenant,
+          tenantName: data.tenantName,
           demoTenant: data.demoTenant,
         },
       });
       const credential = await tx.credential.create({
-        data: { environnementId: environnement.id, valeurs: encrypted },
+        data: { environmentId: environment.id, values: encrypted },
       });
-      return { ...environnement, client, solution, credential };
+      return { ...environment, client, solution, credential };
     });
 
     res.status(201).json(await toApi(created));
@@ -159,7 +159,7 @@ environnementsRouter.post(
 
     const result = await runCheckForTarget({
       solution,
-      nomTenant: data.nomTenant,
+      tenantName: data.tenantName,
       demoTenant: data.demoTenant,
       credentials: data.credentials,
       // Sans clé de cache : l'environnement n'existe pas encore, le jeton n'est pas gardé.
@@ -174,7 +174,7 @@ environnementsRouter.patch(
   asyncHandler(async (req, res) => {
     const data = updateEnvironnementSchema.parse(req.body);
 
-    const existing = await prisma.environnement.findUnique({
+    const existing = await prisma.environment.findUnique({
       where: { id: req.params.id },
       include: { solution: solutionWithAuthMethod, credential: true },
     });
@@ -183,23 +183,23 @@ environnementsRouter.patch(
     const { credentials, ...fields } = data;
 
     const updated = await prisma.$transaction(async (tx) => {
-      const environnement = await tx.environnement.update({ where: { id: existing.id }, data: fields });
+      const environment = await tx.environment.update({ where: { id: existing.id }, data: fields });
 
       let credential = existing.credential;
       if (credentials !== undefined) {
         const authDefinition = parseAuthDefinition(existing.solution!.authMethod.definition);
         // Anciennes valeurs illisibles : on repart de zéro, la saisie doit alors être complète.
-        const current = (existing.credential && decryptOrNull(() => decryptCredentials(existing.credential!.valeurs))) || {};
+        const current = (existing.credential && decryptOrNull(() => decryptCredentials(existing.credential!.values))) || {};
         const merged = { ...current, ...credentials };
         const encrypted = validateAndEncryptCredentials(authDefinition, merged);
         credential = await tx.credential.upsert({
-          where: { environnementId: existing.id },
-          create: { environnementId: existing.id, valeurs: encrypted },
-          update: { valeurs: encrypted },
+          where: { environmentId: existing.id },
+          create: { environmentId: existing.id, values: encrypted },
+          update: { values: encrypted },
         });
       }
 
-      return { ...environnement, client: undefined, solution: existing.solution, credential };
+      return { ...environment, client: undefined, solution: existing.solution, credential };
     });
 
     // Tenant, démo ou credentials ont pu changer : le jeton en cache ne vaut plus.
@@ -224,9 +224,9 @@ environnementsRouter.patch(
 environnementsRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const existing = await prisma.environnement.findUnique({ where: { id: req.params.id } });
+    const existing = await prisma.environment.findUnique({ where: { id: req.params.id } });
     if (!existing) throw notFound("Environnement");
-    await prisma.environnement.delete({ where: { id: existing.id } });
+    await prisma.environment.delete({ where: { id: existing.id } });
     clearCachedToken(existing.id);
     res.status(204).send();
   })

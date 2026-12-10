@@ -57,7 +57,7 @@ export function GuidePage() {
         </nav>
 
         <article className="min-w-0 space-y-4">
-          {guide.intro && <MarkdownView contenu={guide.intro} />}
+          {guide.intro && <MarkdownView content={guide.intro} />}
           {guide.sections.map((s) => (
             <section key={s.id} id={`guide-${s.id}`} className="scroll-mt-2 space-y-2 rounded-lg border p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -68,7 +68,7 @@ export function GuidePage() {
                   </Button>
                 )}
               </div>
-              <MarkdownView contenu={s.body} />
+              <MarkdownView content={s.body} />
             </section>
           ))}
         </article>

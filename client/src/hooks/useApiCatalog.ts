@@ -84,7 +84,7 @@ export function useDeleteCapability() {
 export function useDuplicateCapability() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateCapability(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateCapability(id, suffix),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-capabilities"] }),
   });
 }
@@ -112,7 +112,7 @@ export function useApiFolders(solutionId: string | undefined) {
 export function useCreateApiFolder(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { nom: string; parentId?: string | null; ordre?: number }) => createApiFolder({ solutionId, ...data }),
+    mutationFn: (data: { name: string; parentId?: string | null; position?: number }) => createApiFolder({ solutionId, ...data }),
     onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
@@ -148,7 +148,7 @@ export function useReorderApiFolders(solutionId: string) {
       const previous = queryClient.getQueryData<ApiRequestFolder[]>(key);
       if (previous) {
         const byId = new Map(previous.map((f) => [f.id, f]));
-        const patched = items.map((it, ordre) => ({ ...byId.get(it.id)!, parentId: it.parentId, ordre }));
+        const patched = items.map((it, position) => ({ ...byId.get(it.id)!, parentId: it.parentId, position }));
         const touched = new Set(items.map((i) => i.id));
         queryClient.setQueryData<ApiRequestFolder[]>(key, [...patched, ...previous.filter((f) => !touched.has(f.id))]);
       }
@@ -173,7 +173,7 @@ export function useReorderApiRequests(solutionId: string) {
       const previous = queryClient.getQueryData<ApiRequest[]>(key);
       if (previous) {
         const byId = new Map(previous.map((r) => [r.id, r]));
-        const patched = items.map((it, ordre) => ({ ...byId.get(it.id)!, folderId: it.folderId, ordre }));
+        const patched = items.map((it, position) => ({ ...byId.get(it.id)!, folderId: it.folderId, position }));
         // Conserve d'éventuelles requêtes hors du lot (filtre de recherche) sans les perdre.
         const touched = new Set(items.map((i) => i.id));
         const untouched = previous.filter((r) => !touched.has(r.id));
@@ -250,7 +250,7 @@ export function useDeleteApiRequest(solutionId: string) {
 export function useDuplicateApiRequest(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateApiRequest(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateApiRequest(id, suffix),
     onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
@@ -327,7 +327,7 @@ export function useDeleteApiSequence(solutionId: string) {
 export function useDuplicateApiSequence(solutionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateApiSequence(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateApiSequence(id, suffix),
     onSuccess: () => invalidateCatalog(queryClient, solutionId),
   });
 }
@@ -344,7 +344,7 @@ export function useReorderApiSequences(solutionId: string) {
       if (previous) {
         const byId = new Map(previous.map((s) => [s.id, s]));
         const touched = new Set(orderedIds);
-        const patched = orderedIds.map((id, ordre) => ({ ...byId.get(id)!, ordre }));
+        const patched = orderedIds.map((id, position) => ({ ...byId.get(id)!, position }));
         const untouched = previous.filter((s) => !touched.has(s.id));
         queryClient.setQueryData<ApiSequence[]>(key, [...patched, ...untouched]);
       }

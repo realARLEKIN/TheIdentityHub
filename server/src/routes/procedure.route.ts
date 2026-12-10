@@ -12,8 +12,8 @@ export const procedureRouter = Router();
 type ProcedureRow = {
   id: string;
   solutionId: string;
-  nom: string;
-  contenu: string;
+  name: string;
+  content: string;
   tags: string;
   createdAt: Date;
   updatedAt: Date;
@@ -30,7 +30,7 @@ export function parseTags(raw: string): string[] {
   }
 }
 
-function toApi(row: ProcedureRow & { solution?: { nom: string } | null }) {
+function toApi(row: ProcedureRow & { solution?: { name: string } | null }) {
   const { tags, ...rest } = row;
   return { ...rest, tags: parseTags(tags) };
 }
@@ -49,8 +49,8 @@ procedureRouter.get(
     const { solutionId, tag } = req.query;
     const rows = await prisma.procedure.findMany({
       where: typeof solutionId === "string" && solutionId ? { solutionId } : undefined,
-      orderBy: [{ nom: "asc" }],
-      include: { solution: { select: { nom: true } } },
+      orderBy: [{ name: "asc" }],
+      include: { solution: { select: { name: true } } },
     });
 
     // Le filtrage par tag se fait en mémoire : SQLite ne sait pas interroger un JSON
@@ -70,10 +70,10 @@ procedureRouter.get(
     for (const row of rows) {
       for (const tag of parseTags(row.tags)) {
         // Regroupement insensible à la casse, en gardant la première graphie rencontrée.
-        const cle = tag.toLocaleLowerCase();
-        const existant = compte.get(cle);
+        const key = tag.toLocaleLowerCase();
+        const existant = compte.get(key);
         if (existant) existant.count++;
-        else compte.set(cle, { tag, count: 1 });
+        else compte.set(key, { tag, count: 1 });
       }
     }
     res.json([...compte.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)));
@@ -85,7 +85,7 @@ procedureRouter.get(
   asyncHandler(async (req, res) => {
     const row = await prisma.procedure.findUnique({
       where: { id: req.params.id },
-      include: { solution: { select: { nom: true } } },
+      include: { solution: { select: { name: true } } },
     });
     if (!row) throw notFound("Procédure");
     res.json(toApi(row));
@@ -102,7 +102,7 @@ procedureRouter.post(
     try {
       const row = await prisma.procedure.create({
         data: { ...data, tags: JSON.stringify(data.tags) },
-        include: { solution: { select: { nom: true } } },
+        include: { solution: { select: { name: true } } },
       });
       res.status(201).json(toApi(row));
     } catch (err) {
@@ -127,12 +127,12 @@ procedureRouter.put(
       const row = await prisma.procedure.update({
         where: { id: req.params.id },
         data: {
-          ...(data.nom !== undefined ? { nom: data.nom } : {}),
-          ...(data.contenu !== undefined ? { contenu: data.contenu } : {}),
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.content !== undefined ? { content: data.content } : {}),
           ...(data.solutionId !== undefined ? { solutionId: data.solutionId } : {}),
           ...(data.tags !== undefined ? { tags: JSON.stringify(data.tags) } : {}),
         },
-        include: { solution: { select: { nom: true } } },
+        include: { solution: { select: { name: true } } },
       });
       res.json(toApi(row));
     } catch (err) {
@@ -155,16 +155,16 @@ procedureRouter.delete(
 procedureRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.procedure.findUnique({ where: { id: req.params.id } });
     if (!source) throw notFound("Procédure");
 
-    const nom = await nomDeCopie(source.nom, suffixe, async (candidat) =>
-      Boolean(await prisma.procedure.findFirst({ where: { solutionId: source.solutionId, nom: candidat } }))
+    const name = await nomDeCopie(source.name, suffix, async (candidat) =>
+      Boolean(await prisma.procedure.findFirst({ where: { solutionId: source.solutionId, name: candidat } }))
     );
     const copie = await prisma.procedure.create({
-      data: { solutionId: source.solutionId, nom, contenu: source.contenu, tags: source.tags },
-      include: { solution: { select: { nom: true } } },
+      data: { solutionId: source.solutionId, name, content: source.content, tags: source.tags },
+      include: { solution: { select: { name: true } } },
     });
     res.status(201).json(toApi(copie));
   })

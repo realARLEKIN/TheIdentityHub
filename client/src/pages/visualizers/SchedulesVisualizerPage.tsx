@@ -156,7 +156,7 @@ export function SchedulesVisualizerPage() {
             value={envId}
             onValueChange={(id) => setParams({ env: id })}
             placeholder={t("visualizer.schedules.pickEnvironment")}
-            options={(duClient ?? []).map((e) => ({ value: e.id, label: `${e.clientNom} · ${e.classification} (${e.nomTenant}) — ${e.solutionNom}` }))}
+            options={(duClient ?? []).map((e) => ({ value: e.id, label: `${e.clientName} · ${e.classification} (${e.tenantName}) — ${e.solutionName}` }))}
           />
         </div>
         {env && <Badge variant="secondary">{t(`visualizer.schedules.platform.${env.platform}`)}</Badge>}
@@ -200,7 +200,7 @@ function SetupCard({ readiness, installing, onInstall }: { readiness: ScheduleRe
       </div>
       <ul className="space-y-1 text-xs">
         {readiness.items.map((i) => (
-          <li key={i.cle} className="flex flex-wrap items-center gap-2">
+          <li key={i.key} className="flex flex-wrap items-center gap-2">
             {i.status === "ready" ? <CheckCircle2 className="size-3.5 text-success" aria-hidden /> : <XCircle className={cn("size-3.5", i.required ? "text-destructive" : "text-muted-foreground")} aria-hidden />}
             <span className="font-medium">{i.label}</span>
             <code className="text-[11px] text-muted-foreground">
@@ -255,9 +255,9 @@ function LoadStatus({ summary }: { summary: ScheduleLoadSummary }) {
         </p>
       )}
       {problems.map((s: ScheduleCallStatus) => (
-        <details key={s.cle} className={cn("rounded-md border px-2 py-1", s.status === "error" ? "border-destructive/40" : "border-warning/40")}>
+        <details key={s.key} className={cn("rounded-md border px-2 py-1", s.status === "error" ? "border-destructive/40" : "border-warning/40")}>
           <summary className="cursor-pointer">
-            <code className="text-[11px]">{s.cle}</code> — {t(`visualizer.schedules.callStatus.${s.status}`)}
+            <code className="text-[11px]">{s.key}</code> — {t(`visualizer.schedules.callStatus.${s.status}`)}
             {s.failures?.length ? ` · ${t("visualizer.schedules.failures", { count: s.failures.length })}` : ""}
             {s.message ? ` · ${text(s.message)}` : ""}
           </summary>
@@ -281,7 +281,7 @@ function LoadStatus({ summary }: { summary: ScheduleLoadSummary }) {
 function WeekView({ plan, summary, week, setWeek }: { plan: WeekPlan; summary: ScheduleLoadSummary; week: string; setWeek: (w: string) => void }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState(view.tab);
-  const envId = summary.environnement.id;
+  const envId = summary.environment.id;
   const [hidden, setHidden] = useKept<Set<string>>(envId, "hidden", new Set());
   const [showInactive, setShowInactive] = useKept(envId, "showInactive", true);
   const [showFrequent, setShowFrequent] = useKept(envId, "showFrequent", true);

@@ -30,7 +30,7 @@ export function DashboardsPage() {
 
   const { data: solutions } = useSolutions();
   const { data: capabilities } = useCapabilities();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
 
   // `?solutionId=` : arrivée depuis la Supervision, sur la solution qu'on y regardait.
   const [searchParams] = useSearchParams();
@@ -66,14 +66,14 @@ export function DashboardsPage() {
   /** Capabilities réellement implémentées par la Solution (par une requête OU une séquence). */
   const solutionCapabilities: ApiCapability[] = useMemo(() => {
     const keys = new Set<string>();
-    for (const r of requests ?? []) if (r.capability) keys.add(r.capability.cle);
-    for (const s of sequences ?? []) if (s.capability) keys.add(s.capability.cle);
-    return (capabilities ?? []).filter((c) => keys.has(c.cle));
+    for (const r of requests ?? []) if (r.capability) keys.add(r.capability.key);
+    for (const s of sequences ?? []) if (s.capability) keys.add(s.capability.key);
+    return (capabilities ?? []).filter((c) => keys.has(c.key));
   }, [requests, sequences, capabilities]);
 
   const solutionEnvironnements = useMemo(
-    () => (environnements ?? []).filter((e) => e.solutionId === solutionId && e.actif),
-    [environnements, solutionId]
+    () => (environments ?? []).filter((e) => e.solutionId === solutionId && e.active),
+    [environments, solutionId]
   );
 
   const selectedWidget = widgets?.find((w) => w.id === selectedWidgetId) ?? null;
@@ -96,7 +96,7 @@ export function DashboardsPage() {
   const showDashboardEditor = mode === "dashboards" && (creating || !!selectedDashboard);
 
   const filteredDashboards = (dashboards ?? []).filter((d) =>
-    d.nom.toLowerCase().includes(query.trim().toLowerCase())
+    d.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   return (
@@ -111,7 +111,7 @@ export function DashboardsPage() {
               onValueChange={onSelectSolution}
               placeholder={t("apiCatalog.solutionPlaceholder")}
               className="w-full"
-              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.nom }))}
+              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.name }))}
             />
           </div>
         }
@@ -125,7 +125,7 @@ export function DashboardsPage() {
               {(solutions ?? []).map((s) => (
                 <li key={s.id}>
                   <Button type="button" variant="outline" size="sm" onClick={() => onSelectSolution(s.id)}>
-                    {s.nom}
+                    {s.name}
                   </Button>
                 </li>
               ))}
@@ -213,7 +213,7 @@ export function DashboardsPage() {
                             )}
                           >
                             <LayoutDashboard className="size-3.5 shrink-0 text-muted-foreground" />
-                            <span className="min-w-0 flex-1 truncate">{d.nom}</span>
+                            <span className="min-w-0 flex-1 truncate">{d.name}</span>
                             <span className="shrink-0 text-xs text-muted-foreground">{d.widgetIds.length}</span>
                           </button>
                         );
@@ -242,7 +242,7 @@ export function DashboardsPage() {
                 solutionId={solutionId}
                 widget={creating ? null : selectedWidget}
                 capabilities={solutionCapabilities}
-                environnements={solutionEnvironnements}
+                environments={solutionEnvironnements}
                 onSaved={(id) => {
                   setSelectedWidgetId(id);
                   setCreating(false);
@@ -258,7 +258,7 @@ export function DashboardsPage() {
                 solutionId={solutionId}
                 dashboard={creating ? null : selectedDashboard}
                 widgets={widgets ?? []}
-                environnements={solutionEnvironnements}
+                environments={solutionEnvironnements}
                 onSaved={(id) => {
                   setSelectedDashboardId(id);
                   setCreating(false);

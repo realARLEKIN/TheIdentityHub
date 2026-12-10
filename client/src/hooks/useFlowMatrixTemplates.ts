@@ -58,7 +58,7 @@ export function useDeleteFlowMatrixTemplate() {
 export function useDuplicateFlowMatrixTemplate() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, suffixe }: { id: string; suffixe: string }) => duplicateFlowMatrixTemplate(id, suffixe),
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => duplicateFlowMatrixTemplate(id, suffix),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["flow-matrix-templates"] }),
   });
 }
@@ -75,8 +75,8 @@ export function useApplyFlowMatrixTemplate(matrixId: string) {
     mutationFn: (templateId: string) => applyFlowMatrixTemplate(matrixId, templateId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["zones", matrixId] });
-      queryClient.invalidateQueries({ queryKey: ["systemes", matrixId] });
-      queryClient.invalidateQueries({ queryKey: ["connexions", matrixId] });
+      queryClient.invalidateQueries({ queryKey: ["systems", matrixId] });
+      queryClient.invalidateQueries({ queryKey: ["connections", matrixId] });
       queryClient.invalidateQueries({ queryKey: ["flow-matrices"] });
     },
   });

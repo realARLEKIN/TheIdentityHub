@@ -18,7 +18,7 @@ import type { BulkConfirmEnvironnement } from "@/lib/api";
 export type BulkConfirmation = {
   methods: string[];
   rows: number;
-  environnements: BulkConfirmEnvironnement[];
+  environments: BulkConfirmEnvironnement[];
 };
 
 /**
@@ -49,7 +49,7 @@ export function BulkConfirmDialog({
     if (confirmation) setSaisie("");
   }, [confirmation]);
 
-  const production = (confirmation?.environnements ?? []).filter(
+  const production = (confirmation?.environments ?? []).filter(
     (e) => e.classification.toLowerCase() === "production"
   );
   const valide = production.length === 0 || saisie.trim() === String(confirmation?.rows ?? 0);
@@ -76,10 +76,10 @@ export function BulkConfirmDialog({
               <div className="flex gap-2">
                 <dt className="w-36 shrink-0 text-muted-foreground">{t("bulk.confirm.targetsLabel")}</dt>
                 <dd className="min-w-0 space-y-0.5">
-                  {confirmation.environnements.map((e) => (
+                  {confirmation.environments.map((e) => (
                     <div key={e.id} className="break-words">
-                      <span className="font-medium">{e.solutionNom}</span>{" "}
-                      <span className="font-mono text-xs">{e.nomTenant}</span>{" "}
+                      <span className="font-medium">{e.solutionName}</span>{" "}
+                      <span className="font-mono text-xs">{e.tenantName}</span>{" "}
                       <span className="text-muted-foreground">({e.classification})</span>
                     </div>
                   ))}
@@ -93,7 +93,7 @@ export function BulkConfirmDialog({
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                   <p>
                     {t("bulk.confirm.productionWarning", {
-                      tenants: production.map((e) => e.nomTenant).join(", "),
+                      tenants: production.map((e) => e.tenantName).join(", "),
                     })}
                   </p>
                 </div>

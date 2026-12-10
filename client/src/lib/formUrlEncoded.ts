@@ -13,7 +13,7 @@
  * que plus aucune substitution ne reconnaîtrait.
  */
 
-export type FormPair = { cle: string; valeur: string };
+export type FormPair = { key: string; value: string };
 
 /**
  * Jeton de template, identique à celui reconnu côté serveur.
@@ -54,8 +54,8 @@ function decodeSegment(segment: string): string {
  */
 export function buildFormTemplate(pairs: FormPair[]): string {
   return pairs
-    .filter((p) => p.cle.trim() !== "")
-    .map((p) => `${encodeSegment(p.cle.trim())}=${encodeSegment(p.valeur)}`)
+    .filter((p) => p.key.trim() !== "")
+    .map((p) => `${encodeSegment(p.key.trim())}=${encodeSegment(p.value)}`)
     .join("&");
 }
 
@@ -72,7 +72,7 @@ export function parseFormTemplate(template: string): FormPair[] {
       const idx = chunk.indexOf("=");
       const rawKey = idx === -1 ? chunk : chunk.slice(0, idx);
       const rawValue = idx === -1 ? "" : chunk.slice(idx + 1);
-      return { cle: decodeSegment(rawKey).trim(), valeur: decodeSegment(rawValue).trim() };
+      return { key: decodeSegment(rawKey).trim(), value: decodeSegment(rawValue).trim() };
     })
-    .filter((p) => p.cle !== "");
+    .filter((p) => p.key !== "");
 }

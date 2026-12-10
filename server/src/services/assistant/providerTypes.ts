@@ -15,4 +15,4 @@ export class ClaudeCliError extends Error {
   }
 }
 
-export type ClaudeTurn = { role: "user" | "assistant"; contenu: string };
+export type ClaudeTurn = { role: "user" | "assistant"; content: string };

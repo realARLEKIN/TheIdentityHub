@@ -19,16 +19,16 @@ import { ApiError } from "@/lib/api";
 import type { AuthDefinition, BodyType, Champ, HttpMethod } from "@/lib/types";
 
 type Mode = AuthDefinition["mode"];
-type RequestHeader = { nom: string; value_template: string };
+type RequestHeader = { name: string; value_template: string };
 
 const METHOD_OPTIONS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 function emptyChamp(): Champ {
-  return { cle: "", label: "", secret: false };
+  return { key: "", label: "", secret: false };
 }
 
 function emptyRequestHeader(): RequestHeader {
-  return { nom: "", value_template: "" };
+  return { name: "", value_template: "" };
 }
 
 export function AdminAuthMethodFormPage() {
@@ -53,9 +53,9 @@ export function AdminAuthMethodFormPage() {
   const createAuthMethod = useCreateAuthMethod();
   const updateAuthMethod = useUpdateAuthMethod(authMethodId ?? "");
 
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const [mode, setMode] = useState<Mode>("basic");
-  const [champs, setChamps] = useState<Champ[]>([emptyChamp()]);
+  const [fields, setChamps] = useState<Champ[]>([emptyChamp()]);
 
   // mode: token_request
   const [method, setMethod] = useState<HttpMethod>("POST");
@@ -72,7 +72,7 @@ export function AdminAuthMethodFormPage() {
   const [injectionValueTemplate, setInjectionValueTemplate] = useState("");
 
   // mode: custom
-  const [customHeaders, setCustomHeaders] = useState<RequestHeader[]>([{ nom: "", value_template: "" }]);
+  const [customHeaders, setCustomHeaders] = useState<RequestHeader[]>([{ name: "", value_template: "" }]);
 
   // Endpoint de test optionnel (health check), commun à tous les modes
   const [healthEnabled, setHealthEnabled] = useState(false);
@@ -82,10 +82,10 @@ export function AdminAuthMethodFormPage() {
 
   useEffect(() => {
     if (!authMethod) return;
-    setNom(authMethod.nom);
+    setNom(authMethod.name);
     const def = authMethod.definition;
     setMode(def.mode);
-    setChamps(def.champs);
+    setChamps(def.fields);
     if (def.mode === "token_request") {
       setMethod(def.token_request.method);
       setPath(def.token_request.path);
@@ -116,7 +116,7 @@ export function AdminAuthMethodFormPage() {
   useSetBreadcrumb([
     { label: t("nav.configuration") },
     { label: t("nav.authMethods"), href: "/admin/auth-methods" },
-    { label: isEdit ? authMethod?.nom ?? "…" : t("admin.authMethods.form.titleNew") },
+    { label: isEdit ? authMethod?.name ?? "…" : t("admin.authMethods.form.titleNew") },
   ]);
 
   function updateChamp(index: number, patch: Partial<Champ>) {
@@ -163,7 +163,7 @@ export function AdminAuthMethodFormPage() {
     if (mode === "token_request") {
       return {
         mode,
-        champs,
+        fields,
         token_request: {
           method,
           path,
@@ -181,18 +181,18 @@ export function AdminAuthMethodFormPage() {
       };
     }
     if (mode === "basic") {
-      return { mode, champs, injection: { header: injectionHeader, value_template: injectionValueTemplate }, health_check };
+      return { mode, fields, injection: { header: injectionHeader, value_template: injectionValueTemplate }, health_check };
     }
-    return { mode, champs, injection: { headers: customHeaders }, health_check };
+    return { mode, fields, injection: { headers: customHeaders }, health_check };
   }
 
-  const formState = JSON.stringify({ nom, mode, champs, method, path, requestHeaders, bodyType, bodyTemplate, tokenPath, expiresInPath, defaultTtlSeconds, injectionHeader, injectionValueTemplate, customHeaders, healthEnabled, healthMethod, healthPath, healthExpectedStatus });
+  const formState = JSON.stringify({ name, mode, fields, method, path, requestHeaders, bodyType, bodyTemplate, tokenPath, expiresInPath, defaultTtlSeconds, injectionHeader, injectionValueTemplate, customHeaders, healthEnabled, healthMethod, healthPath, healthExpectedStatus });
   const { dirty, reset } = useDirtySnapshot(formState, !isEdit || !!authMethod);
   const unsaved = useUnsavedChanges(dirty);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload = { nom, definition: buildDefinition() };
+    const payload = { name, definition: buildDefinition() };
 
     try {
       if (isEdit) {
@@ -226,11 +226,11 @@ export function AdminAuthMethodFormPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="nom">{t("admin.authMethods.form.nameLabel")}</Label>
+              <Label htmlFor="name">{t("admin.authMethods.form.nameLabel")}</Label>
               <Input
-                id="nom"
+                id="name"
                 placeholder={t("admin.authMethods.form.namePlaceholder")}
-                value={nom}
+                value={name}
                 onChange={(e) => setNom(e.target.value)}
                 required
               />
@@ -256,14 +256,14 @@ export function AdminAuthMethodFormPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            {champs.map((champ, index) => (
+            {fields.map((field, index) => (
               <div key={index} className="flex items-end gap-3 rounded-md border p-3">
                 <div className="flex-1 space-y-2">
                   <Label>{t("admin.authMethods.form.fieldKeyLabel")}</Label>
                   <Input
                     placeholder={t("admin.authMethods.form.fieldKeyPlaceholder")}
-                    value={champ.cle}
-                    onChange={(e) => updateChamp(index, { cle: e.target.value })}
+                    value={field.key}
+                    onChange={(e) => updateChamp(index, { key: e.target.value })}
                     required
                   />
                 </div>
@@ -271,14 +271,14 @@ export function AdminAuthMethodFormPage() {
                   <Label>{t("admin.authMethods.form.fieldLabelLabel")}</Label>
                   <Input
                     placeholder={t("admin.authMethods.form.fieldLabelPlaceholder")}
-                    value={champ.label}
+                    value={field.label}
                     onChange={(e) => updateChamp(index, { label: e.target.value })}
                     required
                   />
                 </div>
                 <div className="flex items-center gap-2 pb-2">
                   <Switch
-                    checked={champ.secret}
+                    checked={field.secret}
                     onCheckedChange={(secret) => updateChamp(index, { secret })}
                     id={`secret-${index}`}
                   />
@@ -289,7 +289,7 @@ export function AdminAuthMethodFormPage() {
                   variant="ghost"
                   size="icon"
                   onClick={() => removeChamp(index)}
-                  disabled={champs.length === 1}
+                  disabled={fields.length === 1}
                 >
                   <Trash2 />
                 </Button>
@@ -338,8 +338,8 @@ export function AdminAuthMethodFormPage() {
                       <Label>{t("admin.authMethods.form.headerLabel")}</Label>
                       <Input
                         placeholder={t("admin.authMethods.form.headerPlaceholder")}
-                        value={header.nom}
-                        onChange={(e) => updateRequestHeader(index, { nom: e.target.value })}
+                        value={header.name}
+                        onChange={(e) => updateRequestHeader(index, { name: e.target.value })}
                       />
                     </div>
                     <div className="flex-1 space-y-2">
@@ -463,8 +463,8 @@ export function AdminAuthMethodFormPage() {
                       <Label>{t("admin.authMethods.form.headerLabel")}</Label>
                       <Input
                         placeholder={t("admin.authMethods.form.customHeaderPlaceholder")}
-                        value={header.nom}
-                        onChange={(e) => updateCustomHeader(index, { nom: e.target.value })}
+                        value={header.name}
+                        onChange={(e) => updateCustomHeader(index, { name: e.target.value })}
                         required
                       />
                     </div>

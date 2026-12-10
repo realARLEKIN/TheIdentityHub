@@ -4,17 +4,17 @@ import { Db, emptyApplyResult, ExportedClient, ImportApplyResult, ImportDecision
 export async function exportClients(db: Db, ids: string[]): Promise<ExportedClient[]> {
   if (ids.length === 0) return [];
   const rows = await db.client.findMany({ where: { id: { in: ids } } });
-  return rows.map((r) => ({ ref: r.id, nom: r.nom, logo: r.logo, description: r.description }));
+  return rows.map((r) => ({ ref: r.id, name: r.name, logo: r.logo, description: r.description }));
 }
 
 export async function previewClients(db: Db, items: ExportedClient[]): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
   for (const item of items) {
-    const existing = await db.client.findFirst({ where: { nom: item.nom } });
+    const existing = await db.client.findFirst({ where: { name: item.name } });
     preview.push({
       type: "client",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -31,11 +31,11 @@ export async function applyClients(
   const result = emptyApplyResult();
 
   for (const item of items) {
-    const existing = await db.client.findFirst({ where: { nom: item.nom } });
+    const existing = await db.client.findFirst({ where: { name: item.name } });
     const data = { logo: item.logo, description: item.description };
 
     if (!existing) {
-      const created = await db.client.create({ data: { nom: item.nom, ...data } });
+      const created = await db.client.create({ data: { name: item.name, ...data } });
       refMap.set(item.ref, created.id);
       result.created++;
       continue;
@@ -50,8 +50,8 @@ export async function applyClients(
       refMap.set(item.ref, updated.id);
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (name) => !!(await db.client.findFirst({ where: { nom: name } })));
-      const created = await db.client.create({ data: { nom, ...data } });
+      const name = await makeUniqueName(item.name, async (name) => !!(await db.client.findFirst({ where: { name: name } })));
+      const created = await db.client.create({ data: { name, ...data } });
       refMap.set(item.ref, created.id);
       result.duplicated++;
     }

@@ -22,7 +22,7 @@ import { exportCloudRules } from "./rulesExport.service";
  */
 
 export type CapabilityStatus = {
-  cle: string;
+  key: string;
   status: "ok" | "partial" | "missing" | "error" | "confirmation" | "notRun";
   /** Éléments lus (somme sur les sources pour un appel par source). */
   count: number;
@@ -38,7 +38,7 @@ export type CapabilityStatus = {
 type Row = Record<string, unknown>;
 
 export type IscRawModel = {
-  environnement: { id: string; clientNom: string; classification: string; nomTenant: string; solutionId: string; solutionNom: string };
+  environment: { id: string; clientName: string; classification: string; tenantName: string; solutionId: string; solutionName: string };
   fetchedAt: string;
   durationMs: number;
   statuses: CapabilityStatus[];
@@ -60,13 +60,13 @@ export type IscRawModel = {
 };
 
 const cache = new Map<string, IscRawModel>();
-export const lastLoad = (environnementId: string) => cache.get(environnementId) ?? null;
+export const lastLoad = (environmentId: string) => cache.get(environmentId) ?? null;
 
 const asRows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : v && typeof v === "object" ? [v as Row] : []);
 
-async function runOne(environnementId: string, cle: string, ctx: EnvironnementExecutionContext, inputs: Row = {}) {
+async function runOne(environmentId: string, key: string, ctx: EnvironnementExecutionContext, inputs: Row = {}) {
   const started = Date.now();
-  const outcome = await runCapability(environnementId, cle, inputs, ctx);
+  const outcome = await runCapability(environmentId, key, inputs, ctx);
   return { outcome, durationMs: Date.now() - started };
 }
 
@@ -84,11 +84,11 @@ const PER_SOURCE_KEYS = {
   attributeSyncBySource: "isc.attributeSync.get",
 } as const;
 
-export async function loadIscModel(environnementId: string): Promise<IscRawModel> {
+export async function loadIscModel(environmentId: string): Promise<IscRawModel> {
   const started = Date.now();
-  const env = await prisma.environnement.findUnique({ where: { id: environnementId }, include: { client: true, solution: true } });
+  const env = await prisma.environment.findUnique({ where: { id: environmentId }, include: { client: true, solution: true } });
   if (!env || !env.solution) throw badRequest("Environnement inconnu");
-  const ctx = await loadEnvironnementExecutionContext(environnementId);
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
   const concurrency = await getSupervisionConcurrency();
 
   const statuses = new Map<string, CapabilityStatus>();
@@ -106,34 +106,34 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
   };
 
   // 0. Export des règles cloud : job asynchrone lancé tout de suite, en parallèle du reste.
-  const rulesExport = exportCloudRules(environnementId, ctx).catch((err) => ({
+  const rulesExport = exportCloudRules(environmentId, ctx).catch((err) => ({
     rules: [],
     exported: false,
-    statuses: [{ cle: "isc.spConfig.exportStart", status: "error" as const, count: 0, calls: 0, durationMs: 0, message: err instanceof Error ? err.message : String(err) }],
+    statuses: [{ key: "isc.spConfig.exportStart", status: "error" as const, count: 0, calls: 0, durationMs: 0, message: err instanceof Error ? err.message : String(err) }],
   }));
 
   // 1. Appels du tenant, en parallèle borné.
-  await mapBounded(Object.entries(TENANT_KEYS), concurrency, async ([champ, cle]) => {
+  await mapBounded(Object.entries(TENANT_KEYS), concurrency, async ([field, key]) => {
     try {
-      const { outcome, durationMs } = await runOne(environnementId, cle, ctx);
+      const { outcome, durationMs } = await runOne(environmentId, key, ctx);
       if (!outcome.covered) {
-        statuses.set(cle, { cle, status: "missing", count: 0, calls: 0, durationMs });
+        statuses.set(key, { key, status: "missing", count: 0, calls: 0, durationMs });
         return;
       }
       if (outcome.confirmationRequired) {
-        statuses.set(cle, { cle, status: "confirmation", count: 0, calls: 0, durationMs, implementedBy: outcome.request.nom });
+        statuses.set(key, { key, status: "confirmation", count: 0, calls: 0, durationMs, implementedBy: outcome.request.name });
         return;
       }
       const r = outcome.result;
       if (r.status !== "ok") {
-        statuses.set(cle, { cle, status: "error", count: 0, calls: 1, durationMs, implementedBy: outcome.request.nom, message: r.message });
+        statuses.set(key, { key, status: "error", count: 0, calls: 1, durationMs, implementedBy: outcome.request.name, message: r.message });
         return;
       }
       const rows = asRows(r.extracted);
-      (data as unknown as Record<string, Row[]>)[champ] = rows;
-      statuses.set(cle, { cle, status: "ok", count: rows.length, calls: 1, durationMs, implementedBy: outcome.request.nom, truncated: r.truncated });
+      (data as unknown as Record<string, Row[]>)[field] = rows;
+      statuses.set(key, { key, status: "ok", count: rows.length, calls: 1, durationMs, implementedBy: outcome.request.name, truncated: r.truncated });
     } catch (err) {
-      statuses.set(cle, { cle, status: "error", count: 0, calls: 0, durationMs: 0, message: err instanceof Error ? err.message : String(err) });
+      statuses.set(key, { key, status: "error", count: 0, calls: 0, durationMs: 0, message: err instanceof Error ? err.message : String(err) });
     }
   });
 
@@ -141,9 +141,9 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
   const sources = data.sources
     .map((s) => ({ id: String(s.id ?? ""), name: String(s.name ?? s.id ?? "") }))
     .filter((s) => s.id);
-  for (const [champ, cle] of Object.entries(PER_SOURCE_KEYS)) {
-    const status: CapabilityStatus = { cle, status: "ok", count: 0, calls: 0, durationMs: 0, failures: [] };
-    statuses.set(cle, status);
+  for (const [field, key] of Object.entries(PER_SOURCE_KEYS)) {
+    const status: CapabilityStatus = { key, status: "ok", count: 0, calls: 0, durationMs: 0, failures: [] };
+    statuses.set(key, status);
     if (!sources.length) {
       status.status = "notRun";
       status.message = { key: "visualizer.isc.load.noSources" };
@@ -152,28 +152,28 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
     const t0 = Date.now();
     let missing = false;
     let confirmation = false;
-    const cible = (data as unknown as Record<string, Record<string, unknown>>)[champ];
+    const cible = (data as unknown as Record<string, Record<string, unknown>>)[field];
     await mapBounded(sources, concurrency, async (source) => {
       if (missing || confirmation) return;
       try {
-        const { outcome } = await runOne(environnementId, cle, ctx, { sourceId: source.id });
+        const { outcome } = await runOne(environmentId, key, ctx, { sourceId: source.id });
         if (!outcome.covered) {
           missing = true;
           return;
         }
         if (outcome.confirmationRequired) {
           confirmation = true;
-          status.implementedBy = outcome.request.nom;
+          status.implementedBy = outcome.request.name;
           return;
         }
-        status.implementedBy = outcome.request.nom;
+        status.implementedBy = outcome.request.name;
         status.calls += 1;
         const r = outcome.result;
         if (r.status !== "ok") {
           status.failures!.push({ sourceId: source.id, sourceName: source.name, message: r.message, httpStatus: r.httpStatus });
           return;
         }
-        if (cle === PER_SOURCE_KEYS.attributeSyncBySource) {
+        if (key === PER_SOURCE_KEYS.attributeSyncBySource) {
           cible[source.id] = r.extracted && typeof r.extracted === "object" ? (r.extracted as Row) : null;
           status.count += asRows((r.extracted as Row | null)?.attributes).length;
         } else {
@@ -194,9 +194,9 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
 
   // 3. Règles : cloud (export) et de connecteur (déjà lues, code dans sourceCode.script).
   const exported = await rulesExport;
-  for (const st of exported.statuses) statuses.set(st.cle, st);
+  for (const st of exported.statuses) statuses.set(st.key, st);
   for (const entry of ISC_STARTER_PACK.filter((e) => e.scope === "job" || e.scope === "onDemand")) {
-    if (!statuses.has(entry.capability.cle)) statuses.set(entry.capability.cle, { cle: entry.capability.cle, status: "notRun", count: 0, calls: 0, durationMs: 0 });
+    if (!statuses.has(entry.capability.key)) statuses.set(entry.capability.key, { key: entry.capability.key, status: "notRun", count: 0, calls: 0, durationMs: 0 });
   }
   const connectorRules = data.connectorRules.map((r) => {
     const raw = (r.raw && typeof r.raw === "object" ? r.raw : r) as Row;
@@ -218,21 +218,21 @@ export async function loadIscModel(environnementId: string): Promise<IscRawModel
   }
 
   const model: IscRawModel = {
-    environnement: {
+    environment: {
       id: env.id,
-      clientNom: env.client?.nom ?? "",
+      clientName: env.client?.name ?? "",
       classification: env.classification,
-      nomTenant: env.nomTenant,
+      tenantName: env.tenantName,
       solutionId: env.solution.id,
-      solutionNom: env.solution.nom,
+      solutionName: env.solution.name,
     },
     fetchedAt: new Date().toISOString(),
     durationMs: Date.now() - started,
-    statuses: ISC_STARTER_PACK.map((e) => statuses.get(e.capability.cle)!).filter(Boolean),
+    statuses: ISC_STARTER_PACK.map((e) => statuses.get(e.capability.key)!).filter(Boolean),
     model: graph,
     modelError,
     data,
   };
-  cache.set(environnementId, model);
+  cache.set(environmentId, model);
   return model;
 }

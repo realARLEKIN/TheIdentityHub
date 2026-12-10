@@ -28,17 +28,17 @@ import type {
   Dashboard,
   DashboardRunResult,
   DashboardWidget,
-  Environnement,
+  Environment,
   RunConfirmation,
 } from "@/lib/types";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 import { SaveButton } from "@/components/SaveButton";
 
-type DraftState = { nom: string; description: string; widgetIds: string[] };
+type DraftState = { name: string; description: string; widgetIds: string[] };
 
 function initialDraft(dashboard: Dashboard | null): DraftState {
-  if (!dashboard) return { nom: "", description: "", widgetIds: [] };
-  return { nom: dashboard.nom, description: dashboard.description ?? "", widgetIds: [...dashboard.widgetIds] };
+  if (!dashboard) return { name: "", description: "", widgetIds: [] };
+  return { name: dashboard.name, description: dashboard.description ?? "", widgetIds: [...dashboard.widgetIds] };
 }
 
 const GROUP = "attached";
@@ -47,7 +47,7 @@ export function DashboardEditor({
   solutionId,
   dashboard,
   widgets,
-  environnements,
+  environments,
   onSaved,
   onDeleted,
 }: {
@@ -55,7 +55,7 @@ export function DashboardEditor({
   dashboard: Dashboard | null;
   /** Widgets de catalogue disponibles pour cette Solution (attachables). */
   widgets: DashboardWidget[];
-  environnements: Environnement[];
+  environments: Environment[];
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -65,8 +65,8 @@ export function DashboardEditor({
 
   const [draft, setDraft] = useState<DraftState>(() => initialDraft(dashboard));
   const snapshot = useRef(JSON.stringify(initialDraft(dashboard)));
-  const [environnementId, setEnvironnementId] = useState("");
-  const previewEnv = environnements.find((e) => e.id === environnementId) ?? null;
+  const [environmentId, setEnvironnementId] = useState("");
+  const previewEnv = environments.find((e) => e.id === environmentId) ?? null;
   const [result, setResult] = useState<DashboardRunResult | null>(null);
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
 
@@ -85,7 +85,7 @@ export function DashboardEditor({
   const available = widgets.filter((w) => !draft.widgetIds.includes(w.id));
 
   async function onSave() {
-    const payload = { nom: draft.nom.trim(), description: draft.description.trim() || null, widgetIds: attached };
+    const payload = { name: draft.name.trim(), description: draft.description.trim() || null, widgetIds: attached };
     try {
       if (isEdit) {
         const updated = await updateDashboard.mutateAsync({ id: dashboard!.id, data: payload });
@@ -114,8 +114,8 @@ export function DashboardEditor({
 
   async function onDuplicate() {
     try {
-      const copie = await duplicateDashboard.mutateAsync({ id: dashboard!.id, suffixe: t("common.copySuffix") });
-      toast.success(t("dashboards.duplicateSuccess", { name: copie.nom }));
+      const copie = await duplicateDashboard.mutateAsync({ id: dashboard!.id, suffix: t("common.copySuffix") });
+      toast.success(t("dashboards.duplicateSuccess", { name: copie.name }));
       onSaved(copie.id);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("common.duplicateFailed"));
@@ -123,22 +123,22 @@ export function DashboardEditor({
   }
 
   async function onRun(confirmed = false) {
-    if (!dashboard || !environnementId) return;
-    const env = environnements.find((e) => e.id === environnementId);
-    const envLabel = env ? `${env.client?.nom ?? ""} · ${env.classification}` : environnementId;
+    if (!dashboard || !environmentId) return;
+    const env = environments.find((e) => e.id === environmentId);
+    const envLabel = env ? `${env.client?.name ?? ""} · ${env.classification}` : environmentId;
 
     if (!confirmed) {
       push({
         level: "info",
-        source: dashboard.nom,
-        message: t("apiCatalog.console.start", { name: dashboard.nom, environment: envLabel }),
+        source: dashboard.name,
+        message: t("apiCatalog.console.start", { name: dashboard.name, environment: envLabel }),
       });
     }
     try {
-      const res = await runDashboard.mutateAsync({ id: dashboard.id, environnementId, confirmed });
+      const res = await runDashboard.mutateAsync({ id: dashboard.id, environmentId, confirmed });
       setConfirmation(null);
       setResult(res);
-      logSources(res.sources, dashboard.nom);
+      logSources(res.sources, dashboard.name);
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
         setConfirmation(err.confirmation);
@@ -146,7 +146,7 @@ export function DashboardEditor({
       }
       setConfirmation(null);
       const message = err instanceof ApiError ? err.message : t("dashboards.runFailed");
-      push({ level: "error", source: dashboard.nom, message });
+      push({ level: "error", source: dashboard.name, message });
       toast.error(message);
     }
   }
@@ -162,16 +162,16 @@ export function DashboardEditor({
         <>
           <Input
             className="min-w-0 flex-1"
-            value={draft.nom}
+            value={draft.name}
             placeholder={t("dashboards.namePlaceholder")}
-            onChange={(e) => setDraft({ ...draft, nom: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
           {dirty && (
             <span className="shrink-0 text-xs text-warning">
               {t("apiCatalog.unsavedChanges")}
             </span>
           )}
-          <SaveButton saved={updateDashboard.isSuccess} type="button" size="sm" disabled={isSaving || !draft.nom.trim()} onClick={onSave}>
+          <SaveButton saved={updateDashboard.isSuccess} type="button" size="sm" disabled={isSaving || !draft.name.trim()} onClick={onSave}>
             {isEdit ? t("common.save") : t("common.create")}
           </SaveButton>
           {isEdit && <DuplicateButton dirty={dirty} onDuplicate={onDuplicate} />}
@@ -205,7 +205,7 @@ export function DashboardEditor({
                 value=""
                 onValueChange={(id) => id && setDraft({ ...draft, widgetIds: [...draft.widgetIds, id] })}
                 placeholder={t("dashboards.composer.attachPlaceholder")}
-                options={available.map((w) => ({ value: w.id, label: w.titre }))}
+                options={available.map((w) => ({ value: w.id, label: w.title }))}
               />
             </div>
           )}
@@ -222,7 +222,7 @@ export function DashboardEditor({
                 return (
                   <SortableRow key={id} id={id} groupId={GROUP}>
                     <div className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
-                      <span className="min-w-0 flex-1 truncate">{w.titre}</span>
+                      <span className="min-w-0 flex-1 truncate">{w.title}</span>
                       <Badge variant="outline" className="shrink-0 text-[11px]">{t(`dashboards.types.${w.type}`)}</Badge>
                       <Button
                         type="button"
@@ -254,13 +254,13 @@ export function DashboardEditor({
                 <Label className="text-xs">{t("apiCatalog.runner.environmentLabel")}</Label>
                 <SearchableSelect aria-label={t("apiCatalog.runner.environmentLabel")}
                   className="w-full"
-                  value={environnementId}
+                  value={environmentId}
                   onValueChange={setEnvironnementId}
                   placeholder={t("apiCatalog.runner.pickEnvironment")}
-                  options={environnements.map((e) => ({ value: e.id, label: `${e.client?.nom ?? ""} · ${e.classification}` }))}
+                  options={environments.map((e) => ({ value: e.id, label: `${e.client?.name ?? ""} · ${e.classification}` }))}
                 />
               </div>
-              <Button type="button" size="sm" disabled={!environnementId || runDashboard.isPending} onClick={() => onRun(false)}>
+              <Button type="button" size="sm" disabled={!environmentId || runDashboard.isPending} onClick={() => onRun(false)}>
                 <Play /> {t("dashboards.run")}
               </Button>
               {previewEnv && (

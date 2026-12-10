@@ -30,7 +30,7 @@ exportImportRouter.post(
   asyncHandler(async (req, res) => {
     const { package: pkg, decisions, pack } = importApplySchema.parse(req.body);
     // Un pack ne porte jamais les données d'un client (voir pack.schema.ts).
-    if (pack && (pkg.clients.length || pkg.environnements.length)) throw badRequest("Un pack ne contient ni client ni environnement");
+    if (pack && (pkg.clients.length || pkg.environments.length)) throw badRequest("Un pack ne contient ni client ni environnement");
     const result = await applyImportPackage(pkg, decisions);
     if (pack) await recordInstalled(pack);
     res.json(result);

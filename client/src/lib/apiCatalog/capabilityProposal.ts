@@ -20,15 +20,15 @@ export type CapabilityProposal = {
 export function proposeCapability(example: unknown): CapabilityProposal | null {
   const detection = detectFields(example, "");
   if (detection.shape === "none") return null;
-  const topLevel = detection.fields.filter((f) => !f.cle.includes(".") && !f.cle.includes(LIST_MARKER));
+  const topLevel = detection.fields.filter((f) => !f.key.includes(".") && !f.key.includes(LIST_MARKER));
   if (topLevel.length === 0) return null;
   // Un seul élément échantillonné ne dit rien de ce qui est obligatoire : tout reste facultatif.
-  const fields = topLevel.map((f) => ({ cle: f.cle, type: f.type, required: detection.sampledItems > 1 && f.presentInAll }));
+  const fields = topLevel.map((f) => ({ key: f.key, type: f.type, required: detection.sampledItems > 1 && f.presentInAll }));
   return {
     detection,
     kind: detection.shape === "array" ? "collection" : "item",
     fields,
-    extraction: { rootPath: detection.rootPathUsed, mapping: Object.fromEntries(fields.map((f) => [f.cle, f.cle])) },
+    extraction: { rootPath: detection.rootPathUsed, mapping: Object.fromEntries(fields.map((f) => [f.key, f.key])) },
   };
 }
 
@@ -38,10 +38,10 @@ export function proposeCapability(example: unknown): CapabilityProposal | null {
  * serveur refuserait le rattachement.
  */
 export function matchCapability(capability: ApiCapability, proposal: CapabilityProposal) {
-  const detected = new Set(proposal.detection.fields.map((f) => f.cle));
+  const detected = new Set(proposal.detection.fields.map((f) => f.key));
   const mapping: Record<string, string> = {};
-  for (const field of capability.contract.fields) if (detected.has(field.cle)) mapping[field.cle] = field.cle;
-  const missing = capability.contract.fields.filter((f) => f.required && !mapping[f.cle]).map((f) => f.cle);
+  for (const field of capability.contract.fields) if (detected.has(field.key)) mapping[field.key] = field.key;
+  const missing = capability.contract.fields.filter((f) => f.required && !mapping[f.key]).map((f) => f.key);
   return { extraction: { rootPath: proposal.extraction.rootPath, mapping }, missing };
 }
 

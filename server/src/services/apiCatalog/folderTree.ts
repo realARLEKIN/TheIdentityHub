@@ -11,25 +11,25 @@ import type { Db } from "../exportImport/types";
  * (boucle écrite à la main) ne peut pas faire tourner une requête indéfiniment.
  */
 
-type FolderLink = { id: string; parentId: string | null; nom: string };
+type FolderLink = { id: string; parentId: string | null; name: string };
 
 /** Chemin lisible d'un dossier (`v1 / Users`), pour les messages. Racine → "". */
 export function folderPathLabel(folders: Map<string, FolderLink>, id: string | null): string {
-  const noms: string[] = [];
+  const names: string[] = [];
   let courant = id;
   for (let pas = 0; courant && pas <= folders.size; pas += 1) {
     const folder = folders.get(courant);
     if (!folder) break;
-    noms.unshift(folder.nom);
+    names.unshift(folder.name);
     courant = folder.parentId;
   }
-  return noms.join(" / ");
+  return names.join(" / ");
 }
 
 export async function loadSolutionFolders(db: Db, solutionId: string): Promise<Map<string, FolderLink>> {
   const rows = await db.apiRequestFolder.findMany({
     where: { solutionId },
-    select: { id: true, parentId: true, nom: true },
+    select: { id: true, parentId: true, name: true },
   });
   return new Map(rows.map((r) => [r.id, r]));
 }
@@ -72,22 +72,22 @@ export async function assertFolderNameFree(
   db: Db,
   solutionId: string,
   parentId: string | null,
-  nom: string,
+  name: string,
   excludeId?: string
 ): Promise<void> {
   const existing = await db.apiRequestFolder.findFirst({
-    where: { solutionId, parentId, nom, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+    where: { solutionId, parentId, name, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
     select: { id: true },
   });
   if (!existing) return;
   const folders = await loadSolutionFolders(db, solutionId);
-  throw folderDuplicateError(nom, folderPathLabel(folders, parentId));
+  throw folderDuplicateError(name, folderPathLabel(folders, parentId));
 }
 
-export function folderDuplicateError(nom: string, parentPath: string): HttpError {
+export function folderDuplicateError(name: string, parentPath: string): HttpError {
   return parentPath
-    ? new HttpError(409, `Un dossier « ${nom} » existe déjà dans « ${parentPath} »`, msg("apiCatalog.errors.folderDuplicateIn", { name: nom, parent: parentPath }))
-    : new HttpError(409, `Un dossier « ${nom} » existe déjà à la racine`, msg("apiCatalog.errors.folderDuplicateRoot", { name: nom }));
+    ? new HttpError(409, `Un dossier « ${name} » existe déjà dans « ${parentPath} »`, msg("apiCatalog.errors.folderDuplicateIn", { name: name, parent: parentPath }))
+    : new HttpError(409, `Un dossier « ${name} » existe déjà à la racine`, msg("apiCatalog.errors.folderDuplicateRoot", { name: name }));
 }
 
 /**
@@ -99,11 +99,11 @@ export function assertSiblingNamesUnique(folders: Map<string, FolderLink>, paren
   for (const [id, parentId] of parents) {
     const folder = folders.get(id);
     if (!folder) continue;
-    const cle = `${parentId ?? ""}\u0000${folder.nom}`;
-    if (vus.has(cle)) {
+    const key = `${parentId ?? ""}\u0000${folder.name}`;
+    if (vus.has(key)) {
       const pathParents = new Map([...folders].map(([k, v]) => [k, { ...v, parentId: parents.get(k) ?? null }]));
-      throw folderDuplicateError(folder.nom, folderPathLabel(pathParents, parentId));
+      throw folderDuplicateError(folder.name, folderPathLabel(pathParents, parentId));
     }
-    vus.add(cle);
+    vus.add(key);
   }
 }

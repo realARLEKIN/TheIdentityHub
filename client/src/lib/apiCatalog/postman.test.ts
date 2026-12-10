@@ -18,7 +18,7 @@ function parse(item: unknown[], extra?: Record<string, unknown>) {
 function firstRequest(nodes: PostmanImportNode[]): Extract<PostmanImportNode, { kind: "request" }> {
   for (const n of nodes) {
     if (n.kind === "request") return n;
-    const found = firstRequest(n.enfants);
+    const found = firstRequest(n.children);
     if (found) return found;
   }
   return undefined as never;
@@ -46,8 +46,8 @@ test("URL : préfixe de base retiré, variables {{x}} et :x deviennent des param
   const req = firstRequest(r.tree);
   assert.equal(req.status, "importable");
   assert.equal(req.definition!.pathTemplate, "/v3/accounts/{id}");
-  assert.deepEqual(req.definition!.queryParams, [{ cle: "detail", valueTemplate: "{detail_level}" }]);
-  assert.deepEqual(req.definition!.params.map((p) => p.cle).sort(), ["detail_level", "id"]);
+  assert.deepEqual(req.definition!.queryParams, [{ key: "detail", valueTemplate: "{detail_level}" }]);
+  assert.deepEqual(req.definition!.params.map((p) => p.key).sort(), ["detail_level", "id"]);
 });
 
 test("secrets : en-têtes d'authentification écartés, valeurs secrètes jamais importées", () => {
@@ -111,7 +111,7 @@ test("offset / limit reconnus comme pagination du moteur, retirés des paramètr
   const r = parse([{ name: "List", request: { method: "GET", url: `${BASE}/v3/accounts?offset=0&limit=50&filters=x` } }]);
   const def = firstRequest(r.tree).definition!;
   assert.deepEqual(def.pagination, { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 50, startOffset: 0 });
-  assert.deepEqual(def.queryParams, [{ cle: "filters", valueTemplate: "x" }]);
+  assert.deepEqual(def.queryParams, [{ key: "filters", valueTemplate: "x" }]);
 });
 
 test("méthode non prise en charge : signalée, pas importée ; plan : seuls les dossiers utiles", () => {
@@ -120,6 +120,6 @@ test("méthode non prise en charge : signalée, pas importée ; plan : seuls les
     { name: "Folder B", item: [{ name: "Odd", request: { method: "PROPFIND", url: `${BASE}/b` } }] },
   ]);
   const plan = buildImportPlan(r.tree, new Set(["0/0", "1/0"]), null);
-  assert.deepEqual(plan.folders.map((f) => f.nom), ["Folder A"]);
+  assert.deepEqual(plan.folders.map((f) => f.name), ["Folder A"]);
   assert.deepEqual(plan.requests.map((q) => q.originalNom), ["Ok"]);
 });

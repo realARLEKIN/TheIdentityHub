@@ -30,11 +30,11 @@ import {
 const COULEURS = ["#64748b", "#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2"];
 
 export function TemplateContentEditor({
-  contenu,
+  content,
   onChange,
 }: {
-  contenu: TemplateContenu;
-  onChange: (contenu: TemplateContenu) => void;
+  content: TemplateContenu;
+  onChange: (content: TemplateContenu) => void;
 }) {
   const { t } = useTranslation();
 
@@ -55,53 +55,53 @@ export function TemplateContentEditor({
   const [systemeEdite, setSystemeEdite] = useState<string | null>(null);
   const [connexionEditee, setConnexionEditee] = useState<number | null>(null);
 
-  const nomsZones = contenu.zones.map((z) => z.nom);
-  const nomsSystemes = contenu.systemes.map((s) => s.nom);
+  const nomsZones = content.zones.map((z) => z.name);
+  const nomsSystemes = content.systems.map((s) => s.name);
 
   function ajouterZone() {
-    const nom = zoneNom.trim();
-    if (!nom || nomsZones.includes(nom)) return;
-    onChange({ ...contenu, zones: [...contenu.zones, { nom, couleur: zoneCouleur, parent: null }] });
+    const name = zoneNom.trim();
+    if (!name || nomsZones.includes(name)) return;
+    onChange({ ...content, zones: [...content.zones, { name, color: zoneCouleur, parent: null }] });
     setZoneNom("");
   }
 
   function renommerZone(ancien: string, nouveau: string) {
-    const nom = nouveau.trim();
-    if (!nom || (nom !== ancien && nomsZones.includes(nom))) return;
+    const name = nouveau.trim();
+    if (!name || (name !== ancien && nomsZones.includes(name))) return;
     onChange({
-      ...contenu,
-      zones: contenu.zones.map((z) => ({
+      ...content,
+      zones: content.zones.map((z) => ({
         ...z,
-        nom: z.nom === ancien ? nom : z.nom,
-        parent: z.parent === ancien ? nom : z.parent,
+        name: z.name === ancien ? name : z.name,
+        parent: z.parent === ancien ? name : z.parent,
       })),
-      systemes: contenu.systemes.map((s) => (s.zone === ancien ? { ...s, zone: nom } : s)),
+      systems: content.systems.map((s) => (s.zone === ancien ? { ...s, zone: name } : s)),
     });
   }
 
-  function supprimerZone(nom: string) {
+  function supprimerZone(name: string) {
     // Les systèmes de la zone ne sont pas supprimés : ils repassent simplement « hors zone ».
     onChange({
-      ...contenu,
-      zones: contenu.zones
-        .filter((z) => z.nom !== nom)
-        .map((z) => (z.parent === nom ? { ...z, parent: null } : z)),
-      systemes: contenu.systemes.map((s) => (s.zone === nom ? { ...s, zone: null } : s)),
+      ...content,
+      zones: content.zones
+        .filter((z) => z.name !== name)
+        .map((z) => (z.parent === name ? { ...z, parent: null } : z)),
+      systems: content.systems.map((s) => (s.zone === name ? { ...s, zone: null } : s)),
     });
   }
 
   function ajouterSysteme() {
-    const nom = sysNom.trim();
-    if (!nom || nomsSystemes.includes(nom)) return;
+    const name = sysNom.trim();
+    if (!name || nomsSystemes.includes(name)) return;
     onChange({
-      ...contenu,
-      systemes: [
-        ...contenu.systemes,
+      ...content,
+      systems: [
+        ...content.systems,
         {
-          nom,
+          name,
           description: null,
           ip: sysIp.trim() || null,
-          domaine: sysDomaine.trim() || null,
+          domain: sysDomaine.trim() || null,
           zone: sysZone || null,
         },
       ],
@@ -112,35 +112,35 @@ export function TemplateContentEditor({
   }
 
   function renommerSysteme(ancien: string, nouveau: string) {
-    const nom = nouveau.trim();
-    if (!nom || (nom !== ancien && nomsSystemes.includes(nom))) return;
+    const name = nouveau.trim();
+    if (!name || (name !== ancien && nomsSystemes.includes(name))) return;
     onChange({
-      ...contenu,
-      systemes: contenu.systemes.map((s) => (s.nom === ancien ? { ...s, nom } : s)),
-      connexions: contenu.connexions.map((c) => ({
+      ...content,
+      systems: content.systems.map((s) => (s.name === ancien ? { ...s, name } : s)),
+      connections: content.connections.map((c) => ({
         ...c,
-        source: c.source === ancien ? nom : c.source,
-        destination: c.destination === ancien ? nom : c.destination,
+        source: c.source === ancien ? name : c.source,
+        destination: c.destination === ancien ? name : c.destination,
       })),
     });
   }
 
-  function supprimerSysteme(nom: string) {
+  function supprimerSysteme(name: string) {
     // Ses connexions partent avec lui : une connexion sans extrémité n'a pas de sens.
     onChange({
-      ...contenu,
-      systemes: contenu.systemes.filter((s) => s.nom !== nom),
-      connexions: contenu.connexions.filter((c) => c.source !== nom && c.destination !== nom),
+      ...content,
+      systems: content.systems.filter((s) => s.name !== name),
+      connections: content.connections.filter((c) => c.source !== name && c.destination !== name),
     });
   }
 
   function ajouterConnexion() {
     if (!cnxSource || !cnxDest || cnxSource === cnxDest || !cnxProtocole.trim() || !cnxPort.trim()) return;
     onChange({
-      ...contenu,
-      connexions: [
-        ...contenu.connexions,
-        { source: cnxSource, destination: cnxDest, protocole: cnxProtocole.trim(), port: cnxPort.trim() },
+      ...content,
+      connections: [
+        ...content.connections,
+        { source: cnxSource, destination: cnxDest, protocol: cnxProtocole.trim(), port: cnxPort.trim() },
       ],
     });
     setCnxSource("");
@@ -154,7 +154,7 @@ export function TemplateContentEditor({
       <PanelShell
         icon={Layers}
         title={t("flowMatrix.tabs.zones")}
-        count={contenu.zones.length}
+        count={content.zones.length}
         addLabel={t("flowMatrix.zones.new")}
         form={
           /* Un vrai <form> : la validation par Entrée est alors NATIVE. Un `onKeyDown` posé
@@ -178,16 +178,16 @@ export function TemplateContentEditor({
           </form>
         }
       >
-        {contenu.zones.length === 0 && <PanelEmpty>{t("flowMatrix.zones.empty")}</PanelEmpty>}
-        {contenu.zones.map((zone) => (
+        {content.zones.length === 0 && <PanelEmpty>{t("flowMatrix.zones.empty")}</PanelEmpty>}
+        {content.zones.map((zone) => (
           <PanelRow
-            key={zone.nom}
+            key={zone.name}
             actions={
               <>
-                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setZoneEditee(zone.nom)}>
+                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setZoneEditee(zone.name)}>
                   <Pencil />
                 </Button>
-                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.nom)}>
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerZone(zone.name)}>
                   <Trash2 />
                 </Button>
               </>
@@ -195,13 +195,13 @@ export function TemplateContentEditor({
           >
             <span
               className="size-3 shrink-0 rounded-sm"
-              style={{ backgroundColor: zone.couleur, marginLeft: zone.parent ? 14 : 0 }}
+              style={{ backgroundColor: zone.color, marginLeft: zone.parent ? 14 : 0 }}
               title={zone.parent ?? undefined}
             />
             <Input
               className="h-7 border-transparent bg-transparent px-1 shadow-none hover:border-input focus:border-input"
-              defaultValue={zone.nom}
-              onBlur={(e) => renommerZone(zone.nom, e.target.value)}
+              defaultValue={zone.name}
+              onBlur={(e) => renommerZone(zone.name, e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             />
           </PanelRow>
@@ -211,7 +211,7 @@ export function TemplateContentEditor({
       <PanelShell
         icon={Boxes}
         title={t("flowMatrix.tabs.systemes")}
-        count={contenu.systemes.length}
+        count={content.systems.length}
         addLabel={t("flowMatrix.systemes.new")}
         form={
           <form className="space-y-2" onSubmit={(e) => (e.preventDefault(), ajouterSysteme())}>
@@ -241,16 +241,16 @@ export function TemplateContentEditor({
           </form>
         }
       >
-        {contenu.systemes.length === 0 && <PanelEmpty>{t("flowMatrix.systemes.empty")}</PanelEmpty>}
-        {contenu.systemes.map((systeme) => (
+        {content.systems.length === 0 && <PanelEmpty>{t("flowMatrix.systemes.empty")}</PanelEmpty>}
+        {content.systems.map((system) => (
           <PanelRow
-            key={systeme.nom}
+            key={system.name}
             actions={
               <>
-                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setSystemeEdite(systeme.nom)}>
+                <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setSystemeEdite(system.name)}>
                   <Pencil />
                 </Button>
-                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(systeme.nom)}>
+                <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")} type="button" variant="ghost" size="icon-xs" onClick={() => supprimerSysteme(system.name)}>
                   <Trash2 />
                 </Button>
               </>
@@ -259,13 +259,13 @@ export function TemplateContentEditor({
             <div className="min-w-0 flex-1">
               <Input
                 className="h-7 border-transparent bg-transparent px-1 shadow-none hover:border-input focus:border-input"
-                defaultValue={systeme.nom}
-                onBlur={(e) => renommerSysteme(systeme.nom, e.target.value)}
+                defaultValue={system.name}
+                onBlur={(e) => renommerSysteme(system.name, e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               />
-              {(systeme.zone || systeme.ip || systeme.domaine) && (
+              {(system.zone || system.ip || system.domain) && (
                 <p className="truncate px-1 text-[11px] text-muted-foreground">
-                  {[systeme.zone, systeme.ip, systeme.domaine].filter(Boolean).join(" · ")}
+                  {[system.zone, system.ip, system.domain].filter(Boolean).join(" · ")}
                 </p>
               )}
             </div>
@@ -276,9 +276,9 @@ export function TemplateContentEditor({
       <PanelShell
         icon={Share2}
         title={t("flowMatrix.tabs.connexions")}
-        count={contenu.connexions.length}
+        count={content.connections.length}
         addLabel={t("flowMatrix.connexions.new")}
-        canAdd={contenu.systemes.length >= 2}
+        canAdd={content.systems.length >= 2}
         form={
           <form className="space-y-2" onSubmit={(e) => (e.preventDefault(), ajouterConnexion())}>
             <SearchableSelect aria-label={t("flowMatrix.connexions.sourceLabel")}
@@ -305,10 +305,10 @@ export function TemplateContentEditor({
           </form>
         }
       >
-        {contenu.connexions.length === 0 && <PanelEmpty>{t("flowMatrix.connexions.empty")}</PanelEmpty>}
-        {contenu.connexions.map((connexion, index) => (
+        {content.connections.length === 0 && <PanelEmpty>{t("flowMatrix.connexions.empty")}</PanelEmpty>}
+        {content.connections.map((connection, index) => (
           <PanelRow
-            key={`${connexion.source}->${connexion.destination}-${index}`}
+            key={`${connection.source}->${connection.destination}-${index}`}
             actions={
               <>
                 <Button aria-label={t("common.edit")} title={t("common.edit")} type="button" variant="ghost" size="icon-xs" onClick={() => setConnexionEditee(index)}>
@@ -319,7 +319,7 @@ export function TemplateContentEditor({
                   variant="ghost"
                   size="icon-xs"
                   onClick={() =>
-                    onChange({ ...contenu, connexions: contenu.connexions.filter((_, i) => i !== index) })
+                    onChange({ ...content, connections: content.connections.filter((_, i) => i !== index) })
                   }
                 >
                   <Trash2 />
@@ -328,9 +328,9 @@ export function TemplateContentEditor({
             }
           >
             <span className="min-w-0 flex-1 truncate text-xs">
-              {connexion.source} → {connexion.destination}
+              {connection.source} → {connection.destination}
               <span className="ml-1.5 text-muted-foreground">
-                {connexion.protocole}/{connexion.port}
+                {connection.protocol}/{connection.port}
               </span>
             </span>
           </PanelRow>
@@ -338,21 +338,21 @@ export function TemplateContentEditor({
       </PanelShell>
 
       <EditTemplateZoneDialog
-        contenu={contenu}
-        zone={contenu.zones.find((z) => z.nom === zoneEditee) ?? null}
+        content={content}
+        zone={content.zones.find((z) => z.name === zoneEditee) ?? null}
         open={zoneEditee !== null}
         onOpenChange={(v) => !v && setZoneEditee(null)}
         onChange={onChange}
       />
       <EditTemplateSystemeDialog
-        contenu={contenu}
-        systeme={contenu.systemes.find((s) => s.nom === systemeEdite) ?? null}
+        content={content}
+        system={content.systems.find((s) => s.name === systemeEdite) ?? null}
         open={systemeEdite !== null}
         onOpenChange={(v) => !v && setSystemeEdite(null)}
         onChange={onChange}
       />
       <EditTemplateConnexionDialog
-        contenu={contenu}
+        content={content}
         index={connexionEditee}
         open={connexionEditee !== null}
         onOpenChange={(v) => !v && setConnexionEditee(null)}

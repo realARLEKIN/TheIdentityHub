@@ -28,7 +28,7 @@ type Chiffre = {
   /** Identifiant de la section du guide dont on reprend la phrase (infobulle). */
   guideId: string;
   entree: NavEntry;
-  valeur: (s: HomeSummary) => number;
+  value: (s: HomeSummary) => number;
   detail?: (s: HomeSummary) => string;
 };
 
@@ -102,7 +102,7 @@ function Hero() {
         <div className="max-w-2xl space-y-2">
           <p className="text-sm font-medium text-primary">{t(`home.greeting.${momentDuJour()}`)}</p>
           <h1 className="text-3xl font-semibold tracking-tight">
-            {client ? t("home.heroClient", { name: client.nom }) : t("home.heroTitle")}
+            {client ? t("home.heroClient", { name: client.name }) : t("home.heroTitle")}
           </h1>
           <p className="text-muted-foreground">{t("home.heroHint")}</p>
           <div className="flex flex-wrap gap-2 pt-3">
@@ -131,14 +131,14 @@ function Hero() {
 function ClientPanel() {
   const { t } = useTranslation();
   const { client, clients, recents, setClientId } = useActiveClient();
-  const { data: environnements } = useEnvironnements(client ? { clientId: client.id } : undefined);
+  const { data: environments } = useEnvironnements(client ? { clientId: client.id } : undefined);
   const { data: availability } = useVisualizerAvailability();
   const { results, runEnvCheck, runningEnvIds, runGlobalCheck, isGlobalRunning } = useConsole();
 
   if (!client) {
     // Les récents d'abord, puis les autres : six au plus, le sélecteur du haut donne la liste entière.
-    const ordre = [...recents, ...(clients ?? []).map((c) => c.id).filter((id) => !recents.includes(id))];
-    const proposes = ordre.map((id) => clients?.find((c) => c.id === id)).filter((c) => c !== undefined).slice(0, 6);
+    const position = [...recents, ...(clients ?? []).map((c) => c.id).filter((id) => !recents.includes(id))];
+    const proposes = position.map((id) => clients?.find((c) => c.id === id)).filter((c) => c !== undefined).slice(0, 6);
     return (
       <Card className="h-full gap-3 p-5">
         <div>
@@ -160,8 +160,8 @@ function ClientPanel() {
                 onClick={() => setClientId(c.id)}
                 className="flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2.5 text-left text-sm font-medium transition-colors hover:border-primary/50 hover:bg-primary/5"
               >
-                <EntityAvatar logo={c.logo} name={c.nom} size="sm" />
-                <span className="truncate">{c.nom}</span>
+                <EntityAvatar logo={c.logo} name={c.name} size="sm" />
+                <span className="truncate">{c.name}</span>
               </button>
             ))}
           </div>
@@ -170,20 +170,20 @@ function ClientPanel() {
     );
   }
 
-  const envs = [...(environnements ?? [])]
+  const envs = [...(environments ?? [])]
     .filter((e) => e.clientId === client.id)
-    .sort((a, b) => Number(b.actif) - Number(a.actif) || (a.solution?.nom ?? "").localeCompare(b.solution?.nom ?? ""));
-  const sante = new Map(Object.values(results).filter((r) => r.environnementId).map((r) => [r.environnementId!, r.result.status]));
+    .sort((a, b) => Number(b.active) - Number(a.active) || (a.solution?.name ?? "").localeCompare(b.solution?.name ?? ""));
+  const sante = new Map(Object.values(results).filter((r) => r.environmentId).map((r) => [r.environmentId!, r.result.status]));
   const dispo = new Map((availability ?? []).map((a) => [a.solutionId, a]));
   return (
     <Card className="h-full gap-0 py-0">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-3">
         <h2 className="flex items-center gap-2.5 font-medium">
-          <EntityAvatar logo={client.logo} name={client.nom} size="sm" />
-          {t("home.environmentsOf", { name: client.nom })}
+          <EntityAvatar logo={client.logo} name={client.name} size="sm" />
+          {t("home.environmentsOf", { name: client.name })}
         </h2>
         <div className="flex items-center gap-1">
-          {envs.some((e) => e.actif) && (
+          {envs.some((e) => e.active) && (
             <Button variant="outline" size="sm" onClick={() => runGlobalCheck(client.id)} disabled={isGlobalRunning}>
               {isGlobalRunning ? <Loader2 className="animate-spin" /> : <Activity />}
               {t("healthCheck.checkAll")}
@@ -276,21 +276,21 @@ function WorkspaceStats() {
   const { data: resume, isLoading } = useQuery({ queryKey: ["home-summary"], queryFn: getHomeSummary });
   const resumeGuide = useMemo(() => new Map(guide.sections.map((s) => [s.id, s.summary])), [guide]);
   const chiffres: Chiffre[] = [
-    { guideId: "clients", entree: nav("/clients"), valeur: (s) => s.clients, detail: (s) => t("home.details.environments", { count: s.environnements, active: s.environnementsActifs }) },
-    { guideId: "solutions", entree: nav("/admin/solutions"), valeur: (s) => s.solutions, detail: (s) => t("home.details.authMethods", { count: s.authMethods }) },
-    { guideId: "apiCatalog", entree: nav("/admin/api-catalog"), valeur: (s) => s.apiRequests, detail: (s) => t("home.details.sequences", { count: s.apiSequences }) },
-    { guideId: "capabilities", entree: nav("/admin/api-capabilities"), valeur: (s) => s.capabilities },
-    { guideId: "dashboards", entree: nav("/admin/dashboards"), valeur: (s) => s.dashboards, detail: (s) => t("home.details.widgets", { count: s.widgets }) },
-    { guideId: "procedures", entree: nav("/procedures"), valeur: (s) => s.procedures },
+    { guideId: "clients", entree: nav("/clients"), value: (s) => s.clients, detail: (s) => t("home.details.environments", { count: s.environments, active: s.environnementsActifs }) },
+    { guideId: "solutions", entree: nav("/admin/solutions"), value: (s) => s.solutions, detail: (s) => t("home.details.authMethods", { count: s.authMethods }) },
+    { guideId: "apiCatalog", entree: nav("/admin/api-catalog"), value: (s) => s.apiRequests, detail: (s) => t("home.details.sequences", { count: s.apiSequences }) },
+    { guideId: "capabilities", entree: nav("/admin/api-capabilities"), value: (s) => s.capabilities },
+    { guideId: "dashboards", entree: nav("/admin/dashboards"), value: (s) => s.dashboards, detail: (s) => t("home.details.widgets", { count: s.widgets }) },
+    { guideId: "procedures", entree: nav("/procedures"), value: (s) => s.procedures },
     // Les SCÉNARIOS (ce qui se conçoit et se conserve) ; un lot ne laisse aucune trace.
-    { guideId: "bulk", entree: nav("/bulk-operations"), valeur: (s) => s.bulkScenarios },
-    { guideId: "matrixTemplates", entree: nav("/admin/flow-matrix-templates"), valeur: (s) => s.flowMatrixTemplates, detail: (s) => t("home.details.flowMatrices", { count: s.flowMatrices }) },
+    { guideId: "bulk", entree: nav("/bulk-operations"), value: (s) => s.bulkScenarios },
+    { guideId: "matrixTemplates", entree: nav("/admin/flow-matrix-templates"), value: (s) => s.flowMatrixTemplates, detail: (s) => t("home.details.flowMatrices", { count: s.flowMatrices }) },
   ];
   return (
     <section aria-labelledby="home-workspace" className="space-y-2">
       <h2 id="home-workspace" className="text-sm font-medium text-muted-foreground">{t("home.workspace")}</h2>
       <Card className="ih-stagger grid grid-cols-2 gap-0 divide-x divide-y overflow-hidden py-0 md:grid-cols-4 md:divide-y-0 [&>*:nth-child(n+5)]:md:border-t">
-        {chiffres.map(({ guideId, entree, valeur, detail }) => (
+        {chiffres.map(({ guideId, entree, value, detail }) => (
           <Link key={guideId} to={entree.href} title={resumeGuide.get(guideId)} className="group flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/50">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <entree.icon className="size-3.5" />
@@ -300,7 +300,7 @@ function WorkspaceStats() {
               <Skeleton className="h-7 w-12" />
             ) : (
               <span className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tabular-nums group-hover:text-primary">{valeur(resume)}</span>
+                <span className="text-2xl font-semibold tabular-nums group-hover:text-primary">{value(resume)}</span>
                 {detail && <span className="truncate text-xs text-muted-foreground">{detail(resume)}</span>}
               </span>
             )}

@@ -47,7 +47,7 @@ function Legend({ points }: { points: SeriesPoint[] }) {
           <span
             aria-hidden
             className="size-2.5 shrink-0 rounded-[2px]"
-            style={{ background: resolveColor(point.couleur, index) }}
+            style={{ background: resolveColor(point.color, index) }}
           />
           <span className="text-foreground">{point.label}</span>
           <span className="tabular-nums text-muted-foreground">{formatValue(point.value)}</span>
@@ -116,17 +116,17 @@ function PieView({ points }: { points: SeriesPoint[] }) {
     const sweep = Math.min((point.value / total) * 360, 359.999);
     const path = arcPath(60, 60, 56, 34, angle, angle + sweep);
     angle += sweep;
-    return { point, path, couleur: resolveColor(point.couleur, index) };
+    return { point, path, color: resolveColor(point.color, index) };
   });
 
   return (
     <div className="flex flex-wrap items-center gap-4">
       <svg viewBox="0 0 120 120" className="size-32 shrink-0" role="img">
-        {slices.map(({ point, path, couleur }) => (
+        {slices.map(({ point, path, color }) => (
           <path
             key={point.key}
             d={path}
-            fill={couleur}
+            fill={color}
             /* 2 px de SURFACE entre les aplats : la séparation n'est pas une bordure. */
             stroke="var(--viz-surface)"
             strokeWidth={2}
@@ -156,7 +156,7 @@ function BarView({ points }: { points: SeriesPoint[] }) {
   const max = Math.max(...points.map((p) => p.value), 1);
   // Une seule série : une seule teinte pour toutes les barres, sauf si l'utilisateur a
   // déclaré des correspondances de statut (la couleur signifie alors un état).
-  const uniforme = points.every((p) => !p.couleur);
+  const uniforme = points.every((p) => !p.color);
 
   return (
     <div className="space-y-1.5">
@@ -182,7 +182,7 @@ function BarView({ points }: { points: SeriesPoint[] }) {
               className="h-3 rounded-r-[4px]"
               style={{
                 width: `${Math.max((point.value / max) * 100, point.value > 0 ? 2 : 0)}%`,
-                background: resolveColor(point.couleur, uniforme ? 0 : index),
+                background: resolveColor(point.color, uniforme ? 0 : index),
               }}
             />
           </div>
@@ -200,13 +200,13 @@ function MeterView({
   value,
   total,
   label,
-  couleur,
+  color,
   compliance,
 }: {
   value: number;
   total?: number;
   label?: string;
-  couleur?: string;
+  color?: string;
   compliance?: ComplianceVerdict;
 }) {
   const { t } = useTranslation();
@@ -214,15 +214,15 @@ function MeterView({
   const pct = denom > 0 ? (value / denom) * 100 : 0;
   // Le verdict prime sur la couleur de correspondance : quand un seuil est déclaré, c'est
   // lui qui dit l'état, et la piste doit s'accorder au libellé affiché à côté.
-  const teinte = compliance ? COMPLIANCE_COLORS[compliance.level] : resolveColor(couleur, 0);
-  const changements = useChangePulse(value);
+  const teinte = compliance ? COMPLIANCE_COLORS[compliance.level] : resolveColor(color, 0);
+  const changes = useChangePulse(value);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="flex items-baseline gap-2">
           <span
-            key={changements}
-            className={cn("rounded-sm text-3xl font-semibold", changements > 0 && "ih-highlight")}
+            key={changes}
+            className={cn("rounded-sm text-3xl font-semibold", changes > 0 && "ih-highlight")}
             style={compliance ? { color: teinte } : undefined}
           >
             {formatPercent(value, denom)}
@@ -252,7 +252,7 @@ function StatView({
   compliance?: ComplianceVerdict;
 }) {
   // Une valeur qui change après une actualisation est brièvement surlignée.
-  const changements = useChangePulse(value);
+  const changes = useChangePulse(value);
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -260,8 +260,8 @@ function StatView({
             La valeur prend la couleur du verdict, MAIS la pastille à côté porte l'icône et
             le mot : la teinte seule ne dit jamais l'état. */}
         <p
-          key={changements}
-          className={cn("rounded-sm text-4xl font-semibold leading-none", changements > 0 && "ih-highlight")}
+          key={changes}
+          className={cn("rounded-sm text-4xl font-semibold leading-none", changes > 0 && "ih-highlight")}
           style={compliance ? { color: COMPLIANCE_COLORS[compliance.level] } : undefined}
         >
           {formatValue(value)}
@@ -287,13 +287,13 @@ function RowsView({ columns, rows }: { columns: string[]; rows: Record<string, u
         <thead className="sticky top-0 bg-card">
           <tr className="border-b text-muted-foreground">
             {columns.map((col) => {
-              const actif = sort?.cle === col;
-              const Icone = !actif ? ChevronsUpDown : sort.sens === "asc" ? ArrowUp : ArrowDown;
+              const active = sort?.key === col;
+              const Icone = !active ? ChevronsUpDown : sort.sens === "asc" ? ArrowUp : ArrowDown;
               return (
                 <th
                   key={col}
                   className="py-1 font-medium"
-                  aria-sort={actif ? (sort.sens === "asc" ? "ascending" : "descending") : "none"}
+                  aria-sort={active ? (sort.sens === "asc" ? "ascending" : "descending") : "none"}
                 >
                   <button
                     type="button"
@@ -308,7 +308,7 @@ function RowsView({ columns, rows }: { columns: string[]; rows: Record<string, u
                     <span className="truncate" title={col}>
                       {col}
                     </span>
-                    <Icone className={cn("size-3 shrink-0", actif ? "opacity-70" : "opacity-30")} />
+                    <Icone className={cn("size-3 shrink-0", active ? "opacity-70" : "opacity-30")} />
                   </button>
                 </th>
               );
@@ -354,7 +354,7 @@ export function WidgetView({
         value={data.value}
         total={data.total}
         label={data.label}
-        couleur={data.couleur}
+        color={data.color}
         compliance={compliance}
       />
     ) : (
@@ -412,8 +412,8 @@ const SPAN: Record<number, string> = {
   4: "@4xl:col-span-4",
 };
 
-export function widgetSpan(largeur: number | undefined) {
-  return SPAN[largeur ?? 1] ?? SPAN[1];
+export function widgetSpan(width: number | undefined) {
+  return SPAN[width ?? 1] ?? SPAN[1];
 }
 
 /** Couleurs de statut du verdict — les mêmes jetons que les graphiques. */
@@ -424,7 +424,7 @@ export const COMPLIANCE_COLORS: Record<ComplianceVerdict["level"], string> = {
 };
 
 export function WidgetCard({
-  titre,
+  title,
   className,
   children,
   onOpenDetail,
@@ -432,7 +432,7 @@ export function WidgetCard({
   onRefresh,
   refreshing = false,
 }: {
-  titre: string;
+  title: string;
   className?: string;
   children: React.ReactNode;
   /** Fournie : la tuile devient cliquable (voir le détail ligne à ligne dans une modale). */
@@ -470,7 +470,7 @@ export function WidgetCard({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-medium">{titre}</h3>
+        <h3 className="text-sm font-medium">{title}</h3>
         <div className="flex shrink-0 items-center gap-2">
           {compliance && <ComplianceBadge verdict={compliance} />}
           {onRefresh && (

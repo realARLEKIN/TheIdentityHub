@@ -45,7 +45,7 @@ type HealthCheckInput = {
   credentials: Record<string, string>;
   resolvedApiUrl: string;
   /** Clé du cache de jetons ; absente, le jeton obtenu n'est pas gardé. */
-  environnementId?: string;
+  environmentId?: string;
   timeoutMs: number;
   /**
    * Sonde à utiliser en priorité (requête `health.probe` de la Solution). Si absente, on
@@ -69,7 +69,7 @@ async function attemptTokenRequest(
   const label = msg("console.step.tokenRequest", { method: def.token_request.method, url: displayUrl });
 
   const start = Date.now();
-  const r = await fetchToken(input.environnementId, def, input.credentials, input.resolvedApiUrl, input.timeoutMs);
+  const r = await fetchToken(input.environmentId, def, input.credentials, input.resolvedApiUrl, input.timeoutMs);
   const durationMs = Date.now() - start;
 
   switch (r.kind) {
@@ -103,7 +103,7 @@ function buildProbeAuthHeaders(
   }
   if (def.mode === "custom") {
     const headers: Record<string, string> = {};
-    for (const h of def.injection.headers) headers[h.nom] = resolveTemplate(h.value_template, credentials);
+    for (const h of def.injection.headers) headers[h.name] = resolveTemplate(h.value_template, credentials);
     return headers;
   }
   return {

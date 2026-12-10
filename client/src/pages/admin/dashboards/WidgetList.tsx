@@ -35,7 +35,7 @@ export function WidgetList({
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
     if (!q) return widgets;
-    return widgets.filter((w) => normalize(w.titre).includes(q));
+    return widgets.filter((w) => normalize(w.title).includes(q));
   }, [widgets, query]);
 
   function handleDrop(dragId: string, target: SortableDropTarget) {
@@ -80,7 +80,7 @@ export function WidgetList({
                 )}
               >
                 <BarChart3 className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{w.titre}</span>
+                <span className="min-w-0 flex-1 truncate">{w.title}</span>
                 <span className="shrink-0 text-[11px] uppercase text-muted-foreground">{t(`dashboards.types.${w.type}`)}</span>
               </button>
             );

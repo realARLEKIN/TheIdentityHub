@@ -18,7 +18,7 @@ authMethodsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const authMethods = await prisma.authMethod.findMany({
-      orderBy: { nom: "asc" },
+      orderBy: { name: "asc" },
       include: { _count: { select: { solutions: true } } },
     });
     res.json(authMethods.map(toApi));
@@ -39,7 +39,7 @@ authMethodsRouter.post(
   asyncHandler(async (req, res) => {
     const data = createAuthMethodSchema.parse(req.body);
     const authMethod = await prisma.authMethod.create({
-      data: { nom: data.nom, definition: JSON.stringify(data.definition) },
+      data: { name: data.name, definition: JSON.stringify(data.definition) },
     });
     res.status(201).json(toApi(authMethod));
   })
@@ -48,8 +48,8 @@ authMethodsRouter.post(
 authMethodsRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
-    const copie = await dupliquerAuthMethod(prisma, req.params.id, suffixe);
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
+    const copie = await dupliquerAuthMethod(prisma, req.params.id, suffix);
     res.status(201).json(toApi(copie));
   })
 );
@@ -61,7 +61,7 @@ authMethodsRouter.patch(
     const authMethod = await prisma.authMethod.update({
       where: { id: req.params.id },
       data: {
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.definition !== undefined ? { definition: JSON.stringify(data.definition) } : {}),
       },
     });
@@ -95,7 +95,7 @@ authMethodsRouter.delete(
 
     await prisma.$transaction(async (tx) => {
       if (solutionIds.length > 0) {
-        await tx.environnement.deleteMany({ where: { solutionId: { in: solutionIds } } });
+        await tx.environment.deleteMany({ where: { solutionId: { in: solutionIds } } });
         await tx.solution.deleteMany({ where: { id: { in: solutionIds } } });
       }
       await tx.authMethod.delete({ where: { id: authMethod.id } });

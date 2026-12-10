@@ -41,7 +41,7 @@ const actionSchema = z.object({
 });
 
 export const lotSchema = z.object({
-  titre: z.string().max(300).optional(),
+  title: z.string().max(300).optional(),
   actions: z.array(actionSchema).min(1).max(100),
 });
 
@@ -49,25 +49,25 @@ export type Lot = z.infer<typeof lotSchema>;
 export type ActionLot = Lot["actions"][number];
 
 /** Remplace récursivement les `$ref:x` d'une valeur. */
-function substituer(valeur: unknown, resoudre: (nom: string) => string | undefined): unknown {
-  if (typeof valeur === "string") {
-    const m = valeur.match(REF);
-    if (!m) return valeur;
-    return resoudre(m[1]) ?? valeur;
+function substituer(value: unknown, resoudre: (name: string) => string | undefined): unknown {
+  if (typeof value === "string") {
+    const m = value.match(REF);
+    if (!m) return value;
+    return resoudre(m[1]) ?? value;
   }
-  if (Array.isArray(valeur)) return valeur.map((v) => substituer(v, resoudre));
-  if (valeur && typeof valeur === "object") {
-    return Object.fromEntries(Object.entries(valeur).map(([k, v]) => [k, substituer(v, resoudre)]));
+  if (Array.isArray(value)) return value.map((v) => substituer(v, resoudre));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substituer(v, resoudre)]));
   }
-  return valeur;
+  return value;
 }
 
-function refsUtilisees(valeur: unknown, acc: string[] = []): string[] {
-  if (typeof valeur === "string") {
-    const m = valeur.match(REF);
+function refsUtilisees(value: unknown, acc: string[] = []): string[] {
+  if (typeof value === "string") {
+    const m = value.match(REF);
     if (m) acc.push(m[1]);
-  } else if (Array.isArray(valeur)) valeur.forEach((v) => refsUtilisees(v, acc));
-  else if (valeur && typeof valeur === "object") Object.values(valeur).forEach((v) => refsUtilisees(v, acc));
+  } else if (Array.isArray(value)) value.forEach((v) => refsUtilisees(v, acc));
+  else if (value && typeof value === "object") Object.values(value).forEach((v) => refsUtilisees(v, acc));
   return acc;
 }
 
@@ -78,8 +78,8 @@ function sansSecrets(action: ActionLot): Record<string, unknown> {
 }
 
 function nomAffiche(data: Record<string, unknown>): string | null {
-  for (const cle of ["nom", "titre", "label", "cle", "nomTenant", "classification"]) {
-    const v = data[cle];
+  for (const key of ["name", "title", "label", "key", "tenantName", "classification"]) {
+    const v = data[key];
     if (typeof v === "string" && v.trim()) return v.trim();
   }
   return null;
@@ -137,35 +137,35 @@ const estObjet = (v: unknown): v is Record<string, unknown> => Boolean(v) && typ
  * Feuilles réellement modifiées : un champ JSON (définition d'authentification, extraction…)
  * réécrit en entier ne doit pas s'afficher comme un bloc illisible, mais champ par champ.
  */
-function differences(chemin: string, avant: unknown, apres: unknown): { champ: string; avant: unknown; apres: unknown }[] {
-  if (estObjet(avant) && estObjet(apres)) {
-    const cles = new Set([...Object.keys(avant), ...Object.keys(apres)]);
-    return [...cles].flatMap((k) => differences(`${chemin}.${k}`, avant[k], apres[k]));
+function differences(chemin: string, before: unknown, after: unknown): { field: string; before: unknown; after: unknown }[] {
+  if (estObjet(before) && estObjet(after)) {
+    const cles = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...cles].flatMap((k) => differences(`${chemin}.${k}`, before[k], after[k]));
   }
-  if (JSON.stringify(avant ?? null) === JSON.stringify(apres ?? null)) return [];
-  return [{ champ: chemin, avant, apres }];
+  if (JSON.stringify(before ?? null) === JSON.stringify(after ?? null)) return [];
+  return [{ field: chemin, before, after }];
 }
 
-export type ChampCredential = { cle: string; label: string; secret: boolean };
+export type ChampCredential = { key: string; label: string; secret: boolean };
 
 export type ApercuAction = {
   index: number;
   op: "create" | "update" | "discover" | "delete";
   type: string;
   typeLabel: string;
-  nom: string | null;
-  erreurs: string[];
-  changements?: { champ: string; avant: unknown; apres: unknown }[];
+  name: string | null;
+  errors: string[];
+  changes?: { field: string; before: unknown; after: unknown }[];
   /** Création d'environnement : champs que l'utilisateur doit saisir lui-même. */
   credentials?: ChampCredential[];
   /** Découverte : ce qui sera exécuté, et où. */
-  decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+  discovery?: { implementer: string; call: string | null; environment: string; confirmation: boolean };
   /** Suppression : dépendances supprimées, détachées ou laissées orphelines. */
-  dependances?: Dependance[];
+  dependencies?: Dependance[];
   /** Modification : ce qui s'appuie sur l'objet (fonctionnalités clés, widgets, scénarios…). */
   impacts?: ImpactItem[];
   /** Une fonctionnalité clé (modèle d'identité, comparateur, agenda) dépend de l'objet modifié. */
-  critique?: boolean;
+  critical?: boolean;
 };
 
 /**
@@ -173,7 +173,7 @@ export type ApercuAction = {
  * créée dans le lot) à sa méthode d'authentification (existante ou créée dans le lot).
  */
 async function champsCredentials(lot: Lot, solutionId: unknown): Promise<ChampCredential[] | null> {
-  const parRef = (nom: string) => lot.actions.find((a) => a.op === "create" && a.ref === nom);
+  const parRef = (name: string) => lot.actions.find((a) => a.op === "create" && a.ref === name);
   let definition: unknown = null;
 
   const refSol = typeof solutionId === "string" ? solutionId.match(REF)?.[1] : undefined;
@@ -191,8 +191,8 @@ async function champsCredentials(lot: Lot, solutionId: unknown): Promise<ChampCr
   }
   if (!definition) return null;
   try {
-    return authDefinitionSchema.parse(typeof definition === "string" ? JSON.parse(definition) : definition).champs.map((c) => ({
-      cle: c.cle,
+    return authDefinitionSchema.parse(typeof definition === "string" ? JSON.parse(definition) : definition).fields.map((c) => ({
+      key: c.key,
       label: c.label,
       secret: c.secret,
     }));
@@ -208,31 +208,31 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
   for (const [index, action] of lot.actions.entries()) {
     const def = typeAction(action.type) as TypeAction;
     const data = sansSecrets(action);
-    const erreurs: string[] = [];
+    const errors: string[] = [];
 
     if (action.op === "delete") {
       const plan = await planSuppression(action.type, action.id);
-      erreurs.push(...plan.erreurs);
-      if (!(await reglagesAssistant()).suppressionsActives) {
-        erreurs.push("les suppressions sont désactivées : activez « Suppressions » dans Administration → Assistant");
+      errors.push(...plan.errors);
+      if (!(await reglagesAssistant()).deletionsEnabled) {
+        errors.push("les suppressions sont désactivées : activez « Suppressions » dans Administration → Assistant");
       }
-      apercus.push({ index, op: action.op, type: action.type, typeLabel: def.label, nom: plan.nom, erreurs, dependances: plan.dependances });
+      apercus.push({ index, op: action.op, type: action.type, typeLabel: def.label, name: plan.name, errors, dependencies: plan.dependencies });
       continue;
     }
 
     if (action.op === "discover") {
-      const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, nom: null, erreurs };
-      if (action.type !== "capability") erreurs.push("la découverte de champs ne s'applique qu'à une capability");
+      const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, name: null, errors };
+      if (action.type !== "capability") errors.push("la découverte de champs ne s'applique qu'à une capability");
       else {
-        const { erreurs: e, cible } = await resoudreDecouverte(action.id, data);
-        erreurs.push(...e);
+        const { errors: e, cible } = await resoudreDecouverte(action.id, data);
+        errors.push(...e);
         if (cible) {
-          apercu.nom = cible.capability.label;
-          apercu.decouverte = {
-            implementeur: cible.implementeur.nom,
-            appel: cible.implementeur.appel,
-            environnement: cible.environnement.label,
-            confirmation: cible.implementeur.confirmation,
+          apercu.name = cible.capability.label;
+          apercu.discovery = {
+            implementer: cible.implementer.name,
+            call: cible.implementer.call,
+            environment: cible.environment.label,
+            confirmation: cible.implementer.confirmation,
           };
         }
       }
@@ -241,44 +241,44 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     }
 
     for (const ref of refsUtilisees(data)) {
-      if (!refsDeclarees.has(ref)) erreurs.push(`$ref:${ref} ne désigne aucun objet créé plus haut dans le lot`);
+      if (!refsDeclarees.has(ref)) errors.push(`$ref:${ref} ne désigne aucun objet créé plus haut dans le lot`);
     }
     if (action.op === "create" && action.ref) {
-      if (refsDeclarees.has(action.ref)) erreurs.push(`ref « ${action.ref} » déclarée deux fois`);
+      if (refsDeclarees.has(action.ref)) errors.push(`ref « ${action.ref} » déclarée deux fois`);
       refsDeclarees.add(action.ref);
     }
 
     const ecriture = action.op === "create" ? def.create : def.update;
     const inconnues = clesInconnues(ecriture.schema, data);
-    if (inconnues.length) erreurs.push(`propriété(s) inconnue(s) pour ${def.label} : ${inconnues.join(", ")}`);
+    if (inconnues.length) errors.push(`propriété(s) inconnue(s) pour ${def.label} : ${inconnues.join(", ")}`);
     const corps = action.op === "update" && action.id && !REF.test(action.id) ? await corpsEcriture(def, action.op, action.id, data) : data;
     const parse = ecriture.schema.safeParse(substituer(corps, () => ID_FICTIF));
-    if (!parse.success) erreurs.push(...messagesZod(parse.error));
+    if (!parse.success) errors.push(...messagesZod(parse.error));
 
     const apercu: ApercuAction = {
       index,
       op: action.op,
       type: action.type,
       typeLabel: def.label,
-      nom: nomAffiche(data),
-      erreurs,
+      name: nomAffiche(data),
+      errors,
     };
 
     if (action.op === "update") {
-      if (!action.id || REF.test(action.id)) erreurs.push("une modification doit désigner un objet existant par son « id »");
+      if (!action.id || REF.test(action.id)) errors.push("une modification doit désigner un objet existant par son « id »");
       else {
         const actuel = await def.lire(action.id);
-        if (!actuel) erreurs.push(`aucun objet ${def.label} d'id ${action.id}`);
+        if (!actuel) errors.push(`aucun objet ${def.label} d'id ${action.id}`);
         else {
-          apercu.nom = apercu.nom ?? nomAffiche(actuel);
-          apercu.changements = Object.entries(data).flatMap(([champ, apres]) => differences(champ, lisible(actuel[champ]), apres));
-          const { impacts, critique } = await impactModification(action.type, action.id, data);
-          if (impacts.length) Object.assign(apercu, { impacts, critique });
+          apercu.name = apercu.name ?? nomAffiche(actuel);
+          apercu.changes = Object.entries(data).flatMap(([field, after]) => differences(field, lisible(actuel[field]), after));
+          const { impacts, critical } = await impactModification(action.type, action.id, data);
+          if (impacts.length) Object.assign(apercu, { impacts, critical });
         }
       }
     }
 
-    if (action.op === "create" && action.type === "environnement") {
+    if (action.op === "create" && action.type === "environment") {
       apercu.credentials = (await champsCredentials(lot, action.data.solutionId)) ?? undefined;
     }
 
@@ -289,13 +289,13 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
 
 export type ResultatAction = {
   index: number;
-  statut: "ok" | "erreur" | "ignore";
+  status: "ok" | "error" | "ignore";
   id?: string;
-  nom?: string | null;
-  lien?: string | null;
-  erreur?: string;
-  decouverte?: ResultatDecouverte;
-  dependances?: Dependance[];
+  name?: string | null;
+  link?: string | null;
+  error?: string;
+  discovery?: ResultatDecouverte;
+  dependencies?: Dependance[];
 };
 
 /** Adresse du serveur lui-même, pour rejouer les actions sur sa propre API. */
@@ -316,32 +316,32 @@ export async function appliquerLot(
   deja: ResultatAction[] = []
 ): Promise<ResultatAction[]> {
   const ids = new Map<string, string>();
-  const resultats: ResultatAction[] = [];
+  const results: ResultatAction[] = [];
   let arret = false;
 
   for (const [index, action] of lot.actions.entries()) {
-    const precedent = deja.find((r) => r.index === index && r.statut === "ok");
+    const precedent = deja.find((r) => r.index === index && r.status === "ok");
     if (precedent) {
       if (action.op === "create" && action.ref && precedent.id) ids.set(action.ref, precedent.id);
-      resultats.push(precedent);
+      results.push(precedent);
       continue;
     }
     if (arret) {
-      resultats.push({ index, statut: "ignore" });
+      results.push({ index, status: "ignore" });
       continue;
     }
     const def = typeAction(action.type) as TypeAction;
-    const data = substituer(sansSecrets(action), (nom) => ids.get(nom)) as Record<string, unknown>;
+    const data = substituer(sansSecrets(action), (name) => ids.get(name)) as Record<string, unknown>;
 
     if (action.op === "delete") {
       try {
-        if (!(await reglagesAssistant()).suppressionsActives) throw new Error("les suppressions sont désactivées");
+        if (!(await reglagesAssistant()).deletionsEnabled) throw new Error("les suppressions sont désactivées");
         // Plan recalculé au moment du clic : il reflète l'état réel, pas celui de l'aperçu.
         const plan = await planSuppression(action.type, action.id);
-        if (plan.erreurs.length) throw new Error(plan.erreurs.join(" ; "));
+        if (plan.errors.length) throw new Error(plan.errors.join(" ; "));
         for (const etape of plan.etapes) {
           const res = await fetch(`${base}${etape.chemin}`, {
-            method: etape.methode,
+            method: etape.method,
             headers: {
               "Content-Type": "application/json",
               ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
@@ -350,12 +350,12 @@ export async function appliquerLot(
           });
           if (!res.ok) {
             const corps = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-            throw new Error(`${etape.methode} ${etape.chemin} : ${String(corps.error ?? res.statusText)}`);
+            throw new Error(`${etape.method} ${etape.chemin} : ${String(corps.error ?? res.statusText)}`);
           }
         }
-        resultats.push({ index, statut: "ok", id: action.id, nom: plan.nom, lien: null, dependances: plan.dependances });
+        results.push({ index, status: "ok", id: action.id, name: plan.name, link: null, dependencies: plan.dependencies });
       } catch (err) {
-        resultats.push({ index, statut: "erreur", erreur: err instanceof Error ? err.message : String(err) });
+        results.push({ index, status: "error", error: err instanceof Error ? err.message : String(err) });
         arret = true;
       }
       continue;
@@ -363,24 +363,24 @@ export async function appliquerLot(
 
     if (action.op === "discover") {
       try {
-        const { erreurs, cible } = await resoudreDecouverte(action.id, data);
-        if (!cible || erreurs.length) throw new Error(erreurs.join(" ; ") || "découverte impossible");
-        const decouverte = await lancerDecouverte(base, cible, discoverDataSchema.parse(data).inputs);
-        resultats.push({ index, statut: "ok", id: cible.capability.id, nom: cible.capability.label, lien: def.lien?.(cible.capability.id, {}) ?? null, decouverte });
+        const { errors, cible } = await resoudreDecouverte(action.id, data);
+        if (!cible || errors.length) throw new Error(errors.join(" ; ") || "découverte impossible");
+        const discovery = await lancerDecouverte(base, cible, discoverDataSchema.parse(data).inputs);
+        results.push({ index, status: "ok", id: cible.capability.id, name: cible.capability.label, link: def.link?.(cible.capability.id, {}) ?? null, discovery });
       } catch (err) {
-        resultats.push({ index, statut: "erreur", erreur: err instanceof Error ? err.message : String(err) });
+        results.push({ index, status: "error", error: err instanceof Error ? err.message : String(err) });
         arret = true;
       }
       continue;
     }
     // Saisis par l'utilisateur dans la carte, jamais par l'assistant — et seulement à la création.
-    if (action.op === "create" && action.type === "environnement") data.credentials = credentials[String(index)] ?? {};
+    if (action.op === "create" && action.type === "environment") data.credentials = credentials[String(index)] ?? {};
 
     const ecriture = action.op === "create" ? def.create : def.update;
     try {
       if (action.op === "update" && !action.id) throw new Error("« id » manquant");
       const res = await fetch(`${base}${ecriture.chemin(action.id)}`, {
-        method: ecriture.methode,
+        method: ecriture.method,
         headers: {
           "Content-Type": "application/json",
           ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
@@ -397,25 +397,25 @@ export async function appliquerLot(
       }
       const id = typeof corps.id === "string" ? corps.id : action.id;
       if (action.op === "create" && action.ref && id) ids.set(action.ref, id);
-      resultats.push({ index, statut: "ok", id, nom: nomAffiche(corps) ?? nomAffiche(data), lien: id && def.lien ? def.lien(id, corps) : null });
+      results.push({ index, status: "ok", id, name: nomAffiche(corps) ?? nomAffiche(data), link: id && def.link ? def.link(id, corps) : null });
     } catch (err) {
-      resultats.push({ index, statut: "erreur", erreur: err instanceof Error ? err.message : String(err) });
+      results.push({ index, status: "error", error: err instanceof Error ? err.message : String(err) });
       arret = true;
     }
   }
-  return resultats;
+  return results;
 }
 
 /** Résumé d'une application, rejoué à l'assistant dans l'historique de la conversation. */
-export function resumeApplication(lot: Lot, resultats: ResultatAction[]): string {
-  return resultats
+export function resumeApplication(lot: Lot, results: ResultatAction[]): string {
+  return results
     .map((r) => {
       const a = lot.actions[r.index];
-      const quoi = `${a.op} ${a.type}${r.nom ? ` « ${r.nom} »` : ""}`;
-      if (r.statut === "ok" && a.op === "delete") return `- ${quoi} : SUPPRIMÉ${r.dependances?.length ? ` — ${resumeDependances(r.dependances)}` : ""}`;
-      if (r.statut === "ok" && r.decouverte) return `- ${quoi} : ${resumeDecouverte(r.decouverte)}`;
-      if (r.statut === "ok") return `- ${quoi} : appliqué (id ${r.id})`;
-      if (r.statut === "erreur") return `- ${quoi} : ÉCHEC — ${r.erreur}`;
+      const quoi = `${a.op} ${a.type}${r.name ? ` « ${r.name} »` : ""}`;
+      if (r.status === "ok" && a.op === "delete") return `- ${quoi} : SUPPRIMÉ${r.dependencies?.length ? ` — ${resumeDependances(r.dependencies)}` : ""}`;
+      if (r.status === "ok" && r.discovery) return `- ${quoi} : ${resumeDecouverte(r.discovery)}`;
+      if (r.status === "ok") return `- ${quoi} : appliqué (id ${r.id})`;
+      if (r.status === "error") return `- ${quoi} : ÉCHEC — ${r.error}`;
       return `- ${quoi} : non appliqué (lot interrompu)`;
     })
     .join("\n");
@@ -428,14 +428,14 @@ export function documentationActions(suppressions = false): string {
   const enCache = docCache.get(suppressions);
   if (enCache) return enCache;
   const types = Object.entries(ACTION_TYPES as Record<string, TypeAction>)
-    .map(([cle, def]) => {
+    .map(([key, def]) => {
       // Schéma d'ENTRÉE (ce que le modèle doit écrire) ; une transformation n'y est pas représentable.
       const js = (s: z.ZodType) => JSON.stringify(z.toJSONSchema(s, { io: "input", unrepresentable: "any", target: "openapi-3.0" }));
       return (
-        `### \`${cle}\` — ${def.label}\n` +
+        `### \`${key}\` — ${def.label}\n` +
         (def.note ? `${def.note}\n` : "") +
-        `create (${def.create.methode}) : ${js(def.create.schema)}\n` +
-        `update (${def.update.methode}, champs partiels : les champs absents sont conservés) : ${js(def.update.schema)}`
+        `create (${def.create.method}) : ${js(def.create.schema)}\n` +
+        `update (${def.update.method}, champs partiels : les champs absents sont conservés) : ${js(def.update.schema)}`
       );
     })
     .join("\n\n");
@@ -476,28 +476,28 @@ ${types}`;
 
 const BLOC_REGEX = new RegExp("```" + BLOC_ACTIONS + "[^\\n]*\\n([\\s\\S]*?)```", "g");
 
-export type BlocExtrait = { lot: Lot; erreur?: undefined } | { lot?: undefined; erreur: string };
+export type BlocExtrait = { lot: Lot; error?: undefined } | { lot?: undefined; error: string };
 
 /** Blocs d'actions d'une réponse de l'assistant, dans leur ordre d'apparition. */
-export function extraireLots(contenu: string): BlocExtrait[] {
+export function extraireLots(content: string): BlocExtrait[] {
   const blocs: BlocExtrait[] = [];
-  for (const m of contenu.matchAll(BLOC_REGEX)) {
+  for (const m of content.matchAll(BLOC_REGEX)) {
     let brut: unknown;
     try {
       brut = JSON.parse(m[1]);
     } catch (err) {
-      blocs.push({ erreur: `JSON illisible : ${err instanceof Error ? err.message : String(err)}` });
+      blocs.push({ error: `JSON illisible : ${err instanceof Error ? err.message : String(err)}` });
       continue;
     }
     const parse = lotSchema.safeParse(brut);
-    blocs.push(parse.success ? { lot: parse.data } : { erreur: messagesZod(parse.error).join(" ; ") });
+    blocs.push(parse.success ? { lot: parse.data } : { error: messagesZod(parse.error).join(" ; ") });
   }
   return blocs;
 }
 
 export type EtatBloc = {
-  appliqueLe: string;
-  resultats: ResultatAction[];
+  appliedAt: string;
+  results: ResultatAction[];
   /** Appliqué par le mode automatique, sans clic de l'utilisateur. */
   auto?: boolean;
   /** Mode automatique : raison pour laquelle ce bloc a été laissé à la validation de l'utilisateur. */

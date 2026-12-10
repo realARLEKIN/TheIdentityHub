@@ -84,7 +84,7 @@ export function ToolboxComparePage() {
   const structuredSummary = useMemo(() => summarizeDiff(structuredRows), [structuredRows]);
   const visibleStructuredRows = onlyDiffs ? structuredRows.filter((r) => r.status !== "both") : structuredRows;
   const { lignes: structuredLignes, sort: structuredSort, trier: structuredTrier } = useTableSort(visibleStructuredRows, {
-    cle: (r) => r.label,
+    key: (r) => r.label,
   });
 
   /*
@@ -209,7 +209,7 @@ export function ToolboxComparePage() {
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <SortableTableHead cle="cle" sort={structuredSort} onSort={structuredTrier} className="w-1/4">
+                    <SortableTableHead sortKey="key" sort={structuredSort} onSort={structuredTrier} className="w-1/4">
                       {t("toolbox.compare.table.key")}
                     </SortableTableHead>
                     <TableHead className="w-2/5">{t("toolbox.compare.table.left")}</TableHead>

@@ -17,7 +17,7 @@ import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, with
 export const visualizersRouter = Router();
 
 const solutionSchema = z.object({ solutionId: z.string().trim().min(1) });
-const envSchema = z.object({ environnementId: z.string().trim().min(1) });
+const envSchema = z.object({ environmentId: z.string().trim().min(1) });
 
 /**
  * Pour chaque Solution rattachée à un visualiseur : ses appels obligatoires sont-ils prêts ?
@@ -37,10 +37,10 @@ visualizersRouter.get(
 visualizersRouter.get(
   "/isc/environments",
   asyncHandler(async (_req, res) => {
-    const envs = await prisma.environnement.findMany({
-      where: { actif: true, solution: { visualizer: "isc-identity" } },
-      include: { client: { select: { nom: true } }, solution: { select: { id: true, nom: true } } },
-      orderBy: [{ client: { nom: "asc" } }, { classification: "asc" }],
+    const envs = await prisma.environment.findMany({
+      where: { active: true, solution: { visualizer: "isc-identity" } },
+      include: { client: { select: { name: true } }, solution: { select: { id: true, name: true } } },
+      orderBy: [{ client: { name: "asc" } }, { classification: "asc" }],
     });
     const parSolution = new Map<string, { ready: number; required: number; requiredReady: number; total: number }>();
     for (const solutionId of new Set(envs.map((e) => e.solutionId))) {
@@ -55,11 +55,11 @@ visualizersRouter.get(
     res.json(
       envs.map((e) => ({
         id: e.id,
-        clientNom: e.client.nom,
+        clientName: e.client.name,
         classification: e.classification,
-        nomTenant: e.nomTenant,
+        tenantName: e.tenantName,
         solutionId: e.solution.id,
-        solutionNom: e.solution.nom,
+        solutionName: e.solution.name,
         readiness: parSolution.get(e.solutionId),
       }))
     );
@@ -86,7 +86,7 @@ visualizersRouter.post(
 
 /** Un chargement : statuts par capability et graphe de lignage. Les données brutes restent côté serveur. */
 const resume = (m: IscRawModel) => ({
-  environnement: m.environnement,
+  environment: m.environment,
   fetchedAt: m.fetchedAt,
   durationMs: m.durationMs,
   statuses: m.statuses,
@@ -97,16 +97,16 @@ const resume = (m: IscRawModel) => ({
 visualizersRouter.post(
   "/isc/load",
   asyncHandler(async (req, res) => {
-    const { environnementId } = envSchema.parse(req.body);
-    res.json(resume(await loadIscModel(environnementId)));
+    const { environmentId } = envSchema.parse(req.body);
+    res.json(resume(await loadIscModel(environmentId)));
   })
 );
 
 visualizersRouter.get(
   "/isc/load",
   asyncHandler(async (req, res) => {
-    const { environnementId } = envSchema.parse(req.query);
-    const m = lastLoad(environnementId);
+    const { environmentId } = envSchema.parse(req.query);
+    const m = lastLoad(environmentId);
     res.json(m ? resume(m) : null);
   })
 );
@@ -123,9 +123,9 @@ const searchSchema = envSchema.extend({
 visualizersRouter.get(
   "/isc/identities",
   asyncHandler(async (req, res) => {
-    const { environnementId, profileId, q, offset, limit } = searchSchema.parse(req.query);
+    const { environmentId, profileId, q, offset, limit } = searchSchema.parse(req.query);
     // `trace` : appels faits au tenant, journalisés dans la console du client (issue #3).
-    const { value, trace } = await withTrace(() => searchIdentities(environnementId, profileId, q, offset, limit));
+    const { value, trace } = await withTrace(() => searchIdentities(environmentId, profileId, q, offset, limit));
     res.json({ ...value, trace });
   })
 );
@@ -133,8 +133,8 @@ visualizersRouter.get(
 visualizersRouter.get(
   "/isc/identities/:id",
   asyncHandler(async (req, res) => {
-    const { environnementId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
-    const { value, trace } = await withTrace(() => analyzeOne(environnementId, req.params.id, profileId));
+    const { environmentId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
+    const { value, trace } = await withTrace(() => analyzeOne(environmentId, req.params.id, profileId));
     res.json({ ...value, trace });
   })
 );
@@ -161,7 +161,7 @@ visualizersRouter.post(
       .parse(req.body);
     const filter = { scope: body.scope, includeValues: body.includeValues, includeIdentity: body.includeIdentity, sources: body.sources, cell: body.cell };
     const target = body.identityId ? { identityId: body.identityId, profileId: body.profileId } : { profileId: body.profileId!, sample: body.sample };
-    const { value, trace } = await withTrace(() => exportDrifts(body.environnementId, target, filter));
+    const { value, trace } = await withTrace(() => exportDrifts(body.environmentId, target, filter));
     res.json({ ...value, trace });
   })
 );
@@ -169,10 +169,10 @@ visualizersRouter.post(
 visualizersRouter.post(
   "/isc/identities/scan",
   asyncHandler(async (req, res) => {
-    const { environnementId, profileId, sample } = envSchema
+    const { environmentId, profileId, sample } = envSchema
       .extend({ profileId: z.string().trim().min(1), sample: z.coerce.number().int().min(1).max(SCAN_MAX).default(200) })
       .parse(req.body);
-    const { value, trace } = await withTrace(() => scanProfile(environnementId, profileId, sample));
+    const { value, trace } = await withTrace(() => scanProfile(environmentId, profileId, sample));
     res.json({ ...value, trace });
   })
 );
@@ -181,7 +181,7 @@ visualizersRouter.post(
 
 const weekSchema = envSchema.extend({ weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 const loadSummary = (l: ScheduleLoad) => ({
-  environnement: l.environnement,
+  environment: l.environment,
   platform: l.platform,
   displayTimeZone: l.displayTimeZone,
   timeZoneSource: l.timeZoneSource,
@@ -219,16 +219,16 @@ visualizersRouter.post(
 visualizersRouter.post(
   "/schedules/load",
   asyncHandler(async (req, res) => {
-    const { environnementId } = envSchema.parse(req.body);
-    res.json(loadSummary(await loadSchedules(environnementId)));
+    const { environmentId } = envSchema.parse(req.body);
+    res.json(loadSummary(await loadSchedules(environmentId)));
   })
 );
 
 visualizersRouter.get(
   "/schedules/load",
   asyncHandler(async (req, res) => {
-    const { environnementId } = envSchema.parse(req.query);
-    const l = lastScheduleLoad(environnementId);
+    const { environmentId } = envSchema.parse(req.query);
+    const l = lastScheduleLoad(environmentId);
     res.json(l ? loadSummary(l) : null);
   })
 );
@@ -236,7 +236,7 @@ visualizersRouter.get(
 visualizersRouter.get(
   "/schedules/week",
   asyncHandler(async (req, res) => {
-    const { environnementId, weekStart } = weekSchema.parse(req.query);
-    res.json(scheduleWeek(environnementId, weekStart));
+    const { environmentId, weekStart } = weekSchema.parse(req.query);
+    res.json(scheduleWeek(environmentId, weekStart));
   })
 );

@@ -24,16 +24,16 @@ export function SectionTabs({ entries, label }: { entries: NavEntry[]; label: st
     <nav ref={barre} aria-label={label} className="relative mb-6 flex gap-5 border-b">
       <span ref={trait} aria-hidden className="pointer-events-none absolute !top-auto -bottom-px !h-0.5 bg-foreground opacity-0" />
       {entries.map((entry) => {
-        const actif = pathname === entry.href || pathname.startsWith(`${entry.href}/`);
+        const active = pathname === entry.href || pathname.startsWith(`${entry.href}/`);
         return (
           <Link
             key={entry.href}
             to={entry.href}
-            aria-current={actif ? "page" : undefined}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "-mb-px flex items-center gap-1.5 rounded-t-sm border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors",
               FOCUS_RING,
-              actif ? "border-transparent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+              active ? "border-transparent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             <entry.icon aria-hidden className="size-4" />

@@ -24,11 +24,11 @@ export type ExportedRule = { name: string; type?: string; script?: string | null
 type Row = Record<string, unknown>;
 
 const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
-const status = (cle: string, s: Partial<CapabilityStatus>): CapabilityStatus => ({ cle, status: "ok", count: 0, calls: 0, durationMs: 0, ...s });
+const status = (key: string, s: Partial<CapabilityStatus>): CapabilityStatus => ({ key, status: "ok", count: 0, calls: 0, durationMs: 0, ...s });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function exportCloudRules(
-  environnementId: string,
+  environmentId: string,
   ctx: EnvironnementExecutionContext,
   options: { pollMs?: number; timeoutMs?: number } = {}
 ): Promise<{ rules: ExportedRule[]; exported: boolean; statuses: CapabilityStatus[] }> {
@@ -36,19 +36,19 @@ export async function exportCloudRules(
   const timeoutMs = options.timeoutMs ?? EXPORT_TIMEOUT_MS;
   const t0 = Date.now();
   const fail = (s: CapabilityStatus[]) => {
-    const keys = new Set(s.map((x) => x.cle));
-    for (const cle of [START, STATUS, DOWNLOAD]) if (!keys.has(cle)) s.push(status(cle, { status: "notRun" }));
+    const keys = new Set(s.map((x) => x.key));
+    for (const key of [START, STATUS, DOWNLOAD]) if (!keys.has(key)) s.push(status(key, { status: "notRun" }));
     return { rules: [], exported: false, statuses: s };
   };
 
   // 1. Démarrage
-  const start = await runCapability(environnementId, START, {}, ctx);
+  const start = await runCapability(environmentId, START, {}, ctx);
   if (!start.covered) return fail([status(START, { status: "missing" })]);
-  if (start.confirmationRequired) return fail([status(START, { status: "confirmation", implementedBy: start.request.nom })]);
-  if (start.result.status !== "ok") return fail([status(START, { status: "error", calls: 1, implementedBy: start.request.nom, message: start.result.message })]);
+  if (start.confirmationRequired) return fail([status(START, { status: "confirmation", implementedBy: start.request.name })]);
+  if (start.result.status !== "ok") return fail([status(START, { status: "error", calls: 1, implementedBy: start.request.name, message: start.result.message })]);
   const jobId = String(obj(start.result.extracted)?.jobId ?? "");
-  if (!jobId) return fail([status(START, { status: "error", calls: 1, implementedBy: start.request.nom, message: { key: "visualizer.isc.load.exportNoJob" } })]);
-  const startStatus = status(START, { count: 1, calls: 1, durationMs: Date.now() - t0, implementedBy: start.request.nom });
+  if (!jobId) return fail([status(START, { status: "error", calls: 1, implementedBy: start.request.name, message: { key: "visualizer.isc.load.exportNoJob" } })]);
+  const startStatus = status(START, { count: 1, calls: 1, durationMs: Date.now() - t0, implementedBy: start.request.name });
 
   // 2. Suivi
   const t1 = Date.now();
@@ -59,11 +59,11 @@ export async function exportCloudRules(
     if (Date.now() - t1 > timeoutMs) {
       return fail([startStatus, status(STATUS, { status: "error", calls: polls, durationMs: Date.now() - t1, implementedBy: pollBy, message: { key: "visualizer.isc.load.exportTimeout", params: { seconds: Math.round(timeoutMs / 1000) } } })]);
     }
-    const st = await runCapability(environnementId, STATUS, { jobId }, ctx);
+    const st = await runCapability(environmentId, STATUS, { jobId }, ctx);
     polls++;
     if (!st.covered) return fail([startStatus, status(STATUS, { status: "missing" })]);
-    if (st.confirmationRequired) return fail([startStatus, status(STATUS, { status: "confirmation", implementedBy: st.request.nom })]);
-    pollBy = st.request.nom;
+    if (st.confirmationRequired) return fail([startStatus, status(STATUS, { status: "confirmation", implementedBy: st.request.name })]);
+    pollBy = st.request.name;
     if (st.result.status !== "ok") return fail([startStatus, status(STATUS, { status: "error", calls: polls, implementedBy: pollBy, message: st.result.message })]);
     last = String(obj(st.result.extracted)?.status ?? "").toUpperCase();
     if (last === "COMPLETE") break;
@@ -76,10 +76,10 @@ export async function exportCloudRules(
 
   // 3. Téléchargement
   const t2 = Date.now();
-  const dl = await runCapability(environnementId, DOWNLOAD, { jobId }, ctx);
+  const dl = await runCapability(environmentId, DOWNLOAD, { jobId }, ctx);
   if (!dl.covered) return fail([startStatus, pollStatus, status(DOWNLOAD, { status: "missing" })]);
-  if (dl.confirmationRequired) return fail([startStatus, pollStatus, status(DOWNLOAD, { status: "confirmation", implementedBy: dl.request.nom })]);
-  if (dl.result.status !== "ok") return fail([startStatus, pollStatus, status(DOWNLOAD, { status: "error", calls: 1, implementedBy: dl.request.nom, message: dl.result.message })]);
+  if (dl.confirmationRequired) return fail([startStatus, pollStatus, status(DOWNLOAD, { status: "confirmation", implementedBy: dl.request.name })]);
+  if (dl.result.status !== "ok") return fail([startStatus, pollStatus, status(DOWNLOAD, { status: "error", calls: 1, implementedBy: dl.request.name, message: dl.result.message })]);
   const objects = (obj(dl.result.extracted)?.objects ?? []) as unknown[];
   const rules: ExportedRule[] = [];
   for (const entry of Array.isArray(objects) ? objects : []) {
@@ -94,6 +94,6 @@ export async function exportCloudRules(
   return {
     rules,
     exported: true,
-    statuses: [startStatus, pollStatus, status(DOWNLOAD, { count: rules.length, calls: 1, durationMs: Date.now() - t2, implementedBy: dl.request.nom })],
+    statuses: [startStatus, pollStatus, status(DOWNLOAD, { count: rules.length, calls: 1, durationMs: Date.now() - t2, implementedBy: dl.request.name })],
   };
 }

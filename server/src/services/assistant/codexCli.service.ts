@@ -28,7 +28,7 @@ import { ClaudeCliError, type ClaudeErrorCode, type ClaudeTurn } from "./provide
 const DELAI_MAX_MS = 5 * 60_000;
 
 /** Réglages qui ferment Codex (exportés pour les tests et la documentation). */
-export function argumentsCodex(o: { fichierSysteme: string; dossierTravail: string; modele: string; web: boolean }): string[] {
+export function argumentsCodex(o: { fichierSysteme: string; dossierTravail: string; model: string; web: boolean }): string[] {
   const c = (kv: string) => ["-c", kv];
   return [
     "exec",
@@ -50,7 +50,7 @@ export function argumentsCodex(o: { fichierSysteme: string; dossierTravail: stri
     ...c("tools.update_plan.enabled=false"),
     ...c("project_doc_max_bytes=0"),
     ...c(`web_search=${o.web ? '"live"' : '"disabled"'}`),
-    ...(o.modele.trim() ? ["-m", o.modele.trim()] : []),
+    ...(o.model.trim() ? ["-m", o.model.trim()] : []),
     "-", // la conversation arrive sur l'entrée standard (trop longue pour une ligne de commande)
   ];
 }
@@ -67,7 +67,7 @@ export function lireEvenementCodex(
   evt: Record<string, unknown>,
   etat: { texte: string; parItem: Map<string, string> },
   cb: { onDelta: (t: string) => void; onTool?: (tool: { name: string; detail: string }) => void }
-): { erreur?: string } {
+): { error?: string } {
   const ajouter = (t: string) => {
     if (!t) return;
     // Nouveau message après une recherche : séparé du texte déjà reçu.
@@ -110,15 +110,15 @@ export function lireEvenementCodex(
       const q = typeof item.query === "string" ? item.query : "";
       if (q) cb.onTool?.({ name: "WebSearch", detail: q });
     } else if (itype === "error" && typeof item.message === "string") {
-      return { erreur: item.message };
+      return { error: item.message };
     }
     return {};
   }
   if (type === "turn.failed") {
     const e = evt.error as Record<string, unknown> | undefined;
-    return { erreur: typeof e?.message === "string" ? e.message : "Échec du tour Codex" };
+    return { error: typeof e?.message === "string" ? e.message : "Échec du tour Codex" };
   }
-  if (type === "error") return { erreur: typeof evt.message === "string" ? evt.message : "Erreur Codex" };
+  if (type === "error") return { error: typeof evt.message === "string" ? evt.message : "Erreur Codex" };
 
   // Forme ancienne : { id, msg: { type, … } }
   const msg = evt.msg as Record<string, unknown> | undefined;
@@ -142,15 +142,15 @@ export function lireEvenementCodex(
       const q = typeof msg.query === "string" ? msg.query : "";
       if (q && mtype === "web_search_begin") cb.onTool?.({ name: "WebSearch", detail: q });
     } else if (mtype === "error" || mtype === "stream_error") {
-      return { erreur: typeof msg.message === "string" ? msg.message : "Erreur Codex" };
+      return { error: typeof msg.message === "string" ? msg.message : "Erreur Codex" };
     }
   }
   return {};
 }
 
 export type CodexStreamOptions = {
-  cheminCli: string;
-  modele: string;
+  cliPath: string;
+  model: string;
   systemPrompt: string;
   tours: ClaudeTurn[];
   onDelta: (texte: string) => void;
@@ -170,13 +170,13 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
   fs.mkdirSync(travail, { recursive: true });
   const fichierSysteme = path.join(dir, `codex-system-${crypto.randomUUID()}.md`);
   fs.writeFileSync(fichierSysteme, opts.systemPrompt, "utf8");
-  const args = argumentsCodex({ fichierSysteme, dossierTravail: travail, modele: opts.modele, web: Boolean(opts.web) });
+  const args = argumentsCodex({ fichierSysteme, dossierTravail: travail, model: opts.model, web: Boolean(opts.web) });
 
   try {
     return await new Promise<string>((resolve, reject) => {
       let enfant: ChildProcess;
       try {
-        enfant = lancer(executable(opts.cheminCli), args, travail);
+        enfant = lancer(executable(opts.cliPath), args, travail);
       } catch (err) {
         reject(new ClaudeCliError("cli_not_found", err instanceof Error ? err.message : String(err)));
         return;
@@ -201,14 +201,14 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
       opts.signal?.addEventListener("abort", surAbandon);
 
       const etat = { texte: "", parItem: new Map<string, string>() };
-      let erreur: string | null = null;
+      let error: string | null = null;
       let tampon = "";
       let stderr = "";
       const ligne = (l: string) => {
         if (!l.trim()) return;
         try {
           const r = lireEvenementCodex(JSON.parse(l), etat, opts);
-          if (r.erreur) erreur = r.erreur;
+          if (r.error) error = r.error;
         } catch {
           /* ligne de diagnostic hors JSON */
         }
@@ -229,9 +229,9 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
       enfant.on("close", (code) => {
         ligne(tampon);
         finir(() => {
-          if (erreur && !etat.texte.trim()) return reject(new ClaudeCliError(classerErreurCodex(erreur), erreur));
+          if (error && !etat.texte.trim()) return reject(new ClaudeCliError(classerErreurCodex(error), error));
           if (code === 0 || etat.texte.trim()) return resolve(etat.texte);
-          const message = stderr.trim() || erreur || `Le CLI Codex s'est arrêté (code ${code})`;
+          const message = stderr.trim() || error || `Le CLI Codex s'est arrêté (code ${code})`;
           if (/not recognized|n'est pas reconnu|not found|introuvable/i.test(message)) return reject(new ClaudeCliError("cli_not_found", message));
           reject(new ClaudeCliError(classerErreurCodex(message), message));
         });
@@ -243,16 +243,16 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
   }
 }
 
-export type CodexStatus = { installe: boolean; version: string | null; connecte: boolean; methode: string | null; erreur: string | null };
+export type CodexStatus = { installe: boolean; version: string | null; connected: boolean; method: string | null; error: string | null };
 
 /** Interprète `codex login status` (« Logged in using ChatGPT », « … an API key », « Not logged in »). */
-export function lireStatutLogin(sortie: string): { connecte: boolean; methode: string | null } {
+export function lireStatutLogin(sortie: string): { connected: boolean; method: string | null } {
   const t = sortie.toLowerCase();
-  if (/not logged in|no credentials|not signed in/.test(t)) return { connecte: false, methode: null };
-  if (/chatgpt/.test(t)) return { connecte: true, methode: "chatgpt" };
-  if (/api key/.test(t)) return { connecte: true, methode: "api_key" };
-  if (/logged in/.test(t)) return { connecte: true, methode: null };
-  return { connecte: false, methode: null };
+  if (/not logged in|no credentials|not signed in/.test(t)) return { connected: false, method: null };
+  if (/chatgpt/.test(t)) return { connected: true, method: "chatgpt" };
+  if (/api key/.test(t)) return { connected: true, method: "api_key" };
+  if (/logged in/.test(t)) return { connected: true, method: null };
+  return { connected: false, method: null };
 }
 
 async function executerCourt(chemin: string, args: string[], delaiMs = 20_000): Promise<{ code: number | null; stdout: string; stderr: string }> {
@@ -283,20 +283,20 @@ async function executerCourt(chemin: string, args: string[], delaiMs = 20_000): 
 }
 
 /** Le CLI Codex répond-il, et est-il connecté (de préférence avec ChatGPT) ? */
-export async function statutCodex(cheminCli: string): Promise<CodexStatus> {
+export async function statutCodex(cliPath: string): Promise<CodexStatus> {
   let version: string | null = null;
   try {
-    const v = await executerCourt(cheminCli, ["--version"]);
-    if (v.code !== 0) return { installe: false, version: null, connecte: false, methode: null, erreur: (v.stderr || v.stdout).trim() || null };
+    const v = await executerCourt(cliPath, ["--version"]);
+    if (v.code !== 0) return { installe: false, version: null, connected: false, method: null, error: (v.stderr || v.stdout).trim() || null };
     version = v.stdout.trim().split(/\r?\n/)[0] || null;
   } catch (err) {
-    return { installe: false, version: null, connecte: false, methode: null, erreur: err instanceof Error ? err.message : String(err) };
+    return { installe: false, version: null, connected: false, method: null, error: err instanceof Error ? err.message : String(err) };
   }
   try {
-    const s = await executerCourt(cheminCli, ["login", "status"]);
-    const { connecte, methode } = lireStatutLogin(`${s.stdout}\n${s.stderr}`);
-    return { installe: true, version, connecte, methode, erreur: null };
+    const s = await executerCourt(cliPath, ["login", "status"]);
+    const { connected, method } = lireStatutLogin(`${s.stdout}\n${s.stderr}`);
+    return { installe: true, version, connected, method, error: null };
   } catch (err) {
-    return { installe: true, version, connecte: false, methode: null, erreur: err instanceof Error ? err.message : String(err) };
+    return { installe: true, version, connected: false, method: null, error: err instanceof Error ? err.message : String(err) };
   }
 }

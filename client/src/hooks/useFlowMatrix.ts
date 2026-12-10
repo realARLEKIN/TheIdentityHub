@@ -21,8 +21,8 @@ import {
 
 function invalidateFlowMatrix(queryClient: ReturnType<typeof useQueryClient>, matrixId: string) {
   queryClient.invalidateQueries({ queryKey: ["zones", matrixId] });
-  queryClient.invalidateQueries({ queryKey: ["systemes", matrixId] });
-  queryClient.invalidateQueries({ queryKey: ["connexions", matrixId] });
+  queryClient.invalidateQueries({ queryKey: ["systems", matrixId] });
+  queryClient.invalidateQueries({ queryKey: ["connections", matrixId] });
   // Les compteurs zones/systèmes affichés sur la liste des matrices
   queryClient.invalidateQueries({ queryKey: ["flow-matrices"] });
 }
@@ -64,7 +64,7 @@ export function useZones(matrixId: string) {
 export function useCreateZone(matrixId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { nom: string; couleur?: string; parentId?: string | null }) =>
+    mutationFn: (data: { name: string; color?: string; parentId?: string | null }) =>
       createZone({ matrixId, ...data }),
     onSuccess: () => invalidateFlowMatrix(queryClient, matrixId),
   });
@@ -88,7 +88,7 @@ export function useDeleteZone(matrixId: string) {
 
 // Systèmes
 export function useSystemes(matrixId: string) {
-  return useQuery({ queryKey: ["systemes", matrixId], queryFn: () => listSystemes(matrixId), enabled: !!matrixId });
+  return useQuery({ queryKey: ["systems", matrixId], queryFn: () => listSystemes(matrixId), enabled: !!matrixId });
 }
 
 export function useCreateSysteme(matrixId: string) {
@@ -118,7 +118,7 @@ export function useDeleteSysteme(matrixId: string) {
 // Connexions
 export function useConnexions(matrixId: string) {
   return useQuery({
-    queryKey: ["connexions", matrixId],
+    queryKey: ["connections", matrixId],
     queryFn: () => listConnexions(matrixId),
     enabled: !!matrixId,
   });

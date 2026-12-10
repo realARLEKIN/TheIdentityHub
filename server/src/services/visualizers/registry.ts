@@ -4,7 +4,7 @@ import { ISC_STARTER_PACK } from "./isc/starterPack";
 
 /** Capabilities sans lesquelles un visualiseur ne peut pas charger son modèle. */
 export const VISUALIZER_REQUIRED: Record<VisualizerKey, string[]> = {
-  "isc-identity": ISC_STARTER_PACK.filter((e) => e.required).map((e) => e.capability.cle),
+  "isc-identity": ISC_STARTER_PACK.filter((e) => e.required).map((e) => e.capability.key),
 };
 
 export type VisualizerAvailability = { solutionId: string; visualizer: VisualizerKey; ready: boolean; missing: number };
@@ -18,8 +18,8 @@ export async function visualizerAvailability(): Promise<VisualizerAvailability[]
   const solutions = await prisma.solution.findMany({ where: { visualizer: { not: null } }, select: { id: true, visualizer: true } });
   if (!solutions.length) return [];
   const cles = [...new Set(Object.values(VISUALIZER_REQUIRED).flat())];
-  const caps = await prisma.apiCapability.findMany({ where: { cle: { in: cles } }, select: { id: true, cle: true } });
-  const cleById = new Map(caps.map((c) => [c.id, c.cle]));
+  const caps = await prisma.apiCapability.findMany({ where: { key: { in: cles } }, select: { id: true, key: true } });
+  const cleById = new Map(caps.map((c) => [c.id, c.key]));
   const ids = caps.map((c) => c.id);
   const solutionIds = solutions.map((s) => s.id);
   const [reqs, seqs] = await Promise.all([
@@ -28,8 +28,8 @@ export async function visualizerAvailability(): Promise<VisualizerAvailability[]
   ]);
   const implemented = new Map<string, Set<string>>();
   for (const r of [...reqs, ...seqs]) {
-    const cle = r.capabilityId ? cleById.get(r.capabilityId) : undefined;
-    if (cle) (implemented.get(r.solutionId) ?? implemented.set(r.solutionId, new Set()).get(r.solutionId)!).add(cle);
+    const key = r.capabilityId ? cleById.get(r.capabilityId) : undefined;
+    if (key) (implemented.get(r.solutionId) ?? implemented.set(r.solutionId, new Set()).get(r.solutionId)!).add(key);
   }
   return solutions.map((s) => {
     const key = s.visualizer as VisualizerKey;

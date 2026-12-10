@@ -23,7 +23,7 @@ export type DriftExportTarget =
 export function DriftExportDialog({
   open,
   onOpenChange,
-  environnementId,
+  environmentId,
   target,
   sources,
   sourceNames,
@@ -31,7 +31,7 @@ export function DriftExportDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  environnementId: string;
+  environmentId: string;
   target: DriftExportTarget;
   /** Filtre « sources cibles » de l'écran (null = toutes). */
   sources: string[] | null;
@@ -41,12 +41,12 @@ export function DriftExportDialog({
   const { t } = useTranslation();
   const apiError = useApiErrorMessage();
   const { data: envs } = useEnvironnements();
-  const env = envs?.find((e) => e.id === environnementId);
+  const env = envs?.find((e) => e.id === environmentId);
   const [scope, setScope] = useState<"drifts" | "all">(target.kind === "identity" ? "all" : "drifts");
   const [format, setFormat] = useState<"xlsx" | "csv">("xlsx");
   const [includeValues, setIncludeValues] = useState(true);
   const [busy, setBusy] = useState(false);
-  const { logCalls, logFailure } = useIscCallLog(environnementId);
+  const { logCalls, logFailure } = useIscCallLog(environmentId);
 
   const scopeLabel =
     target.kind === "identity"
@@ -67,13 +67,13 @@ export function DriftExportDialog({
     };
     try {
       const data = await exportIscDrifts({
-        environnementId,
+        environmentId,
         ...(target.kind === "identity" ? { identityId: target.identityId, profileId: target.profileId } : { profileId: target.profileId, sample: target.sample }),
         ...filter,
       });
       const ctx: DriftFileContext = {
-        environment: env ? `${env.client?.nom ?? ""} · ${env.classification}` : environnementId,
-        tenant: env?.nomTenant ?? "",
+        environment: env ? `${env.client?.name ?? ""} · ${env.classification}` : environmentId,
+        tenant: env?.tenantName ?? "",
         profile: data.meta.profileName ?? target.profileName,
         scopeLabel,
         filter,
@@ -105,7 +105,7 @@ export function DriftExportDialog({
         <DialogHeader>
           <DialogTitle>{t("visualizer.isc.data.export.title")}</DialogTitle>
           <DialogDescription>
-            {[target.profileName, env ? `${env.client?.nom ?? ""} · ${env.classification}` : null, scopeLabel, sources && !(target.kind === "scan" && target.cell) ? t("visualizer.isc.data.export.targetsList", { list: (sourceNames ?? []).join(", ") }) : null]
+            {[target.profileName, env ? `${env.client?.name ?? ""} · ${env.classification}` : null, scopeLabel, sources && !(target.kind === "scan" && target.cell) ? t("visualizer.isc.data.export.targetsList", { list: (sourceNames ?? []).join(", ") }) : null]
               .filter(Boolean)
               .join(" · ")}
           </DialogDescription>

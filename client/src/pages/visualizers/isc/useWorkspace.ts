@@ -18,7 +18,7 @@ const lireFocus = (): FocusMode => {
  * État partagé par les vues Flux et Matrice : filtres, sélection, recherche. Tenu au niveau de la
  * page pour qu'un clic dans la matrice ouvre le même attribut dans le flux, filtres conservés.
  */
-export function useWorkspace(environnementId = "") {
+export function useWorkspace(environmentId = "") {
   const [profileId, setProfileId] = useState<string>("all");
   const [layers, setLayers] = useState<Set<IscMechanism>>(() => new Set(ALL_MECHANISMS));
   const [selected, setSelected] = useState<string | null>(null);
@@ -62,14 +62,14 @@ export function useWorkspace(environnementId = "") {
   }, []);
 
   // Filtres du bouton « Filtres », communs au Flux et à la Matrice, mémorisés par environnement.
-  const [modelFilters, setModelFiltersState] = useState<ModelFilters>(() => (environnementId ? readFilters(environnementId) : NO_FILTERS));
-  useEffect(() => setModelFiltersState(environnementId ? readFilters(environnementId) : NO_FILTERS), [environnementId]);
+  const [modelFilters, setModelFiltersState] = useState<ModelFilters>(() => (environmentId ? readFilters(environmentId) : NO_FILTERS));
+  useEffect(() => setModelFiltersState(environmentId ? readFilters(environmentId) : NO_FILTERS), [environmentId]);
   const setModelFilters = useCallback(
     (f: ModelFilters) => {
       setModelFiltersState(f);
-      if (environnementId) saveFilters(environnementId, f);
+      if (environmentId) saveFilters(environmentId, f);
     },
-    [environnementId]
+    [environmentId]
   );
 
   const filters: Filters = useMemo(() => ({ profileId, layers }), [profileId, layers]);

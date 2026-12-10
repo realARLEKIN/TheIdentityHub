@@ -44,17 +44,17 @@ export function lireZoom(): number {
 }
 
 export function appliquerZoom(facteur: number): number {
-  const valeur = borner(facteur);
+  const value = borner(facteur);
   // À 100 %, la propriété est retirée plutôt qu'écrite : la page retrouve exactement la taille
   // de police du navigateur, y compris si l'utilisateur en a réglé une autre.
-  document.documentElement.style.fontSize = valeur === 1 ? "" : `${BASE_PX * valeur}px`;
+  document.documentElement.style.fontSize = value === 1 ? "" : `${BASE_PX * value}px`;
   try {
-    if (valeur === ZOOM_DEFAUT) localStorage.removeItem(CLE_ZOOM);
-    else localStorage.setItem(CLE_ZOOM, String(valeur));
+    if (value === ZOOM_DEFAUT) localStorage.removeItem(CLE_ZOOM);
+    else localStorage.setItem(CLE_ZOOM, String(value));
   } catch {
     // Sans stockage, le zoom vaut pour la session ; l'interface reste utilisable.
   }
-  return valeur;
+  return value;
 }
 
 /** Palier suivant (sens = +1) ou précédent (sens = −1), sans jamais sortir des bornes. */

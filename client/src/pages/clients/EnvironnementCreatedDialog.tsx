@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Environnement, HealthResult } from "@/lib/types";
+import type { Environment, HealthResult } from "@/lib/types";
 
 /**
  * Confirmation affichée après « Créer et tester ».
@@ -26,13 +26,13 @@ import type { Environnement, HealthResult } from "@/lib/types";
  */
 export function EnvironnementCreatedDialog({
   clientId,
-  environnement,
+  environment,
   result,
   open,
   onOpenChange,
 }: {
   clientId: string;
-  environnement: Environnement | null;
+  environment: Environment | null;
   /** null : créé sans test (« Créer quand même »). */
   result: HealthResult | null;
   open: boolean;
@@ -44,11 +44,11 @@ export function EnvironnementCreatedDialog({
   const verifie = result?.status === "ok";
 
   function ouvrirSupervision() {
-    if (!environnement) return;
+    if (!environment) return;
     onOpenChange(false);
     // `autorun` déclenche l'exécution à l'arrivée : c'est la promesse faite par le bouton,
     // qui annonce une vérification, pas un simple écran pré-rempli.
-    navigate(`/supervision?clientId=${clientId}&environnementId=${environnement.id}&autorun=1`);
+    navigate(`/supervision?clientId=${clientId}&environnementId=${environment.id}&autorun=1`);
   }
 
   return (
@@ -71,8 +71,8 @@ export function EnvironnementCreatedDialog({
           <DialogDescription>
             {verifie
               ? t("environnementForm.created.description", {
-                  solution: environnement?.solution?.nom ?? "",
-                  tenant: environnement?.nomTenant ?? "",
+                  solution: environment?.solution?.name ?? "",
+                  tenant: environment?.tenantName ?? "",
                 })
               : t("environnementForm.created.descriptionUnverified")}
           </DialogDescription>

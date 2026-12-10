@@ -69,12 +69,12 @@ function ConnectionCard() {
   const { data: settings } = useAssistantSettings();
   const update = useUpdateAssistantSettings();
   const { data: status, isFetching, refetch } = useAssistantStatus();
-  const provider = settings?.fournisseur ?? "claude";
+  const provider = settings?.provider ?? "claude";
 
-  async function choose(fournisseur: "claude" | "openai" | "codex") {
-    if (fournisseur === provider) return;
+  async function choose(provider: "claude" | "openai" | "codex") {
+    if (provider === provider) return;
     try {
-      await update.mutateAsync({ fournisseur });
+      await update.mutateAsync({ provider });
       await refetch();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("assistant.admin.saveFailed"));
@@ -121,17 +121,17 @@ function ConnectionCard() {
             <StatusLine ok={status.installe} label={status.installe ? t("assistant.admin.cliInstalled", { version: status.version ?? "?" }) : t("assistant.admin.cliMissing")} />
             {status.installe && (
               <StatusLine
-                ok={status.connecte}
+                ok={status.connected}
                 label={
-                  status.connecte
+                  status.connected
                     ? t("assistant.admin.loggedIn", {
-                        method: status.methode === "oauth_token" || status.methode === "claude.ai" ? t("assistant.admin.methodSubscription") : (status.methode ?? "?"),
+                        method: status.method === "oauth_token" || status.method === "claude.ai" ? t("assistant.admin.methodSubscription") : (status.method ?? "?"),
                       })
                     : t("assistant.admin.notLoggedIn")
                 }
               />
             )}
-            {status.erreur && !status.installe && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.erreur}</pre>}
+            {status.error && !status.installe && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.error}</pre>}
           </div>
         )}
         <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
@@ -187,12 +187,12 @@ function CodexSection({ settings, status }: { settings: AssistantSettings; statu
   const { t } = useTranslation();
   const update = useUpdateAssistantSettings();
   const { refetch } = useAssistantStatus();
-  const [modele, setModele] = useState(settings.codexModele);
-  const [chemin, setChemin] = useState(settings.cheminCodex);
+  const [model, setModele] = useState(settings.codexModel);
+  const [chemin, setChemin] = useState(settings.codexPath);
   useEffect(() => {
-    setModele(settings.codexModele);
-    setChemin(settings.cheminCodex);
-  }, [settings.codexModele, settings.cheminCodex]);
+    setModele(settings.codexModel);
+    setChemin(settings.codexPath);
+  }, [settings.codexModel, settings.codexPath]);
   async function save(data: Parameters<typeof update.mutateAsync>[0], recheck = false) {
     try {
       await update.mutateAsync(data);
@@ -207,29 +207,29 @@ function CodexSection({ settings, status }: { settings: AssistantSettings; statu
         <StatusLine ok={status.installe} label={status.installe ? t("assistant.admin.codex.installed", { version: status.version ?? "?" }) : t("assistant.admin.codex.missing")} />
         {status.installe && (
           <StatusLine
-            ok={status.connecte && status.methode !== "api_key"}
+            ok={status.connected && status.method !== "api_key"}
             label={
-              !status.connecte
+              !status.connected
                 ? t("assistant.admin.codex.notLoggedIn")
-                : status.methode === "api_key"
+                : status.method === "api_key"
                   ? t("assistant.admin.codex.apiKeyLogin")
                   : t("assistant.admin.codex.chatgptLogin")
             }
           />
         )}
-        {status.erreur && !status.installe && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.erreur}</pre>}
+        {status.error && !status.installe && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.error}</pre>}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="as-codex-model">{t("assistant.admin.codex.model")}</Label>
-          <Input id="as-codex-model" value={modele} placeholder={t("assistant.admin.codex.modelPlaceholder")} onChange={(e) => setModele(e.target.value)} onBlur={() => modele !== settings.codexModele && void save({ codexModele: modele })} aria-describedby="as-codex-model-hint" />
+          <Input id="as-codex-model" value={model} placeholder={t("assistant.admin.codex.modelPlaceholder")} onChange={(e) => setModele(e.target.value)} onBlur={() => model !== settings.codexModel && void save({ codexModel: model })} aria-describedby="as-codex-model-hint" />
           <p id="as-codex-model-hint" className="text-xs text-muted-foreground">
             {t("assistant.admin.codex.modelHint")}
           </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="as-codex-path">{t("assistant.admin.codex.path")}</Label>
-          <Input id="as-codex-path" value={chemin} placeholder="codex" onChange={(e) => setChemin(e.target.value)} onBlur={() => chemin !== settings.cheminCodex && void save({ cheminCodex: chemin }, true)} aria-describedby="as-codex-path-hint" />
+          <Input id="as-codex-path" value={chemin} placeholder="codex" onChange={(e) => setChemin(e.target.value)} onBlur={() => chemin !== settings.codexPath && void save({ codexPath: chemin }, true)} aria-describedby="as-codex-path-hint" />
           <p id="as-codex-path-hint" className="text-xs text-muted-foreground">
             {t("assistant.admin.codex.pathHint")}
           </p>
@@ -244,13 +244,13 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
   const { t } = useTranslation();
   const update = useUpdateAssistantSettings();
   const { refetch } = useAssistantStatus();
-  const [cle, setCle] = useState("");
+  const [key, setCle] = useState("");
   const [url, setUrl] = useState(settings.openaiUrl);
-  const [modele, setModele] = useState(settings.openaiModele);
+  const [model, setModele] = useState(settings.openaiModel);
   useEffect(() => {
     setUrl(settings.openaiUrl);
-    setModele(settings.openaiModele);
-  }, [settings.openaiUrl, settings.openaiModele]);
+    setModele(settings.openaiModel);
+  }, [settings.openaiUrl, settings.openaiModel]);
 
   async function save(data: Parameters<typeof update.mutateAsync>[0], recheck = false) {
     try {
@@ -267,21 +267,21 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <StatusLine ok={Boolean(status.cleDefinie)} label={status.cleDefinie ? t("assistant.admin.openai.keySaved") : t("assistant.admin.openai.keyMissing")} />
-        {status.cleDefinie && (
+        <StatusLine ok={Boolean(status.keySet)} label={status.keySet ? t("assistant.admin.openai.keySaved") : t("assistant.admin.openai.keyMissing")} />
+        {status.keySet && (
           <StatusLine
-            ok={status.connecte}
-            label={status.connecte ? t("assistant.admin.openai.keyAccepted", { count: modeles.length }) : t("assistant.admin.openai.keyRejected")}
+            ok={status.connected}
+            label={status.connected ? t("assistant.admin.openai.keyAccepted", { count: modeles.length }) : t("assistant.admin.openai.keyRejected")}
           />
         )}
-        {status.connecte && settings.openaiModele && (
+        {status.connected && settings.openaiModel && (
           <StatusLine
-            ok={status.modeleDisponible !== false}
-            label={status.modeleDisponible !== false ? t("assistant.admin.openai.modelOk", { model: settings.openaiModele }) : t("assistant.admin.openai.modelMissing", { model: settings.openaiModele })}
+            ok={status.modelAvailable !== false}
+            label={status.modelAvailable !== false ? t("assistant.admin.openai.modelOk", { model: settings.openaiModel }) : t("assistant.admin.openai.modelMissing", { model: settings.openaiModel })}
           />
         )}
-        {status.connecte && !settings.openaiModele && <StatusLine ok={false} label={t("assistant.admin.openai.modelNone")} />}
-        {status.erreur && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.erreur}</pre>}
+        {status.connected && !settings.openaiModel && <StatusLine ok={false} label={t("assistant.admin.openai.modelNone")} />}
+        {status.error && <pre className="text-xs whitespace-pre-wrap text-muted-foreground">{status.error}</pre>}
       </div>
 
       <div className="space-y-1.5">
@@ -291,16 +291,16 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
             id="as-openai-key"
             type="password"
             autoComplete="off"
-            value={cle}
-            placeholder={settings.openaiCleDefinie ? t("assistant.admin.openai.keyReplacePlaceholder") : "sk-…"}
+            value={key}
+            placeholder={settings.openaiKeySet ? t("assistant.admin.openai.keyReplacePlaceholder") : "sk-…"}
             onChange={(e) => setCle(e.target.value)}
             aria-describedby="as-openai-key-hint"
           />
           <Button
             variant="outline"
-            disabled={!cle.trim() || update.isPending}
+            disabled={!key.trim() || update.isPending}
             onClick={async () => {
-              if (await save({ openaiCle: cle.trim() }, true)) {
+              if (await save({ openaiKey: key.trim() }, true)) {
                 setCle("");
                 toast.success(t("assistant.admin.openai.keyStored"));
               }
@@ -308,11 +308,11 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
           >
             {t("common.save")}
           </Button>
-          {settings.openaiCleDefinie && (
+          {settings.openaiKeySet && (
             <ConfirmDeleteButton
               title={t("assistant.admin.openai.keyRemoveTitle")}
               description={t("assistant.admin.openai.keyRemoveText")}
-              onConfirm={() => void save({ openaiCle: null }, true)}
+              onConfirm={() => void save({ openaiKey: null }, true)}
             />
           )}
         </div>
@@ -326,10 +326,10 @@ function OpenAISection({ settings, status }: { settings: AssistantSettings; stat
         <Input
           id="as-openai-model"
           list="as-openai-models"
-          value={modele}
+          value={model}
           placeholder={modeles.length ? t("assistant.admin.openai.modelPick") : t("assistant.admin.openai.modelType")}
           onChange={(e) => setModele(e.target.value)}
-          onBlur={() => modele !== settings.openaiModele && void save({ openaiModele: modele }, true)}
+          onBlur={() => model !== settings.openaiModel && void save({ openaiModel: model }, true)}
           aria-describedby="as-openai-model-hint"
         />
         <datalist id="as-openai-models">
@@ -391,17 +391,17 @@ function SettingsCard() {
   const { t } = useTranslation();
   const { data: settings } = useAssistantSettings();
   const update = useUpdateAssistantSettings();
-  const [modele, setModele] = useState("");
-  const [cheminCli, setCheminCli] = useState("");
-  const [consignes, setConsignes] = useState("");
-  const [domainesWeb, setDomainesWeb] = useState("");
+  const [model, setModele] = useState("");
+  const [cliPath, setCheminCli] = useState("");
+  const [instructions, setConsignes] = useState("");
+  const [webDomains, setDomainesWeb] = useState("");
 
   useEffect(() => {
     if (!settings) return;
-    setModele(settings.modele);
-    setCheminCli(settings.cheminCli);
-    setConsignes(settings.consignes);
-    setDomainesWeb(settings.domainesWeb);
+    setModele(settings.model);
+    setCheminCli(settings.cliPath);
+    setConsignes(settings.instructions);
+    setDomainesWeb(settings.webDomains);
   }, [settings]);
 
   async function save(data: Partial<Omit<AssistantSettings, "id" | "updatedAt">>) {
@@ -420,66 +420,66 @@ function SettingsCard() {
         <CardTitle>{t("assistant.admin.settingsTitle")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
-        <ToggleRow label={t("assistant.admin.enabled")} hint={t("assistant.admin.enabledHint")} checked={settings.actif} onChange={(v) => save({ actif: v })} />
+        <ToggleRow label={t("assistant.admin.enabled")} hint={t("assistant.admin.enabledHint")} checked={settings.active} onChange={(v) => save({ active: v })} />
         <ToggleRow
           label={t("assistant.admin.includeConfig")}
           hint={t("assistant.admin.includeConfigHint")}
-          checked={settings.inclureConfiguration}
-          onChange={(v) => save({ inclureConfiguration: v })}
+          checked={settings.includeConfiguration}
+          onChange={(v) => save({ includeConfiguration: v })}
         />
         <ToggleRow
           label={t("assistant.admin.actions")}
           hint={t("assistant.admin.actionsHint")}
-          checked={settings.actionsActives}
-          onChange={(v) => save({ actionsActives: v })}
+          checked={settings.actionsEnabled}
+          onChange={(v) => save({ actionsEnabled: v })}
         />
-        {settings.actionsActives && (
+        {settings.actionsEnabled && (
           <div className="border-l-2 border-warning/60 pl-3">
             <ToggleRow
               label={t("assistant.admin.actionsAuto")}
               hint={t("assistant.admin.actionsAutoHint")}
-              checked={settings.actionsAuto}
-              onChange={(v) => save({ actionsAuto: v })}
+              checked={settings.autoApply}
+              onChange={(v) => save({ autoApply: v })}
             />
           </div>
         )}
-        {settings.actionsActives && (
+        {settings.actionsEnabled && (
           <div className="border-l-2 border-destructive/60 pl-3">
             <ToggleRow
               label={t("assistant.admin.deletions")}
               hint={t("assistant.admin.deletionsHint")}
-              checked={settings.suppressionsActives}
-              onChange={(v) => save({ suppressionsActives: v })}
+              checked={settings.deletionsEnabled}
+              onChange={(v) => save({ deletionsEnabled: v })}
             />
           </div>
         )}
-        <ToggleRow label={t("assistant.admin.web")} hint={t("assistant.admin.webHint")} checked={settings.accesWeb} onChange={(v) => save({ accesWeb: v })} />
-        {settings.accesWeb && (
+        <ToggleRow label={t("assistant.admin.web")} hint={t("assistant.admin.webHint")} checked={settings.webAccess} onChange={(v) => save({ webAccess: v })} />
+        {settings.webAccess && (
           <div className="space-y-1.5 pl-1">
             <Label htmlFor="as-domaines">{t("assistant.admin.webDomains")}</Label>
             <Textarea
               id="as-domaines"
               rows={4}
-              value={domainesWeb}
+              value={webDomains}
               className="font-mono text-xs"
               onChange={(e) => setDomainesWeb(e.target.value)}
-              onBlur={() => domainesWeb !== settings.domainesWeb && save({ domainesWeb })}
+              onBlur={() => webDomains !== settings.webDomains && save({ webDomains })}
             />
             <p className="text-xs text-muted-foreground">{t("assistant.admin.webDomainsHint")}</p>
           </div>
         )}
-        <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.journalActif} onChange={(v) => save({ journalActif: v })} />
+        <ToggleRow label={t("assistant.admin.journal")} hint={t("assistant.admin.journalHint")} checked={settings.activityLogEnabled} onChange={(v) => save({ activityLogEnabled: v })} />
 
-        {settings.fournisseur === "claude" && (
+        {settings.provider === "claude" && (
         <>
         <div className="space-y-1.5">
           <Label htmlFor="as-modele">{t("assistant.admin.model")}</Label>
           <Input
             id="as-modele"
-            value={modele}
+            value={model}
             placeholder={t("assistant.admin.modelPlaceholder")}
             onChange={(e) => setModele(e.target.value)}
-            onBlur={() => modele !== settings.modele && save({ modele })}
+            onBlur={() => model !== settings.model && save({ model })}
           />
           <p className="text-xs text-muted-foreground">{t("assistant.admin.modelHint")}</p>
         </div>
@@ -488,10 +488,10 @@ function SettingsCard() {
           <Label htmlFor="as-cli">{t("assistant.admin.cliPath")}</Label>
           <Input
             id="as-cli"
-            value={cheminCli}
+            value={cliPath}
             placeholder="claude"
             onChange={(e) => setCheminCli(e.target.value)}
-            onBlur={() => cheminCli !== settings.cheminCli && save({ cheminCli })}
+            onBlur={() => cliPath !== settings.cliPath && save({ cliPath })}
           />
           <p className="text-xs text-muted-foreground">{t("assistant.admin.cliPathHint")}</p>
         </div>
@@ -503,10 +503,10 @@ function SettingsCard() {
           <Textarea
             id="as-consignes"
             rows={6}
-            value={consignes}
+            value={instructions}
             placeholder={t("assistant.admin.instructionsPlaceholder")}
             onChange={(e) => setConsignes(e.target.value)}
-            onBlur={() => consignes !== settings.consignes && save({ consignes })}
+            onBlur={() => instructions !== settings.instructions && save({ instructions })}
           />
           <p className="text-xs text-muted-foreground">{t("assistant.admin.instructionsHint")}</p>
         </div>
@@ -537,7 +537,7 @@ function KnowledgeTab() {
 
   const visibles = (fiches ?? []).filter((f) => {
     const q = filtre.trim().toLocaleLowerCase();
-    return !q || f.titre.toLocaleLowerCase().includes(q) || f.contenu.toLocaleLowerCase().includes(q) || f.tags.some((tg) => tg.toLocaleLowerCase().includes(q));
+    return !q || f.title.toLocaleLowerCase().includes(q) || f.content.toLocaleLowerCase().includes(q) || f.tags.some((tg) => tg.toLocaleLowerCase().includes(q));
   });
 
   return (
@@ -553,22 +553,22 @@ function KnowledgeTab() {
       {fiches && fiches.length === 0 && <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">{t("assistant.knowledge.empty")}</p>}
       <div className="space-y-2">
         {visibles.map((f) => (
-          <Card key={f.id} className={f.actif ? undefined : "opacity-60"}>
+          <Card key={f.id} className={f.active ? undefined : "opacity-60"}>
             <CardContent className="flex items-start gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{f.titre}</span>
+                  <span className="font-medium">{f.title}</span>
                   {f.tags.map((tg) => (
                     <Badge key={tg} variant="secondary">
                       {tg}
                     </Badge>
                   ))}
                 </div>
-                <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground">{f.contenu}</p>
+                <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground">{f.content}</p>
               </div>
               <Switch
-                checked={f.actif}
-                onCheckedChange={(actif) => update.mutate({ id: f.id, data: { actif } })}
+                checked={f.active}
+                onCheckedChange={(active) => update.mutate({ id: f.id, data: { active } })}
                 aria-label={t("assistant.knowledge.fieldActive")}
               />
               <Button variant="ghost" size="icon-sm" onClick={() => setEdition({ fiche: f })} aria-label={t("common.edit")}>
@@ -576,7 +576,7 @@ function KnowledgeTab() {
               </Button>
               <ConfirmDeleteButton
                 title={t("assistant.knowledge.deleteTitle")}
-                description={t("assistant.knowledge.deleteDescription", { name: f.titre })}
+                description={t("assistant.knowledge.deleteDescription", { name: f.title })}
                 onConfirm={() => remove.mutateAsync(f.id)}
               />
             </CardContent>
@@ -612,10 +612,10 @@ function ActivityTab() {
             <div key={a.id} className="flex items-center gap-3 px-3 py-1.5">
               <span className="w-36 shrink-0 text-xs text-muted-foreground tabular-nums">{new Date(a.createdAt).toLocaleString()}</span>
               <Badge variant="outline" className="w-16 justify-center font-mono text-[11px]">
-                {a.methode}
+                {a.method}
               </Badge>
               <code className="min-w-0 truncate text-xs">{a.route}</code>
-              {a.libelle && <span className="ml-auto truncate text-xs">« {a.libelle} »</span>}
+              {a.label && <span className="ml-auto truncate text-xs">« {a.label} »</span>}
             </div>
           ))}
         </div>

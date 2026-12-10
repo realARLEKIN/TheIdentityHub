@@ -18,7 +18,7 @@ export { comparerChamps, resumeDecouverte, type ResultatDecouverte } from "./dis
  */
 
 export const discoverDataSchema = z.object({
-  environnementId: z.string().trim().min(1),
+  environmentId: z.string().trim().min(1),
   /** Requête ou séquence à échantillonner ; à défaut, la première qui implémente la capability sur la solution de l'environnement. */
   implementerId: z.string().trim().min(1).optional(),
   /** Paramètres de la requête échantillonnée, s'il en faut. */
@@ -27,17 +27,17 @@ export const discoverDataSchema = z.object({
 
 export type Implementeur = {
   id: string;
-  nom: string;
+  name: string;
   type: "request" | "sequence";
   /** `GET /v3/sources` pour une requête, null pour une séquence. */
-  appel: string | null;
+  call: string | null;
   confirmation: boolean;
 };
 
 export type CibleDecouverte = {
-  capability: { id: string; cle: string; label: string; fields: ChampContrat[] };
-  implementeur: Implementeur;
-  environnement: { id: string; label: string };
+  capability: { id: string; key: string; label: string; fields: ChampContrat[] };
+  implementer: Implementeur;
+  environment: { id: string; label: string };
 };
 
 function lireContrat(raw: string): ChampContrat[] {
@@ -53,72 +53,72 @@ function lireContrat(raw: string): ChampContrat[] {
 export async function resoudreDecouverte(
   capabilityId: string | undefined,
   brut: Record<string, unknown>
-): Promise<{ erreurs: string[]; cible?: CibleDecouverte }> {
-  const erreurs: string[] = [];
+): Promise<{ errors: string[]; cible?: CibleDecouverte }> {
+  const errors: string[] = [];
   const parse = discoverDataSchema.safeParse(brut);
-  if (!parse.success) return { erreurs: parse.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`) };
+  if (!parse.success) return { errors: parse.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`) };
   const data = parse.data;
-  if (!capabilityId) return { erreurs: ["une découverte doit désigner une capability existante par son « id »"] };
+  if (!capabilityId) return { errors: ["une découverte doit désigner une capability existante par son « id »"] };
 
   const capability = await prisma.apiCapability.findUnique({
     where: { id: capabilityId },
-    include: { requests: { orderBy: [{ ordre: "asc" }, { nom: "asc" }] }, sequences: { orderBy: [{ ordre: "asc" }, { nom: "asc" }] } },
+    include: { requests: { orderBy: [{ position: "asc" }, { name: "asc" }] }, sequences: { orderBy: [{ position: "asc" }, { name: "asc" }] } },
   });
-  if (!capability) return { erreurs: [`aucune capability d'id ${capabilityId}`] };
+  if (!capability) return { errors: [`aucune capability d'id ${capabilityId}`] };
 
-  const environnement = await prisma.environnement.findUnique({ where: { id: data.environnementId }, include: { client: true } });
-  if (!environnement) return { erreurs: [`aucun environnement d'id ${data.environnementId}`] };
-  if (!environnement.actif) erreurs.push("l'environnement est désactivé");
+  const environment = await prisma.environment.findUnique({ where: { id: data.environmentId }, include: { client: true } });
+  if (!environment) return { errors: [`aucun environnement d'id ${data.environmentId}`] };
+  if (!environment.active) errors.push("l'environnement est désactivé");
 
   const confirmMethods = await getConfirmMethods();
-  const depuisRequete = (r: { id: string; nom: string; method: string; pathTemplate: string; requiresConfirmation: boolean | null }): Implementeur => ({
+  const depuisRequete = (r: { id: string; name: string; method: string; pathTemplate: string; requiresConfirmation: boolean | null }): Implementeur => ({
     id: r.id,
-    nom: r.nom,
+    name: r.name,
     type: "request",
-    appel: `${r.method} ${r.pathTemplate}`,
+    call: `${r.method} ${r.pathTemplate}`,
     confirmation: resolveRequiresConfirmation(r.method, r.requiresConfirmation, confirmMethods),
   });
 
-  let implementeur: Implementeur | undefined;
+  let implementer: Implementeur | undefined;
   let solutionId: string | undefined;
   if (data.implementerId) {
     // Pas besoin du lien à la capability pour échantillonner (même règle que l'écran Capabilities).
     const r = await prisma.apiRequest.findUnique({ where: { id: data.implementerId } });
     const s = r ? null : await prisma.apiSequence.findUnique({ where: { id: data.implementerId } });
     if (r) {
-      implementeur = depuisRequete(r);
+      implementer = depuisRequete(r);
       solutionId = r.solutionId;
     } else if (s) {
-      implementeur = { id: s.id, nom: s.nom, type: "sequence", appel: null, confirmation: false };
+      implementer = { id: s.id, name: s.name, type: "sequence", call: null, confirmation: false };
       solutionId = s.solutionId;
-    } else erreurs.push(`aucune requête ni séquence d'id ${data.implementerId}`);
+    } else errors.push(`aucune requête ni séquence d'id ${data.implementerId}`);
   } else {
-    const r = capability.requests.find((x) => x.solutionId === environnement.solutionId);
-    const s = r ? undefined : capability.sequences.find((x) => x.solutionId === environnement.solutionId);
-    if (r) implementeur = depuisRequete(r);
-    else if (s) implementeur = { id: s.id, nom: s.nom, type: "sequence", appel: null, confirmation: false };
-    else erreurs.push(`aucune requête ni séquence n'implémente « ${capability.cle} » pour la solution de cet environnement`);
-    solutionId = environnement.solutionId;
+    const r = capability.requests.find((x) => x.solutionId === environment.solutionId);
+    const s = r ? undefined : capability.sequences.find((x) => x.solutionId === environment.solutionId);
+    if (r) implementer = depuisRequete(r);
+    else if (s) implementer = { id: s.id, name: s.name, type: "sequence", call: null, confirmation: false };
+    else errors.push(`aucune requête ni séquence n'implémente « ${capability.key} » pour la solution de cet environnement`);
+    solutionId = environment.solutionId;
   }
-  if (implementeur && solutionId !== environnement.solutionId) {
-    erreurs.push(`« ${implementeur.nom} » n'appartient pas à la solution de l'environnement ciblé`);
+  if (implementer && solutionId !== environment.solutionId) {
+    errors.push(`« ${implementer.name} » n'appartient pas à la solution de l'environnement ciblé`);
   }
-  if (!implementeur) return { erreurs };
+  if (!implementer) return { errors };
 
   return {
-    erreurs,
+    errors,
     cible: {
-      capability: { id: capability.id, cle: capability.cle, label: capability.label, fields: lireContrat(capability.contract) },
-      implementeur,
-      environnement: { id: environnement.id, label: `${environnement.client.nom} · ${environnement.classification} (${environnement.nomTenant})` },
+      capability: { id: capability.id, key: capability.key, label: capability.label, fields: lireContrat(capability.contract) },
+      implementer,
+      environment: { id: environment.id, label: `${environment.client.name} · ${environment.classification} (${environment.tenantName})` },
     },
   };
 }
 
 /** Mapping d'extraction d'une requête (une séquence n'en a pas en propre). */
-async function mappingDe(implementeur: Implementeur): Promise<Record<string, string>> {
-  if (implementeur.type !== "request") return {};
-  const r = await prisma.apiRequest.findUnique({ where: { id: implementeur.id }, select: { extraction: true } });
+async function mappingDe(implementer: Implementeur): Promise<Record<string, string>> {
+  if (implementer.type !== "request") return {};
+  const r = await prisma.apiRequest.findUnique({ where: { id: implementer.id }, select: { extraction: true } });
   try {
     return (JSON.parse(r?.extraction ?? "{}") as { mapping?: Record<string, string> }).mapping ?? {};
   } catch {
@@ -131,8 +131,8 @@ const entetes = () => ({
   ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
 });
 
-async function appel(base: string, methode: string, chemin: string, corps: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(`${base}${chemin}`, { method: methode, headers: entetes(), body: JSON.stringify(corps) });
+async function call(base: string, method: string, chemin: string, corps: unknown): Promise<Record<string, unknown>> {
+  const res = await fetch(`${base}${chemin}`, { method: method, headers: entetes(), body: JSON.stringify(corps) });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) throw new Error([json.error, json.message].filter(Boolean).map(String).join(" — ") || res.statusText);
   return json;
@@ -143,25 +143,25 @@ async function appel(base: string, methode: string, chemin: string, corps: unkno
  * confirmation : c'est l'équivalent du « Confirmer » de l'outil manuel.
  */
 export async function lancerDecouverte(base: string, cible: CibleDecouverte, inputs: Record<string, unknown>): Promise<ResultatDecouverte> {
-  const source = cible.implementeur.type === "sequence" ? { sequenceId: cible.implementeur.id } : { requestId: cible.implementeur.id };
-  const detection = (await appel(base, "POST", "/api/api-catalog/detect-fields", {
+  const source = cible.implementer.type === "sequence" ? { sequenceId: cible.implementer.id } : { requestId: cible.implementer.id };
+  const detection = (await call(base, "POST", "/api/api-catalog/detect-fields", {
     ...source,
-    environnementId: cible.environnement.id,
+    environmentId: cible.environment.id,
     inputs,
     confirmed: true,
   })) as { fields?: ChampDetecte[]; sampledItems?: number; rootPathUsed?: string };
 
-  const { nouveaux, absents } = comparerChamps(cible.capability.fields, detection.fields ?? [], await mappingDe(cible.implementeur));
+  const { newFields, missingFields } = comparerChamps(cible.capability.fields, detection.fields ?? [], await mappingDe(cible.implementer));
   return {
-    implementeurId: cible.implementeur.id,
-    implementeurType: cible.implementeur.type,
-    implementeurNom: cible.implementeur.nom,
-    environnement: cible.environnement.label,
+    implementerId: cible.implementer.id,
+    implementerType: cible.implementer.type,
+    implementerName: cible.implementer.name,
+    environment: cible.environment.label,
     rootPathUsed: detection.rootPathUsed ?? "",
     sampledItems: detection.sampledItems ?? 0,
-    nouveaux,
+    newFields,
     // Sans élément échantillonné, « absent » ne veut rien dire.
-    absents: (detection.sampledItems ?? 0) > 0 ? absents : [],
+    missingFields: (detection.sampledItems ?? 0) > 0 ? missingFields : [],
   };
 }
 
@@ -173,22 +173,22 @@ export async function lancerDecouverte(base: string, cible: CibleDecouverte, inp
 export async function ajouterChampsDecouverts(
   base: string,
   capabilityId: string,
-  decouverte: ResultatDecouverte,
+  discovery: ResultatDecouverte,
   cles: string[]
 ): Promise<string[]> {
   const capability = await prisma.apiCapability.findUnique({ where: { id: capabilityId } });
   if (!capability) throw new Error(`aucune capability d'id ${capabilityId}`);
   const fields = lireContrat(capability.contract);
-  const auContrat = new Set(fields.map((f) => f.cle.toLowerCase()));
-  const choisis = decouverte.nouveaux.filter((f) => cles.includes(f.cle) && !auContrat.has(f.cle.toLowerCase()));
+  const auContrat = new Set(fields.map((f) => f.key.toLowerCase()));
+  const choisis = discovery.newFields.filter((f) => cles.includes(f.key) && !auContrat.has(f.key.toLowerCase()));
   if (!choisis.length) return [];
 
-  await appel(base, "PUT", `/api/api-catalog/capabilities/${capabilityId}`, {
-    contract: { fields: [...fields, ...choisis.map((f) => ({ cle: f.cle, label: f.cle, type: f.type, required: false }))] },
+  await call(base, "PUT", `/api/api-catalog/capabilities/${capabilityId}`, {
+    contract: { fields: [...fields, ...choisis.map((f) => ({ key: f.key, label: f.key, type: f.type, required: false }))] },
   });
 
-  if (decouverte.implementeurType === "request") {
-    const requete = await prisma.apiRequest.findUnique({ where: { id: decouverte.implementeurId } });
+  if (discovery.implementerType === "request") {
+    const requete = await prisma.apiRequest.findUnique({ where: { id: discovery.implementerId } });
     if (requete) {
       let extraction: { rootPath?: string; mapping?: Record<string, string> } = {};
       try {
@@ -197,11 +197,11 @@ export async function ajouterChampsDecouverts(
         /* extraction illisible : on repart d'un mapping vide */
       }
       const mapping = { ...(extraction.mapping ?? {}) };
-      for (const f of choisis) if (!mapping[f.cle]?.trim()) mapping[f.cle] = f.cle;
-      await appel(base, "PUT", `/api/api-catalog/requests/${requete.id}`, {
-        extraction: { ...extraction, rootPath: decouverte.rootPathUsed, mapping },
+      for (const f of choisis) if (!mapping[f.key]?.trim()) mapping[f.key] = f.key;
+      await call(base, "PUT", `/api/api-catalog/requests/${requete.id}`, {
+        extraction: { ...extraction, rootPath: discovery.rootPathUsed, mapping },
       });
     }
   }
-  return choisis.map((f) => f.cle);
+  return choisis.map((f) => f.key);
 }

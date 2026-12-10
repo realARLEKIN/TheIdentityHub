@@ -46,17 +46,17 @@ async function chargerScenario(id: string) {
 /** Environnements d'un lot, enrichis de la solution qu'ils apportent. */
 async function environnementsDuLot(ids: string[]): Promise<EnvironnementDuLot[]> {
   if (ids.length === 0) return [];
-  const rows = await prisma.environnement.findMany({
+  const rows = await prisma.environment.findMany({
     where: { id: { in: ids } },
-    include: { solution: { select: { nom: true } }, client: { select: { nom: true } } },
+    include: { solution: { select: { name: true } }, client: { select: { name: true } } },
   });
   return rows.map((e) => ({
     id: e.id,
     solutionId: e.solutionId,
-    solutionNom: e.solution?.nom ?? e.solutionId,
-    clientNom: e.client?.nom ?? null,
+    solutionName: e.solution?.name ?? e.solutionId,
+    clientName: e.client?.name ?? null,
     classification: e.classification,
-    nomTenant: e.nomTenant,
+    tenantName: e.tenantName,
   }));
 }
 
@@ -65,13 +65,13 @@ async function environnementsDuLot(ids: string[]): Promise<EnvironnementDuLot[]>
  * s'exécute où. Deux tenants d'une même solution dans le même lot rendraient ce choix ambigu —
  * rejouer le même fichier sur un autre tenant est un second lancement, volontairement explicite.
  */
-function refuserDoublonsDeSolution(environnements: EnvironnementDuLot[]) {
+function refuserDoublonsDeSolution(environments: EnvironnementDuLot[]) {
   const vues = new Map<string, string>();
-  for (const env of environnements) {
+  for (const env of environments) {
     const precedent = vues.get(env.solutionId);
     if (precedent) {
       throw badRequest(
-        `Deux environnements de la solution « ${env.solutionNom} » sont sélectionnés : n'en gardez qu'un par lot.`
+        `Deux environnements de la solution « ${env.solutionName} » sont sélectionnés : n'en gardez qu'un par lot.`
       );
     }
     vues.set(env.solutionId, env.id);
@@ -89,7 +89,7 @@ function refuserDoublonsDeSolution(environnements: EnvironnementDuLot[]) {
 bulkScenarioRouter.get(
   "/scenarios",
   asyncHandler(async (req, res) => {
-    const scenarios = await prisma.bulkScenario.findMany({ orderBy: [{ ordre: "asc" }, { nom: "asc" }] });
+    const scenarios = await prisma.bulkScenario.findMany({ orderBy: [{ position: "asc" }, { name: "asc" }] });
     const { clientId } = req.query;
 
     if (typeof clientId !== "string" || !clientId) {
@@ -97,12 +97,12 @@ bulkScenarioRouter.get(
       return;
     }
 
-    const environnements = await prisma.environnement.findMany({
-      where: { clientId, actif: true },
-      include: { solution: { select: { id: true, nom: true } } },
+    const environments = await prisma.environment.findMany({
+      where: { clientId, active: true },
+      include: { solution: { select: { id: true, name: true } } },
     });
     const solutionsDuClient = [
-      ...new Map(environnements.map((e) => [e.solutionId, { id: e.solutionId, nom: e.solution?.nom ?? e.solutionId }])).values(),
+      ...new Map(environments.map((e) => [e.solutionId, { id: e.solutionId, name: e.solution?.name ?? e.solutionId }])).values(),
     ];
 
     const annotes = [];
@@ -127,7 +127,7 @@ bulkScenarioRouter.post(
     const data = createBulkScenarioSchema.parse(req.body);
     const scenario = await prisma.bulkScenario.create({
       data: {
-        nom: data.nom,
+        name: data.name,
         description: data.description ?? null,
         steps: JSON.stringify(data.steps),
       },
@@ -143,7 +143,7 @@ bulkScenarioRouter.patch(
     const scenario = await prisma.bulkScenario.update({
       where: { id: req.params.id },
       data: {
-        ...(data.nom !== undefined ? { nom: data.nom } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.steps !== undefined ? { steps: JSON.stringify(data.steps) } : {}),
       },
@@ -163,15 +163,15 @@ bulkScenarioRouter.delete(
 bulkScenarioRouter.post(
   "/scenarios/:id/duplicate",
   asyncHandler(async (req, res) => {
-    const { suffixe } = duplicateSchema.parse(req.body ?? {});
+    const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await chargerScenario(req.params.id);
-    const nom = await nomDeCopie(
-      source.nom,
-      suffixe,
-      async (candidat) => (await prisma.bulkScenario.count({ where: { nom: candidat } })) > 0
+    const name = await nomDeCopie(
+      source.name,
+      suffix,
+      async (candidat) => (await prisma.bulkScenario.count({ where: { name: candidat } })) > 0
     );
     const copie = await prisma.bulkScenario.create({
-      data: { nom, description: source.description, steps: source.steps, ordre: source.ordre },
+      data: { name, description: source.description, steps: source.steps, position: source.position },
     });
     res.status(201).json(toApi(copie));
   })
@@ -182,7 +182,7 @@ bulkScenarioRouter.post(
   asyncHandler(async (req, res) => {
     const { items } = reorderBulkScenariosSchema.parse(req.body);
     await prisma.$transaction(
-      items.map((item, index) => prisma.bulkScenario.update({ where: { id: item.id }, data: { ordre: index } }))
+      items.map((item, index) => prisma.bulkScenario.update({ where: { id: item.id }, data: { position: index } }))
     );
     res.status(204).send();
   })
@@ -201,9 +201,9 @@ bulkScenarioRouter.post(
   asyncHandler(async (req, res) => {
     const data = planBulkScenarioSchema.parse(req.body);
     const scenario = await chargerScenario(data.scenarioId);
-    const environnements = await environnementsDuLot(data.environnementIds);
-    refuserDoublonsDeSolution(environnements);
-    res.json(await planScenario(parseSteps(scenario.steps), environnements, data.columns));
+    const environments = await environnementsDuLot(data.environmentIds);
+    refuserDoublonsDeSolution(environments);
+    res.json(await planScenario(parseSteps(scenario.steps), environments, data.columns));
   })
 );
 
@@ -218,9 +218,9 @@ bulkScenarioRouter.post(
     const scenario = await chargerScenario(data.scenarioId);
     const steps = parseSteps(scenario.steps);
 
-    const environnements = await environnementsDuLot(data.environnementIds);
-    if (environnements.length !== data.environnementIds.length) throw badRequest("Environnement inconnu");
-    refuserDoublonsDeSolution(environnements);
+    const environments = await environnementsDuLot(data.environmentIds);
+    if (environments.length !== data.environmentIds.length) throw badRequest("Environnement inconnu");
+    refuserDoublonsDeSolution(environments);
 
     /*
      * Sans fichier, le lot est UNE exécution sur une ligne vide : le moteur reste le même, une
@@ -230,7 +230,7 @@ bulkScenarioRouter.post(
     const sansFichier = data.rows.length === 0;
     const lignes = sansFichier ? [{}] : data.pilotRows ? data.rows.slice(0, data.pilotRows) : data.rows;
     const colonnes = [...new Set(lignes.flatMap((r) => Object.keys(r)))];
-    const plan = await planScenario(steps, environnements, colonnes);
+    const plan = await planScenario(steps, environments, colonnes);
 
     // Une étape non résolue ou un paramètre obligatoire non alimenté : rien ne part.
     if (!plan.runnable) {
@@ -244,17 +244,17 @@ bulkScenarioRouter.post(
         confirmationRequired: true,
         methods: plan.methods,
         rows: lignes.length,
-        environnements: environnements.map((e) => ({
+        environments: environments.map((e) => ({
           id: e.id,
-          solutionNom: e.solutionNom,
+          solutionName: e.solutionName,
           classification: e.classification,
-          nomTenant: e.nomTenant,
+          tenantName: e.tenantName,
         })),
       });
     }
 
     const runId = await startBulkRun({
-      scenario: { nom: scenario.nom, steps },
+      scenario: { name: scenario.name, steps },
       plan,
       rows: lignes,
       simulate: data.simulate,
@@ -344,7 +344,7 @@ bulkScenarioRouter.get(
     const colonnesSortie = seulementEchecs ? [] : [...new Set(rows.flatMap((r) => Object.keys(r.outputs)))];
     const colonnes = [
       "__ligne",
-      "__statut",
+      "__status",
       ...colonnesSource,
       ...colonnesSortie,
       ...(seulementEchecs ? ["__etape", "__solution", "__erreur"] : []),
@@ -352,11 +352,11 @@ bulkScenarioRouter.get(
 
     const lignes = rows.map((r) => ({
       __ligne: r.row,
-      __statut: r.ok ? "ok" : "erreur",
+      __statut: r.ok ? "ok" : "error",
       ...r.source,
       ...r.outputs,
       __etape: r.failure?.stepLabel ?? "",
-      __solution: r.failure?.solutionNom ?? "",
+      __solution: r.failure?.solutionName ?? "",
       __erreur: r.failure?.message ?? "",
     }));
 

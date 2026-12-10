@@ -62,8 +62,8 @@ export function ProceduresPage() {
     if (!q) return procedures ?? [];
     return (procedures ?? []).filter(
       (p) =>
-        p.nom.toLocaleLowerCase().includes(q) ||
-        p.contenu.toLocaleLowerCase().includes(q) ||
+        p.name.toLocaleLowerCase().includes(q) ||
+        p.content.toLocaleLowerCase().includes(q) ||
         p.tags.some((tg) => tg.toLocaleLowerCase().includes(q))
     );
   }, [procedures, recherche]);
@@ -114,7 +114,7 @@ export function ProceduresPage() {
               onValueChange={(v) => setSolutionId(v || TOUTES)}
               options={[
                 { value: TOUTES, label: t("procedures.allSolutions") },
-                ...(solutions ?? []).map((s) => ({ value: s.id, label: s.nom })),
+                ...(solutions ?? []).map((s) => ({ value: s.id, label: s.name })),
               ]}
             />
 
@@ -148,9 +148,9 @@ export function ProceduresPage() {
                 >
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{p.nom}</span>
+                    <span className="truncate">{p.name}</span>
                   </div>
-                  <div className="mt-1 truncate text-xs text-muted-foreground">{p.solution?.nom}</div>
+                  <div className="mt-1 truncate text-xs text-muted-foreground">{p.solution?.name}</div>
                   {p.tags.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
                       {p.tags.map((tg) => (

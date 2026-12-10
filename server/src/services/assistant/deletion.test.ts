@@ -12,7 +12,7 @@ process.env.MIGRATIONS_DIR ??= path.join(__dirname, "../../../prisma/migrations"
 
 /** Type affiché dans le plan pour chaque modèle rattaché à une solution. */
 const TYPE_DU_MODELE: Record<string, string> = {
-  Environnement: "environnement",
+  Environment: "environment",
   ApiRequestFolder: "folder",
   ApiRequest: "request",
   ApiSequence: "sequence",
@@ -45,9 +45,9 @@ test("le plan de suppression d'une solution liste tout ce que la base ou la rout
   );
   for (const m of modeles) assert.ok(TYPE_DU_MODELE[m.name], `${m.name} dépend d'une solution mais n'est pas dans le plan`);
 
-  const auth = await prisma.authMethod.create({ data: { nom: "a", definition: "{}" } });
-  const sol = await prisma.solution.create({ data: { nom: "s", formatUrlTenant: "x", formatUrlApi: "x", authMethodId: auth.id } });
-  const client = await prisma.client.create({ data: { nom: "c" } });
+  const auth = await prisma.authMethod.create({ data: { name: "a", definition: "{}" } });
+  const sol = await prisma.solution.create({ data: { name: "s", formatUrlTenant: "x", formatUrlApi: "x", authMethodId: auth.id } });
+  const client = await prisma.client.create({ data: { name: "c" } });
 
   // Une ligne de chaque modèle, champs obligatoires remplis d'une valeur quelconque.
   for (const m of modeles) {
@@ -63,10 +63,10 @@ test("le plan de suppression d'une solution liste tout ce que la base ou la rout
   }
 
   const plan = await planSuppression("solution", sol.id);
-  assert.deepEqual(plan.erreurs, []);
+  assert.deepEqual(plan.errors, []);
   for (const m of modeles) {
-    const d = plan.dependances.find((x) => x.type === TYPE_DU_MODELE[m.name]);
-    assert.equal(d?.effet, "supprime", `${m.name} absent du plan`);
+    const d = plan.dependencies.find((x) => x.type === TYPE_DU_MODELE[m.name]);
+    assert.equal(d?.effect, "deleted", `${m.name} absent du plan`);
     assert.equal(d?.total, 1, `${m.name} mal compté`);
   }
 });

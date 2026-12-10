@@ -3,29 +3,29 @@ import assert from "node:assert/strict";
 import { comparerChamps, resumeDecouverte } from "./discovery.logic";
 
 test("comparerChamps : nouveaux et absents, insensible à la casse", () => {
-  const { nouveaux, absents } = comparerChamps(
-    [{ cle: "id" }, { cle: "Name" }, { cle: "legacyField" }],
+  const { newFields, missingFields } = comparerChamps(
+    [{ key: "id" }, { key: "Name" }, { key: "legacyField" }],
     [
-      { cle: "id", type: "string", presentInAll: true },
-      { cle: "name", type: "string", presentInAll: true },
-      { cle: "connectorAttributes", type: "object", presentInAll: false },
+      { key: "id", type: "string", presentInAll: true },
+      { key: "name", type: "string", presentInAll: true },
+      { key: "connectorAttributes", type: "object", presentInAll: false },
     ]
   );
-  assert.deepEqual(nouveaux.map((f) => f.cle), ["connectorAttributes"]);
-  assert.deepEqual(absents, ["legacyField"]);
+  assert.deepEqual(newFields.map((f) => f.key), ["connectorAttributes"]);
+  assert.deepEqual(missingFields, ["legacyField"]);
 });
 
 test("resumeDecouverte : noms et types seulement", () => {
   const texte = resumeDecouverte({
-    implementeurId: "r1",
-    implementeurType: "request",
-    implementeurNom: "ISC - List sources",
-    environnement: "Acme · PROD (acme)",
+    implementerId: "r1",
+    implementerType: "request",
+    implementerName: "ISC - List sources",
+    environment: "Acme · PROD (acme)",
     rootPathUsed: "",
     sampledItems: 3,
-    nouveaux: [{ cle: "connectorAttributes", type: "object", presentInAll: false }],
-    absents: ["legacyField"],
-    ajoutes: ["connectorAttributes"],
+    newFields: [{ key: "connectorAttributes", type: "object", presentInAll: false }],
+    missingFields: ["legacyField"],
+    addedFields: ["connectorAttributes"],
   });
   assert.match(texte, /connectorAttributes \(object\)/);
   assert.match(texte, /absents de l'échantillon : legacyField/);
@@ -33,14 +33,14 @@ test("resumeDecouverte : noms et types seulement", () => {
 });
 
 test("comparerChamps : suit le mapping d'extraction", () => {
-  const { nouveaux, absents } = comparerChamps(
-    [{ cle: "id" }, { cle: "displayName" }, { cle: "raw" }],
+  const { newFields, missingFields } = comparerChamps(
+    [{ key: "id" }, { key: "displayName" }, { key: "raw" }],
     [
-      { cle: "id", type: "string", presentInAll: true },
-      { cle: "name", type: "string", presentInAll: true },
+      { key: "id", type: "string", presentInAll: true },
+      { key: "name", type: "string", presentInAll: true },
     ],
     { id: "id", displayName: "name", raw: "." }
   );
-  assert.deepEqual(nouveaux, []);
-  assert.deepEqual(absents, []);
+  assert.deepEqual(newFields, []);
+  assert.deepEqual(missingFields, []);
 });

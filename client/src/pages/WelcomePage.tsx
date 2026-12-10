@@ -13,15 +13,15 @@ import { cn } from "@/lib/utils";
 
 // Chaque langue s'affiche dans SA langue : c'est le seul libellé lisible par quelqu'un qui
 // ne comprend pas encore la langue affichée par défaut.
-const LANGUES: { code: FlagCode; nom: string }[] = [
-  { code: "fr", nom: "Français" },
-  { code: "en", nom: "English" },
+const LANGUES: { code: FlagCode; name: string }[] = [
+  { code: "fr", name: "Français" },
+  { code: "en", name: "English" },
 ];
 
 // Noms de plateformes : propres, non traduits (la liste complète des kits vit sur le serveur).
-const KITS_WELCOME: { key: KitKey; nom: string }[] = [
-  { key: "isc", nom: "SailPoint ISC" },
-  { key: "saviynt", nom: "Saviynt EIC" },
+const KITS_WELCOME: { key: KitKey; name: string }[] = [
+  { key: "isc", name: "SailPoint ISC" },
+  { key: "saviynt", name: "Saviynt EIC" },
 ];
 
 const THEMES = [
@@ -32,11 +32,11 @@ const THEMES = [
 
 /** Tuile de choix : bouton radio visuel, sélection signalée par une coche en plus de la bordure. */
 function Choix({
-  actif,
+  active,
   onClick,
   children,
 }: {
-  actif: boolean;
+  active: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -44,14 +44,14 @@ function Choix({
     <button
       type="button"
       role="radio"
-      aria-checked={actif}
+      aria-checked={active}
       onClick={onClick}
       className={cn(
         "relative flex flex-1 flex-col items-center gap-2 rounded-lg border bg-card px-3 py-4 text-sm transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
-        actif && "border-primary ring-1 ring-primary"
+        active && "border-primary ring-1 ring-primary"
       )}
     >
-      {actif && (
+      {active && (
         <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Check className="size-3" />
         </span>
@@ -89,23 +89,23 @@ export function WelcomePage() {
 
   if (dejaFaite) return <Navigate to="/" replace />;
 
-  const langue = i18n.resolvedLanguage?.startsWith("fr") ? "fr" : "en";
+  const language = i18n.resolvedLanguage?.startsWith("fr") ? "fr" : "en";
   const themeChoisi = monte ? (theme ?? "system") : null;
 
   async function continuer() {
     // Le thème « système » par défaut n'est écrit par next-themes qu'au premier choix :
     // on le fige pour que le poste garde exactement ce qui était coché.
     setTheme(themeChoisi ?? "system");
-    i18n.changeLanguage(langue);
+    i18n.changeLanguage(language);
     if (plateformes.size) {
       setPrepare(true);
       for (const k of plateformes) {
         try {
           const r = await installPlatformKit(k);
-          toast.success(t("welcome.platformReady", { name: r.solution.nom }));
+          toast.success(t("welcome.platformReady", { name: r.solution.name }));
         } catch {
           // L'accueil propose les kits de nouveau : un échec ici ne bloque pas le premier lancement.
-          toast.error(t("welcome.platformFailed", { name: KITS_WELCOME.find((x) => x.key === k)?.nom }));
+          toast.error(t("welcome.platformFailed", { name: KITS_WELCOME.find((x) => x.key === k)?.name }));
         }
       }
     }
@@ -130,9 +130,9 @@ export function WelcomePage() {
           </h2>
           <div role="radiogroup" aria-labelledby="bienvenue-langue" className="flex gap-3">
             {LANGUES.map((l) => (
-              <Choix key={l.code} actif={langue === l.code} onClick={() => i18n.changeLanguage(l.code)}>
+              <Choix key={l.code} active={language === l.code} onClick={() => i18n.changeLanguage(l.code)}>
                 <FlagIcon code={l.code} className="h-5 w-auto rounded-sm" />
-                {l.nom}
+                {l.name}
               </Choix>
             ))}
           </div>
@@ -144,7 +144,7 @@ export function WelcomePage() {
           </h2>
           <div role="radiogroup" aria-labelledby="bienvenue-theme" className="flex gap-3">
             {THEMES.map(({ value, icon: Icone }) => (
-              <Choix key={value} actif={themeChoisi === value} onClick={() => setTheme(value)}>
+              <Choix key={value} active={themeChoisi === value} onClick={() => setTheme(value)}>
                 <Icone className="size-5" />
                 {t(`theme.${value}`)}
               </Choix>
@@ -175,7 +175,7 @@ export function WelcomePage() {
                     <Check className="size-3" />
                   </span>
                 )}
-                {k.nom}
+                {k.name}
               </button>
             ))}
           </div>

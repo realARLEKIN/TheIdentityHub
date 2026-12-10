@@ -14,7 +14,7 @@ export const VISUALIZERS: Record<VisualizerKey, { labelKey: string; openKey: str
 export const VISUALIZER_KEYS = Object.keys(VISUALIZERS) as VisualizerKey[];
 
 /** Lien vers le visualiseur pour un environnement : chargement direct si prêt, sinon onglet des appels. */
-export function visualizerLink(key: VisualizerKey, environnementId: string, ready: boolean): string {
-  const base = `${VISUALIZERS[key].route}?env=${encodeURIComponent(environnementId)}`;
+export function visualizerLink(key: VisualizerKey, environmentId: string, ready: boolean): string {
+  const base = `${VISUALIZERS[key].route}?env=${encodeURIComponent(environmentId)}`;
   return ready ? `${base}&autoload=1` : `${base}&tab=calls`;
 }

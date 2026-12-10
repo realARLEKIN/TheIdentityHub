@@ -6,15 +6,15 @@ import { prisma } from "../lib/prisma";
  */
 export async function compterDependantsSolutions(solutionIds: string[]) {
   const where = { solutionId: { in: solutionIds } };
-  const [environnements, apiRequests, apiSequences, dashboards, procedures, comparatorTypes] = await Promise.all([
-    prisma.environnement.count({ where }),
+  const [environments, apiRequests, apiSequences, dashboards, procedures, comparatorTypes] = await Promise.all([
+    prisma.environment.count({ where }),
     prisma.apiRequest.count({ where }),
     prisma.apiSequence.count({ where }),
     prisma.dashboard.count({ where }),
     prisma.procedure.count({ where }),
     prisma.comparatorType.count({ where }),
   ]);
-  return { environnements, apiRequests, apiSequences, dashboards, procedures, comparatorTypes };
+  return { environments, apiRequests, apiSequences, dashboards, procedures, comparatorTypes };
 }
 
 export function aDesDependants(dependants: Record<string, number>): boolean {

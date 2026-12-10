@@ -16,7 +16,7 @@ homeRouter.get(
   asyncHandler(async (_req, res) => {
     const [
       clients,
-      environnements,
+      environments,
       environnementsActifs,
       solutions,
       authMethods,
@@ -31,8 +31,8 @@ homeRouter.get(
       bulkScenarios,
     ] = await prisma.$transaction([
       prisma.client.count(),
-      prisma.environnement.count(),
-      prisma.environnement.count({ where: { actif: true } }),
+      prisma.environment.count(),
+      prisma.environment.count({ where: { active: true } }),
       prisma.solution.count(),
       prisma.authMethod.count(),
       prisma.apiRequest.count(),
@@ -48,7 +48,7 @@ homeRouter.get(
 
     res.json({
       clients,
-      environnements,
+      environments,
       environnementsActifs,
       solutions,
       authMethods,

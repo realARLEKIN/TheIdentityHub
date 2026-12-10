@@ -240,7 +240,7 @@ export function applyDropToGroups(
   groups: { groupId: string; ids: string[] }[],
   dragId: string,
   target: SortableDropTarget
-): { id: string; groupId: string; ordre: number }[] {
+): { id: string; groupId: string; position: number }[] {
   // Retire l'élément déplacé de partout, puis on le réinsère à la cible.
   const working = groups.map((g) => ({ groupId: g.groupId, ids: g.ids.filter((id) => id !== dragId) }));
   const ensure = (groupId: string) => {
@@ -261,5 +261,5 @@ export function applyDropToGroups(
     g.ids.splice(insertAt, 0, dragId);
   }
 
-  return working.flatMap((g) => g.ids.map((id, index) => ({ id, groupId: g.groupId, ordre: index })));
+  return working.flatMap((g) => g.ids.map((id, index) => ({ id, groupId: g.groupId, position: index })));
 }

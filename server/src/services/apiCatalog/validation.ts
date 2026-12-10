@@ -36,10 +36,10 @@ function collectTemplates(definition: TemplateBearing): { location: TemplateLoca
   ];
 
   for (const header of definition.headers) {
-    templates.push({ location: { kind: "header", name: header.nom }, template: header.valueTemplate });
+    templates.push({ location: { kind: "header", name: header.name }, template: header.valueTemplate });
   }
   for (const query of definition.queryParams) {
-    templates.push({ location: { kind: "query", name: query.cle }, template: query.valueTemplate });
+    templates.push({ location: { kind: "query", name: query.key }, template: query.valueTemplate });
   }
   if (definition.bodyType !== "none" && definition.bodyTemplate) {
     templates.push({ location: { kind: "body" }, template: definition.bodyTemplate });
@@ -53,7 +53,7 @@ function collectTemplates(definition: TemplateBearing): { location: TemplateLoca
  * et hors de `env.*`. C'est ce qui rend les credentials inatteignables depuis le catalogue.
  */
 export function assertTemplatesAreSafe(definition: TemplateBearing): void {
-  const paramKeys = definition.params.map((param) => param.cle);
+  const paramKeys = definition.params.map((param) => param.key);
   const duplicates = paramKeys.filter((key, index) => paramKeys.indexOf(key) !== index);
   if (duplicates.length > 0) {
     const keys = [...new Set(duplicates)].join(", ");
@@ -105,7 +105,7 @@ export function assertTemplatesAreSafe(definition: TemplateBearing): void {
  * corps JSON ou form, nom de champ, valeur composée) il serait substitué comme du texte — refusé.
  */
 function assertFileParamsPlacement(definition: TemplateBearing): void {
-  const fileKeys = new Set(definition.params.filter((p) => p.type === "file").map((p) => p.cle));
+  const fileKeys = new Set(definition.params.filter((p) => p.type === "file").map((p) => p.key));
   if (fileKeys.size === 0) return;
   const fileRef = (template: string) =>
     extractPlaceholders(template)
@@ -123,11 +123,11 @@ function assertFileParamsPlacement(definition: TemplateBearing): void {
     if (key) throw misplaced(key);
   }
   if (definition.bodyType === "multipart") {
-    for (const { cle, valeur } of parseFormBody(definition.bodyTemplate ?? "")) {
-      const inName = fileRef(cle);
+    for (const { key, value } of parseFormBody(definition.bodyTemplate ?? "")) {
+      const inName = fileRef(key);
       if (inName) throw misplaced(inName);
-      const inValue = fileRef(valeur);
-      if (inValue && !new RegExp(`^\\{(inputs\\.)?${inValue}\\}$`).test(valeur.trim())) throw misplaced(inValue);
+      const inValue = fileRef(value);
+      if (inValue && !new RegExp(`^\\{(inputs\\.)?${inValue}\\}$`).test(value.trim())) throw misplaced(inValue);
     }
   }
 }
@@ -167,8 +167,8 @@ export function assertCapabilityCoverage(contractRaw: string, extraction: Extrac
   const contract = parseCapabilityContract(contractRaw);
   const manquants = contract.fields
     .filter((field) => field.required)
-    .map((field) => field.cle)
-    .filter((cle) => !extraction.mapping[cle]?.trim());
+    .map((field) => field.key)
+    .filter((key) => !extraction.mapping[key]?.trim());
 
   if (manquants.length > 0) {
     const fields = manquants.join(", ");

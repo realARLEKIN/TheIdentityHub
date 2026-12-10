@@ -51,15 +51,15 @@ export function getAllByPath(value: unknown, path: string): unknown[] {
   let courant: unknown[] = [value];
   for (const segment of segments) {
     if (segment.endsWith(LIST_MARKER)) {
-      const cle = segment.slice(0, -LIST_MARKER.length);
+      const key = segment.slice(0, -LIST_MARKER.length);
       courant = courant.flatMap((source) => {
-        const liste = cle ? readKey(source, cle) : source;
+        const liste = key ? readKey(source, key) : source;
         return Array.isArray(liste) ? liste : [];
       });
     } else {
       courant = courant.flatMap((source) => {
-        const valeur = readKey(source, segment);
-        return valeur === undefined ? [] : [valeur];
+        const value = readKey(source, segment);
+        return value === undefined ? [] : [value];
       });
     }
   }

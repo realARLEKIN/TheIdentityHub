@@ -17,12 +17,12 @@ import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
  */
 
 export type CatalogEntry = {
-  capability: { cle: string; label: string; description: string; kind: "collection" | "item" | "scalar"; contract: CapabilityContract };
-  request: Omit<ApiRequestDefinition, "requiresConfirmation"> & { nom: string; description: string; requiresConfirmation: boolean | null };
+  capability: { key: string; label: string; description: string; kind: "collection" | "item" | "scalar"; contract: CapabilityContract };
+  request: Omit<ApiRequestDefinition, "requiresConfirmation"> & { name: string; description: string; requiresConfirmation: boolean | null };
 };
 
 export type TypeSeed = {
-  cle: string;
+  key: string;
   label: string;
   listCapability: string;
   detailCapability?: string;
@@ -53,18 +53,18 @@ export type TypeSeed = {
 
 export type ComparatorPack = { key: "isc" | "saviynt"; label: string; folder: string; catalog: CatalogEntry[]; types: TypeSeed[] };
 
-const f = (cle: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({ cle, label: cle, type, required });
-const json = [{ nom: "Accept", valueTemplate: "application/json" }];
+const f = (key: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({ key, label: key, type, required });
+const json = [{ name: "Accept", valueTemplate: "application/json" }];
 const none = { mode: "none" as const };
 const paged = { mode: "offset_limit" as const, offsetParam: "offset", limitParam: "limit", pageSize: 250, startOffset: 0 };
-const idParam = { cle: "id", label: "Object id", type: "string" as const, required: true };
-const nameParam = { cle: "name", label: "Object name", type: "string" as const, required: true };
-const bodyParam = { cle: "body", label: "Request body (JSON)", type: "json" as const, required: true };
+const idParam = { key: "id", label: "Object id", type: "string" as const, required: true };
+const nameParam = { key: "name", label: "Object name", type: "string" as const, required: true };
+const bodyParam = { key: "body", label: "Request body (JSON)", type: "json" as const, required: true };
 /** Contrat minimal d'une écriture : l'objet renvoyé. */
 const writeContract: CapabilityContract = { fields: [f("raw", "object")] };
 
 function req(
-  nom: string,
+  name: string,
   description: string,
   method: ApiRequestDefinition["method"],
   pathTemplate: string,
@@ -72,7 +72,7 @@ function req(
 ): CatalogEntry["request"] {
   const { mapping, rootPath = "", ...rest } = o;
   return {
-    nom,
+    name,
     description,
     method,
     pathTemplate,
@@ -88,12 +88,12 @@ function req(
     ...rest,
   };
 }
-const write = (cle: string, label: string, r: CatalogEntry["request"]): CatalogEntry => ({
-  capability: { cle, label, description: r.description, kind: "item", contract: writeContract },
+const write = (key: string, label: string, r: CatalogEntry["request"]): CatalogEntry => ({
+  capability: { key, label, description: r.description, kind: "item", contract: writeContract },
   request: r,
 });
-const fromVisualizer = (cle: string): CatalogEntry => {
-  const e = ISC_STARTER_PACK.find((x) => x.capability.cle === cle)!;
+const fromVisualizer = (key: string): CatalogEntry => {
+  const e = ISC_STARTER_PACK.find((x) => x.capability.key === key)!;
   return { capability: e.capability, request: e.request };
 };
 
@@ -104,7 +104,7 @@ const fromVisualizer = (cle: string): CatalogEntry => {
  * POST (création), PATCH en JSON Patch ou PUT (objet complet), DELETE.
  */
 const pagedBy = (pageSize: number) => ({ ...paged, pageSize });
-const jsonPatch = [...json, { nom: "Content-Type", valueTemplate: "application/json-patch+json" }];
+const jsonPatch = [...json, { name: "Content-Type", valueTemplate: "application/json-patch+json" }];
 
 type IscResource = {
   /** Préfixe des clés de capability, ex. `isc.roles`. */
@@ -115,7 +115,7 @@ type IscResource = {
   /** Chemin de la collection, ex. `/roles/v1` ; l'objet est `${path}/{id}`. */
   path: string;
   /** Paramètre de chemin du parent, pour une ressource rangée sous un parent. */
-  parentParam?: { cle: string; label: string };
+  parentParam?: { key: string; label: string };
   list?: { pagination?: CatalogEntry["request"]["pagination"]; rootPath?: string; queryParams?: CatalogEntry["request"]["queryParams"]; description: string };
   update: { method: "PATCH" | "PUT"; headers?: CatalogEntry["request"]["headers"]; description: string };
   create: string;
@@ -129,7 +129,7 @@ function iscResource(r: IscResource): CatalogEntry[] {
   if (r.list) {
     out.push({
       capability: {
-        cle: `${r.key}.list`,
+        key: `${r.key}.list`,
         label: `ISC — ${r.many}`,
         description: r.list.description,
         kind: "collection",
@@ -177,15 +177,15 @@ function iscLookup(key: string, many: string, path: string, extra: Record<string
   const mapping = { id: "id", name: "name", ...extra };
   return [
     {
-      capability: { cle: `${key}.findByName`, label: `ISC — Find ${many.toLowerCase()} by name`, description: `${many} whose name is exactly the given one (comparator: references matched by name on the target).`, kind: "collection", contract: { fields } },
+      capability: { key: `${key}.findByName`, label: `ISC — Find ${many.toLowerCase()} by name`, description: `${many} whose name is exactly the given one (comparator: references matched by name on the target).`, kind: "collection", contract: { fields } },
       request: req(`ISC - Find ${many.toLowerCase()} by name`, `${many} filtered on name eq "{name}".`, "GET", path, {
-        queryParams: [{ cle: "filters", valueTemplate: 'name eq "{name}"' }],
+        queryParams: [{ key: "filters", valueTemplate: 'name eq "{name}"' }],
         params: [nameParam],
         mapping,
       }),
     },
     {
-      capability: { cle: `${key}.get`, label: `ISC — Get one of the ${many.toLowerCase()}`, description: `One of the ${many.toLowerCase()} by id (comparator: name of a reference read on the source).`, kind: "item", contract: { fields } },
+      capability: { key: `${key}.get`, label: `ISC — Get one of the ${many.toLowerCase()}`, description: `One of the ${many.toLowerCase()} by id (comparator: name of a reference read on the source).`, kind: "item", contract: { fields } },
       request: req(`ISC - Get ${many.toLowerCase().replace(/s$/, "")}`, `One of the ${many.toLowerCase()}, by id.`, "GET", `${path}/{id}`, { params: [idParam], mapping }),
     },
   ];
@@ -243,7 +243,7 @@ const ISC_RESOURCES: CatalogEntry[] = [
     one: "Lifecycle state",
     many: "Lifecycle states",
     path: "/identity-profiles/v1/{identityProfileId}/lifecycle-states",
-    parentParam: { cle: "identityProfileId", label: "Identity profile id" },
+    parentParam: { key: "identityProfileId", label: "Identity profile id" },
     list: { description: "Lifecycle states of one identity profile (paginated, 250 per page)." },
     update: { method: "PATCH", description: "JSON Patch on a lifecycle state of an identity profile." },
     create: "Creates a lifecycle state under an identity profile (comparator align).",
@@ -297,7 +297,7 @@ const ISC_RESOURCES: CatalogEntry[] = [
     path: "/launchers/v1",
     list: {
       pagination: { mode: "next_link" as const, nextPath: "next", nextParam: "next" },
-      queryParams: [{ cle: "limit", valueTemplate: "100" }],
+      queryParams: [{ key: "limit", valueTemplate: "100" }],
       rootPath: "items",
       description: "Launchers, 100 per page (the most ISC returns at once), following the `next` marker.",
     },
@@ -320,7 +320,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
     fromVisualizer("isc.transforms.list"),
     {
       capability: {
-        cle: "isc.workflows.list",
+        key: "isc.workflows.list",
         label: "ISC — Workflows",
         description: "Workflows of the tenant, with their full definition.",
         kind: "collection",
@@ -335,7 +335,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       "isc.sources.patch",
       "ISC — Patch a source",
       req("ISC - Patch source", "JSON Patch on a source (comparator align). Protected fields (type, connector, authoritative…) are refused by ISC.", "PATCH", "/sources/v1/{id}", {
-        headers: [...json, { nom: "Content-Type", valueTemplate: "application/json-patch+json" }],
+        headers: [...json, { name: "Content-Type", valueTemplate: "application/json-patch+json" }],
         params: [idParam, bodyParam],
         bodyType: "json",
         bodyTemplate: "{body}",
@@ -426,7 +426,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
   ],
   types: [
     {
-      cle: "sources",
+      key: "sources",
       label: "Sources",
       listCapability: "isc.sources.list",
       matchPath: "name",
@@ -451,7 +451,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       note: "PATCH /sources/v1/{id} with JSON Patch. Protected fields (type, connector, authoritative) stay compare-only. Secrets are never read nor copied. DELETE /sources/v1/{id} removes the source with its accounts and entitlements (asynchronous).",
     },
     {
-      cle: "transforms",
+      key: "transforms",
       label: "Transforms",
       listCapability: "isc.transforms.list",
       matchPath: "name",
@@ -468,7 +468,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       note: "PUT /transforms/v1/{id}: only the attributes can change; name and type are fixed. DELETE /transforms/v1/{id} is refused while an identity profile or another transform uses it.",
     },
     {
-      cle: "workflows",
+      key: "workflows",
       label: "Workflows",
       listCapability: "isc.workflows.list",
       matchPath: "name",
@@ -485,7 +485,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       note: "Write calls to confirm against the SailPoint documentation (align is preselected: turn it off here if in doubt). Enabled / disabled state is compared like any field. A workflow must be disabled before ISC deletes it.",
     },
     {
-      cle: "identityattributes",
+      key: "identityattributes",
       label: "Identity attributes",
       listCapability: "isc.identityAttributes.list",
       matchPath: "name",
@@ -501,7 +501,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       note: "PUT /identity-attributes/v1/{name}: designated by its name, which cannot change. DELETE is refused by ISC while the attribute is system or standard.",
     },
     {
-      cle: "identityprofiles",
+      key: "identityprofiles",
       label: "Identity profiles",
       listCapability: "isc.identityProfiles.list",
       matchPath: "name",
@@ -517,7 +517,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "lifecyclestates",
+      key: "lifecyclestates",
       label: "Lifecycle states",
       listCapability: "isc.lifecycleStates.list",
       parent: { listCapability: "isc.identityProfiles.list", param: "identityProfileId", matchPath: "name", idPath: "id", label: "Identity profile" },
@@ -533,7 +533,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "governancegroups",
+      key: "governancegroups",
       label: "Governance groups",
       listCapability: "isc.governanceGroups.list",
       matchPath: "name",
@@ -549,7 +549,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "accessprofiles",
+      key: "accessprofiles",
       label: "Access profiles",
       listCapability: "isc.accessProfiles.list",
       matchPath: "name",
@@ -566,7 +566,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "roles",
+      key: "roles",
       label: "Roles",
       listCapability: "isc.roles.list",
       matchPath: "name",
@@ -583,7 +583,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "customforms",
+      key: "customforms",
       label: "Custom forms",
       listCapability: "isc.forms.list",
       matchPath: "name",
@@ -599,7 +599,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
       referenceLookup: ISC_REFERENCES,
     },
     {
-      cle: "launchers",
+      key: "launchers",
       label: "Launchers",
       listCapability: "isc.launchers.list",
       matchPath: "name",
@@ -635,9 +635,9 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
 const SAV_MAX = "1000";
 
 const savList = (
-  cle: string,
+  key: string,
   label: string,
-  nom: string,
+  name: string,
   method: "GET" | "POST",
   path: string,
   root: string,
@@ -645,10 +645,10 @@ const savList = (
   sourceField: string,
   description: string
 ): CatalogEntry => ({
-  capability: { cle, label, description, kind: "collection", contract: { fields: [f(nameField, "string", true), f("raw", "object")] } },
-  request: req(nom, description, method, path, {
+  capability: { key, label, description, kind: "collection", contract: { fields: [f(nameField, "string", true), f("raw", "object")] } },
+  request: req(name, description, method, path, {
     ...(method === "GET"
-      ? { queryParams: [{ cle: "max", valueTemplate: SAV_MAX }] }
+      ? { queryParams: [{ key: "max", valueTemplate: SAV_MAX }] }
       : { bodyType: "json" as const, bodyTemplate: `{ "max": "${SAV_MAX}" }` }),
     requiresConfirmation: false,
     rootPath: root,
@@ -675,7 +675,7 @@ const savRules = (kind: "technical" | "userUpdate", key: string, label: string):
   const what = kind === "technical" ? "technical rule" : "user update rule";
   return [
     {
-      capability: { cle: `sav.${key}.list`, label: `Saviynt — ${label}`, description: `All ${what}s, with conditions, actions and owners.`, kind: "collection", contract: { fields: [f("ruleName", "string", true), f("raw", "object")] } },
+      capability: { key: `sav.${key}.list`, label: `Saviynt — ${label}`, description: `All ${what}s, with conditions, actions and owners.`, kind: "collection", contract: { fields: [f("ruleName", "string", true), f("raw", "object")] } },
       request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, no paging parameter: Saviynt returns its default page; a list longer than that page is flagged as a partial read).`, "GET", path, {
         requiresConfirmation: false,
         rootPath: "data",
@@ -690,7 +690,7 @@ const savRules = (kind: "technical" | "userUpdate", key: string, label: string):
       // Exemple de la documentation pour les règles de mise à jour : `/rules/userupdate?id=` (minuscules).
       req(`Saviynt - Delete ${what}`, `Deletes an INACTIVE ${what}, by ruleId (ROLE_ADMIN required).`, "DELETE", kind === "technical" ? path : "/ECM/api/v5/rules/userupdate", {
         params: [idParam],
-        queryParams: [{ cle: "id", valueTemplate: "{id}" }],
+        queryParams: [{ key: "id", valueTemplate: "{id}" }],
         requiresConfirmation: true,
         mapping: { raw: "." },
       })
@@ -719,8 +719,8 @@ const SAV_ORG_DELTAS: ListDelta[] = [
   { path: "organizationowners", writeKey: "owners", match: ["username", "rank"], fields: { username: "owner", rank: "rank", policy: "policy" } },
 ];
 
-const savWrite = (cle: string, label: string, nom: string, description: string, method: "POST" | "PUT", path: string): CatalogEntry =>
-  write(cle, label, req(nom, description, method, path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } }));
+const savWrite = (key: string, label: string, name: string, description: string, method: "POST" | "PUT", path: string): CatalogEntry =>
+  write(key, label, req(name, description, method, path, { params: [bodyParam], bodyType: "json", bodyTemplate: "{body}", mapping: { raw: "." } }));
 
 export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
   key: "saviynt",
@@ -730,7 +730,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
     savList("sav.connections.list", "Saviynt — Connections", "Saviynt - List connections", "POST", "/ECM/api/v5/getConnections", "ConnectionList", "connectionname", "CONNECTIONNAME", "All connections (name, type). The list returns upper-case fields; details come from getConnectionDetails."),
     {
       capability: {
-        cle: "sav.connections.get",
+        key: "sav.connections.get",
         label: "Saviynt — Connection details",
         description: "Attributes of one connection. Parameter: name.",
         kind: "item",
@@ -769,7 +769,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
     ...savRules("technical", "rules.technical", "Technical rules"),
     ...savRules("userUpdate", "rules.userUpdate", "User update rules"),
     {
-      capability: { cle: "sav.analytics.list", label: "Saviynt — Analytics", description: "All analytics controls (fetchControlListES): type, category, risk, status, actions.", kind: "collection", contract: { fields: [f("analyticsName", "string", true), f("raw", "object")] } },
+      capability: { key: "sav.analytics.list", label: "Saviynt — Analytics", description: "All analytics controls (fetchControlListES): type, category, risk, status, actions.", kind: "collection", contract: { fields: [f("analyticsName", "string", true), f("raw", "object")] } },
       // Saviynt rend au plus 500 contrôles par appel : offset et max partent dans le corps, page après page.
       request: req("Saviynt - List analytics", "All analytics controls (POST fetchControlListES), 500 per page, offset and max in the body.", "POST", "/ECM/api/v5/fetchControlListES", {
         bodyType: "json",
@@ -787,7 +787,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       "sav.organizations.delete",
       "Saviynt — Delete an organization",
       req("Saviynt - Delete organization", "Deletes an organization by name; username is the user performing the deletion.", "POST", "/ECM/api/v5/deleteOrganization", {
-        params: [nameParam, { cle: "username", label: "Acting username", type: "string" as const, required: true }],
+        params: [nameParam, { key: "username", label: "Acting username", type: "string" as const, required: true }],
         bodyType: "json",
         bodyTemplate: '{ "organizationname": "{name}", "username": "{username}" }',
         requiresConfirmation: true,
@@ -797,7 +797,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
   ],
   types: [
     {
-      cle: "connections",
+      key: "connections",
       label: "Connections",
       listCapability: "sav.connections.list",
       detailCapability: "sav.connections.get",
@@ -811,7 +811,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "Compare only. Saviynt saves a connection through testConnection, which requires the PASSWORD (and connector secrets) in every call; the comparator never reads nor copies secrets, so connections are aligned by hand in Saviynt.",
     },
     {
-      cle: "securitysystems",
+      key: "securitysystems",
       label: "Security systems",
       listCapability: "sav.securitySystems.list",
       // Aucune clé technique dans la liste : le nom désigne l'objet, y compris pour les écritures.
@@ -827,7 +827,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "updateSecuritySystem (PUT) and createSecuritySystem (POST), designated by systemname; displayName is always sent because Saviynt requires it. A security system refers to its connection by name: create the connection first. The endpoints list is ignored here (compared under Endpoints).",
     },
     {
-      cle: "endpoints",
+      key: "endpoints",
       label: "Endpoints",
       listCapability: "sav.endpoints.list",
       matchPath: "endpointname",
@@ -842,7 +842,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "updateEndpoint (PUT) and createEndpoint (POST), designated by endpointname. The list labels custom properties \"Custom Property 1\"… while writes expect customproperty1…: those fields are compared but not copied.",
     },
     {
-      cle: "technicalrules",
+      key: "technicalrules",
       label: "Technical rules",
       listCapability: "sav.rules.technical.list",
       matchPath: "ruleName",
@@ -858,7 +858,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "GET / POST / PUT / DELETE /rules/technical (Saviynt v23.11+). An update sends the whole rule with the target's ruleId. Conditions and actions name endpoints and entitlements: they must exist on the target. Saviynt only deletes an INACTIVE rule: set its status to INACTIVE first.",
     },
     {
-      cle: "userupdaterules",
+      key: "userupdaterules",
       label: "User update rules",
       listCapability: "sav.rules.userUpdate.list",
       matchPath: "ruleName",
@@ -874,7 +874,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "GET / POST / PUT / DELETE /rules/userUpdate (Saviynt v24.5+). An update sends the whole rule with the target's ruleId. Actions name roles and endpoints: they must exist on the target. Saviynt only deletes an INACTIVE rule: set its status to INACTIVE first.",
     },
     {
-      cle: "analytics",
+      key: "analytics",
       label: "Analytics",
       listCapability: "sav.analytics.list",
       matchPath: "analyticsName",
@@ -885,7 +885,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       note: "Compare only: the Saviynt reference reads analytics (fetchControlListES) but has no call to create or change an analytics control.",
     },
     {
-      cle: "organizations",
+      key: "organizations",
       label: "Organizations",
       listCapability: "sav.organizations.list",
       // Aucune clé technique fiable dans la liste : le nom désigne l'organisation, y compris pour les écritures.

@@ -68,32 +68,32 @@ ORDER BY jobcategory, t.TRIGGER_NAME`;
 
 export type SchedulePackEntry = CatalogEntry & { required: boolean; usage: { fr: string; en: string } };
 
-const f = (cle: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({ cle, label: cle, type, required });
-const json = [{ nom: "Accept", valueTemplate: "application/json" }];
+const f = (key: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({ key, label: key, type, required });
+const json = [{ name: "Accept", valueTemplate: "application/json" }];
 const paged = { mode: "offset_limit" as const, offsetParam: "offset", limitParam: "limit", pageSize: 250, startOffset: 0 };
 
-function req(nom: string, description: string, method: ApiRequestDefinition["method"], pathTemplate: string, o: Partial<CatalogEntry["request"]> & { mapping: Record<string, string>; rootPath?: string }): CatalogEntry["request"] {
+function req(name: string, description: string, method: ApiRequestDefinition["method"], pathTemplate: string, o: Partial<CatalogEntry["request"]> & { mapping: Record<string, string>; rootPath?: string }): CatalogEntry["request"] {
   const { mapping, rootPath = "", ...rest } = o;
-  return { nom, description, method, pathTemplate, headers: json, queryParams: [], bodyType: "none", bodyTemplate: null, params: [], pagination: { mode: "none" }, extraction: { rootPath, mapping }, expectedStatus: null, requiresConfirmation: null, ...rest };
+  return { name, description, method, pathTemplate, headers: json, queryParams: [], bodyType: "none", bodyTemplate: null, params: [], pagination: { mode: "none" }, extraction: { rootPath, mapping }, expectedStatus: null, requiresConfirmation: null, ...rest };
 }
 
-const reuse = (entries: CatalogEntry[], cle: string): CatalogEntry => {
-  const e = entries.find((x) => x.capability.cle === cle)!;
+const reuse = (entries: CatalogEntry[], key: string): CatalogEntry => {
+  const e = entries.find((x) => x.capability.key === key)!;
   return { capability: e.capability, request: e.request };
 };
 
 export const ISC_SCHEDULES_PACK: SchedulePackEntry[] = [
   {
-    capability: { cle: "isc.orgConfig.get", label: "ISC — Org config", description: "Tenant settings, including the time zone scheduled tasks run in.", kind: "item", contract: { fields: [f("orgName"), f("timeZone"), f("raw", "object")] } },
+    capability: { key: "isc.orgConfig.get", label: "ISC — Org config", description: "Tenant settings, including the time zone scheduled tasks run in.", kind: "item", contract: { fields: [f("orgName"), f("timeZone"), f("raw", "object")] } },
     request: req("ISC - Org config", "Tenant settings (time zone of scheduled tasks). Needs idn:org-configs:read.", "GET", "/org-config/v1", { mapping: { orgName: "orgName", timeZone: "timeZone", raw: "." } }),
     required: false,
     usage: { fr: "Fuseau du tenant (affichage de l'agenda)", en: "Tenant time zone (agenda display)" },
   },
   { ...reuse(ISC_STARTER_PACK, "isc.sources.list"), required: true, usage: { fr: "Sources du tenant", en: "Sources of the tenant" } },
   {
-    capability: { cle: "isc.sources.schedules", label: "ISC — Source schedules", description: "Aggregation schedules of one source (type, Quartz cron). Parameter: sourceId.", kind: "collection", contract: { fields: [f("type", "string", true), f("cronExpression"), f("raw", "object")] } },
+    capability: { key: "isc.sources.schedules", label: "ISC — Source schedules", description: "Aggregation schedules of one source (type, Quartz cron). Parameter: sourceId.", kind: "collection", contract: { fields: [f("type", "string", true), f("cronExpression"), f("raw", "object")] } },
     request: req("ISC - Source schedules", "Account and entitlement aggregation schedules of a source.", "GET", "/sources/v1/{sourceId}/schedules", {
-      params: [{ cle: "sourceId", label: "Source ID", type: "string", required: true }],
+      params: [{ key: "sourceId", label: "Source ID", type: "string", required: true }],
       mapping: { type: "type", cronExpression: "cronExpression", raw: "." },
     }),
     required: true,
@@ -101,21 +101,21 @@ export const ISC_SCHEDULES_PACK: SchedulePackEntry[] = [
   },
   { ...reuse(ISC_COMPARATOR_PACK.catalog, "isc.workflows.list"), required: false, usage: { fr: "Workflows à déclencheur planifié", en: "Workflows with a scheduled trigger" } },
   {
-    capability: { cle: "isc.scheduledSearches.list", label: "ISC — Scheduled searches", description: "Scheduled searches with their schedule.", kind: "collection", contract: { fields: [f("id", "string", true), f("name"), f("raw", "object")] } },
+    capability: { key: "isc.scheduledSearches.list", label: "ISC — Scheduled searches", description: "Scheduled searches with their schedule.", kind: "collection", contract: { fields: [f("id", "string", true), f("name"), f("raw", "object")] } },
     request: req("ISC - List scheduled searches", "All scheduled searches (paginated).", "GET", "/scheduled-searches/v1", { pagination: paged, mapping: { id: "id", name: "name", raw: "." } }),
     required: false,
     usage: { fr: "Recherches planifiées", en: "Scheduled searches" },
   },
   {
-    capability: { cle: "isc.campaignTemplates.list", label: "ISC — Campaign templates", description: "Certification campaign templates; `scheduled` tells which ones have a schedule.", kind: "collection", contract: { fields: [f("id", "string", true), f("name"), f("scheduled", "boolean"), f("raw", "object")] } },
+    capability: { key: "isc.campaignTemplates.list", label: "ISC — Campaign templates", description: "Certification campaign templates; `scheduled` tells which ones have a schedule.", kind: "collection", contract: { fields: [f("id", "string", true), f("name"), f("scheduled", "boolean"), f("raw", "object")] } },
     request: req("ISC - List campaign templates", "All certification campaign templates (paginated).", "GET", "/campaign-templates/v1", { pagination: paged, mapping: { id: "id", name: "name", scheduled: "scheduled", raw: "." } }),
     required: false,
     usage: { fr: "Modèles de campagnes de certification", en: "Certification campaign templates" },
   },
   {
-    capability: { cle: "isc.campaignTemplates.schedule", label: "ISC — Campaign template schedule", description: "Schedule of one campaign template (404 when it has none). Parameter: id.", kind: "item", contract: { fields: [f("type"), f("raw", "object")] } },
+    capability: { key: "isc.campaignTemplates.schedule", label: "ISC — Campaign template schedule", description: "Schedule of one campaign template (404 when it has none). Parameter: id.", kind: "item", contract: { fields: [f("type"), f("raw", "object")] } },
     request: req("ISC - Campaign template schedule", "Schedule of a campaign template.", "GET", "/campaign-templates/v1/{id}/schedule", {
-      params: [{ cle: "id", label: "Campaign template ID", type: "string", required: true }],
+      params: [{ key: "id", label: "Campaign template ID", type: "string", required: true }],
       mapping: { type: "type", raw: "." },
     }),
     required: false,
@@ -126,7 +126,7 @@ export const ISC_SCHEDULES_PACK: SchedulePackEntry[] = [
 export const SAVIYNT_SCHEDULES_PACK: SchedulePackEntry[] = [
   {
     capability: {
-      cle: "sav.jobSchedules.list",
+      key: "sav.jobSchedules.list",
       label: "Saviynt — Job schedules",
       description: `Job triggers with their category, name, state and cron, read through the runtime analytics control "${SAVIYNT_ANALYTICS_NAME}" (SQL on the Quartz tables).`,
       kind: "collection",

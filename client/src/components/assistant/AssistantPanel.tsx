@@ -16,7 +16,7 @@ import { ApiError } from "@/lib/api";
 import { KnowledgeDialog } from "./KnowledgeDialog";
 import { ActionCard } from "./ActionCard";
 
-type Affiche = Pick<AssistantMessage, "role" | "contenu"> & { id: string };
+type Affiche = Pick<AssistantMessage, "role" | "content"> & { id: string };
 
 const SEEN_KEY = "identityhub.assistant.seen";
 const lireVu = () => {
@@ -74,7 +74,7 @@ export function AssistantLauncher() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (settings && !settings.actif) return null;
+  if (settings && !settings.active) return null;
 
   return (
     <>
@@ -122,7 +122,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const breadcrumb = useBreadcrumbItems();
   const qc = useQueryClient();
   const { data: settings } = useAssistantSettings();
-  const autoActif = Boolean(settings?.actionsActives && settings.actionsAuto);
+  const autoActif = Boolean(settings?.actionsEnabled && settings.autoApply);
 
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [historique, setHistorique] = useState(false);
@@ -131,8 +131,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const [flux, setFlux] = useState<string | null>(null);
   /** Recherches et lectures web de la réponse en cours (progression). */
   const [etapes, setEtapes] = useState<{ name: string; detail: string }[]>([]);
-  const [erreur, setErreur] = useState<{ code: AssistantErrorCode; message: string } | null>(null);
-  const [retenir, setRetenir] = useState<{ titre: string; contenu: string } | null>(null);
+  const [error, setErreur] = useState<{ code: AssistantErrorCode; message: string } | null>(null);
+  const [retenir, setRetenir] = useState<{ title: string; content: string } | null>(null);
   const abandon = useRef<AbortController | null>(null);
   const basRef = useRef<HTMLDivElement>(null);
 
@@ -149,7 +149,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   const dernierUser = [...enregistres].reverse().find((m) => m.role === "user");
   const messages: Affiche[] = [
     ...enregistres,
-    ...enAttente.filter((m) => !(m.role === "user" && dernierUser?.contenu === m.contenu && enregistres.length > 0 && enregistres[enregistres.length - 1].role === "user")),
+    ...enAttente.filter((m) => !(m.role === "user" && dernierUser?.content === m.content && enregistres.length > 0 && enregistres[enregistres.length - 1].role === "user")),
   ];
   const envoiEnCours = flux !== null;
 
@@ -169,11 +169,11 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
   }
 
   async function envoyer() {
-    const contenu = saisie.trim();
-    if (!contenu || envoiEnCours) return;
+    const content = saisie.trim();
+    if (!content || envoiEnCours) return;
     setSaisie("");
     setErreur(null);
-    setEnAttente([{ id: "pending-user", role: "user", contenu }]);
+    setEnAttente([{ id: "pending-user", role: "user", content }]);
     setFlux("");
     setEtapes([]);
     const ctrl = new AbortController();
@@ -182,8 +182,8 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
     try {
       await sendAssistantMessage(
         conversationId,
-        contenu,
-        { path: location.pathname, titre: breadcrumb.map((b) => b.label).join(" › ") || undefined },
+        content,
+        { path: location.pathname, title: breadcrumb.map((b) => b.label).join(" › ") || undefined },
         (evt) => {
           if (evt.type === "conversation") {
             idCourant = evt.conversation.id;
@@ -228,7 +228,7 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
           <div className="min-w-0">
             <SheetTitle className="flex items-center gap-2">
               <Sparkles className="size-4" />
-              <span className="truncate">{historique ? t("assistant.history") : (conversation?.titre ?? t("assistant.title"))}</span>
+              <span className="truncate">{historique ? t("assistant.history") : (conversation?.title ?? t("assistant.title"))}</span>
             </SheetTitle>
             <SheetDescription className="sr-only">{t("assistant.description")}</SheetDescription>
           </div>
@@ -273,9 +273,9 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
                   setHistorique(false);
                 }}
               >
-                <div className="truncate text-sm font-medium">{c.titre}</div>
+                <div className="truncate text-sm font-medium">{c.title}</div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(c.updatedAt).toLocaleString()} · {t("assistant.messagesCount", { count: c.nbMessages ?? 0 })}
+                  {new Date(c.updatedAt).toLocaleString()} · {t("assistant.messagesCount", { count: c.messageCount ?? 0 })}
                 </div>
               </button>
               <Button
@@ -310,19 +310,19 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
           {messages.map((m) =>
             m.role === "user" ? (
               <div key={m.id} className="ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
-                {m.contenu}
+                {m.content}
               </div>
             ) : (
               <div key={m.id} className="group space-y-1">
-                <AssistantReply contenu={m.contenu} messageId={m.id} onNavigate={onNavigate} onAskFix={setSaisie} />
+                <AssistantReply content={m.content} messageId={m.id} onNavigate={onNavigate} onAskFix={setSaisie} />
                 <div className="flex gap-1 opacity-60 group-hover:opacity-100">
-                  <Button variant="ghost" size="xs" onClick={() => copier(m.contenu)}>
+                  <Button variant="ghost" size="xs" onClick={() => copier(m.content)}>
                     <Copy /> {t("assistant.copy")}
                   </Button>
                   <Button
                     variant="ghost"
                     size="xs"
-                    onClick={() => setRetenir({ titre: conversation?.titre ?? "", contenu: m.contenu })}
+                    onClick={() => setRetenir({ title: conversation?.title ?? "", content: m.content })}
                     title={t("assistant.rememberHint")}
                   >
                     <BookmarkPlus /> {t("assistant.remember")}
@@ -352,11 +352,11 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
           )}
           {envoiEnCours &&
             (flux ? (
-              <AssistantReply contenu={flux} />
+              <AssistantReply content={flux} />
             ) : (
               <p className="animate-pulse text-sm text-muted-foreground">{t("assistant.thinking")}</p>
             ))}
-          {erreur && <AssistantErrorBox code={erreur.code} message={erreur.message} onNavigate={onNavigate} />}
+          {error && <AssistantErrorBox code={error.code} message={error.message} onNavigate={onNavigate} />}
           <div ref={basRef} />
         </div>
       )}
@@ -399,12 +399,12 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
  * Sans `messageId` (réponse encore en flux, pas enregistrée), un bloc reste un espace réservé.
  */
 function AssistantReply({
-  contenu,
+  content,
   messageId,
   onNavigate,
   onAskFix,
 }: {
-  contenu: string;
+  content: string;
   messageId?: string;
   onNavigate?: () => void;
   onAskFix?: (texte: string) => void;
@@ -412,9 +412,9 @@ function AssistantReply({
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
-      {splitActions(contenu).map((seg, i) =>
+      {splitActions(content).map((seg, i) =>
         seg.kind === "text" ? (
-          <MarkdownView key={i} contenu={seg.text} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
+          <MarkdownView key={i} content={seg.text} className="min-w-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto" />
         ) : seg.kind === "actions" && messageId && !messageId.startsWith("pending") ? (
           <ActionCard key={i} messageId={messageId} bloc={seg.index} onNavigate={onNavigate} onAskFix={onAskFix} />
         ) : (
@@ -431,12 +431,12 @@ export function AssistantErrorBox({ code, message, onNavigate }: { code: Assista
   const { t } = useTranslation();
   // Messages propres au fournisseur (issue #1) : une clé OpenAI refusée n'est pas un CLI Claude déconnecté.
   const { data: settings } = useAssistantSettings();
-  const prefix = settings?.fournisseur === "openai" ? "assistant.errors.openai" : settings?.fournisseur === "codex" ? "assistant.errors.codex" : "assistant.errors";
+  const prefix = settings?.provider === "openai" ? "assistant.errors.openai" : settings?.provider === "codex" ? "assistant.errors.codex" : "assistant.errors";
   if (code === "aborted") return null;
   return (
     <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
       <p className="font-medium text-destructive">{t(`${prefix}.${code}`, { defaultValue: t(`assistant.errors.${code}`, { defaultValue: t("assistant.errors.failed") }) })}</p>
-      {(code === "cli_not_found" || code === "not_logged_in" || (settings?.fournisseur === "codex" && code === "rate_limited") || (settings?.fournisseur === "openai" && code === "failed")) && (
+      {(code === "cli_not_found" || code === "not_logged_in" || (settings?.provider === "codex" && code === "rate_limited") || (settings?.provider === "openai" && code === "failed")) && (
         <p className="text-muted-foreground">
           {t(`${prefix}.${code}Hint`, { defaultValue: t(`assistant.errors.${code}Hint`, { defaultValue: "" }) })}{" "}
           <Link to="/admin/assistant" className="text-primary underline-offset-4 hover:underline" onClick={onNavigate}>

@@ -28,7 +28,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Activity, ArrowRight, Loader2, Plus, Upload, Users } from "lucide-react";
 import { ApiError, uploadLogo } from "@/lib/api";
 import { useConsole } from "@/contexts/console-context";
-import type { Environnement, HealthReport } from "@/lib/types";
+import type { Environment, HealthReport } from "@/lib/types";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useVisualizerAvailability } from "@/hooks/useVisualizers";
 import { EnvironmentRow } from "@/components/EnvironmentRow";
@@ -45,14 +45,14 @@ function NewClientDialog() {
   const createClient = useCreateClient();
 
   const createClientSchema = z.object({
-    nom: z.string().trim().min(1, t("clients.dialog.nameRequired")),
+    name: z.string().trim().min(1, t("clients.dialog.nameRequired")),
     description: z.string().trim().optional(),
   });
   type CreateClientForm = z.infer<typeof createClientSchema>;
 
   const form = useForm<CreateClientForm>({
     resolver: zodResolver(createClientSchema),
-    defaultValues: { nom: "", description: "" },
+    defaultValues: { name: "", description: "" },
   });
 
   async function onLogoSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -98,7 +98,7 @@ function NewClientDialog() {
         </DialogHeader>
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
           <div className="flex items-center gap-4">
-            <EntityAvatar logo={logo} name={form.watch("nom") || "?"} size="lg" />
+            <EntityAvatar logo={logo} name={form.watch("name") || "?"} size="lg" />
             <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
               <Upload /> {logo ? t("common.logoReplace") : t("common.logoImport")}
             </Button>
@@ -111,10 +111,10 @@ function NewClientDialog() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="nom">{t("clients.dialog.nameLabel")}</Label>
-            <Input id="nom" {...form.register("nom")} />
-            {form.formState.errors.nom && (
-              <p className="text-sm text-destructive">{form.formState.errors.nom.message}</p>
+            <Label htmlFor="name">{t("clients.dialog.nameLabel")}</Label>
+            <Input id="name" {...form.register("name")} />
+            {form.formState.errors.name && (
+              <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
             )}
           </div>
           <div className="space-y-2">
@@ -139,24 +139,24 @@ export function ClientsListPage() {
   const { t } = useTranslation();
   useSetBreadcrumb([{ label: t("clients.title") }]);
   const { data: clients, isLoading } = useClients();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const { data: availability } = useVisualizerAvailability();
   const { runGlobalCheck, isGlobalRunning, results } = useConsole();
 
   // Environnements de chaque client (actifs d'abord, puis par solution et classification).
   const envsByClient = useMemo(() => {
-    const grouped = new Map<string, Environnement[]>();
-    for (const env of environnements ?? []) (grouped.get(env.clientId) ?? grouped.set(env.clientId, []).get(env.clientId)!).push(env);
+    const grouped = new Map<string, Environment[]>();
+    for (const env of environments ?? []) (grouped.get(env.clientId) ?? grouped.set(env.clientId, []).get(env.clientId)!).push(env);
     for (const list of grouped.values()) {
-      list.sort((a, b) => Number(b.actif) - Number(a.actif) || (a.solution?.nom ?? "").localeCompare(b.solution?.nom ?? "") || a.classification.localeCompare(b.classification));
+      list.sort((a, b) => Number(b.active) - Number(a.active) || (a.solution?.name ?? "").localeCompare(b.solution?.name ?? "") || a.classification.localeCompare(b.classification));
     }
     return grouped;
-  }, [environnements]);
+  }, [environments]);
   const availabilityBySolution = useMemo(() => new Map((availability ?? []).map((a) => [a.solutionId, a])), [availability]);
   // Dernière vérification de santé de chaque environnement (console) : pastille sur sa ligne.
   const healthByEnv = useMemo(() => {
     const map = new Map<string, HealthReport>();
-    for (const report of Object.values(results)) if (report.environnementId) map.set(report.environnementId, report);
+    for (const report of Object.values(results)) if (report.environmentId) map.set(report.environmentId, report);
     return map;
   }, [results]);
 
@@ -195,8 +195,8 @@ export function ClientsListPage() {
           const envs = envsByClient.get(client.id) ?? [];
           const shown = envs.slice(0, MAX_ENVS_ON_CARD);
           const extra = envs.length - shown.length;
-          const inactive = envs.filter((e) => !e.actif).length;
-          const total = client._count?.environnements ?? envs.length;
+          const inactive = envs.filter((e) => !e.active).length;
+          const total = client._count?.environments ?? envs.length;
           return (
             /*
              * La carte n'est plus un lien d'un seul tenant : elle porte des raccourcis (supervision,
@@ -205,10 +205,10 @@ export function ClientsListPage() {
              */
             <Card key={client.id} className="flex h-full flex-col gap-0 py-0 transition-shadow hover:shadow-md">
               <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-                <EntityAvatar logo={client.logo} name={client.nom} size="lg" />
+                <EntityAvatar logo={client.logo} name={client.name} size="lg" />
                 <div className="min-w-0">
                   <Link to={`/clients/${client.id}`} className="font-medium leading-tight underline-offset-4 hover:underline">
-                    {client.nom}
+                    {client.name}
                   </Link>
                   <p className="line-clamp-1 text-sm text-muted-foreground">{client.description || t("clients.noDescription")}</p>
                 </div>

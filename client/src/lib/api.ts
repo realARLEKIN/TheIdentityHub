@@ -32,10 +32,10 @@ import type {
   CapabilityContract,
   CapabilityKind,
   Client,
-  Connexion,
+  Connection,
   DeleteDependents,
   RunConfirmation,
-  Environnement,
+  Environment,
   I18nMessage,
   SourcesHealthResponse,
   ExportPackage,
@@ -47,7 +47,7 @@ import type {
   ImportDecisions,
   ImportPreviewItem,
   Solution,
-  Systeme,
+  System,
   Zone,
   FlowMatrixTemplate,
   TemplateContenu,
@@ -106,11 +106,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 // Clients
 export const listClients = () => request<Client[]>("/clients");
 export const getClient = (id: string) => request<Client>(`/clients/${id}`);
-export const createClient = (data: { nom: string; description?: string; logo?: string }) =>
+export const createClient = (data: { name: string; description?: string; logo?: string }) =>
   request<Client>("/clients", { method: "POST", body: JSON.stringify(data) });
 export const updateClient = (
   id: string,
-  data: Partial<{ nom: string; description: string | null; logo: string | null }>
+  data: Partial<{ name: string; description: string | null; logo: string | null }>
 ) => request<Client>(`/clients/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteClient = (id: string, cascade = false) =>
   request<void>(`/clients/${id}${cascade ? "?cascade=true" : ""}`, { method: "DELETE" });
@@ -119,7 +119,7 @@ export const deleteClient = (id: string, cascade = false) =>
 export const listSolutions = () => request<Solution[]>("/solutions");
 export const getSolution = (id: string) => request<Solution>(`/solutions/${id}`);
 export const createSolution = (data: {
-  nom: string;
+  name: string;
   logo?: string;
   formatUrlTenant: string;
   formatUrlApi: string;
@@ -129,7 +129,7 @@ export const createSolution = (data: {
 export const updateSolution = (
   id: string,
   data: Partial<{
-    nom: string;
+    name: string;
     logo: string | null;
     formatUrlTenant: string;
     formatUrlApi: string;
@@ -142,7 +142,7 @@ export const updateSolution = (
  * widgets, procédures) — jamais ses environnements. `authMethod` : partager la méthode de
  * l'original (`reuse`) ou en emporter une copie (`duplicate`).
  */
-export const duplicateSolution = (id: string, data: { suffixe: string; authMethod: "reuse" | "duplicate" }) =>
+export const duplicateSolution = (id: string, data: { suffix: string; authMethod: "reuse" | "duplicate" }) =>
   request<{
     solution: Solution;
     authMethodDupliquee: boolean;
@@ -154,39 +154,39 @@ export const deleteSolution = (id: string, cascade = false) =>
 // Auth methods
 export const listAuthMethods = () => request<AuthMethod[]>("/auth-methods");
 export const getAuthMethod = (id: string) => request<AuthMethod>(`/auth-methods/${id}`);
-export const createAuthMethod = (data: { nom: string; definition: AuthDefinition }) =>
+export const createAuthMethod = (data: { name: string; definition: AuthDefinition }) =>
   request<AuthMethod>("/auth-methods", { method: "POST", body: JSON.stringify(data) });
-export const updateAuthMethod = (id: string, data: Partial<{ nom: string; definition: AuthDefinition }>) =>
+export const updateAuthMethod = (id: string, data: Partial<{ name: string; definition: AuthDefinition }>) =>
   request<AuthMethod>(`/auth-methods/${id}`, { method: "PATCH", body: JSON.stringify(data) });
-export const duplicateAuthMethod = (id: string, suffixe: string) =>
-  request<AuthMethod>(`/auth-methods/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateAuthMethod = (id: string, suffix: string) =>
+  request<AuthMethod>(`/auth-methods/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 export const deleteAuthMethod = (id: string, cascade = false) =>
   request<void>(`/auth-methods/${id}${cascade ? "?cascade=true" : ""}`, { method: "DELETE" });
 
 // Environnements
 export const listEnvironnements = (params?: { clientId?: string }) =>
-  request<Environnement[]>(`/environnements${params?.clientId ? `?clientId=${params.clientId}` : ""}`);
-export const getEnvironnement = (id: string) => request<Environnement>(`/environnements/${id}`);
+  request<Environment[]>(`/environments${params?.clientId ? `?clientId=${params.clientId}` : ""}`);
+export const getEnvironnement = (id: string) => request<Environment>(`/environments/${id}`);
 export const createEnvironnement = (data: {
   clientId: string;
   solutionId: string;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
   demoTenant?: boolean;
   credentials: Record<string, string>;
-}) => request<Environnement>("/environnements", { method: "POST", body: JSON.stringify(data) });
+}) => request<Environment>("/environments", { method: "POST", body: JSON.stringify(data) });
 export const updateEnvironnement = (
   id: string,
   data: Partial<{
     classification: string;
-    nomTenant: string;
-    actif: boolean;
+    tenantName: string;
+    active: boolean;
     demoTenant: boolean;
     credentials: Record<string, string>;
   }>
-) => request<Environnement>(`/environnements/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+) => request<Environment>(`/environments/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteEnvironnement = (id: string) =>
-  request<void>(`/environnements/${id}`, { method: "DELETE" });
+  request<void>(`/environments/${id}`, { method: "DELETE" });
 
 /**
  * Test d'authentification AVANT création. Rien n'est écrit côté serveur : un échec ne
@@ -194,14 +194,14 @@ export const deleteEnvironnement = (id: string) =>
  */
 export const testEnvironnementConnection = (data: {
   solutionId: string;
-  nomTenant: string;
+  tenantName: string;
   demoTenant: boolean;
   credentials: Record<string, string>;
-}) => request<HealthResult>("/environnements/test-connection", { method: "POST", body: JSON.stringify(data) });
+}) => request<HealthResult>("/environments/test-connection", { method: "POST", body: JSON.stringify(data) });
 
 // Health check
 export const runEnvHealthCheck = (id: string) =>
-  request<HealthReport>(`/environnements/${id}/healthcheck`, { method: "POST" });
+  request<HealthReport>(`/environments/${id}/healthcheck`, { method: "POST" });
 export const runGlobalHealthCheck = (clientId?: string) =>
   request<HealthReport[]>(`/healthcheck${clientId ? `?clientId=${clientId}` : ""}`, { method: "POST" });
 
@@ -255,15 +255,15 @@ export const deleteFlowMatrix = (id: string) => request<void>(`/flow-matrices/${
 export const listFlowMatrixTemplates = () => request<FlowMatrixTemplate[]>("/flow-matrix-templates");
 export const getFlowMatrixTemplate = (id: string) => request<FlowMatrixTemplate>(`/flow-matrix-templates/${id}`);
 export const createFlowMatrixTemplate = (data: {
-  nom: string;
+  name: string;
   description?: string | null;
-  contenu?: TemplateContenu;
+  content?: TemplateContenu;
   /** Capture le contenu d'une matrice existante (« Définir comme modèle »). */
   fromMatrixId?: string;
 }) => request<FlowMatrixTemplate>("/flow-matrix-templates", { method: "POST", body: JSON.stringify(data) });
 export const updateFlowMatrixTemplate = (
   id: string,
-  data: Partial<{ nom: string; description: string | null; contenu: TemplateContenu }>
+  data: Partial<{ name: string; description: string | null; content: TemplateContenu }>
 ) => request<FlowMatrixTemplate>(`/flow-matrix-templates/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteFlowMatrixTemplate = (id: string) =>
   request<void>(`/flow-matrix-templates/${id}`, { method: "DELETE" });
@@ -271,10 +271,10 @@ export const deleteFlowMatrixTemplate = (id: string) =>
  * Duplications : la copie est faite côté serveur, à partir de la version ENREGISTRÉE.
  * `suffixe` est le libellé « copie » dans la langue de l'écran ; le serveur le rend unique.
  */
-export const duplicateFlowMatrixTemplate = (id: string, suffixe: string) =>
+export const duplicateFlowMatrixTemplate = (id: string, suffix: string) =>
   request<FlowMatrixTemplate>(`/flow-matrix-templates/${id}/duplicate`, {
     method: "POST",
-    body: JSON.stringify({ suffixe }),
+    body: JSON.stringify({ suffix }),
   });
 /** Remplace INTÉGRALEMENT le contenu d'une matrice par celui d'un modèle. */
 export const applyFlowMatrixTemplate = (matrixId: string, templateId: string) =>
@@ -285,43 +285,43 @@ export const applyFlowMatrixTemplate = (matrixId: string, templateId: string) =>
 
 // Matrice de flux : Zones
 export const listZones = (matrixId: string) => request<Zone[]>(`/zones?matrixId=${matrixId}`);
-export const createZone = (data: { matrixId: string; nom: string; couleur?: string; parentId?: string | null }) =>
+export const createZone = (data: { matrixId: string; name: string; color?: string; parentId?: string | null }) =>
   request<Zone>("/zones", { method: "POST", body: JSON.stringify(data) });
-export const updateZone = (id: string, data: Partial<{ nom: string; couleur: string; parentId: string | null }>) =>
+export const updateZone = (id: string, data: Partial<{ name: string; color: string; parentId: string | null }>) =>
   request<Zone>(`/zones/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteZone = (id: string) => request<void>(`/zones/${id}`, { method: "DELETE" });
 
 // Matrice de flux : Systèmes
-export const listSystemes = (matrixId: string) => request<Systeme[]>(`/systemes?matrixId=${matrixId}`);
+export const listSystemes = (matrixId: string) => request<System[]>(`/systems?matrixId=${matrixId}`);
 export const createSysteme = (data: {
   matrixId: string;
   zoneId?: string | null;
-  nom: string;
+  name: string;
   description?: string;
   ip?: string;
-  domaine?: string;
-}) => request<Systeme>("/systemes", { method: "POST", body: JSON.stringify(data) });
+  domain?: string;
+}) => request<System>("/systems", { method: "POST", body: JSON.stringify(data) });
 export const updateSysteme = (
   id: string,
   data: Partial<{
     zoneId: string | null;
-    nom: string;
+    name: string;
     description: string | null;
     ip: string | null;
-    domaine: string | null;
+    domain: string | null;
   }>
-) => request<Systeme>(`/systemes/${id}`, { method: "PATCH", body: JSON.stringify(data) });
-export const deleteSysteme = (id: string) => request<void>(`/systemes/${id}`, { method: "DELETE" });
+) => request<System>(`/systems/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteSysteme = (id: string) => request<void>(`/systems/${id}`, { method: "DELETE" });
 
 // Matrice de flux : Connexions
-export const listConnexions = (matrixId: string) => request<Connexion[]>(`/connexions?matrixId=${matrixId}`);
-export const createConnexion = (data: { sourceId: string; destinationId: string; protocole: string; port: string }) =>
-  request<Connexion>("/connexions", { method: "POST", body: JSON.stringify(data) });
+export const listConnexions = (matrixId: string) => request<Connection[]>(`/connections?matrixId=${matrixId}`);
+export const createConnexion = (data: { sourceId: string; destinationId: string; protocol: string; port: string }) =>
+  request<Connection>("/connections", { method: "POST", body: JSON.stringify(data) });
 export const updateConnexion = (
   id: string,
-  data: Partial<{ sourceId: string; destinationId: string; protocole: string; port: string }>
-) => request<Connexion>(`/connexions/${id}`, { method: "PATCH", body: JSON.stringify(data) });
-export const deleteConnexion = (id: string) => request<void>(`/connexions/${id}`, { method: "DELETE" });
+  data: Partial<{ sourceId: string; destinationId: string; protocol: string; port: string }>
+) => request<Connection>(`/connections/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteConnexion = (id: string) => request<void>(`/connections/${id}`, { method: "DELETE" });
 
 // Matrice de flux : import / export Excel
 export async function exportFlowMatrix(matrixId: string): Promise<Blob> {
@@ -381,7 +381,7 @@ export async function uploadLogo(file: File): Promise<{ path: string }> {
 // Catalogue d'appels API — Capabilities
 export const listCapabilities = () => request<ApiCapability[]>("/api-catalog/capabilities");
 export const createCapability = (data: {
-  cle: string;
+  key: string;
   label: string;
   description?: string;
   kind: CapabilityKind;
@@ -390,7 +390,7 @@ export const createCapability = (data: {
 export const updateCapability = (
   id: string,
   data: Partial<{
-    cle: string;
+    key: string;
     label: string;
     description: string | null;
     kind: CapabilityKind;
@@ -400,15 +400,15 @@ export const updateCapability = (
 export const deleteCapability = (id: string) =>
   request<void>(`/api-catalog/capabilities/${id}`, { method: "DELETE" });
 /** Copie du contrat sous une nouvelle clé — sans ses implémentations. */
-export const duplicateCapability = (id: string, suffixe: string) =>
-  request<ApiCapability>(`/api-catalog/capabilities/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateCapability = (id: string, suffix: string) =>
+  request<ApiCapability>(`/api-catalog/capabilities/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 
 // Catalogue d'appels API — Dossiers
 export const listApiFolders = (solutionId: string) =>
   request<ApiRequestFolder[]>(`/api-catalog/folders?solutionId=${solutionId}`);
-export const createApiFolder = (data: { solutionId: string; nom: string; parentId?: string | null; ordre?: number }) =>
+export const createApiFolder = (data: { solutionId: string; name: string; parentId?: string | null; position?: number }) =>
   request<ApiRequestFolder>("/api-catalog/folders", { method: "POST", body: JSON.stringify(data) });
-export const updateApiFolder = (id: string, data: Partial<{ nom: string; parentId: string | null; ordre: number }>) =>
+export const updateApiFolder = (id: string, data: Partial<{ name: string; parentId: string | null; position: number }>) =>
   request<ApiRequestFolder>(`/api-catalog/folders/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteApiFolder = (id: string) => request<void>(`/api-catalog/folders/${id}`, { method: "DELETE" });
 /**
@@ -425,7 +425,7 @@ export const reorderApiFolders = (items: { id: string; parentId: string | null }
 export const importPostmanCollection = (data: {
   solutionId: string;
   destinationFolderId: string | null;
-  folders: { tempId: string; parentTempId: string | null; nom: string }[];
+  folders: { tempId: string; parentTempId: string | null; name: string }[];
   requests: { folderTempId: string | null; definition: ApiRequestDefinitionDraft }[];
 }) =>
   request<{
@@ -433,7 +433,7 @@ export const importPostmanCollection = (data: {
     foldersReused: number;
     requestsCreated: number;
     renamed: { from: string; to: string }[];
-    requests: { id: string; nom: string }[];
+    requests: { id: string; name: string }[];
     arrivalFolderId: string | null;
   }>("/api-catalog/import/postman", { method: "POST", body: JSON.stringify(data) });
 
@@ -446,7 +446,7 @@ export const attachCapabilities = (data: {
   items: {
     requestId: string;
     capabilityId?: string;
-    create?: { cle: string; label: string; kind: CapabilityKind; contract: CapabilityContract };
+    create?: { key: string; label: string; kind: CapabilityKind; contract: CapabilityContract };
     extraction: { rootPath: string; mapping: Record<string, string> };
   }[];
 }) =>
@@ -463,8 +463,8 @@ export const updateApiRequest = (id: string, data: Partial<ApiRequestPayload>) =
   request<ApiRequest>(`/api-catalog/requests/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteApiRequest = (id: string) => request<void>(`/api-catalog/requests/${id}`, { method: "DELETE" });
 /** Copie de la requête enregistrée — sans capability liée (cf. route serveur). */
-export const duplicateApiRequest = (id: string, suffixe: string) =>
-  request<ApiRequest>(`/api-catalog/requests/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateApiRequest = (id: string, suffix: string) =>
+  request<ApiRequest>(`/api-catalog/requests/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 /**
  * Réordonne les requêtes (glisser-déposer) : l'ordre du tableau devient le rang persisté et
  * `folderId` transporte un éventuel changement de dossier, enregistré dans le même appel.
@@ -482,7 +482,7 @@ export const reorderApiRequests = (items: { id: string; folderId: string | null 
  * serveur qui exige la confirmation, le client ne la présume jamais.
  */
 export type RunApiRequestInput = ({ requestId: string } | { requestDraft: ApiRequestDraft }) & {
-  environnementId: string;
+  environmentId: string;
   inputs: Record<string, unknown>;
   confirmed?: boolean;
 };
@@ -496,7 +496,7 @@ export const runApiRequest = (data: RunApiRequestInput) =>
 export const listCapabilityImplementers = (capabilityId: string) =>
   request<CapabilityImplementer[]>(`/api-catalog/capabilities/${capabilityId}/implementers`);
 export const detectCapabilityFields = (
-  data: { environnementId: string; inputs?: Record<string, unknown>; confirmed?: boolean } & (
+  data: { environmentId: string; inputs?: Record<string, unknown>; confirmed?: boolean } & (
     | { requestId: string }
     | { sequenceId: string }
   )
@@ -513,14 +513,14 @@ export const updateApiSequence = (id: string, data: Partial<ApiSequencePayload>)
 export const deleteApiSequence = (id: string) =>
   request<void>(`/api-catalog/sequences/${id}`, { method: "DELETE" });
 /** Copie de la séquence enregistrée — mêmes étapes, sans capability liée. */
-export const duplicateApiSequence = (id: string, suffixe: string) =>
-  request<ApiSequence>(`/api-catalog/sequences/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateApiSequence = (id: string, suffix: string) =>
+  request<ApiSequence>(`/api-catalog/sequences/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 /** Réordonne les séquences : l'ordre du tableau `items` devient le rang persisté. */
 export const reorderApiSequences = (items: { id: string }[]) =>
   request<void>("/api-catalog/sequences/reorder", { method: "PUT", body: JSON.stringify({ items }) });
 
 export type RunSequenceInput = { sequenceId: string } & {
-  environnementId: string;
+  environmentId: string;
   inputs: Record<string, unknown>;
   confirmed?: boolean;
 };
@@ -539,8 +539,8 @@ export const updateDashboard = (id: string, data: Partial<DashboardPayload>) =>
   request<Dashboard>(`/dashboards/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteDashboard = (id: string) => request<void>(`/dashboards/${id}`, { method: "DELETE" });
 /** Copie du tableau de bord — mêmes widgets (références partagées, pas de copie des widgets). */
-export const duplicateDashboard = (id: string, suffixe: string) =>
-  request<Dashboard>(`/dashboards/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateDashboard = (id: string, suffix: string) =>
+  request<Dashboard>(`/dashboards/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 export const reorderDashboards = (items: { id: string }[]) =>
   request<void>("/dashboards/reorder", { method: "PUT", body: JSON.stringify({ items }) });
 
@@ -554,13 +554,13 @@ export const updateDashboardWidget = (id: string, data: DashboardWidgetPayload) 
 export const deleteDashboardWidget = (id: string) =>
   request<void>(`/dashboard-widgets/${id}`, { method: "DELETE" });
 /** Copie du widget enregistré — rattachée à aucun tableau de bord. */
-export const duplicateDashboardWidget = (id: string, suffixe: string) =>
-  request<DashboardWidget>(`/dashboard-widgets/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateDashboardWidget = (id: string, suffix: string) =>
+  request<DashboardWidget>(`/dashboard-widgets/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 /** Réordonne les widgets de catalogue : l'ordre du tableau devient le rang persisté. */
 export const reorderDashboardWidgets = (items: { id: string }[]) =>
   request<void>("/dashboard-widgets/reorder", { method: "PUT", body: JSON.stringify({ items }) });
 /** Aperçu d'un seul widget sur un environnement (un 428 remonte en ApiError.confirmation). */
-export const runDashboardWidget = (id: string, data: { environnementId: string; confirmed?: boolean }) =>
+export const runDashboardWidget = (id: string, data: { environmentId: string; confirmed?: boolean }) =>
   request<WidgetRunResult>(`/dashboard-widgets/${id}/run`, { method: "POST", body: JSON.stringify(data) });
 
 // Procédures — documentation opératoire en Markdown, rattachée à une Solution.
@@ -572,20 +572,20 @@ export const listProcedures = (filtres?: { solutionId?: string; tag?: string }) 
   return request<Procedure[]>(`/procedures${qs ? `?${qs}` : ""}`);
 };
 export const listProcedureTags = () => request<TagUsage[]>("/procedures/tags");
-export const createProcedure = (data: { solutionId: string; nom: string; contenu: string; tags: string[] }) =>
+export const createProcedure = (data: { solutionId: string; name: string; content: string; tags: string[] }) =>
   request<Procedure>("/procedures", { method: "POST", body: JSON.stringify(data) });
 export const updateProcedure = (
   id: string,
-  data: Partial<{ solutionId: string; nom: string; contenu: string; tags: string[] }>
+  data: Partial<{ solutionId: string; name: string; content: string; tags: string[] }>
 ) => request<Procedure>(`/procedures/${id}`, { method: "PUT", body: JSON.stringify(data) });
 export const deleteProcedure = (id: string) => request<void>(`/procedures/${id}`, { method: "DELETE" });
-export const duplicateProcedure = (id: string, suffixe: string) =>
-  request<Procedure>(`/procedures/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffixe }) });
+export const duplicateProcedure = (id: string, suffix: string) =>
+  request<Procedure>(`/procedures/${id}/duplicate`, { method: "POST", body: JSON.stringify({ suffix }) });
 
 /** Décomptes de la page d'accueil — un seul appel, cf. `server/src/routes/home.route.ts`. */
 export type HomeSummary = {
   clients: number;
-  environnements: number;
+  environments: number;
   environnementsActifs: number;
   solutions: number;
   authMethods: number;
@@ -601,14 +601,14 @@ export type HomeSummary = {
 };
 export const getHomeSummary = () => request<HomeSummary>("/home/summary");
 
-export const runDashboard = (id: string, data: { environnementId: string; confirmed?: boolean }) =>
+export const runDashboard = (id: string, data: { environmentId: string; confirmed?: boolean }) =>
   request<DashboardRunResult>(`/dashboards/${id}/run`, { method: "POST", body: JSON.stringify(data) });
 
 /**
  * Supervision : exécute TOUS les dashboards de la solution de l'environnement ciblé, en
  * mutualisant les appels à travers les dashboards (une capability partagée = un seul appel).
  */
-export const runSupervision = (data: { environnementId: string; confirmed?: boolean; capabilityKey?: string }) =>
+export const runSupervision = (data: { environmentId: string; confirmed?: boolean; capabilityKey?: string }) =>
   request<SupervisionResult>("/dashboards/run", { method: "POST", body: JSON.stringify(data) });
 
 // Catalogue d'appels API — Consommateurs de capabilities (Lot 5)
@@ -642,10 +642,10 @@ export const updateBulkScenario = (id: string, data: Partial<BulkScenarioPayload
   request<BulkScenario>(`/bulk-operations/scenarios/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteBulkScenario = (id: string) =>
   request<void>(`/bulk-operations/scenarios/${id}`, { method: "DELETE" });
-export const duplicateBulkScenario = (id: string, suffixe: string) =>
+export const duplicateBulkScenario = (id: string, suffix: string) =>
   request<BulkScenario>(`/bulk-operations/scenarios/${id}/duplicate`, {
     method: "POST",
-    body: JSON.stringify({ suffixe }),
+    body: JSON.stringify({ suffix }),
   });
 export const reorderBulkScenarios = (items: { id: string }[]) =>
   request<void>("/bulk-operations/scenarios/reorder", { method: "POST", body: JSON.stringify({ items }) });
@@ -654,12 +654,12 @@ export const reorderBulkScenarios = (items: { id: string }[]) =>
  * Plan du lot : sert l'aperçu des étapes (environnements choisis, pas encore de fichier) PUIS
  * la validation des en-têtes (fichier déposé) — la même réponse, enrichie.
  */
-export const planBulkRun = (data: { scenarioId: string; environnementIds: string[]; columns?: string[] }) =>
+export const planBulkRun = (data: { scenarioId: string; environmentIds: string[]; columns?: string[] }) =>
   request<BulkPlan>("/bulk-operations/plan", { method: "POST", body: JSON.stringify(data) });
 
 export type RunBulkInput = {
   scenarioId: string;
-  environnementIds: string[];
+  environmentIds: string[];
   rows: Record<string, string>[];
   /** Fichiers joints, désignés par leur nom depuis une colonne ou une valeur fixe. */
   files?: FileInput[];
@@ -672,9 +672,9 @@ export type RunBulkInput = {
 /** Environnement visé, tel que la confirmation l'annonce. */
 export type BulkConfirmEnvironnement = {
   id: string;
-  solutionNom: string;
+  solutionName: string;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
 };
 
 /**
@@ -685,7 +685,7 @@ export type BulkConfirmEnvironnement = {
 export type BulkRunOutcome =
   | { kind: "started"; runId: string }
   | { kind: "blocked"; plan: BulkPlan }
-  | { kind: "confirm"; methods: string[]; rows: number; environnements: BulkConfirmEnvironnement[] };
+  | { kind: "confirm"; methods: string[]; rows: number; environments: BulkConfirmEnvironnement[] };
 
 export async function runBulkScenario(data: RunBulkInput): Promise<BulkRunOutcome> {
   const res = await fetch("/api/bulk-operations/run", {
@@ -701,7 +701,7 @@ export async function runBulkScenario(data: RunBulkInput): Promise<BulkRunOutcom
       kind: "confirm",
       methods: body.methods ?? [],
       rows: body.rows ?? 0,
-      environnements: body.environnements ?? [],
+      environments: body.environments ?? [],
     };
   }
   if (!res.ok) throw new ApiError(res.status, body.error ?? "Échec du lancement", { i18n: body.i18n });
@@ -725,7 +725,7 @@ export const bulkRunFileUrl = (runId: string, fichier: "results" | "failures") =
 
 // Kits de plateforme : Solution prête à l'emploi (authentification, appels, packs) en une action.
 export type KitKey = "isc" | "saviynt";
-export type KitSolutionStatus = { id: string; nom: string; missingCalls: number; totalCalls: number; missingTypes: number; duplicates: number; legacyPackCalls: number; legacyOwnCalls: number };
+export type KitSolutionStatus = { id: string; name: string; missingCalls: number; totalCalls: number; missingTypes: number; duplicates: number; legacyPackCalls: number; legacyOwnCalls: number };
 export type PlatformKit = {
   key: KitKey;
   label: string;
@@ -741,9 +741,9 @@ export type PlatformKit = {
 };
 export type KitInstallResult = {
   kit: KitKey;
-  solution: { id: string; nom: string; created: boolean };
-  authMethod: { id: string; nom: string; created: boolean } | null;
-  shared: { cle: string; outcome: string; message?: string }[];
+  solution: { id: string; name: string; created: boolean };
+  authMethod: { id: string; name: string; created: boolean } | null;
+  shared: { key: string; outcome: string; message?: string }[];
   features: { key: "visualizer" | "comparator"; created: number; already: number; updated: number; errors: string[]; types?: { created: number; updated: number } }[];
   refreshed: number;
   merged: { removed: string[]; moved: string[]; kept: string[] };

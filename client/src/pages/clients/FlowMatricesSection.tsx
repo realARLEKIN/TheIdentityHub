@@ -33,7 +33,7 @@ import { ApiError } from "@/lib/api";
  */
 function NewMatrixDialog({ clientId, open, onOpenChange }: { clientId: string; open: boolean; onOpenChange: (v: boolean) => void }) {
   const { t } = useTranslation();
-  const { data: environnements, isLoading: envLoading } = useEnvironnements({ clientId });
+  const { data: environments, isLoading: envLoading } = useEnvironnements({ clientId });
   const { data: matrices } = useFlowMatrices(clientId);
   const createMatrix = useCreateFlowMatrix(clientId);
   const [classification, setClassification] = useState("");
@@ -41,14 +41,14 @@ function NewMatrixDialog({ clientId, open, onOpenChange }: { clientId: string; o
   const disponibles = useMemo(() => {
     const dejaPrises = new Set((matrices ?? []).map((m) => m.classification.toLocaleLowerCase()));
     const uniques = new Map<string, string>();
-    for (const env of environnements ?? []) {
-      const cle = env.classification.toLocaleLowerCase();
-      if (!dejaPrises.has(cle) && !uniques.has(cle)) uniques.set(cle, env.classification);
+    for (const env of environments ?? []) {
+      const key = env.classification.toLocaleLowerCase();
+      if (!dejaPrises.has(key) && !uniques.has(key)) uniques.set(key, env.classification);
     }
     return [...uniques.values()].sort((a, b) => a.localeCompare(b));
-  }, [environnements, matrices]);
+  }, [environments, matrices]);
 
-  const aucunEnvironnement = !envLoading && (environnements?.length ?? 0) === 0;
+  const aucunEnvironnement = !envLoading && (environments?.length ?? 0) === 0;
   const toutesPrises = !envLoading && !aucunEnvironnement && disponibles.length === 0;
 
   async function onSubmit(e: React.FormEvent) {
@@ -162,7 +162,7 @@ export function FlowMatricesSection({ clientId }: { clientId: string }) {
                 <p className="text-xs text-muted-foreground">
                   {t("clientDetail.matrices.counts", {
                     zones: matrix._count?.zones ?? 0,
-                    systemes: matrix._count?.systemes ?? 0,
+                    systems: matrix._count?.systems ?? 0,
                   })}
                 </p>
               </Link>

@@ -32,16 +32,16 @@ type CompareMode = "capability" | "direct";
 /** Forme unifiée d'une cible résolue (requête ou séquence), qu'elle vienne d'une capability ou du choix direct. */
 type ResolvedTarget = {
   id: string;
-  nom: string;
+  name: string;
   type: "request" | "sequence";
   method: ApiMethod | null;
   solutionId: string;
-  solutionNom: string;
+  solutionName: string;
 };
 
-function envLabel(env: { client?: { nom: string }; classification: string; nomTenant: string }): string {
-  const parts = [env.client?.nom, env.classification].filter(Boolean).join(" · ");
-  return `${parts} (${env.nomTenant})`;
+function envLabel(env: { client?: { name: string }; classification: string; tenantName: string }): string {
+  const parts = [env.client?.name, env.classification].filter(Boolean).join(" · ");
+  return `${parts} (${env.tenantName})`;
 }
 
 /**
@@ -65,7 +65,7 @@ export function ApiCompareSource({
 
   const { data: capabilities } = useCapabilities();
   const { data: solutions } = useSolutions();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const runApiRequest = useRunApiRequest();
   const runSequence = useRunSequence();
 
@@ -88,8 +88,8 @@ export function ApiCompareSource({
   const { data: directSequences } = useApiSequences(mode === "direct" ? directSolutionId || undefined : undefined);
   const directTargetOptions = useMemo(
     () => [
-      ...(directRequests ?? []).map((r) => ({ value: `request:${r.id}`, label: r.nom, method: r.method as ApiMethod | null })),
-      ...(directSequences ?? []).map((s) => ({ value: `sequence:${s.id}`, label: `${s.nom} (${t("toolbox.compare.source.sequenceSuffix")})`, method: null })),
+      ...(directRequests ?? []).map((r) => ({ value: `request:${r.id}`, label: r.name, method: r.method as ApiMethod | null })),
+      ...(directSequences ?? []).map((s) => ({ value: `sequence:${s.id}`, label: `${s.name} (${t("toolbox.compare.source.sequenceSuffix")})`, method: null })),
     ],
     [directRequests, directSequences, t]
   );
@@ -100,24 +100,24 @@ export function ApiCompareSource({
       if (!implementerChoisi) return null;
       return {
         id: implementerChoisi.id,
-        nom: implementerChoisi.nom,
+        name: implementerChoisi.name,
         type: implementerChoisi.type,
         method: implementerChoisi.method,
         solutionId: implementerChoisi.solutionId,
-        solutionNom: implementerChoisi.solutionNom,
+        solutionName: implementerChoisi.solutionName,
       };
     }
     if (!directTargetId || !directSolutionId) return null;
     const [kind, id] = directTargetId.split(":");
-    const solutionNom = solutions?.find((s) => s.id === directSolutionId)?.nom ?? "";
+    const solutionName = solutions?.find((s) => s.id === directSolutionId)?.name ?? "";
     if (kind === "request") {
       const req = (directRequests ?? []).find((r) => r.id === id);
       if (!req) return null;
-      return { id: req.id, nom: req.nom, type: "request", method: req.method, solutionId: directSolutionId, solutionNom };
+      return { id: req.id, name: req.name, type: "request", method: req.method, solutionId: directSolutionId, solutionName };
     }
     const seq = (directSequences ?? []).find((s) => s.id === id);
     if (!seq) return null;
-    return { id: seq.id, nom: seq.nom, type: "sequence", method: null, solutionId: directSolutionId, solutionNom };
+    return { id: seq.id, name: seq.name, type: "sequence", method: null, solutionId: directSolutionId, solutionName };
   }, [mode, implementerChoisi, directTargetId, directSolutionId, directRequests, directSequences, solutions]);
 
   // --- Résolution des paramètres attendus (toujours via la requête source, directe ou via une séquence) --
@@ -130,10 +130,10 @@ export function ApiCompareSource({
   const params = resolved?.type === "request" ? requestDetail?.params ?? [] : sequenceSourceRequest?.params ?? [];
 
   // --- Environnement ------------------------------------------------------------
-  const [environnementId, setEnvironnementId] = useState("");
+  const [environmentId, setEnvironnementId] = useState("");
   const envDispo = useMemo(
-    () => (environnements ?? []).filter((e) => e.solutionId === resolved?.solutionId),
-    [environnements, resolved]
+    () => (environments ?? []).filter((e) => e.solutionId === resolved?.solutionId),
+    [environments, resolved]
   );
 
   const [inputs, setInputs] = useState<Record<string, ParamInputValue>>({});
@@ -161,21 +161,21 @@ export function ApiCompareSource({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolved?.id, resolved?.type]);
 
-  function setInput(cle: string, value: ParamInputValue) {
-    setInputs((prev) => ({ ...prev, [cle]: value }));
+  function setInput(key: string, value: ParamInputValue) {
+    setInputs((prev) => ({ ...prev, [key]: value }));
   }
 
   const isPending = runApiRequest.isPending || runSequence.isPending;
 
   async function charger(confirmed = false) {
-    if (!resolved || !environnementId) return;
-    const env = envDispo.find((e) => e.id === environnementId);
+    if (!resolved || !environmentId) return;
+    const env = envDispo.find((e) => e.id === environmentId);
     const meta: CompareSideMeta = {
-      environnementNom: env ? envLabel(env) : environnementId,
+      environnementNom: env ? envLabel(env) : environmentId,
       classification: env?.classification ?? "",
-      clientNom: env?.client?.nom ?? null,
-      solutionNom: resolved.solutionNom,
-      requestNom: resolved.nom,
+      clientName: env?.client?.name ?? null,
+      solutionName: resolved.solutionName,
+      requestName: resolved.name,
       method: resolved.method,
     };
     const source = `${t("toolbox.compare.title")} · ${sideLabel}`;
@@ -184,7 +184,7 @@ export function ApiCompareSource({
       push({
         level: "info",
         source,
-        message: t("apiCatalog.console.start", { name: resolved.nom, environment: meta.environnementNom }),
+        message: t("apiCatalog.console.start", { name: resolved.name, environment: meta.environnementNom }),
       });
     }
 
@@ -192,8 +192,8 @@ export function ApiCompareSource({
     try {
       const res =
         resolved.type === "sequence"
-          ? await runSequence.mutateAsync({ sequenceId: resolved.id, environnementId, inputs, confirmed })
-          : await runApiRequest.mutateAsync({ requestId: resolved.id, environnementId, inputs, confirmed });
+          ? await runSequence.mutateAsync({ sequenceId: resolved.id, environmentId, inputs, confirmed })
+          : await runApiRequest.mutateAsync({ requestId: resolved.id, environmentId, inputs, confirmed });
       setConfirmation(null);
 
       for (const step of res.steps) {
@@ -210,12 +210,12 @@ export function ApiCompareSource({
         source,
         message:
           res.status === "ok"
-            ? t("apiCatalog.console.success", { name: resolved.nom, message: resultMessage })
-            : t("apiCatalog.console.failure", { name: resolved.nom, message: resultMessage }),
+            ? t("apiCatalog.console.success", { name: resolved.name, message: resultMessage })
+            : t("apiCatalog.console.failure", { name: resolved.name, message: resultMessage }),
         detail: `${res.status} · ${res.durationMs} ms`,
       });
 
-      const side = buildApiCompareSide(res, meta, `${resolved.nom} · ${meta.environnementNom}`);
+      const side = buildApiCompareSide(res, meta, `${resolved.name} · ${meta.environnementNom}`);
       setLoadedSide(side);
       onLoaded(side);
     } catch (err) {
@@ -229,7 +229,7 @@ export function ApiCompareSource({
     }
   }
 
-  const canLoad = !!resolved && !!environnementId && !isPending;
+  const canLoad = !!resolved && !!environmentId && !isPending;
 
   return (
     <div className="space-y-3">
@@ -249,7 +249,7 @@ export function ApiCompareSource({
               value={capabilityId}
               onValueChange={setCapabilityId}
               placeholder={t("toolbox.compare.source.capabilityPlaceholder")}
-              options={(capabilities ?? []).map((c) => ({ value: c.id, label: `${c.label} (${c.cle})` }))}
+              options={(capabilities ?? []).map((c) => ({ value: c.id, label: `${c.label} (${c.key})` }))}
             />
           </div>
           {showImplementerPicker && (
@@ -262,7 +262,7 @@ export function ApiCompareSource({
                 disabled={!capabilityId || (implementers ?? []).length === 0}
                 options={(implementers ?? []).map((r) => ({
                   value: r.id,
-                  label: r.type === "sequence" ? `${r.nom} · ${r.solutionNom} (séquence)` : `${r.nom} · ${r.solutionNom}`,
+                  label: r.type === "sequence" ? `${r.name} · ${r.solutionName} (séquence)` : `${r.name} · ${r.solutionName}`,
                 }))}
               />
             </div>
@@ -280,7 +280,7 @@ export function ApiCompareSource({
               value={directSolutionId}
               onValueChange={setDirectSolutionId}
               placeholder={t("toolbox.compare.source.solutionPlaceholder")}
-              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.nom }))}
+              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.name }))}
             />
           </div>
           <div className="space-y-1">
@@ -304,7 +304,7 @@ export function ApiCompareSource({
         <Label className="text-xs">{t("toolbox.compare.source.environmentLabel")}</Label>
         <SearchableSelect aria-label={t("toolbox.compare.source.environmentLabel")}
           className="w-full"
-          value={environnementId}
+          value={environmentId}
           onValueChange={setEnvironnementId}
           disabled={!resolved || envDispo.length === 0}
           placeholder={t("toolbox.compare.source.environmentPlaceholder")}
@@ -341,18 +341,18 @@ export function ApiCompareSource({
           <div className="flex gap-2">
             <dt className="w-24 shrink-0 text-muted-foreground">{t("toolbox.compare.source.metaRequest")}</dt>
             <dd className="min-w-0 break-words font-medium">
-              {loadedSide.meta.requestNom}
+              {loadedSide.meta.requestName}
               {loadedSide.meta.method && <MethodBadge method={loadedSide.meta.method} className="ml-2" />}
             </dd>
           </div>
           <div className="flex gap-2">
             <dt className="w-24 shrink-0 text-muted-foreground">{t("toolbox.compare.source.metaSolution")}</dt>
-            <dd className="min-w-0 break-words">{loadedSide.meta.solutionNom}</dd>
+            <dd className="min-w-0 break-words">{loadedSide.meta.solutionName}</dd>
           </div>
           <div className="flex gap-2">
             <dt className="w-24 shrink-0 text-muted-foreground">{t("toolbox.compare.source.metaEnvironment")}</dt>
             <dd className="min-w-0 break-words">
-              {[loadedSide.meta.clientNom, loadedSide.meta.environnementNom].filter(Boolean).join(" · ")}
+              {[loadedSide.meta.clientName, loadedSide.meta.environnementNom].filter(Boolean).join(" · ")}
             </dd>
           </div>
           <div className="flex gap-2">

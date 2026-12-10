@@ -26,7 +26,7 @@ export const valueMappingSchema = z.object({
         value: z.string(),
         label: z.string().trim().min(1),
         // Rôle de statut (sévérité) : good | neutral | warning | serious | critical.
-        couleur: z
+        color: z
           .string()
           .trim()
           .min(1)
@@ -197,7 +197,7 @@ const COMPATIBLE: Record<WidgetType, Aggregation["mode"][]> = {
 /** Configuration d'affichage d'un widget, partagée par l'objet de catalogue et le runtime. */
 const widgetConfigShape = {
   type: z.enum(WIDGET_TYPES),
-  titre: z.string().trim().min(1, "Le titre du widget est obligatoire"),
+  title: z.string().trim().min(1, "Le titre du widget est obligatoire"),
   capabilityKey: z.string().trim().min(1, "La source du widget est obligatoire"),
   aggregation: aggregationSchema,
   filter: filterSchema.nullable().optional(),
@@ -265,7 +265,7 @@ export type Widget = z.infer<typeof widgetSchema>;
 
 // Widget de catalogue (entité) — création : config + solution + rang optionnel.
 export const createDashboardWidgetSchema = z
-  .object({ solutionId: z.string().trim().min(1), ordre: z.number().int().optional(), ...widgetConfigShape })
+  .object({ solutionId: z.string().trim().min(1), position: z.number().int().optional(), ...widgetConfigShape })
   .superRefine(refineWidgetCompatibility);
 
 // Mise à jour : la config entière est renvoyée par l'éditeur (comme une requête), jamais un patch partiel.
@@ -278,14 +278,14 @@ export const reorderDashboardWidgetsSchema = z.object({
 
 export const createDashboardSchema = z.object({
   solutionId: z.string().trim().min(1),
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
   description: z.string().trim().nullable().optional(),
   // Références ORDONNÉES vers des widgets de catalogue (ids).
   widgetIds: z.array(z.string().trim().min(1)).default([]),
 });
 
 export const updateDashboardSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   widgetIds: z.array(z.string().trim().min(1)).optional(),
 });
@@ -296,7 +296,7 @@ export const reorderDashboardsSchema = z.object({
 });
 
 export const runDashboardSchema = z.object({
-  environnementId: z.string().trim().min(1),
+  environmentId: z.string().trim().min(1),
   confirmed: z.boolean().default(false),
 });
 

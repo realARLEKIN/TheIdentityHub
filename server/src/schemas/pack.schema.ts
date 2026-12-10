@@ -25,7 +25,7 @@ export type PackManifest = z.infer<typeof packManifestSchema>;
 export const packSchema = z
   .object({ format: z.literal(PACK_FORMAT), manifest: packManifestSchema, package: packageSchema })
   .superRefine((p, ctx) => {
-    if (p.package.clients.length || p.package.environnements.length) {
+    if (p.package.clients.length || p.package.environments.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Un pack ne contient ni client ni environnement", path: ["package"] });
     }
   });

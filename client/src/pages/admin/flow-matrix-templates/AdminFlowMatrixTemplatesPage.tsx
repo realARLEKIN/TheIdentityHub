@@ -40,14 +40,14 @@ function NewTemplateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const { t } = useTranslation();
   const navigate = useNavigate();
   const createTemplate = useCreateFlowMatrixTemplate();
-  const [nom, setNom] = useState("");
+  const [name, setNom] = useState("");
   const [description, setDescription] = useState("");
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!nom.trim()) return;
+    if (!name.trim()) return;
     try {
-      const cree = await createTemplate.mutateAsync({ nom: nom.trim(), description: description.trim() || null });
+      const cree = await createTemplate.mutateAsync({ name: name.trim(), description: description.trim() || null });
       toast.success(t("flowMatrixTemplates.createSuccess"));
       setNom("");
       setDescription("");
@@ -68,8 +68,8 @@ function NewTemplateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         </DialogHeader>
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label htmlFor="nom">{t("flowMatrixTemplates.nameLabel")}</Label>
-            <Input id="nom" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus />
+            <Label htmlFor="name">{t("flowMatrixTemplates.nameLabel")}</Label>
+            <Input id="name" value={name} onChange={(e) => setNom(e.target.value)} autoFocus />
           </div>
           <div className="space-y-2">
             <Label htmlFor="description">{t("flowMatrixTemplates.descriptionLabel")}</Label>
@@ -79,7 +79,7 @@ function NewTemplateDialog({ open, onOpenChange }: { open: boolean; onOpenChange
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={!nom.trim() || createTemplate.isPending}>
+            <Button type="submit" disabled={!name.trim() || createTemplate.isPending}>
               {t("common.create")}
             </Button>
           </DialogFooter>
@@ -109,8 +109,8 @@ export function AdminFlowMatrixTemplatesPage() {
   /** Depuis la liste, on reste sur la liste : la copie y apparaît, prête à être ouverte ou recopiée. */
   async function onDuplicate(id: string) {
     try {
-      const copie = await duplicateTemplate.mutateAsync({ id, suffixe: t("common.copySuffix") });
-      toast.success(t("common.duplicateSuccess", { name: copie.nom }));
+      const copie = await duplicateTemplate.mutateAsync({ id, suffix: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.name }));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("common.duplicateFailed"));
     }
@@ -150,14 +150,14 @@ export function AdminFlowMatrixTemplatesPage() {
                 <Link to={`/admin/flow-matrix-templates/${template.id}`} className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 truncate font-medium">
                     <LayoutTemplate className="size-4 shrink-0 text-muted-foreground" />
-                    {template.nom}
+                    {template.name}
                   </p>
                 </Link>
                 <div className="flex shrink-0 items-center">
                   <DuplicateButton onDuplicate={() => onDuplicate(template.id)} />
                   <ConfirmDeleteButton
                     size="icon-sm"
-                    title={t("flowMatrixTemplates.deleteTitle", { name: template.nom })}
+                    title={t("flowMatrixTemplates.deleteTitle", { name: template.name })}
                     description={t("flowMatrixTemplates.deleteDescription")}
                     onConfirm={() => onDelete(template.id)}
                   />
@@ -176,8 +176,8 @@ export function AdminFlowMatrixTemplatesPage() {
               <p className="text-xs text-muted-foreground tabular-nums">
                 {t("flowMatrixTemplates.counts", {
                   zones: template.counts.zones,
-                  systemes: template.counts.systemes,
-                  connexions: template.counts.connexions,
+                  systems: template.counts.systems,
+                  connections: template.counts.connections,
                 })}
               </p>
             </CardContent>

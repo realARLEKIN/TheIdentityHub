@@ -8,9 +8,9 @@ export type UpdateMode = "jsonPatch" | "fullObject" | "changedFields";
 export type ComparatorType = {
   id: string;
   solutionId: string;
-  cle: string;
+  key: string;
   label: string;
-  ordre: number;
+  position: number;
   listCapability: string;
   detailCapability: string | null;
   matchPath: string;
@@ -58,7 +58,7 @@ export type InventoryRow = {
 };
 export type InventoryType = {
   typeId: string;
-  cle: string;
+  key: string;
   label: string;
   writeStatus: WriteStatus;
   writeEnabled: boolean;
@@ -101,7 +101,7 @@ export type AlignInput = {
   paths: string[];
 };
 export type AlignPlan = {
-  target: { environnementId: string; label: string; production: boolean };
+  target: { environmentId: string; label: string; production: boolean };
   objectName: string;
   objectId: string | null;
   method: string;
@@ -112,7 +112,7 @@ export type AlignPlan = {
 };
 export type Snapshot = {
   id: string;
-  environnementId: string;
+  environmentId: string;
   typeLabel: string;
   objectName: string;
   action: "update" | "create" | "delete";
@@ -136,7 +136,7 @@ const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POS
 export const listComparatorTypes = (solutionId: string) => request<ComparatorType[]>(`/types?solutionId=${encodeURIComponent(solutionId)}`);
 /** `refresh` : réapplique la dernière version du pack aux appels et types qu'il a déjà installés. */
 export const installComparatorPack = (solutionId: string, pack: "isc" | "saviynt", refresh = false) =>
-  post<{ calls: { cle: string; outcome: string; message?: string }[]; types: { cle: string; outcome: string }[]; list: ComparatorType[] }>("/types/install", { solutionId, pack, refresh });
+  post<{ calls: { key: string; outcome: string; message?: string }[]; types: { key: string; outcome: string }[]; list: ComparatorType[] }>("/types/install", { solutionId, pack, refresh });
 /** Plateforme de la Solution (null : indéterminée, les deux packs restent proposés). */
 export const getComparatorPlatform = (solutionId: string) => request<{ platform: "isc" | "saviynt" | null }>(`/platform?solutionId=${encodeURIComponent(solutionId)}`);
 /** Retire les types et appels qu'un pack a installés (ceux de l'utilisateur ne sont jamais touchés). */
@@ -150,9 +150,9 @@ export const listObjects = (b: { leftId: string; rightId: string; typeId: string
 export const diffObjects = (b: { leftId: string; rightId: string; typeId: string; left: string | null; right: string | null; options: CompareOptions & { showIgnored: boolean }; refresh?: boolean }) =>
   post<ObjectDiff>("/diff", b);
 export const previewAlign = (b: AlignInput) => post<AlignPlan>("/align/preview", b);
-export const applyAlign = (b: AlignInput & { confirmed: boolean }) => post<{ nom: string; snapshotId: string; target: AlignPlan["target"]; missingSecrets: string[] }>("/align", b);
+export const applyAlign = (b: AlignInput & { confirmed: boolean }) => post<{ name: string; snapshotId: string; target: AlignPlan["target"]; missingSecrets: string[] }>("/align", b);
 export const listSnapshots = (envIds: string[]) => request<Snapshot[]>(`/snapshots?environnementIds=${encodeURIComponent(envIds.join(","))}`);
-export const undoSnapshot = (id: string, confirmed: boolean) => post<{ nom: string; undone: boolean }>(`/snapshots/${id}/undo`, { confirmed });
+export const undoSnapshot = (id: string, confirmed: boolean) => post<{ name: string; undone: boolean }>(`/snapshots/${id}/undo`, { confirmed });
 
 /** Valeurs propres à chaque environnement (nom → valeur), par id d'environnement. */
 export type EnvValues = Record<string, string>;

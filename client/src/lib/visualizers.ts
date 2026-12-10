@@ -5,30 +5,30 @@ import type { I18nMessage } from "./types";
 
 export type IscEnvironment = {
   id: string;
-  clientNom: string;
+  clientName: string;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
   solutionId: string;
-  solutionNom: string;
+  solutionName: string;
   readiness?: { ready: number; required: number; requiredReady: number; total: number };
 };
 
 export type IscReadinessItem = {
-  cle: string;
+  key: string;
   label: string;
   scope: "tenant" | "perSource" | "job" | "onDemand";
   required: boolean;
   usage: { fr: string; en: string };
   expected: { method: string; path: string };
   status: "ready" | "missing";
-  implementedBy: { kind: "request" | "sequence"; id: string; nom: string; method?: string; path?: string } | null;
+  implementedBy: { kind: "request" | "sequence"; id: string; name: string; method?: string; path?: string } | null;
 };
-export type IscReadiness = { solution: { id: string; nom: string }; items: IscReadinessItem[] };
+export type IscReadiness = { solution: { id: string; name: string }; items: IscReadinessItem[] };
 
-export type IscInstallItem = { cle: string; outcome: "created" | "already" | "error"; requestNom?: string; capabilityCreated?: boolean; message?: string };
+export type IscInstallItem = { key: string; outcome: "created" | "already" | "error"; requestName?: string; capabilityCreated?: boolean; message?: string };
 
 export type IscCapabilityStatus = {
-  cle: string;
+  key: string;
   status: "ok" | "partial" | "missing" | "error" | "confirmation" | "notRun";
   count: number;
   calls: number;
@@ -96,7 +96,7 @@ export type IscIdentityModel = {
 };
 
 export type IscLoadSummary = {
-  environnement: { id: string; clientNom: string; classification: string; nomTenant: string; solutionId: string; solutionNom: string };
+  environment: { id: string; clientName: string; classification: string; tenantName: string; solutionId: string; solutionName: string };
   fetchedAt: string;
   durationMs: number;
   statuses: IscCapabilityStatus[];
@@ -120,10 +120,10 @@ export const listIscEnvironments = () => request<IscEnvironment[]>("/isc/environ
 export const getIscReadiness = (solutionId: string) => request<IscReadiness>(`/isc/readiness?solutionId=${encodeURIComponent(solutionId)}`);
 export const installIscPack = (solutionId: string) =>
   request<{ items: IscInstallItem[]; readiness: IscReadiness }>("/isc/install", { method: "POST", body: JSON.stringify({ solutionId }) });
-export const loadIscModel = (environnementId: string) =>
-  request<IscLoadSummary>("/isc/load", { method: "POST", body: JSON.stringify({ environnementId }) });
-export const getLastIscLoad = (environnementId: string) =>
-  request<IscLoadSummary | null>(`/isc/load?environnementId=${encodeURIComponent(environnementId)}`);
+export const loadIscModel = (environmentId: string) =>
+  request<IscLoadSummary>("/isc/load", { method: "POST", body: JSON.stringify({ environmentId }) });
+export const getLastIscLoad = (environmentId: string) =>
+  request<IscLoadSummary | null>(`/isc/load?environnementId=${encodeURIComponent(environmentId)}`);
 
 /* ─── Onglet « Identités » : données réelles (jamais stockées) ─── */
 
@@ -168,15 +168,15 @@ export type IscProfileScan = {
   rows: { attr: string; displayName?: string; cells: IscScanCell[] }[];
 };
 
-export const searchIscIdentities = (p: { environnementId: string; profileId: string; q: string; offset: number; limit?: number }) =>
+export const searchIscIdentities = (p: { environmentId: string; profileId: string; q: string; offset: number; limit?: number }) =>
   request<{ items: IscIdentitySummary[]; hasMore: boolean; trace?: IscCapabilityStatus[] }>(
-    `/isc/identities?${new URLSearchParams({ environnementId: p.environnementId, profileId: p.profileId, q: p.q, offset: String(p.offset), limit: String(p.limit ?? 25) })}`
+    `/isc/identities?${new URLSearchParams({ environmentId: p.environmentId, profileId: p.profileId, q: p.q, offset: String(p.offset), limit: String(p.limit ?? 25) })}`
   );
-export const getIscIdentityAnalysis = (environnementId: string, identityId: string, profileId?: string) =>
+export const getIscIdentityAnalysis = (environmentId: string, identityId: string, profileId?: string) =>
   request<IscIdentityAnalysis>(
-    `/isc/identities/${encodeURIComponent(identityId)}?${new URLSearchParams({ environnementId, ...(profileId ? { profileId } : {}) })}`
+    `/isc/identities/${encodeURIComponent(identityId)}?${new URLSearchParams({ environmentId, ...(profileId ? { profileId } : {}) })}`
   );
-export const scanIscProfile = (p: { environnementId: string; profileId: string; sample: number }) =>
+export const scanIscProfile = (p: { environmentId: string; profileId: string; sample: number }) =>
   request<IscProfileScan>("/isc/identities/scan", { method: "POST", body: JSON.stringify(p) });
 
 /* ─── Export des écarts (issue #2) ─── */
@@ -217,5 +217,5 @@ export type IscDriftExport = {
   rows: IscDriftRow[];
   summary: (Omit<IscScanCell, "issues"> & { displayName?: string })[];
 };
-export const exportIscDrifts = (p: { environnementId: string; profileId?: string; identityId?: string; sample?: number } & IscDriftFilter) =>
+export const exportIscDrifts = (p: { environmentId: string; profileId?: string; identityId?: string; sample?: number } & IscDriftFilter) =>
   request<IscDriftExport>("/isc/identities/export", { method: "POST", body: JSON.stringify(p) });

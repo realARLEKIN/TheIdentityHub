@@ -42,10 +42,10 @@ function useMaintenant(pasMs: number): number {
 }
 
 /** Heure, et la date seulement si ce n'est plus aujourd'hui — l'application peut rester ouverte. */
-function formaterHeure(ms: number, maintenant: number, langue: string): string {
+function formaterHeure(ms: number, maintenant: number, language: string): string {
   const d = new Date(ms);
   const memeJour = d.toDateString() === new Date(maintenant).toDateString();
-  return new Intl.DateTimeFormat(langue, {
+  return new Intl.DateTimeFormat(language, {
     ...(memeJour ? {} : { day: "2-digit", month: "2-digit" }),
     hour: "2-digit",
     minute: "2-digit",
@@ -56,8 +56,8 @@ function formaterHeure(ms: number, maintenant: number, langue: string): string {
  * Durée écoulée, formulée par `Intl.RelativeTimeFormat` : « à l'instant », « il y a 12 min »,
  * « il y a 2 h » — et leurs équivalents anglais, pluriels compris, sans règle maison.
  */
-function formaterIlYa(ms: number, maintenant: number, langue: string): string {
-  const rtf = new Intl.RelativeTimeFormat(langue, { numeric: "auto", style: "short" });
+function formaterIlYa(ms: number, maintenant: number, language: string): string {
+  const rtf = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
   const minutes = Math.round((maintenant - ms) / 60_000);
   if (minutes < 60) return rtf.format(-Math.max(0, minutes), "minute");
   const heures = Math.round(minutes / 60);
@@ -88,8 +88,8 @@ function RunningSkeleton() {
           {t("supervision.runningHint")}
         </p>
         <div className="flex flex-wrap gap-2">
-          {["w-24", "w-32", "w-28"].map((largeur) => (
-            <Skeleton key={largeur} className={`h-5 rounded-md ${largeur}`} />
+          {["w-24", "w-32", "w-28"].map((width) => (
+            <Skeleton key={width} className={`h-5 rounded-md ${width}`} />
           ))}
         </div>
       </div>
@@ -122,7 +122,7 @@ export function SupervisionPage() {
   useSetBreadcrumb([{ label: t("nav.supervision") }]);
 
   const { data: clients } = useClients();
-  const { data: environnements } = useEnvironnements();
+  const { data: environments } = useEnvironnements();
   const runSupervision = useRunSupervision();
   const refreshSource = useRefreshSupervisionSource();
   const { push, logSources } = useConsole();
@@ -134,7 +134,7 @@ export function SupervisionPage() {
   const derniere = useDerniereSupervision();
   // Le client vient de la barre du haut (client actif), partagé avec les autres écrans.
   const { clientId, setClientId } = useActiveClient();
-  const [environnementId, setEnvironnementId] = useState(() => lireDerniereSupervision()?.environnementId ?? "");
+  const [environmentId, setEnvironnementId] = useState(() => lireDerniereSupervision()?.environmentId ?? "");
   /** Confirmation en attente, et ce qu'elle débloquera : `null` = l'exécution complète. */
   const [attente, setAttente] = useState<{ confirmation: RunConfirmation; capabilityKey: string | null } | null>(
     null
@@ -145,17 +145,17 @@ export function SupervisionPage() {
   const maintenant = useMaintenant(30_000);
 
   const clientEnvironnements = useMemo(
-    () => (environnements ?? []).filter((e) => e.clientId === clientId && e.actif),
-    [environnements, clientId]
+    () => (environments ?? []).filter((e) => e.clientId === clientId && e.active),
+    [environments, clientId]
   );
 
   // Changement de client actif : l'environnement d'un autre client est oublié (jamais exécuté
   // sur le mauvais tenant) ; un client à un seul environnement le voit choisi d'office.
   useEffect(() => {
-    if (!environnements) return;
-    if (environnementId && !clientEnvironnements.some((e) => e.id === environnementId)) setEnvironnementId("");
-    else if (!environnementId && clientEnvironnements.length === 1) setEnvironnementId(clientEnvironnements[0].id);
-  }, [environnements, clientEnvironnements, environnementId]);
+    if (!environments) return;
+    if (environmentId && !clientEnvironnements.some((e) => e.id === environmentId)) setEnvironnementId("");
+    else if (!environmentId && clientEnvironnements.length === 1) setEnvironnementId(clientEnvironnements[0].id);
+  }, [environments, clientEnvironnements, environmentId]);
 
   /*
    * Arrivée depuis un autre écran : `?clientId=&environnementId=&autorun=1`.
@@ -173,10 +173,10 @@ export function SupervisionPage() {
   const dejaAutolance = useRef(false);
   useEffect(() => {
     if (dejaAutolance.current) return;
-    const cible = { client: searchParams.get("clientId"), env: searchParams.get("environnementId") };
+    const cible = { client: searchParams.get("clientId"), env: searchParams.get("environmentId") };
     if (!cible.client || !cible.env) return;
     if (!clients?.some((c) => c.id === cible.client)) return;
-    if (!(environnements ?? []).some((e) => e.id === cible.env && e.clientId === cible.client && e.actif)) return;
+    if (!(environments ?? []).some((e) => e.id === cible.env && e.clientId === cible.client && e.active)) return;
 
     dejaAutolance.current = true;
     setClientId(cible.client);
@@ -186,7 +186,7 @@ export function SupervisionPage() {
     // que l'utilisateur n'a pas redemandée.
     setSearchParams({}, { replace: true });
     if (autorun) setAutorunDemande(cible.env);
-  }, [searchParams, setSearchParams, clients, environnements]);
+  }, [searchParams, setSearchParams, clients, environments]);
 
   /*
    * L'exécution part dans un SECOND temps, une fois `environnementId` réellement posé dans
@@ -194,13 +194,13 @@ export function SupervisionPage() {
    */
   const [autorunDemande, setAutorunDemande] = useState<string | null>(null);
   useEffect(() => {
-    if (!autorunDemande || environnementId !== autorunDemande) return;
+    if (!autorunDemande || environmentId !== autorunDemande) return;
     setAutorunDemande(null);
     void onRun(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autorunDemande, environnementId]);
+  }, [autorunDemande, environmentId]);
 
-  const selectedEnv = clientEnvironnements.find((e) => e.id === environnementId) ?? null;
+  const selectedEnv = clientEnvironnements.find((e) => e.id === environmentId) ?? null;
   const dashboardsHref = selectedEnv ? `/admin/dashboards?solutionId=${encodeURIComponent(selectedEnv.solutionId)}` : "/admin/dashboards";
   // Sans tableau de bord pour la solution, une exécution ne produirait rien : on le dit AVANT de lancer.
   const { data: dashboardsSolution } = useDashboards(selectedEnv?.solutionId);
@@ -208,13 +208,13 @@ export function SupervisionPage() {
   const aucunDashboard = (
     <EmptyState
       icon={LayoutDashboard}
-      title={t("supervision.noDashboards", { solution: selectedEnv?.solution?.nom ?? "" })}
+      title={t("supervision.noDashboards", { solution: selectedEnv?.solution?.name ?? "" })}
       description={t("supervision.noDashboardsHint")}
       className="h-full"
     >
       <div className="flex flex-wrap justify-center gap-2">
         <Button size="sm" render={<Link to="/admin/packs" />}>
-          <Package /> {t("supervision.installPack", { solution: selectedEnv?.solution?.nom ?? "" })}
+          <Package /> {t("supervision.installPack", { solution: selectedEnv?.solution?.name ?? "" })}
         </Button>
         <Button variant="outline" size="sm" render={<Link to={dashboardsHref} />}>
           {t("supervision.defineDashboard")}
@@ -229,22 +229,22 @@ export function SupervisionPage() {
    * l'environnement sélectionné — et que celui-ci existe toujours : un environnement supprimé ou
    * désactivé depuis ne doit pas laisser des chiffres orphelins sous un sélecteur vide.
    */
-  const result = derniere && selectedEnv && derniere.environnementId === selectedEnv.id ? derniere.result : null;
+  const result = derniere && selectedEnv && derniere.environmentId === selectedEnv.id ? derniere.result : null;
 
   async function onRun(confirmed = false) {
-    if (!environnementId || sansDashboard) return;
+    if (!environmentId || sansDashboard) return;
     const envLabel = selectedEnv
-      ? `${selectedEnv.solution?.nom ?? ""} · ${selectedEnv.classification} (${selectedEnv.nomTenant})`
-      : environnementId;
+      ? `${selectedEnv.solution?.name ?? ""} · ${selectedEnv.classification} (${selectedEnv.tenantName})`
+      : environmentId;
     const source = t("nav.supervision");
 
     if (!confirmed) {
       push({ level: "info", source, message: t("apiCatalog.console.start", { name: source, environment: envLabel }) });
     }
     try {
-      const res = await runSupervision.mutateAsync({ environnementId, confirmed });
+      const res = await runSupervision.mutateAsync({ environmentId, confirmed });
       setAttente(null);
-      memoriserSupervision({ clientId, environnementId, result: res, executeeLe: Date.now() });
+      memoriserSupervision({ clientId, environmentId, result: res, executeeLe: Date.now() });
       logSources(res.sources, source);
     } catch (err) {
       if (err instanceof ApiError && err.confirmation) {
@@ -277,7 +277,7 @@ export function SupervisionPage() {
     setEnCours((s) => new Set(s).add(capabilityKey));
     try {
       const partiel = await refreshSource.mutateAsync({
-        environnementId: depart.environnementId,
+        environmentId: depart.environmentId,
         capabilityKey,
         confirmed,
       });
@@ -285,7 +285,7 @@ export function SupervisionPage() {
       const actuelle = lireDerniereSupervision();
       if (
         !actuelle ||
-        actuelle.environnementId !== depart.environnementId ||
+        actuelle.environmentId !== depart.environmentId ||
         actuelle.executeeLe !== depart.executeeLe
       ) {
         return;
@@ -312,8 +312,8 @@ export function SupervisionPage() {
     }
   }
 
-  const langue = i18n.resolvedLanguage ?? i18n.language;
-  const heure = (ms: number) => formaterHeure(ms, maintenant, langue);
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  const heure = (ms: number) => formaterHeure(ms, maintenant, language);
 
   const hasWidgets = (result?.dashboards ?? []).some((d) => d.widgets.length > 0);
 
@@ -352,24 +352,24 @@ export function SupervisionPage() {
               setEnvironnementId("");
             }}
             placeholder={t("supervision.pickClient")}
-            options={(clients ?? []).map((c) => ({ value: c.id, label: c.nom }))}
+            options={(clients ?? []).map((c) => ({ value: c.id, label: c.name }))}
           />
         </div>
         <div className="flex min-w-56 flex-1 flex-col gap-1">
           <Label className="text-xs">{t("supervision.environment")}</Label>
           <SearchableSelect aria-label={t("supervision.environment")}
             className="w-full"
-            value={environnementId}
+            value={environmentId}
             disabled={!clientId}
             onValueChange={(id) => setEnvironnementId(id)}
             placeholder={t("apiCatalog.runner.pickEnvironment")}
             options={clientEnvironnements.map((e) => ({
               value: e.id,
-              label: `${e.solution?.nom ?? ""} · ${e.classification} (${e.nomTenant})`,
+              label: `${e.solution?.name ?? ""} · ${e.classification} (${e.tenantName})`,
             }))}
           />
         </div>
-        <Button type="button" disabled={!environnementId || sansDashboard || runSupervision.isPending} onClick={() => onRun(false)}>
+        <Button type="button" disabled={!environmentId || sansDashboard || runSupervision.isPending} onClick={() => onRun(false)}>
           {runSupervision.isPending ? <Loader2 className="animate-spin" /> : <Play />}
           {runSupervision.isPending ? t("supervision.running") : t("supervision.run")}
         </Button>
@@ -382,8 +382,8 @@ export function SupervisionPage() {
           aucunDashboard
         ) : !result ? (
           <EmptyState
-            icon={environnementId ? Play : Activity}
-            title={environnementId ? t("supervision.readyHint") : t("supervision.pickHint")}
+            icon={environmentId ? Play : Activity}
+            title={environmentId ? t("supervision.readyHint") : t("supervision.pickHint")}
             className="h-full"
           />
         ) : (
@@ -396,12 +396,12 @@ export function SupervisionPage() {
             {derniere && (
               <p
                 className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
-                title={new Date(derniere.executeeLe).toLocaleString(langue)}
+                title={new Date(derniere.executeeLe).toLocaleString(language)}
               >
                 <Clock aria-hidden className="size-3.5" />
                 {t("supervision.ranAt", { time: heure(derniere.executeeLe) })}
                 <span aria-hidden>·</span>
-                {formaterIlYa(derniere.executeeLe, maintenant, langue)}
+                {formaterIlYa(derniere.executeeLe, maintenant, language)}
               </p>
             )}
 
@@ -431,7 +431,7 @@ export function SupervisionPage() {
 
             {result.dashboards.map((dashboard) => (
               <section key={dashboard.id} className="space-y-3">
-                <h2 className="text-sm font-semibold">{dashboard.nom}</h2>
+                <h2 className="text-sm font-semibold">{dashboard.name}</h2>
                 <WidgetGroups
                   widgets={dashboard.widgets}
                   onOpenDetail={setDetailWidget}
@@ -451,8 +451,8 @@ export function SupervisionPage() {
         isRunning={runSupervision.isPending || refreshSource.isPending}
         onCancel={() => setAttente(null)}
         onConfirm={() => {
-          const cle = attente?.capabilityKey;
-          if (cle) void onRefresh(cle, true);
+          const key = attente?.capabilityKey;
+          if (key) void onRefresh(key, true);
           else void onRun(true);
         }}
       />
@@ -460,7 +460,7 @@ export function SupervisionPage() {
       <WidgetDetailDialog
         open={detailWidget !== null}
         onOpenChange={(open) => !open && setDetailWidget(null)}
-        titre={detailWidget?.titre ?? ""}
+        title={detailWidget?.title ?? ""}
         detail={detailWidget?.detail ?? null}
       />
     </div>

@@ -33,29 +33,29 @@ function cell(value: string) {
 }
 
 /** Classeur à partir du document par noms — le contenu y est déjà sous sa forme portable. */
-export async function buildXlsxFromContenu(contenu: MatrixContenu): Promise<Buffer> {
+export async function buildXlsxFromContenu(content: MatrixContenu): Promise<Buffer> {
   const zonesData = [
     [header("Nom"), header("Couleur"), header("Parent")],
-    ...contenu.zones.map((z) => [cell(z.nom), cell(z.couleur), cell(z.parent ?? "")]),
+    ...content.zones.map((z) => [cell(z.name), cell(z.color), cell(z.parent ?? "")]),
   ];
 
   const systemesData = [
     [header("Nom"), header("Description"), header("IP"), header("Domaine"), header("Zone")],
-    ...contenu.systemes.map((s) => [
-      cell(s.nom),
+    ...content.systems.map((s) => [
+      cell(s.name),
       cell(s.description ?? ""),
       cell(s.ip ?? ""),
-      cell(s.domaine ?? ""),
+      cell(s.domain ?? ""),
       cell(s.zone ?? ""),
     ]),
   ];
 
   const connexionsData = [
     [header("Source"), header("Destination"), header("Protocole"), header("Port")],
-    ...contenu.connexions.map((c) => [
+    ...content.connections.map((c) => [
       cell(c.source),
       cell(c.destination),
-      cell(c.protocole),
+      cell(c.protocol),
       cell(c.port),
     ]),
   ];
@@ -112,7 +112,7 @@ async function readSheetOrThrow(buffer: Buffer, name: string): Promise<unknown[]
   }
 }
 
-export type FlowMatrixImportResult = { zones: number; systemes: number; connexions: number };
+export type FlowMatrixImportResult = { zones: number; systems: number; connections: number };
 
 /** Classeur -> document par noms, intégralement validé. N'écrit RIEN : l'appelant décide. */
 export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> {
@@ -120,32 +120,32 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
   const systemesSheet = await readSheetOrThrow(buffer, SHEET_SYSTEMES);
   const connexionsSheet = await readSheetOrThrow(buffer, SHEET_CONNEXIONS);
 
-  const zoneRows = readRows(zonesSheet, ["nom", "couleur", "parent"]);
-  const systemeRows = readRows(systemesSheet, ["nom", "description", "ip", "domaine", "zone"]);
-  const connexionRows = readRows(connexionsSheet, ["source", "destination", "protocole", "port"]);
+  const zoneRows = readRows(zonesSheet, ["name", "color", "parent"]);
+  const systemeRows = readRows(systemesSheet, ["name", "description", "ip", "domain", "zone"]);
+  const connexionRows = readRows(connexionsSheet, ["source", "destination", "protocol", "port"]);
 
   const zoneNames = new Set<string>();
   for (const row of zoneRows) {
-    if (!row.nom) throw badRequest(`Feuille "${SHEET_ZONES}" : une ligne n'a pas de nom`);
-    if (zoneNames.has(row.nom)) throw badRequest(`Feuille "${SHEET_ZONES}" : nom en double "${row.nom}"`);
-    zoneNames.add(row.nom);
-    if (row.couleur && !/^#[0-9a-fA-F]{6}$/.test(row.couleur)) {
-      throw badRequest(`Feuille "${SHEET_ZONES}" : couleur invalide pour "${row.nom}" (format #rrggbb attendu)`);
+    if (!row.name) throw badRequest(`Feuille "${SHEET_ZONES}" : une ligne n'a pas de nom`);
+    if (zoneNames.has(row.name)) throw badRequest(`Feuille "${SHEET_ZONES}" : nom en double "${row.name}"`);
+    zoneNames.add(row.name);
+    if (row.color && !/^#[0-9a-fA-F]{6}$/.test(row.color)) {
+      throw badRequest(`Feuille "${SHEET_ZONES}" : couleur invalide pour "${row.name}" (format #rrggbb attendu)`);
     }
   }
 
   // Hiérarchie : parent connu, et aucune boucle — mêmes règles que pour un modèle, avec des
   // messages qui nomment la feuille fautive.
-  const parentParNom = new Map(zoneRows.map((r) => [r.nom, r.parent || ""]));
+  const parentParNom = new Map(zoneRows.map((r) => [r.name, r.parent || ""]));
   for (const row of zoneRows) {
     if (!row.parent) continue;
     if (!zoneNames.has(row.parent)) {
-      throw badRequest(`Feuille "${SHEET_ZONES}" : la zone "${row.nom}" référence une zone parente inconnue "${row.parent}"`);
+      throw badRequest(`Feuille "${SHEET_ZONES}" : la zone "${row.name}" référence une zone parente inconnue "${row.parent}"`);
     }
     let courant = row.parent;
     for (let pas = 0; courant && pas <= zoneRows.length; pas += 1) {
-      if (courant === row.nom) {
-        throw badRequest(`Feuille "${SHEET_ZONES}" : boucle de zones autour de "${row.nom}"`);
+      if (courant === row.name) {
+        throw badRequest(`Feuille "${SHEET_ZONES}" : boucle de zones autour de "${row.name}"`);
       }
       courant = parentParNom.get(courant) || "";
     }
@@ -153,11 +153,11 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
 
   const systemeNames = new Set<string>();
   for (const row of systemeRows) {
-    if (!row.nom) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : une ligne n'a pas de nom`);
-    if (systemeNames.has(row.nom)) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : nom en double "${row.nom}"`);
-    systemeNames.add(row.nom);
+    if (!row.name) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : une ligne n'a pas de nom`);
+    if (systemeNames.has(row.name)) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : nom en double "${row.name}"`);
+    systemeNames.add(row.name);
     if (row.zone && !zoneNames.has(row.zone)) {
-      throw badRequest(`Feuille "${SHEET_SYSTEMES}" : le système "${row.nom}" référence une zone inconnue "${row.zone}"`);
+      throw badRequest(`Feuille "${SHEET_SYSTEMES}" : le système "${row.name}" référence une zone inconnue "${row.zone}"`);
     }
   }
 
@@ -174,25 +174,25 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
     if (row.source === row.destination) {
       throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : source et destination identiques ("${row.source}")`);
     }
-    if (!row.protocole) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : protocole manquant (${row.source} -> ${row.destination})`);
+    if (!row.protocol) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : protocole manquant (${row.source} -> ${row.destination})`);
     if (!row.port) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : port manquant (${row.source} -> ${row.destination})`);
   }
 
   // Les contrôles ci-dessus restent ici et non dans le schéma partagé : leurs messages nomment
   // la FEUILLE fautive, ce qui n'aurait aucun sens pour un contenu venu d'ailleurs.
   return {
-    zones: zoneRows.map((row) => ({ nom: row.nom, couleur: row.couleur || "#64748b", parent: row.parent || null })),
-    systemes: systemeRows.map((row) => ({
-      nom: row.nom,
+    zones: zoneRows.map((row) => ({ name: row.name, color: row.color || "#64748b", parent: row.parent || null })),
+    systems: systemeRows.map((row) => ({
+      name: row.name,
       description: row.description || null,
       ip: row.ip || null,
-      domaine: row.domaine || null,
+      domain: row.domain || null,
       zone: row.zone || null,
     })),
-    connexions: connexionRows.map((row) => ({
+    connections: connexionRows.map((row) => ({
       source: row.source,
       destination: row.destination,
-      protocole: row.protocole,
+      protocol: row.protocol,
       port: row.port,
     })),
   };

@@ -62,7 +62,7 @@ export const stepOutputSchema = z.object({
 });
 
 export const bulkStepSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   target: stepTargetSchema,
   mappings: z.array(stepMappingSchema).default([]),
   outputs: z.array(stepOutputSchema).default([]),
@@ -102,13 +102,13 @@ const stepsSchema = z
   });
 
 export const createBulkScenarioSchema = z.object({
-  nom: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Le nom est obligatoire"),
   description: z.string().trim().nullable().optional(),
   steps: stepsSchema,
 });
 
 export const updateBulkScenarioSchema = z.object({
-  nom: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1).optional(),
   description: z.string().trim().nullable().optional(),
   steps: stepsSchema.optional(),
 });
@@ -127,7 +127,7 @@ export const bulkRowSchema = z.record(z.string(), z.string());
  */
 export const runBulkScenarioSchema = z.object({
   scenarioId: z.string().trim().min(1),
-  environnementIds: z.array(z.string().trim().min(1)).min(1),
+  environmentIds: z.array(z.string().trim().min(1)).min(1),
   /**
    * Lignes du fichier. VIDE = pas de fichier : le scénario s'exécute UNE fois. Admis seulement
    * pour un scénario qui ne lit aucune colonne — le plan le refuse sinon.
@@ -161,6 +161,6 @@ export const runBulkScenarioSchema = z.object({
  */
 export const planBulkScenarioSchema = z.object({
   scenarioId: z.string().trim().min(1),
-  environnementIds: z.array(z.string().trim().min(1)).default([]),
+  environmentIds: z.array(z.string().trim().min(1)).default([]),
   columns: z.array(z.string()).default([]),
 });

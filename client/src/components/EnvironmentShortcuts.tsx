@@ -25,12 +25,12 @@ export function EnvironmentShortcuts({
   availability,
   variant,
 }: {
-  env: { id: string; clientId: string; solutionId: string; actif: boolean };
+  env: { id: string; clientId: string; solutionId: string; active: boolean };
   availability: VisualizerAvailability | undefined;
   variant: "icons" | "buttons";
 }) {
   const { t } = useTranslation();
-  if (!env.actif) return null;
+  if (!env.active) return null;
 
   const supervision = `/supervision?clientId=${encodeURIComponent(env.clientId)}&environnementId=${encodeURIComponent(env.id)}&autorun=1`;
   const key = availability?.visualizer as VisualizerKey | undefined;

@@ -18,9 +18,9 @@ export type ScanMemory = {
 
 const memory = new Map<string, ScanMemory>();
 
-export const readScanMemory = (environnementId: string): ScanMemory => memory.get(environnementId) ?? {};
-export const writeScanMemory = (environnementId: string, patch: Partial<ScanMemory>) => {
-  memory.set(environnementId, { ...readScanMemory(environnementId), ...patch });
+export const readScanMemory = (environmentId: string): ScanMemory => memory.get(environmentId) ?? {};
+export const writeScanMemory = (environmentId: string, patch: Partial<ScanMemory>) => {
+  memory.set(environmentId, { ...readScanMemory(environmentId), ...patch });
 };
 
 /** Filtre « sources cibles » : une préférence d'affichage (aucune donnée), gardée par environnement. */

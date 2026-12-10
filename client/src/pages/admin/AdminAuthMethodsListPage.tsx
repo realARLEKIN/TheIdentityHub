@@ -34,8 +34,8 @@ export function AdminAuthMethodsListPage() {
   // La copie s'ouvre aussitôt : on duplique une méthode presque toujours pour la modifier.
   const dupliquer = async (id: string) => {
     try {
-      const copie = await duplicateAuthMethod.mutateAsync({ id, suffixe: t("common.copySuffix") });
-      toast.success(t("common.duplicateSuccess", { name: copie.nom }));
+      const copie = await duplicateAuthMethod.mutateAsync({ id, suffix: t("common.copySuffix") });
+      toast.success(t("common.duplicateSuccess", { name: copie.name }));
       navigate(`/admin/auth-methods/${copie.id}`);
     } catch (err) {
       toast.error(getErrorMessage(err, "common.duplicateFailed"));
@@ -44,9 +44,9 @@ export function AdminAuthMethodsListPage() {
 
   const { lignes, sort, trier } = useTableSort(authMethods ?? [], {
     // Le mode se trie sur son libellé traduit, celui que l'utilisateur voit.
-    nom: (am) => am.nom,
+    name: (am) => am.name,
     mode: (am) => modeLabels[am.definition.mode],
-    champs: (am) => am.definition.champs.map((c) => c.label).join(", "),
+    fields: (am) => am.definition.fields.map((c) => c.label).join(", "),
     solutions: (am) => am._count?.solutions ?? 0,
   });
 
@@ -67,16 +67,16 @@ export function AdminAuthMethodsListPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableTableHead cle="nom" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="name" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.name")}
               </SortableTableHead>
-              <SortableTableHead cle="mode" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="mode" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.mode")}
               </SortableTableHead>
-              <SortableTableHead cle="champs" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="fields" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.fields")}
               </SortableTableHead>
-              <SortableTableHead cle="solutions" sort={sort} onSort={trier}>
+              <SortableTableHead sortKey="solutions" sort={sort} onSort={trier}>
                 {t("admin.authMethods.list.table.solutions")}
               </SortableTableHead>
               <TableHead className="w-20">
@@ -106,21 +106,21 @@ export function AdminAuthMethodsListPage() {
               <TableRow key={am.id}>
                 <TableCell className="font-medium">
                   <Link to={`/admin/auth-methods/${am.id}`} className="hover:underline underline-offset-4">
-                    {am.nom}
+                    {am.name}
                   </Link>
                 </TableCell>
                 <TableCell>
                   <Badge variant="secondary">{modeLabels[am.definition.mode]}</Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {am.definition.champs.map((c) => c.label).join(", ")}
+                  {am.definition.fields.map((c) => c.label).join(", ")}
                 </TableCell>
                 <TableCell>{am._count?.solutions ?? 0}</TableCell>
                 <TableCell>
                   <div className="flex items-center justify-end gap-1">
                     <DuplicateButton onDuplicate={() => dupliquer(am.id)} />
                     <DeleteWithDependentsButton
-                      title={t("admin.authMethods.deleteTitle", { name: am.nom })}
+                      title={t("admin.authMethods.deleteTitle", { name: am.name })}
                       description={t("admin.authMethods.deleteDescription")}
                       onDelete={(cascade) => deleteAuthMethod.mutateAsync({ id: am.id, cascade })}
                     />

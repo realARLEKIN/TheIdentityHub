@@ -40,7 +40,7 @@ export const ROW_ERROR_KEY = "__error";
 /** Étape résolue : requête chargée + liaisons, prête à exécuter (découplée de la base). */
 export type ResolvedSequenceStep = {
   role: "source" | "iterate";
-  nom: string;
+  name: string;
   request: ApiRequestDefinition;
   /** Tri-état de confirmation de la requête référencée (résolu au moment du run). */
   requiresConfirmationOverride: boolean | null;
@@ -70,17 +70,17 @@ export async function resolveSequenceSteps(solutionId: string, steps: SequenceSt
       throw badRequest("Une étape référence une requête d'une autre solution");
     }
     const definition = requestToDefinition(stored);
-    const declared = new Set(definition.params.map((p) => p.cle));
+    const declared = new Set(definition.params.map((p) => p.key));
     for (const binding of step.inputBindings) {
       if (!declared.has(binding.param)) {
         throw badRequest(
-          `La liaison vise le paramètre « ${binding.param} », non déclaré par la requête « ${stored.nom} »`
+          `La liaison vise le paramètre « ${binding.param} », non déclaré par la requête « ${stored.name} »`
         );
       }
     }
     return {
       role: step.role,
-      nom: stored.nom,
+      name: stored.name,
       request: { ...definition, requiresConfirmation: false },
       requiresConfirmationOverride: stored.requiresConfirmation,
       inputBindings: step.inputBindings,
@@ -108,13 +108,13 @@ function bindInputs(
 }
 
 export async function executeSequence(input: {
-  environnementId: string;
+  environmentId: string;
   steps: ResolvedSequenceStep[];
   inputs: Record<string, unknown>;
   confirmed: boolean;
   context?: EnvironnementExecutionContext;
 }): Promise<SequenceOutcome> {
-  const context = input.context ?? (await loadEnvironnementExecutionContext(input.environnementId));
+  const context = input.context ?? (await loadEnvironnementExecutionContext(input.environmentId));
   const [source, ...iterateSteps] = input.steps;
 
   // Portillon de confirmation : la séquence en demande une dès qu'UNE étape le fait (une
@@ -125,7 +125,7 @@ export async function executeSequence(input: {
   );
 
   const preparedSource = await prepareApiRequest({
-    environnementId: input.environnementId,
+    environmentId: input.environmentId,
     request: source.request,
     inputs: input.inputs,
     context,
@@ -169,7 +169,7 @@ export async function executeSequence(input: {
       if (row[ROW_STATUS_KEY] === "error") return;
       try {
         const prepared = await prepareApiRequest({
-          environnementId: input.environnementId,
+          environmentId: input.environmentId,
           request: step.request,
           inputs: bindInputs(input.inputs, step.inputBindings, row),
           context,
@@ -185,7 +185,7 @@ export async function executeSequence(input: {
         const merge =
           detail && typeof detail === "object" && !Array.isArray(detail)
             ? (detail as Record<string, unknown>)
-            : { [step.nom]: detail };
+            : { [step.name]: detail };
         rows[index] = { ...row, ...merge };
       } catch (err) {
         rows[index] = { ...row, [ROW_STATUS_KEY]: "error", [ROW_ERROR_KEY]: (err as Error).message };
@@ -198,7 +198,7 @@ export async function executeSequence(input: {
     // avec des centaines d'items (on n'y déverse pas un step HTTP par appel). method/url
     // vides : l'orchestrateur ne fait pas d'appel propre, il agrège ceux des N itérations.
     steps.push({
-      label: msg("apiCatalog.sequence.stepSummary", { name: step.nom, count: rows.length, errors: stepErrors }),
+      label: msg("apiCatalog.sequence.stepSummary", { name: step.name, count: rows.length, errors: stepErrors }),
       ok: stepErrors === 0,
       method: "",
       url: "",

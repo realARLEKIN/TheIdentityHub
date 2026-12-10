@@ -8,13 +8,13 @@ export type Db = PrismaClient | Prisma.TransactionClient;
 
 export type ExportedAuthMethod = {
   ref: string;
-  nom: string;
+  name: string;
   definition: AuthDefinition;
 };
 
 export type ExportedSolution = {
   ref: string;
-  nom: string;
+  name: string;
   logo: string | null;
   formatUrlTenant: string;
   formatUrlApi: string;
@@ -25,11 +25,11 @@ export type ExportedSolution = {
 
 export type ExportedClient = {
   ref: string;
-  nom: string;
+  name: string;
   logo: string | null;
   description: string | null;
   // Présent dans les packages antérieurs à la suppression de clients.actif — ignoré à l'import
-  actif?: boolean;
+  active?: boolean;
 };
 
 // Intentionnellement sans champ credentials/valeurs : les secrets ne quittent jamais la base
@@ -39,8 +39,8 @@ export type ExportedEnvironnement = {
   clientRef: string;
   solutionRef: string;
   classification: string;
-  nomTenant: string;
-  actif: boolean;
+  tenantName: string;
+  active: boolean;
   // Absent des packages antérieurs à la version 8 — traité comme `false`.
   demoTenant?: boolean;
 };
@@ -49,7 +49,7 @@ export type ExportedEnvironnement = {
 // templates, et le contexte de résolution n'expose jamais les credentials.
 export type ExportedApiCapability = {
   ref: string;
-  cle: string;
+  key: string;
   label: string;
   description: string | null;
   kind: string;
@@ -61,8 +61,8 @@ export type ExportedApiRequestFolder = {
   solutionRef: string;
   // Ref (locale au package) du dossier parent, `null` à la racine. Absent avant la v14.
   parentRef?: string | null;
-  nom: string;
-  ordre: number;
+  name: string;
+  position: number;
 };
 
 export type ExportedApiRequest = {
@@ -70,9 +70,9 @@ export type ExportedApiRequest = {
   solutionRef: string;
   folderRef: string | null;
   capabilityRef: string | null;
-  nom: string;
+  name: string;
   description: string | null;
-  ordre: number;
+  position: number;
   method: ApiRequestDefinition["method"];
   pathTemplate: string;
   headers: ApiRequestDefinition["headers"];
@@ -93,9 +93,9 @@ export type ExportedApiSequence = {
   ref: string;
   solutionRef: string;
   capabilityRef: string | null;
-  nom: string;
+  name: string;
   description: string | null;
-  ordre: number;
+  position: number;
   // Étapes : chaque `requestRef` désigne une requête du package (= son id source).
   steps: { role: "source" | "iterate"; requestRef: string; inputBindings: { param: string; fromPath: string }[] }[];
 };
@@ -105,7 +105,7 @@ export type ExportedApiSequence = {
 export type ExportedDashboard = {
   ref: string;
   solutionRef: string;
-  nom: string;
+  name: string;
   description: string | null;
   widgets: Widget[];
 };
@@ -114,8 +114,8 @@ export type ExportedDashboard = {
 export type ExportedProcedure = {
   ref: string;
   solutionRef: string;
-  nom: string;
-  contenu: string;
+  name: string;
+  content: string;
   tags: string[];
 };
 
@@ -125,12 +125,12 @@ export type ExportedProcedure = {
 // installation réelle et restent chez elles.
 export type ExportedFlowMatrixTemplate = {
   ref: string;
-  nom: string;
+  name: string;
   description: string | null;
-  contenu: {
-    zones: { nom: string; couleur: string; parent?: string | null }[];
-    systemes: { nom: string; description: string | null; ip: string | null; domaine: string | null; zone: string | null }[];
-    connexions: { source: string; destination: string; protocole: string; port: string }[];
+  content: {
+    zones: { name: string; color: string; parent?: string | null }[];
+    systems: { name: string; description: string | null; ip: string | null; domain: string | null; zone: string | null }[];
+    connections: { source: string; destination: string; protocol: string; port: string }[];
   };
 };
 
@@ -142,7 +142,7 @@ export type ExportedFlowMatrixTemplate = {
  * sélectionne explicitement à l'export et entraîne les solutions dont ses étapes ont besoin.
  */
 export type ExportedBulkStep = {
-  nom?: string;
+  name?: string;
   target:
     | { kind: "request"; requestRef: string }
     | { kind: "sequence"; sequenceRef: string }
@@ -160,9 +160,9 @@ export type ExportedBulkStep = {
 
 export type ExportedBulkScenario = {
   ref: string;
-  nom: string;
+  name: string;
   description: string | null;
-  ordre: number;
+  position: number;
   steps: ExportedBulkStep[];
 };
 
@@ -205,7 +205,7 @@ export type ExportPackage = {
   authMethods: ExportedAuthMethod[];
   solutions: ExportedSolution[];
   clients: ExportedClient[];
-  environnements: ExportedEnvironnement[];
+  environments: ExportedEnvironnement[];
   // Absents des packages en version 1.
   apiCapabilities?: ExportedApiCapability[];
   apiRequestFolders?: ExportedApiRequestFolder[];
@@ -226,7 +226,7 @@ export type ImportItemType =
   | "authMethod"
   | "solution"
   | "client"
-  | "environnement"
+  | "environment"
   | "apiCapability"
   | "apiRequest"
   | "apiSequence"
@@ -238,7 +238,7 @@ export type ImportItemType =
 export type ImportPreviewItem = {
   type: ImportItemType;
   ref: string;
-  nom: string;
+  name: string;
   status: "new" | "conflict";
   existingId?: string;
 };

@@ -34,8 +34,8 @@ function lire(): string[] {
   try {
     const brut = localStorage.getItem(CLE);
     if (!brut) return DEFAUT;
-    const valeur = JSON.parse(brut);
-    return Array.isArray(valeur) ? valeur.filter((h): h is string => typeof h === "string") : DEFAUT;
+    const value = JSON.parse(brut);
+    return Array.isArray(value) ? value.filter((h): h is string => typeof h === "string") : DEFAUT;
   } catch {
     // Stockage indisponible ou valeur corrompue : on retombe sur les raccourcis par défaut.
     return DEFAUT;

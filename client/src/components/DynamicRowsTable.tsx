@@ -23,23 +23,23 @@ export function DynamicRowsTable({
 }: {
   colonnes: string[];
   lignes: Record<string, unknown>[];
-  formatCell: (valeur: unknown) => string;
+  formatCell: (value: unknown) => string;
   /** Colonne de tête optionnelle, devant les colonnes de données (ex. le statut d'une ligne). */
   colonneTete?: {
     entete: string;
-    valeur: (ligne: Record<string, unknown>) => unknown;
+    value: (ligne: Record<string, unknown>) => unknown;
     rendu: (ligne: Record<string, unknown>) => ReactNode;
     className?: string;
   };
   classeLigne?: (ligne: Record<string, unknown>) => string | undefined;
 }) {
   // Les colonnes n'étant connues qu'au rendu, les accesseurs sont construits à la volée.
-  const valeurs: Record<string, (l: Record<string, unknown>) => unknown> = Object.fromEntries(
+  const values: Record<string, (l: Record<string, unknown>) => unknown> = Object.fromEntries(
     colonnes.map((col) => [col, (l: Record<string, unknown>) => l[col]])
   );
-  if (colonneTete) valeurs.__tete = colonneTete.valeur;
+  if (colonneTete) values.__tete = colonneTete.value;
 
-  const { lignes, sort, trier } = useTableSort(donnees, valeurs);
+  const { lignes, sort, trier } = useTableSort(donnees, values);
 
   return (
     <div className="rounded-md border">
@@ -47,12 +47,12 @@ export function DynamicRowsTable({
         <TableHeader>
           <TableRow>
             {colonneTete && (
-              <SortableTableHead cle="__tete" sort={sort} onSort={trier} className={colonneTete.className}>
+              <SortableTableHead sortKey="__tete" sort={sort} onSort={trier} className={colonneTete.className}>
                 {colonneTete.entete}
               </SortableTableHead>
             )}
             {colonnes.map((col) => (
-              <SortableTableHead key={col} cle={col} sort={sort} onSort={trier} className="truncate">
+              <SortableTableHead key={col} sortKey={col} sort={sort} onSort={trier} className="truncate">
                 <span className="truncate" title={col}>
                   {col}
                 </span>
@@ -65,10 +65,10 @@ export function DynamicRowsTable({
             <TableRow key={i} className={cn(classeLigne?.(ligne))}>
               {colonneTete && <TableCell>{colonneTete.rendu(ligne)}</TableCell>}
               {colonnes.map((col) => {
-                const valeur = formatCell(ligne[col]);
+                const value = formatCell(ligne[col]);
                 return (
-                  <TableCell key={col} className="truncate font-mono text-xs" title={valeur}>
-                    {valeur}
+                  <TableCell key={col} className="truncate font-mono text-xs" title={value}>
+                    {value}
                   </TableCell>
                 );
               })}

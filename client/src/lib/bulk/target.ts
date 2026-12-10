@@ -26,7 +26,7 @@ export type CibleResolue = {
   label: string | null;
   method?: string;
   /** Solution qui porte la cible ; absente pour une capability non épinglée. */
-  solution?: { id: string; nom: string };
+  solution?: { id: string; name: string };
   /** Vrai quand la solution montrée n'est qu'un exemple : le lot tranchera. */
   solutionIndicative?: boolean;
   /** Paramètres déclarés : pour une séquence, ceux de son étape SOURCE. */
@@ -51,12 +51,12 @@ function plusAncien<T extends { createdAt: string }>(items: T[]): T | undefined 
 
 function solutionDe(catalogue: CatalogueBulk, id: string) {
   const solution = catalogue.solutions.find((s) => s.id === id);
-  return { id, nom: solution?.nom ?? id };
+  return { id, name: solution?.name ?? id };
 }
 
 function depuisRequete(request: ApiRequest, catalogue: CatalogueBulk, prefixe?: string): CibleResolue {
   return {
-    label: prefixe ? `${prefixe} — ${request.nom}` : request.nom,
+    label: prefixe ? `${prefixe} — ${request.name}` : request.name,
     method: request.method,
     solution: solutionDe(catalogue, request.solutionId),
     params: request.params,
@@ -72,7 +72,7 @@ function depuisSequence(sequence: ApiSequence, catalogue: CatalogueBulk, prefixe
   // seules les entrées de la SOURCE concernent les colonnes.
   return {
     ...depuisRequete(requete, catalogue),
-    label: prefixe ? `${prefixe} — ${sequence.nom}` : sequence.nom,
+    label: prefixe ? `${prefixe} — ${sequence.name}` : sequence.name,
     solution: solutionDe(catalogue, sequence.solutionId),
   };
 }
@@ -88,7 +88,7 @@ export function resoudreCible(target: BulkStepTarget, catalogue: CatalogueBulk):
     return sequence ? depuisSequence(sequence, catalogue) : VIDE;
   }
 
-  const capability = catalogue.capabilities.find((c) => c.cle === target.key);
+  const capability = catalogue.capabilities.find((c) => c.key === target.key);
   if (!capability) return VIDE;
 
   const pourSolution = (r: { solutionId: string }) => !target.solutionId || r.solutionId === target.solutionId;
@@ -108,8 +108,8 @@ export function resoudreCible(target: BulkStepTarget, catalogue: CatalogueBulk):
 }
 
 /** Solutions qui implémentent une capability — pour proposer l'épinglage quand il y a un choix. */
-export function solutionsImplementant(key: string, catalogue: CatalogueBulk): { id: string; nom: string }[] {
-  const capability = catalogue.capabilities.find((c) => c.cle === key);
+export function solutionsImplementant(key: string, catalogue: CatalogueBulk): { id: string; name: string }[] {
+  const capability = catalogue.capabilities.find((c) => c.key === key);
   if (!capability) return [];
   const ids = new Set<string>();
   for (const r of catalogue.requests) if (r.capabilityId === capability.id) ids.add(r.solutionId);

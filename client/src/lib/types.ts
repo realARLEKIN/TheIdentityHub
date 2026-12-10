@@ -1,4 +1,4 @@
-export type Champ = { cle: string; label: string; secret: boolean };
+export type Champ = { key: string; label: string; secret: boolean };
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type BodyType = "none" | "json" | "form_urlencoded";
@@ -6,7 +6,7 @@ export type BodyType = "none" | "json" | "form_urlencoded";
 export type TokenRequest = {
   method: HttpMethod;
   path: string;
-  headers: { nom: string; value_template: string }[];
+  headers: { name: string; value_template: string }[];
   body_type: BodyType;
   body_template?: string;
 };
@@ -26,7 +26,7 @@ export type HealthCheckConfig = {
 export type AuthDefinition =
   | {
       mode: "token_request";
-      champs: Champ[];
+      fields: Champ[];
       token_request: TokenRequest;
       token_extraction: TokenExtraction;
       injection: { header: string; value_template: string };
@@ -34,14 +34,14 @@ export type AuthDefinition =
     }
   | {
       mode: "basic";
-      champs: Champ[];
+      fields: Champ[];
       injection: { header: string; value_template: string };
       health_check?: HealthCheckConfig;
     }
   | {
       mode: "custom";
-      champs: Champ[];
-      injection: { headers: { nom: string; value_template: string }[] };
+      fields: Champ[];
+      injection: { headers: { name: string; value_template: string }[] };
       health_check?: HealthCheckConfig;
     };
 
@@ -64,18 +64,18 @@ export type HealthResult = {
 };
 
 export type HealthReport = {
-  environnementId: string;
+  environmentId: string;
   clientId: string | null;
-  clientNom: string | null;
-  solutionNom: string | null;
+  clientName: string | null;
+  solutionName: string | null;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
   result: HealthResult;
 };
 
 export type AuthMethod = {
   id: string;
-  nom: string;
+  name: string;
   definition: AuthDefinition;
   createdAt: string;
   updatedAt: string;
@@ -84,7 +84,7 @@ export type AuthMethod = {
 
 export type Solution = {
   id: string;
-  nom: string;
+  name: string;
   logo: string | null;
   formatUrlTenant: string;
   formatUrlApi: string;
@@ -98,18 +98,18 @@ export type Solution = {
 
 export type Client = {
   id: string;
-  nom: string;
+  name: string;
   logo: string | null;
   description: string | null;
   createdAt: string;
   updatedAt: string;
-  _count?: { environnements: number };
-  environnements?: Environnement[];
+  _count?: { environments: number };
+  environments?: Environment[];
 };
 
 /** Détail des objets dépendants renvoyé par un DELETE refusé (409) — cf. routes DELETE côté serveur. */
 export type DeleteDependents = Partial<{
-  environnements: number;
+  environments: number;
   flowMatrices: number;
   solutions: number;
   apiRequests: number;
@@ -119,13 +119,13 @@ export type DeleteDependents = Partial<{
   comparatorTypes: number;
 }>;
 
-export type Environnement = {
+export type Environment = {
   id: string;
   clientId: string;
   solutionId: string;
   classification: string;
-  nomTenant: string;
-  actif: boolean;
+  tenantName: string;
+  active: boolean;
   /** Tenant de démonstration : substitue `-demo` au marqueur {demo} des URL de la Solution. */
   demoTenant: boolean;
   createdAt: string;
@@ -159,24 +159,24 @@ export type AppSettings = {
   updatedAt: string;
 };
 
-export type ExportedAuthMethod = { ref: string; nom: string; definition: AuthDefinition };
+export type ExportedAuthMethod = { ref: string; name: string; definition: AuthDefinition };
 export type ExportedSolution = {
   ref: string;
-  nom: string;
+  name: string;
   logo: string | null;
   formatUrlTenant: string;
   formatUrlApi: string;
   authMethodRef: string;
 };
-export type ExportedClient = { ref: string; nom: string; logo: string | null; description: string | null; actif: boolean };
+export type ExportedClient = { ref: string; name: string; logo: string | null; description: string | null; active: boolean };
 // Intentionnellement sans champ credentials : les secrets ne sont jamais inclus dans un export.
 export type ExportedEnvironnement = {
   ref: string;
   clientRef: string;
   solutionRef: string;
   classification: string;
-  nomTenant: string;
-  actif: boolean;
+  tenantName: string;
+  active: boolean;
 };
 
 export type ExportPackage = {
@@ -186,16 +186,16 @@ export type ExportPackage = {
   authMethods: ExportedAuthMethod[];
   solutions: ExportedSolution[];
   clients: ExportedClient[];
-  environnements: ExportedEnvironnement[];
+  environments: ExportedEnvironnement[];
 };
 
 /** Procédure opératoire en Markdown, rattachée à une Solution. */
 export type Procedure = {
   id: string;
   solutionId: string;
-  solution?: { nom: string } | null;
-  nom: string;
-  contenu: string;
+  solution?: { name: string } | null;
+  name: string;
+  content: string;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -208,7 +208,7 @@ export type ImportItemType =
   | "authMethod"
   | "solution"
   | "client"
-  | "environnement"
+  | "environment"
   | "apiCapability"
   | "apiRequest"
   | "apiSequence"
@@ -219,7 +219,7 @@ export type ImportItemType =
 export type ImportPreviewItem = {
   type: ImportItemType;
   ref: string;
-  nom: string;
+  name: string;
   status: "new" | "conflict";
   existingId?: string;
 };
@@ -236,46 +236,46 @@ export type FlowMatrix = {
   createdAt: string;
   updatedAt: string;
   client?: Client;
-  _count?: { zones: number; systemes: number };
+  _count?: { zones: number; systems: number };
 };
 
 export type Zone = {
   id: string;
   matrixId: string;
-  nom: string;
-  couleur: string;
+  name: string;
+  color: string;
   /** Zone contenante, ou `null` pour une zone de premier niveau. */
   parentId: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type Systeme = {
+export type System = {
   id: string;
   matrixId: string;
   zoneId: string | null;
   zone?: Zone | null;
-  nom: string;
+  name: string;
   description: string | null;
   ip: string | null;
-  domaine: string | null;
+  domain: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type Connexion = {
+export type Connection = {
   id: string;
   sourceId: string;
   destinationId: string;
-  source?: Systeme;
-  destination?: Systeme;
-  protocole: string;
+  source?: System;
+  destination?: System;
+  protocol: string;
   port: string;
   createdAt: string;
   updatedAt: string;
 };
 
-export type FlowMatrixImportResult = { zones: number; systemes: number; connexions: number };
+export type FlowMatrixImportResult = { zones: number; systems: number; connections: number };
 
 /**
  * Modèle de matrice de flux — architecture type réapplicable.
@@ -286,34 +286,34 @@ export type FlowMatrixImportResult = { zones: number; systemes: number; connexio
  * un package d'export.
  */
 /** `parent` désigne une autre zone du contenu PAR SON NOM (jamais un identifiant). */
-export type TemplateZone = { nom: string; couleur: string; parent: string | null };
+export type TemplateZone = { name: string; color: string; parent: string | null };
 export type TemplateSysteme = {
-  nom: string;
+  name: string;
   description: string | null;
   ip: string | null;
-  domaine: string | null;
+  domain: string | null;
   /** Nom d'une zone du modèle, ou null hors zone. */
   zone: string | null;
 };
-export type TemplateConnexion = { source: string; destination: string; protocole: string; port: string };
+export type TemplateConnexion = { source: string; destination: string; protocol: string; port: string };
 
 export type TemplateContenu = {
   zones: TemplateZone[];
-  systemes: TemplateSysteme[];
-  connexions: TemplateConnexion[];
+  systems: TemplateSysteme[];
+  connections: TemplateConnexion[];
 };
 
 export type FlowMatrixTemplate = {
   id: string;
-  nom: string;
+  name: string;
   description: string | null;
-  contenu: TemplateContenu;
-  counts: { zones: number; systemes: number; connexions: number };
+  content: TemplateContenu;
+  counts: { zones: number; systems: number; connections: number };
   createdAt: string;
   updatedAt: string;
 };
 
-export const CONTENU_TEMPLATE_VIDE: TemplateContenu = { zones: [], systemes: [], connexions: [] };
+export const CONTENU_TEMPLATE_VIDE: TemplateContenu = { zones: [], systems: [], connections: [] };
 
 // ---------------------------------------------------------------------------
 // Catalogue d'appels API
@@ -335,7 +335,7 @@ export type FileInput = { name: string; type?: string; base64: string };
 export type ParamInputValue = string | boolean | FileInput;
 
 export type CapabilityContractField = {
-  cle: string;
+  key: string;
   label?: string;
   type: "string" | "number" | "boolean" | "object" | "array";
   required: boolean;
@@ -350,16 +350,16 @@ export type CapabilityContract = { fields: CapabilityContractField[] };
  */
 export type CapabilityImplementer = {
   id: string;
-  nom: string;
+  name: string;
   type: "request" | "sequence";
   method: ApiMethod | null;
   solutionId: string;
-  solutionNom: string;
+  solutionName: string;
 };
 
 /** Un champ découvert par un échantillonnage : nom + type inféré, sans aucune valeur. */
 export type DetectedField = {
-  cle: string;
+  key: string;
   type: CapabilityContractField["type"];
   /** Présent dans tous les éléments échantillonnés — indice de champ obligatoire. */
   presentInAll: boolean;
@@ -374,7 +374,7 @@ export type FieldDetection = {
 
 export type ApiCapability = {
   id: string;
-  cle: string;
+  key: string;
   label: string;
   description: string | null;
   kind: CapabilityKind;
@@ -388,18 +388,18 @@ export type ApiRequestFolder = {
   solutionId: string;
   /** Dossier parent, `null` à la racine du catalogue de la Solution. */
   parentId: string | null;
-  nom: string;
-  ordre: number;
+  name: string;
+  position: number;
 };
 
-export type ApiRequestHeader = { nom: string; valueTemplate: string };
-export type ApiRequestQueryParam = { cle: string; valueTemplate: string };
+export type ApiRequestHeader = { name: string; valueTemplate: string };
+export type ApiRequestQueryParam = { key: string; valueTemplate: string };
 export type ApiRequestParam = {
-  cle: string;
+  key: string;
   label: string;
   type: ApiParamType;
   required: boolean;
-  defaut?: string;
+  defaultValue?: string;
 };
 
 export type ApiPagination =
@@ -423,10 +423,10 @@ export type ApiRequest = {
   folderId: string | null;
   capabilityId: string | null;
   capability?: ApiCapability | null;
-  nom: string;
+  name: string;
   description: string | null;
   /** Rang manuel dans son dossier (classement par glisser-déposer). */
-  ordre: number;
+  position: number;
   method: ApiMethod;
   pathTemplate: string;
   headers: ApiRequestHeader[];
@@ -448,7 +448,7 @@ export type ApiRequest = {
 export type ApiRequestPayload = {
   folderId?: string | null;
   capabilityId?: string | null;
-  nom: string;
+  name: string;
   description?: string | null;
   method: ApiMethod;
   pathTemplate: string;
@@ -503,17 +503,17 @@ export type ApiSequence = {
   solutionId: string;
   capabilityId: string | null;
   capability?: ApiCapability | null;
-  nom: string;
+  name: string;
   description: string | null;
   /** Rang manuel dans la liste (classement par glisser-déposer). */
-  ordre: number;
+  position: number;
   steps: SequenceStep[];
   createdAt: string;
   updatedAt: string;
 };
 
 export type ApiSequencePayload = {
-  nom: string;
+  name: string;
   description?: string | null;
   capabilityId?: string | null;
   steps: SequenceStep[];
@@ -528,7 +528,7 @@ export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export type ValueMapping = {
   field: string;
-  entries: { value: string; label: string; couleur?: string }[];
+  entries: { value: string; label: string; color?: string }[];
 };
 
 export type WidgetAggregation =
@@ -546,8 +546,8 @@ export type DateOperator = (typeof DATE_OPERATORS)[number];
 export const DATE_FORMATS = ["auto", "dmy", "mdy", "ymd", "unix_s", "unix_ms"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
-export function isDateOperator(operateur: string): operateur is DateOperator {
-  return (DATE_OPERATORS as readonly string[]).includes(operateur);
+export function isDateOperator(operator: string): operator is DateOperator {
+  return (DATE_OPERATORS as readonly string[]).includes(operator);
 }
 
 /** Opérateurs de critère d'un widget (filtrage des lignes avant agrégation). */
@@ -600,7 +600,7 @@ export function isListGroup(entry: FilterEntry): entry is ListConditionGroup {
 export type Widget = {
   id: string;
   type: WidgetType;
-  titre: string;
+  title: string;
   capabilityKey: string;
   aggregation: WidgetAggregation;
   filter?: WidgetFilter | null;
@@ -638,33 +638,33 @@ export type ComplianceVerdict = {
 export type Dashboard = {
   id: string;
   solutionId: string;
-  nom: string;
+  name: string;
   description: string | null;
   /** Références ORDONNÉES vers des widgets de catalogue (voir DashboardWidget). */
   widgetIds: string[];
   /** Rang d'affichage (glisser-déposer) — pilote l'ordre de rendu en Supervision. */
-  ordre: number;
+  position: number;
   createdAt: string;
   updatedAt: string;
 };
 
 export type DashboardPayload = {
-  nom: string;
+  name: string;
   description?: string | null;
   widgetIds: string[];
 };
 
 /** Widget de catalogue réutilisable : configuration d'affichage + métadonnées d'entité. */
-export type DashboardWidget = Widget & { solutionId: string; ordre: number };
+export type DashboardWidget = Widget & { solutionId: string; position: number };
 
 /** Corps accepté par POST/PUT /dashboard-widgets (config, sans id ni métadonnées serveur). */
 export type DashboardWidgetPayload = Omit<Widget, "id">;
 
-export type SeriesPoint = { key: string; label: string; value: number; couleur?: string };
+export type SeriesPoint = { key: string; label: string; value: number; color?: string };
 
 /** Données déjà agrégées côté serveur : la réponse brute de l'API cible ne transite jamais. */
 export type WidgetData =
-  | { kind: "scalar"; value: number; total?: number; label?: string; couleur?: string }
+  | { kind: "scalar"; value: number; total?: number; label?: string; color?: string }
   | { kind: "series"; points: SeriesPoint[] }
   | { kind: "rows"; columns: string[]; rows: Record<string, unknown>[] };
 
@@ -673,7 +673,7 @@ export type WidgetDetailData = {
   columns: string[];
   rows: Record<string, unknown>[];
   /** Même index que `rows` : couleur/libellé de statut de chaque ligne, si `severityField` est déclaré. */
-  severities?: ({ label: string; couleur?: string } | null)[];
+  severities?: ({ label: string; color?: string } | null)[];
 };
 
 export type DashboardSource = {
@@ -688,11 +688,11 @@ export type DashboardSource = {
 
 export type DashboardWidgetResult = {
   id: string;
-  titre: string;
+  title: string;
   type: WidgetType;
   capabilityKey: string;
   /** Largeur en colonnes (1-4) déclarée à la configuration. */
-  largeur: number;
+  width: number;
   covered: boolean;
   data?: WidgetData;
   detail?: WidgetDetailData;
@@ -703,7 +703,7 @@ export type DashboardWidgetResult = {
 
 export type DashboardRunResult = {
   dashboardId: string;
-  nom: string;
+  name: string;
   sources: DashboardSource[];
   widgets: DashboardWidgetResult[];
 };
@@ -721,7 +721,7 @@ export type WidgetRunResult = {
  */
 export type SupervisionResult = {
   sources: DashboardSource[];
-  dashboards: { id: string; nom: string; widgets: DashboardWidgetResult[] }[];
+  dashboards: { id: string; name: string; widgets: DashboardWidgetResult[] }[];
 };
 
 export type ApiExecutionStep = {
@@ -767,7 +767,7 @@ export type RunConfirmation = {
   confirmationRequired: true;
   method: string;
   url: string;
-  environnement: { id: string; nom: string; classification: string; tenant: string };
+  environment: { id: string; name: string; classification: string; tenant: string };
 };
 
 // ---------------------------------------------------------------------------
@@ -777,17 +777,17 @@ export type RunConfirmation = {
 
 /** Identité d'un environnement, partagée par les agrégats de capabilities. */
 export type CapabilityEnvIdentity = {
-  environnementId: string;
+  environmentId: string;
   clientId: string | null;
-  clientNom: string | null;
-  solutionNom: string | null;
+  clientName: string | null;
+  solutionName: string | null;
   classification: string;
-  nomTenant: string;
+  tenantName: string;
 };
 
 /** Ligne « couverte » du widget Santé des sources : agrégat n sources / m en erreur. */
 export type SourcesHealthEntry = CapabilityEnvIdentity & {
-  requestNom?: string;
+  requestName?: string;
   status: ApiExecutionStatus;
   total: number;
   errored: number;
@@ -837,7 +837,7 @@ export type BulkStepMapping = { param: string; source: BulkStepSource };
 export type BulkStepOutput = { as: string; fromPath: string };
 
 export type BulkStep = {
-  nom?: string;
+  name?: string;
   target: BulkStepTarget;
   mappings: BulkStepMapping[];
   outputs: BulkStepOutput[];
@@ -853,10 +853,10 @@ export type BulkAvailability = {
 
 export type BulkScenario = {
   id: string;
-  nom: string;
+  name: string;
   description: string | null;
   steps: BulkStep[];
-  ordre: number;
+  position: number;
   createdAt: string;
   updatedAt: string;
   /** Présent seulement quand la liste est demandée pour un client. */
@@ -864,14 +864,14 @@ export type BulkScenario = {
 };
 
 export type BulkScenarioPayload = {
-  nom: string;
+  name: string;
   description?: string | null;
   steps: BulkStep[];
 };
 
 /** Un paramètre attendu par une étape, et ce qui l'alimente (`null` = rien). */
 export type BulkParamNeed = {
-  cle: string;
+  key: string;
   label: string;
   type: string;
   required: boolean;
@@ -889,19 +889,19 @@ export type BulkStepPlan = {
   target: BulkStepTarget;
   resolved: boolean;
   /** Solution qui sert l'étape, et environnement du lot retenu pour elle. */
-  solution?: { id: string; nom: string };
-  environnementId?: string;
-  request?: { id: string; nom: string };
-  sequence?: { id: string; nom: string };
+  solution?: { id: string; name: string };
+  environmentId?: string;
+  request?: { id: string; name: string };
+  sequence?: { id: string; name: string };
   method?: string;
   requiresConfirmation: boolean;
   params: BulkParamNeed[];
-  missing: { cle: string; label: string }[];
+  missing: { key: string; label: string }[];
   unknownColumns: string[];
   /** Solution exigée par la cible, mais dont aucun environnement n'est retenu. */
-  missingSolution?: { id: string; nom: string };
+  missingSolution?: { id: string; name: string };
   /** Capability servie par plusieurs solutions du lot : à épingler dans le scénario. */
-  ambiguousSolutions?: { id: string; nom: string }[];
+  ambiguousSolutions?: { id: string; name: string }[];
   outputs: BulkStepOutput[];
   onError: BulkStepErrorPolicy;
 };
@@ -912,7 +912,7 @@ export type BulkPlan = {
   requiredColumns: string[];
   methods: string[];
   confirmationRequired: boolean;
-  solutions: { id: string; nom: string }[];
+  solutions: { id: string; name: string }[];
 };
 
 export type BulkRunStatus = "running" | "done" | "cancelled";
@@ -922,7 +922,7 @@ export type BulkRowFailure = {
   row: number;
   stepIndex: number;
   stepLabel: string;
-  solutionNom?: string;
+  solutionName?: string;
   httpStatus?: number;
   /** Message à plat, tel qu'écrit dans le CSV téléchargé. */
   message: string;

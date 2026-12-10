@@ -13,10 +13,10 @@ import type { FilterCondition, ListConditionGroup, Widget } from "../../schemas/
  * la donnée sous-jacente ni le regroupement.
  */
 
-export type SeriesPoint = { key: string; label: string; value: number; couleur?: string };
+export type SeriesPoint = { key: string; label: string; value: number; color?: string };
 
 export type WidgetData =
-  | { kind: "scalar"; value: number; total?: number; label?: string; couleur?: string }
+  | { kind: "scalar"; value: number; total?: number; label?: string; color?: string }
   | { kind: "series"; points: SeriesPoint[] }
   | { kind: "rows"; columns: string[]; rows: Record<string, unknown>[] };
 
@@ -29,7 +29,7 @@ export type WidgetData =
 export type WidgetDetailData = {
   columns: string[];
   rows: Record<string, unknown>[];
-  severities?: ({ label: string; couleur?: string } | null)[];
+  severities?: ({ label: string; color?: string } | null)[];
 };
 
 /**
@@ -47,7 +47,7 @@ export type ComplianceVerdict = {
   unit: "count" | "percent";
 };
 
-type MappingEntry = { label: string; couleur?: string };
+type MappingEntry = { label: string; color?: string };
 
 /** Sortie d'une capability -> lignes exploitables. Un objet seul compte pour une ligne. */
 export function normalizeRows(extracted: unknown): Record<string, unknown>[] {
@@ -75,7 +75,7 @@ function mappingIndex(widget: Widget): Map<string, Map<string, MappingEntry>> {
   for (const mapping of widget.valueMappings) {
     const entries = new Map<string, MappingEntry>();
     for (const entry of mapping.entries) {
-      entries.set(entry.value, { label: entry.label, couleur: entry.couleur });
+      entries.set(entry.value, { label: entry.label, color: entry.color });
     }
     index.set(mapping.field, entries);
   }
@@ -231,8 +231,8 @@ function listElements(row: Record<string, unknown>, path: string): unknown[] {
     if (Array.isArray(brut)) return brut;
     return brut === null || brut === undefined ? [] : [brut];
   }
-  const valeurs = flat !== undefined ? (Array.isArray(flat) ? flat : [flat]) : getAllByPath(row, path);
-  return valeurs.flatMap((v) => (Array.isArray(v) ? v : v === null || v === undefined ? [] : [v]));
+  const values = flat !== undefined ? (Array.isArray(flat) ? flat : [flat]) : getAllByPath(row, path);
+  return values.flatMap((v) => (Array.isArray(v) ? v : v === null || v === undefined ? [] : [v]));
 }
 
 /** Critère sur une liste : ses sous-critères s'évaluent sur le MÊME élément (cf. le schéma). */
@@ -240,8 +240,8 @@ function evaluateGroup(row: Record<string, unknown>, group: ListConditionGroup):
   const elements = listElements(row, group.array);
   const correspond = (element: unknown): boolean => {
     if (group.conditions.length === 0) return true;
-    const resultats = group.conditions.map((c) => evaluateOnElement(element, c));
-    return group.match === "any" ? resultats.some(Boolean) : resultats.every(Boolean);
+    const results = group.conditions.map((c) => evaluateOnElement(element, c));
+    return group.match === "any" ? results.some(Boolean) : results.every(Boolean);
   };
   switch (group.quantifier) {
     case "any":
@@ -261,8 +261,8 @@ function applyFilter(rows: Record<string, unknown>[], widget: Widget): Record<st
   const filter = widget.filter;
   if (!filter || filter.conditions.length === 0) return rows;
   return rows.filter((row) => {
-    const resultats = filter.conditions.map((c) => evaluateCondition(row, c));
-    return filter.match === "any" ? resultats.some(Boolean) : resultats.every(Boolean);
+    const results = filter.conditions.map((c) => evaluateCondition(row, c));
+    return filter.match === "any" ? results.some(Boolean) : results.every(Boolean);
   });
 }
 
@@ -301,7 +301,7 @@ function buildSeries(
       key,
       label: mapped?.label ?? (key === "" ? "—" : key),
       value: valueOf(groupRows),
-      couleur: mapped?.couleur,
+      color: mapped?.color,
     };
   });
 
@@ -370,7 +370,7 @@ export function computeWidgetDetail(widget: Widget, extracted: unknown, contract
       ? resolveValues(row, widget.severityField!).find((v) => mappings?.has(asKey(v)))
       : resolveField(row, widget.severityField!);
     const mapped = mappings?.get(asKey(raw));
-    return mapped ? { label: mapped.label, couleur: mapped.couleur } : null;
+    return mapped ? { label: mapped.label, color: mapped.color } : null;
   });
   return { columns, rows: mappedRows, severities };
 }
@@ -414,7 +414,7 @@ export function computeWidgetData(widget: Widget, extracted: unknown): WidgetDat
         value: matching.length,
         total: rows.length,
         label: mapped?.label,
-        couleur: mapped?.couleur,
+        color: mapped?.color,
       };
     }
 

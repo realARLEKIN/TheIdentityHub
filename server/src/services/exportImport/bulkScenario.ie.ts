@@ -41,11 +41,11 @@ export async function exportBulkScenarios(db: Db, scenarioIds: string[]): Promis
   const rows = await db.bulkScenario.findMany({ where: { id: { in: scenarioIds } } });
   return rows.map((r) => ({
     ref: r.id,
-    nom: r.nom,
+    name: r.name,
     description: r.description,
-    ordre: r.ordre,
+    position: r.position,
     steps: parseSteps(r.steps).map((step): ExportedBulkStep => ({
-      nom: step.nom,
+      name: step.name,
       target:
         step.target.kind === "capability"
           ? { kind: "capability", key: step.target.key, solutionRef: step.target.solutionId ?? null }
@@ -90,11 +90,11 @@ export async function previewBulkScenarios(
 ): Promise<ImportPreviewItem[]> {
   const preview: ImportPreviewItem[] = [];
   for (const item of items) {
-    const existing = await db.bulkScenario.findFirst({ where: { nom: item.nom } });
+    const existing = await db.bulkScenario.findFirst({ where: { name: item.name } });
     preview.push({
       type: "bulkScenario",
       ref: item.ref,
-      nom: item.nom,
+      name: item.name,
       status: existing ? "conflict" : "new",
       existingId: existing?.id,
     });
@@ -142,18 +142,18 @@ export async function applyBulkScenarios(
 
   for (const item of items) {
     const steps: BulkStep[] = item.steps.map((step) => ({
-      nom: step.nom,
-      target: cibleImportee(step, item.nom, requestRefMap, sequenceRefMap, solutionRefMap),
+      name: step.name,
+      target: cibleImportee(step, item.name, requestRefMap, sequenceRefMap, solutionRefMap),
       mappings: step.mappings,
       outputs: step.outputs,
       onError: step.onError,
     }));
 
-    const data = { description: item.description, ordre: item.ordre, steps: JSON.stringify(steps) };
-    const existing = await db.bulkScenario.findFirst({ where: { nom: item.nom } });
+    const data = { description: item.description, position: item.position, steps: JSON.stringify(steps) };
+    const existing = await db.bulkScenario.findFirst({ where: { name: item.name } });
 
     if (!existing) {
-      await db.bulkScenario.create({ data: { nom: item.nom, ...data } });
+      await db.bulkScenario.create({ data: { name: item.name, ...data } });
       result.created++;
       continue;
     }
@@ -165,10 +165,10 @@ export async function applyBulkScenarios(
       await db.bulkScenario.update({ where: { id: existing.id }, data });
       result.updated++;
     } else {
-      const nom = await makeUniqueName(item.nom, async (candidate) =>
-        !!(await db.bulkScenario.findFirst({ where: { nom: candidate } }))
+      const name = await makeUniqueName(item.name, async (candidate) =>
+        !!(await db.bulkScenario.findFirst({ where: { name: candidate } }))
       );
-      await db.bulkScenario.create({ data: { nom, ...data } });
+      await db.bulkScenario.create({ data: { name, ...data } });
       result.duplicated++;
     }
   }

@@ -36,7 +36,7 @@ export async function fetchToken(
   if (tokenRequest.body_type === "json") headers["content-type"] = "application/json";
   if (tokenRequest.body_type === "form_urlencoded") headers["content-type"] = "application/x-www-form-urlencoded";
   for (const h of tokenRequest.headers) {
-    headers[h.nom] = resolveTemplate(h.value_template, context);
+    headers[h.name] = resolveTemplate(h.value_template, context);
   }
 
   let body: string | undefined;
@@ -78,13 +78,13 @@ export async function fetchToken(
 }
 
 async function requestToken(
-  environnementId: string,
+  environmentId: string,
   authDefinition: Extract<AuthDefinition, { mode: "token_request" }>,
   credentials: Record<string, string>,
   resolvedApiUrl: string,
   timeoutMs: number
 ): Promise<string> {
-  const r = await fetchToken(environnementId, authDefinition, credentials, resolvedApiUrl, timeoutMs);
+  const r = await fetchToken(environmentId, authDefinition, credentials, resolvedApiUrl, timeoutMs);
   switch (r.kind) {
     case "ok":
       return r.token;
@@ -101,7 +101,7 @@ async function requestToken(
 
 /** Construit les headers d'authentification à injecter dans l'appel proxifié, selon le mode de la Solution. */
 export async function buildAuthHeaders(
-  environnementId: string,
+  environmentId: string,
   authDefinition: AuthDefinition,
   credentials: Record<string, string>,
   resolvedApiUrl: string,
@@ -115,15 +115,15 @@ export async function buildAuthHeaders(
   if (authDefinition.mode === "custom") {
     const headers: Record<string, string> = {};
     for (const h of authDefinition.injection.headers) {
-      headers[h.nom] = resolveTemplate(h.value_template, credentials);
+      headers[h.name] = resolveTemplate(h.value_template, credentials);
     }
     return headers;
   }
 
   // token_request : requête d'échange générique (méthode/chemin/body libres) + extraction du token en cache
-  let accessToken = getCachedToken(environnementId);
+  let accessToken = getCachedToken(environmentId);
   if (!accessToken) {
-    accessToken = await requestToken(environnementId, authDefinition, credentials, resolvedApiUrl, timeoutMs);
+    accessToken = await requestToken(environmentId, authDefinition, credentials, resolvedApiUrl, timeoutMs);
   }
 
   const value = resolveTemplate(authDefinition.injection.value_template, { ...credentials, access_token: accessToken });

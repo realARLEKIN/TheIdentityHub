@@ -16,7 +16,7 @@ import {
   type Edge,
   type NodeProps,
   type EdgeProps,
-  type Connection,
+  type Connection as FlowConnection,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type ELKConstructor from "elkjs/lib/elk.bundled.js";
@@ -36,7 +36,7 @@ import { ApiError } from "@/lib/api";
 import { couleurDuProtocole } from "@/lib/flowMatrix/zones";
 import { EditSystemeDialog } from "./SystemesPanel";
 import { EditConnexionDialog } from "./ConnexionsPanel";
-import type { Connexion, Systeme, Zone } from "@/lib/types";
+import type { Connection, System, Zone } from "@/lib/types";
 
 /**
  * ELK est chargé À LA DEMANDE, au premier calcul de mise en page.
@@ -71,20 +71,20 @@ const NEUTRAL_COLOR = "#94a3b8";
  */
 const HANDLE_SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left] as const;
 
-type ZoneNodeData = { label: string; couleur: string };
-type SystemeNodeData = { nom: string; ip: string | null; domaine: string | null; description: string | null; couleur: string };
+type ZoneNodeData = { label: string; color: string };
+type SystemeNodeData = { name: string; ip: string | null; domain: string | null; description: string | null; color: string };
 
 function ZoneNode({ data }: NodeProps) {
   const d = data as unknown as ZoneNodeData;
   return (
-    <div className="h-full w-full rounded-xl border-2" style={{ backgroundColor: `${d.couleur}14`, borderColor: d.couleur }}>
+    <div className="h-full w-full rounded-xl border-2" style={{ backgroundColor: `${d.color}14`, borderColor: d.color }}>
       {/* Le libellé prend la couleur de TEXTE du thème, pas celle de la zone : une teinte
           choisie librement par l'utilisateur (bleu vif, jaune…) posée sur son propre fond
           teinté descendait jusqu'à 2,3:1, sous le seuil lisible. L'identité colorée de la
           zone reste portée par la bordure et le fond, qui n'ont eux rien à lire. */}
       <div
         className="rounded-t-[10px] px-3 py-1.5 text-xs font-semibold text-foreground"
-        style={{ backgroundColor: `${d.couleur}33` }}
+        style={{ backgroundColor: `${d.color}33` }}
       >
         {d.label}
       </div>
@@ -97,7 +97,7 @@ function SystemeNode({ data }: NodeProps) {
   return (
     <div
       className="group/sys rounded-lg border-2 bg-card px-3 py-2 shadow-sm"
-      style={{ borderColor: d.couleur, width: SYSTEME_WIDTH }}
+      style={{ borderColor: d.color, width: SYSTEME_WIDTH }}
       title={d.description ?? undefined}
     >
       {/*
@@ -128,9 +128,9 @@ function SystemeNode({ data }: NodeProps) {
           />
         </Fragment>
       ))}
-      <p className="truncate text-sm font-medium">{d.nom}</p>
-      {(d.ip || d.domaine) && (
-        <p className="truncate text-xs text-muted-foreground">{[d.ip, d.domaine].filter(Boolean).join(" · ")}</p>
+      <p className="truncate text-sm font-medium">{d.name}</p>
+      {(d.ip || d.domain) && (
+        <p className="truncate text-xs text-muted-foreground">{[d.ip, d.domain].filter(Boolean).join(" · ")}</p>
       )}
     </div>
   );
@@ -159,7 +159,7 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
     label: string;
     offsetDx: number;
     offsetDy: number;
-    couleur: string;
+    color: string;
     route?: RouteArete;
     onEdit?: () => void;
   };
@@ -212,7 +212,7 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: d.couleur,
+          stroke: d.color,
           // Au survol : trait plus épais et pleinement opaque — le lien se détache de ses
           // voisins, ce qui est précisément ce qu'on cherche dans un faisceau serré.
           strokeWidth: survole ? 3.5 : 2,
@@ -235,8 +235,8 @@ function ConnexionEdge({ id, sourceX, sourceY, targetX, targetY, style, markerEn
             // cible la plus évidente pour « modifier cette connexion ».
             pointerEvents: d.onEdit ? "all" : "none",
             cursor: d.onEdit ? "pointer" : "default",
-            borderColor: survole ? d.couleur : undefined,
-            color: survole ? d.couleur : undefined,
+            borderColor: survole ? d.color : undefined,
+            color: survole ? d.color : undefined,
           }}
           onMouseEnter={() => setSurvole(true)}
           onMouseLeave={() => setSurvole(false)}
@@ -293,7 +293,7 @@ function estimateLabelWidth(label: string): number {
   return Math.max(28, label.length * 6 + 10);
 }
 
-async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Connexion[]): Promise<ElkNode> {
+async function computeLayout(zones: Zone[], systems: System[], connections: Connection[]): Promise<ElkNode> {
   const zoneIds = new Set(zones.map((z) => z.id));
 
   /*
@@ -310,7 +310,7 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
    */
   const noeudDeZone = (zone: Zone): ElkNoeudEntree => {
     const enfantsZones = zones.filter((z) => z.parentId === zone.id).map(noeudDeZone);
-    const enfantsSystemes = systemes
+    const enfantsSystemes = systems
       .filter((s) => s.zoneId === zone.id)
       .map((s) => ({ id: `sys-${s.id}`, width: SYSTEME_WIDTH, height: SYSTEME_HEIGHT }));
     if (enfantsZones.length === 0 && enfantsSystemes.length === 0) {
@@ -332,7 +332,7 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
     elkChildren.push(noeudDeZone(zone));
   }
 
-  for (const s of systemes) {
+  for (const s of systems) {
     if (!s.zoneId || !zoneIds.has(s.zoneId)) {
       elkChildren.push({ id: `sys-${s.id}`, width: SYSTEME_WIDTH, height: SYSTEME_HEIGHT });
     }
@@ -374,11 +374,11 @@ async function computeLayout(zones: Zone[], systemes: Systeme[], connexions: Con
       "elk.layered.edgeLabels.sideSelection": "SMART_DOWN",
     },
     children: elkChildren,
-    edges: connexions.map((c) => ({
+    edges: connections.map((c) => ({
       id: `edge-${c.id}`,
       sources: [`sys-${c.sourceId}`],
       targets: [`sys-${c.destinationId}`],
-      labels: [{ text: `${c.protocole}/${c.port}`, width: estimateLabelWidth(`${c.protocole}/${c.port}`), height: 18 }],
+      labels: [{ text: `${c.protocol}/${c.port}`, width: estimateLabelWidth(`${c.protocol}/${c.port}`), height: 18 }],
     })),
   };
 
@@ -511,12 +511,12 @@ function milieuDuTrace(points: ElkPoint[]): ElkPoint {
 function buildNodes(
   layout: ElkNode,
   zones: Zone[],
-  systemes: Systeme[]
+  systems: System[]
 ): { nodes: Node[]; boxes: Map<string, AbsoluteBox> } {
   const nodes: Node[] = [];
   const boxes = new Map<string, AbsoluteBox>();
   const zoneById = new Map(zones.map((z) => [z.id, z]));
-  const systemeById = new Map(systemes.map((s) => [s.id, s]));
+  const systemeById = new Map(systems.map((s) => [s.id, s]));
 
   /*
    * Descente RÉCURSIVE, en miroir de la mise en page : une zone peut contenir des zones.
@@ -530,14 +530,14 @@ function buildNodes(
    * leur zone contenante : sans cela une zone fille disparaîtrait derrière le fond de sa mère.
    */
   const descendre = (
-    enfants: ElkNode[],
+    children: ElkNode[],
     parentNodeId: string | undefined,
     originX: number,
     originY: number,
     couleurHeritee: string,
     profondeur: number
   ) => {
-    for (const child of enfants) {
+    for (const child of children) {
       const relX = child.x ?? 0;
       const relY = child.y ?? 0;
       const absX = originX + relX;
@@ -552,12 +552,12 @@ function buildNodes(
           ...(parentNodeId ? { parentId: parentNodeId, extent: "parent" as const } : {}),
           position: { x: relX, y: relY },
           style: { width: child.width, height: child.height },
-          data: { label: zone.nom, couleur: zone.couleur, profondeur },
+          data: { label: zone.name, color: zone.color, profondeur },
           draggable: false,
           selectable: false,
           zIndex: -100 + profondeur,
         });
-        descendre(child.children ?? [], child.id, absX, absY, zone.couleur, profondeur + 1);
+        descendre(child.children ?? [], child.id, absX, absY, zone.color, profondeur + 1);
         continue;
       }
 
@@ -575,11 +575,11 @@ function buildNodes(
         width: SYSTEME_WIDTH,
         height: SYSTEME_HEIGHT,
         data: {
-          nom: sys.nom,
+          name: sys.name,
           ip: sys.ip,
-          domaine: sys.domaine,
+          domain: sys.domain,
           description: sys.description,
-          couleur: couleurHeritee,
+          color: couleurHeritee,
         },
         draggable: false,
       });
@@ -650,23 +650,23 @@ function routeAccrochee(route: RouteArete, source: AbsoluteBox, cible: AbsoluteB
 }
 
 function buildEdges(
-  connexions: Connexion[],
+  connections: Connection[],
   boxes: Map<string, AbsoluteBox>,
   routes: Map<string, RouteArete>,
-  onEdit?: (connexion: Connexion) => void
+  onEdit?: (connection: Connection) => void
 ): Edge[] {
   // Regroupement NON directionnel : A→B et B→A comptent pour la MÊME paire, sans quoi deux
   // connexions en sens inverse entre les deux mêmes systèmes se superposeraient (chacune se
   // croyant seule, avec l'indice 0) au lieu d'être écartées l'une de l'autre comme le reste.
   const groups = new Map<string, string[]>();
-  for (const c of connexions) {
+  for (const c of connections) {
     const key = [c.sourceId, c.destinationId].sort().join("|");
     const list = groups.get(key) ?? [];
     list.push(c.id);
     groups.set(key, list);
   }
 
-  return connexions.map((c) => {
+  return connections.map((c) => {
     const key = [c.sourceId, c.destinationId].sort().join("|");
     const group = groups.get(key)!;
     const index = group.indexOf(c.id);
@@ -716,7 +716,7 @@ function buildEdges(
 
     // La couleur vient du PROTOCOLE, pas d'un choix : toutes les connexions HTTPS partagent la
     // même teinte, sur toutes les matrices, sans que personne ait à la régler ni à la retenir.
-    const couleur = couleurDuProtocole(c.protocole);
+    const color = couleurDuProtocole(c.protocol);
 
     return {
       id: `edge-${c.id}`,
@@ -725,15 +725,15 @@ function buildEdges(
       target: `sys-${c.destinationId}`,
       ...handles,
       data: {
-        label: `${c.protocole}/${c.port}`,
+        label: `${c.protocol}/${c.port}`,
         offsetDx,
         offsetDy,
-        couleur,
+        color,
         route,
         onEdit: onEdit ? () => onEdit(c) : undefined,
       },
-      style: { stroke: couleur },
-      markerEnd: { type: MarkerType.ArrowClosed, color: couleur, width: 18, height: 18 },
+      style: { stroke: color },
+      markerEnd: { type: MarkerType.ArrowClosed, color: color, width: 18, height: 18 },
     };
   });
 }
@@ -760,10 +760,10 @@ function ConnectDialog({
   matrixId: string;
   pending: { sourceId: string; destinationId: string } | null;
   onClose: () => void;
-  systemeById: Map<string, Systeme>;
+  systemeById: Map<string, System>;
 }) {
   const { t } = useTranslation();
-  const [protocole, setProtocole] = useState("");
+  const [protocol, setProtocole] = useState("");
   const [port, setPort] = useState("");
   const createConnexion = useCreateConnexion(matrixId);
 
@@ -776,12 +776,12 @@ function ConnectDialog({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!pending || !protocole.trim() || !port.trim()) return;
+    if (!pending || !protocol.trim() || !port.trim()) return;
     try {
       await createConnexion.mutateAsync({
         sourceId: pending.sourceId,
         destinationId: pending.destinationId,
-        protocole: protocole.trim(),
+        protocol: protocol.trim(),
         port: port.trim(),
       });
       toast.success(t("flowMatrix.connexions.createSuccess"));
@@ -801,8 +801,8 @@ function ConnectDialog({
           <DialogTitle>{t("flowMatrix.connexions.newTitle")}</DialogTitle>
           <DialogDescription>
             {t("flowMatrix.connexions.newDescription", {
-              source: source?.nom ?? "?",
-              destination: destination?.nom ?? "?",
+              source: source?.name ?? "?",
+              destination: destination?.name ?? "?",
             })}
           </DialogDescription>
         </DialogHeader>
@@ -812,7 +812,7 @@ function ConnectDialog({
               <Label htmlFor="new-conn-protocole">{t("flowMatrix.connexions.protocolLabel")}</Label>
               <Input
                 id="new-conn-protocole"
-                value={protocole}
+                value={protocol}
                 onChange={(e) => setProtocole(e.target.value)}
                 placeholder="HTTPS"
                 autoFocus
@@ -831,7 +831,7 @@ function ConnectDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={!protocole.trim() || !port.trim() || createConnexion.isPending}>
+            <Button type="submit" disabled={!protocol.trim() || !port.trim() || createConnexion.isPending}>
               {t("common.create")}
             </Button>
           </DialogFooter>
@@ -862,15 +862,15 @@ export type DiagramInteractions = {
 export function FlowMatrixDiagram({
   matrixId,
   zones,
-  systemes,
-  connexions,
+  systems,
+  connections,
   readOnly = false,
   interactions,
 }: {
   matrixId: string;
   zones: Zone[];
-  systemes: Systeme[];
-  connexions: Connexion[];
+  systems: System[];
+  connections: Connection[];
   /** Aperçu figé : aucun geste, aucune boîte. */
   readOnly?: boolean;
   interactions?: DiagramInteractions;
@@ -886,7 +886,7 @@ export function FlowMatrixDiagram({
   const [systemeEdite, setSystemeEdite] = useState<string | null>(null);
   const [connexionEditee, setConnexionEditee] = useState<string | null>(null);
 
-  const systemeById = new Map(systemes.map((s) => [s.id, s]));
+  const systemeById = new Map(systems.map((s) => [s.id, s]));
 
   /*
    * Les callbacks de l'appelant passent par une RÉFÉRENCE, jamais par les dépendances de l'effet
@@ -899,7 +899,7 @@ export function FlowMatrixDiagram({
   interactionsRef.current = interactions;
 
   const onConnect = useCallback(
-    (params: Connection) => {
+    (params: FlowConnection) => {
       if (readOnly) return;
       const sourceId = systemeIdFromNode(params.source);
       const destinationId = systemeIdFromNode(params.target);
@@ -926,7 +926,7 @@ export function FlowMatrixDiagram({
   );
 
   const onEditConnexion = useCallback(
-    (c: Connexion) => {
+    (c: Connection) => {
       const ext = interactionsRef.current;
       if (ext) ext.onModifierConnexion(c.id);
       else setConnexionEditee(c.id);
@@ -937,7 +937,7 @@ export function FlowMatrixDiagram({
   // Un système ne se connecte pas à lui-même : React Flow refuse alors le tracé pendant le
   // geste (retour visuel immédiat) plutôt que de le laisser aboutir sur une erreur serveur.
   const isValidConnection = useCallback(
-    (c: Connection | Edge) => {
+    (c: FlowConnection | Edge) => {
       if (readOnly) return false;
       const s = systemeIdFromNode("source" in c ? c.source : null);
       const d = systemeIdFromNode("target" in c ? c.target : null);
@@ -949,22 +949,22 @@ export function FlowMatrixDiagram({
   useEffect(() => {
     let cancelled = false;
     setIsLayouting(true);
-    computeLayout(zones, systemes, connexions).then((layout) => {
+    computeLayout(zones, systems, connections).then((layout) => {
       if (cancelled) return;
-      const { nodes: builtNodes, boxes } = buildNodes(layout, zones, systemes);
+      const { nodes: builtNodes, boxes } = buildNodes(layout, zones, systems);
       setNodes(builtNodes);
-      setEdges(buildEdges(connexions, boxes, collecterRoutes(layout), readOnly ? undefined : onEditConnexion));
+      setEdges(buildEdges(connections, boxes, collecterRoutes(layout), readOnly ? undefined : onEditConnexion));
       setIsLayouting(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [zones, systemes, connexions, readOnly, onEditConnexion]);
+  }, [zones, systems, connections, readOnly, onEditConnexion]);
 
   // Des zones sans aucun système méritent déjà d'être dessinées : c'est le début normal d'une
   // matrice (on pose le découpage réseau, puis on le remplit). Le message d'invite ne reste
   // que pour une matrice réellement vide.
-  if (systemes.length === 0 && zones.length === 0) {
+  if (systems.length === 0 && zones.length === 0) {
     return (
       <div className="flex h-[420px] min-h-0 items-center justify-center rounded-lg border text-sm text-muted-foreground xl:h-auto xl:flex-1">
         {t("flowMatrix.diagram.empty")}
@@ -1006,14 +1006,14 @@ export function FlowMatrixDiagram({
             className="!h-24 !w-40 !rounded-md !border"
             maskColor={resolvedTheme === "dark" ? "rgb(0 0 0 / 0.6)" : "rgb(255 255 255 / 0.6)"}
             nodeStrokeWidth={3}
-            nodeColor={(n) => (n.type === "zoneNode" ? "transparent" : ((n.data as { couleur?: string })?.couleur ?? NEUTRAL_COLOR))}
-            nodeStrokeColor={(n) => ((n.data as { couleur?: string })?.couleur ?? NEUTRAL_COLOR)}
+            nodeColor={(n) => (n.type === "zoneNode" ? "transparent" : ((n.data as { color?: string })?.color ?? NEUTRAL_COLOR))}
+            nodeStrokeColor={(n) => ((n.data as { color?: string })?.color ?? NEUTRAL_COLOR)}
           />
         </ReactFlow>
       )}
 
       {/* Indice d'usage : rien dans un diagramme ne dit qu'on peut y tracer un lien. */}
-      {!isLayouting && !readOnly && systemes.length >= 2 && (
+      {!isLayouting && !readOnly && systems.length >= 2 && (
         <p className="pointer-events-none absolute top-2 left-2 z-10 rounded-md border bg-card/90 px-2 py-1 text-[11px] text-muted-foreground shadow-sm">
           {t("flowMatrix.diagram.connectHint")} {t("flowMatrix.diagram.editHint")}
         </p>
@@ -1035,15 +1035,15 @@ export function FlowMatrixDiagram({
       {!interactions && systemeEdite && systemeById.get(systemeEdite) && (
         <EditSystemeDialog
           matrixId={matrixId}
-          systeme={systemeById.get(systemeEdite)!}
+          system={systemeById.get(systemeEdite)!}
           open
           onOpenChange={(v) => !v && setSystemeEdite(null)}
         />
       )}
-      {!interactions && connexionEditee && connexions.find((c) => c.id === connexionEditee) && (
+      {!interactions && connexionEditee && connections.find((c) => c.id === connexionEditee) && (
         <EditConnexionDialog
           matrixId={matrixId}
-          connexion={connexions.find((c) => c.id === connexionEditee)!}
+          connection={connections.find((c) => c.id === connexionEditee)!}
           open
           onOpenChange={(v) => !v && setConnexionEditee(null)}
         />

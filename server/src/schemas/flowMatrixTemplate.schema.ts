@@ -13,17 +13,17 @@ import { z } from "zod";
 const COULEUR = /^#[0-9a-fA-F]{6}$/;
 
 export const templateZoneSchema = z.object({
-  nom: z.string().trim().min(1, "Le nom de la zone est requis"),
-  couleur: z.string().regex(COULEUR, "Couleur invalide (format #rrggbb attendu)").default("#64748b"),
+  name: z.string().trim().min(1, "Le nom de la zone est requis"),
+  color: z.string().regex(COULEUR, "Couleur invalide (format #rrggbb attendu)").default("#64748b"),
   /** Nom d'une autre zone du contenu, ou null pour une zone de premier niveau. */
   parent: z.string().trim().nullish().transform((v) => v || null),
 });
 
 export const templateSystemeSchema = z.object({
-  nom: z.string().trim().min(1, "Le nom du système est requis"),
+  name: z.string().trim().min(1, "Le nom du système est requis"),
   description: z.string().trim().nullish().transform((v) => v || null),
   ip: z.string().trim().nullish().transform((v) => v || null),
-  domaine: z.string().trim().nullish().transform((v) => v || null),
+  domain: z.string().trim().nullish().transform((v) => v || null),
   /** Nom d'une zone du modèle, ou null pour un système hors zone. */
   zone: z.string().trim().nullish().transform((v) => v || null),
 });
@@ -31,7 +31,7 @@ export const templateSystemeSchema = z.object({
 export const templateConnexionSchema = z.object({
   source: z.string().trim().min(1, "La source est requise"),
   destination: z.string().trim().min(1, "La destination est requise"),
-  protocole: z.string().trim().min(1, "Le protocole est requis"),
+  protocol: z.string().trim().min(1, "Le protocole est requis"),
   // Chaîne et non nombre : on rencontre « 443 », mais aussi « 8080-8090 » ou « 443/tcp ».
   port: z.string().trim().min(1, "Le port est requis"),
 });
@@ -39,38 +39,38 @@ export const templateConnexionSchema = z.object({
 export const templateContenuSchema = z
   .object({
     zones: z.array(templateZoneSchema).default([]),
-    systemes: z.array(templateSystemeSchema).default([]),
-    connexions: z.array(templateConnexionSchema).default([]),
+    systems: z.array(templateSystemeSchema).default([]),
+    connections: z.array(templateConnexionSchema).default([]),
   })
-  .superRefine((contenu, ctx) => {
+  .superRefine((content, ctx) => {
     const zoneNames = new Set<string>();
-    contenu.zones.forEach((zone, index) => {
-      if (zoneNames.has(zone.nom)) {
-        ctx.addIssue({ code: "custom", path: ["zones", index, "nom"], message: `Zone en double : "${zone.nom}"` });
+    content.zones.forEach((zone, index) => {
+      if (zoneNames.has(zone.name)) {
+        ctx.addIssue({ code: "custom", path: ["zones", index, "name"], message: `Zone en double : "${zone.name}"` });
       }
-      zoneNames.add(zone.nom);
+      zoneNames.add(zone.name);
     });
 
     // La hiérarchie est vérifiée ICI, au même titre que les références de systèmes : un contenu
     // accepté doit pouvoir s'appliquer sans que l'affichage, qui descend l'arbre, ne boucle.
-    const parentParNom = new Map(contenu.zones.map((z) => [z.nom, z.parent]));
-    contenu.zones.forEach((zone, index) => {
+    const parentParNom = new Map(content.zones.map((z) => [z.name, z.parent]));
+    content.zones.forEach((zone, index) => {
       if (!zone.parent) return;
       if (!zoneNames.has(zone.parent)) {
         ctx.addIssue({
           code: "custom",
           path: ["zones", index, "parent"],
-          message: `La zone "${zone.nom}" référence une zone parente inconnue : "${zone.parent}"`,
+          message: `La zone "${zone.name}" référence une zone parente inconnue : "${zone.parent}"`,
         });
         return;
       }
       let courant: string | null | undefined = zone.parent;
-      for (let pas = 0; courant && pas <= contenu.zones.length; pas += 1) {
-        if (courant === zone.nom) {
+      for (let pas = 0; courant && pas <= content.zones.length; pas += 1) {
+        if (courant === zone.name) {
           ctx.addIssue({
             code: "custom",
             path: ["zones", index, "parent"],
-            message: `Boucle de zones : "${zone.nom}" se contient elle-même`,
+            message: `Boucle de zones : "${zone.name}" se contient elle-même`,
           });
           return;
         }
@@ -79,44 +79,44 @@ export const templateContenuSchema = z
     });
 
     const systemeNames = new Set<string>();
-    contenu.systemes.forEach((systeme, index) => {
-      if (systemeNames.has(systeme.nom)) {
+    content.systems.forEach((system, index) => {
+      if (systemeNames.has(system.name)) {
         ctx.addIssue({
           code: "custom",
-          path: ["systemes", index, "nom"],
-          message: `Système en double : "${systeme.nom}"`,
+          path: ["systems", index, "name"],
+          message: `Système en double : "${system.name}"`,
         });
       }
-      systemeNames.add(systeme.nom);
-      if (systeme.zone && !zoneNames.has(systeme.zone)) {
+      systemeNames.add(system.name);
+      if (system.zone && !zoneNames.has(system.zone)) {
         ctx.addIssue({
           code: "custom",
-          path: ["systemes", index, "zone"],
-          message: `Le système "${systeme.nom}" référence une zone inconnue : "${systeme.zone}"`,
+          path: ["systems", index, "zone"],
+          message: `Le système "${system.name}" référence une zone inconnue : "${system.zone}"`,
         });
       }
     });
 
-    contenu.connexions.forEach((connexion, index) => {
-      if (!systemeNames.has(connexion.source)) {
+    content.connections.forEach((connection, index) => {
+      if (!systemeNames.has(connection.source)) {
         ctx.addIssue({
           code: "custom",
-          path: ["connexions", index, "source"],
-          message: `Système source inconnu : "${connexion.source}"`,
+          path: ["connections", index, "source"],
+          message: `Système source inconnu : "${connection.source}"`,
         });
       }
-      if (!systemeNames.has(connexion.destination)) {
+      if (!systemeNames.has(connection.destination)) {
         ctx.addIssue({
           code: "custom",
-          path: ["connexions", index, "destination"],
-          message: `Système destination inconnu : "${connexion.destination}"`,
+          path: ["connections", index, "destination"],
+          message: `Système destination inconnu : "${connection.destination}"`,
         });
       }
-      if (connexion.source === connexion.destination) {
+      if (connection.source === connection.destination) {
         ctx.addIssue({
           code: "custom",
-          path: ["connexions", index, "destination"],
-          message: `Source et destination identiques : "${connexion.source}"`,
+          path: ["connections", index, "destination"],
+          message: `Source et destination identiques : "${connection.source}"`,
         });
       }
     });
@@ -125,7 +125,7 @@ export const templateContenuSchema = z
 export type TemplateContenu = z.infer<typeof templateContenuSchema>;
 
 export const createFlowMatrixTemplateSchema = z.object({
-  nom: z.string().trim().min(1, "Le nom est requis"),
+  name: z.string().trim().min(1, "Le nom est requis"),
   description: z.string().trim().nullish().transform((v) => v || null),
   /**
    * Deux façons de créer un modèle, exclusives :
@@ -133,19 +133,19 @@ export const createFlowMatrixTemplateSchema = z.object({
    *  - `fromMatrixId` : capturé depuis une matrice existante (« Définir comme modèle »).
    * Aucun des deux : un modèle vide, à remplir ensuite.
    */
-  contenu: templateContenuSchema.optional(),
+  content: templateContenuSchema.optional(),
   fromMatrixId: z.string().optional(),
 });
 
 export const updateFlowMatrixTemplateSchema = z.object({
-  nom: z.string().trim().min(1, "Le nom est requis").optional(),
+  name: z.string().trim().min(1, "Le nom est requis").optional(),
   // Absente : inchangée (la route ne l'écrit pas). Vide : effacée.
   description: z
     .string()
     .trim()
     .nullish()
     .transform((v) => (v === undefined ? undefined : v || null)),
-  contenu: templateContenuSchema.optional(),
+  content: templateContenuSchema.optional(),
 });
 
 /** Application d'un modèle à une matrice existante : remplacement intégral du contenu. */
@@ -153,4 +153,4 @@ export const applyTemplateSchema = z.object({
   templateId: z.string().min(1),
 });
 
-export const CONTENU_VIDE: TemplateContenu = { zones: [], systemes: [], connexions: [] };
+export const CONTENU_VIDE: TemplateContenu = { zones: [], systems: [], connections: [] };
