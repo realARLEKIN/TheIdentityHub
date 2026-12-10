@@ -69,3 +69,17 @@ test("package < v17 : sections renommées, package v17 laissé tel quel", () => 
   const actuel = { formatVersion: 17, procedures: [{ nom: "garde ce nom" }] };
   assert.equal(legacy.upgradeLegacyPackage(actuel), actuel);
 });
+
+test("définition d'authentification : en-têtes de la requête de jeton et de l'injection", async () => {
+  const { authDefinitionSchema } = await import("../schemas/authDefinition.schema");
+  const jeton = legacy.authDefinition({
+    mode: "token_request",
+    champs: [{ cle: "client_id", label: "Client ID", secret: false }],
+    token_request: { method: "POST", path: "/oauth/token", headers: [{ nom: "Accept", value_template: "application/json" }], body_type: "none" },
+    token_extraction: { token_path: "access_token" },
+    injection: { header: "Authorization", value_template: "Bearer {access_token}" },
+  });
+  assert.ok(authDefinitionSchema.safeParse(jeton).success, JSON.stringify(jeton));
+  const custom = legacy.authDefinition({ mode: "custom", fields: [{ key: "k", label: "K", secret: true }], injection: { headers: [{ nom: "X-Api-Key", value_template: "{k}" }] } });
+  assert.ok(authDefinitionSchema.safeParse(custom).success, JSON.stringify(custom));
+});

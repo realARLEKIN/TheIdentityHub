@@ -32,6 +32,8 @@ const DATA_STEPS: Record<string, [table: string, column: string, convert: (v: un
     ["flow_matrix_templates", "content", legacy.templateContent],
     ["assistant_messages", "actions_state", legacy.actionsState],
   ],
+  // La première étape oubliait le `nom` des en-têtes d'authentification (requête de jeton, mode custom).
+  "20261212090000_auth_header_names": [["auth_methods", "definition", legacy.authDefinition]],
 };
 
 export async function convertJsonColumn(db: PrismaClient, table: string, column: string, convert: (v: unknown) => unknown) {

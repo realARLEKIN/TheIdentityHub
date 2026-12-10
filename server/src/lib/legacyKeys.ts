@@ -27,9 +27,13 @@ function champ(o: unknown, nom: string, f: (x: unknown) => unknown): unknown {
   return estObjet(o) && nom in o ? { ...o, [nom]: f(o[nom]) } : o;
 }
 
-/** Définition d'une méthode d'authentification : `champs[].cle`. */
-export const authDefinition = (v: unknown) =>
-  champ(renommer(v, { champs: "fields" }), "fields", (f) => liste(f, (c) => renommer(c, { cle: "key" })));
+const enTetesAuth = (h: unknown) => liste(h, (x) => renommer(x, { nom: "name" }));
+
+/** Définition d'une méthode d'authentification : `champs[].cle`, et `nom` des en-têtes (jeton, injection). */
+export function authDefinition(v: unknown): unknown {
+  const o = champ(renommer(v, { champs: "fields" }), "fields", (f) => liste(f, (c) => renommer(c, { cle: "key" })));
+  return champ(champ(o, "token_request", (t) => champ(t, "headers", enTetesAuth)), "injection", (i) => champ(i, "headers", enTetesAuth));
+}
 
 /** En-têtes d'une requête : `[{ nom, valueTemplate }]`. */
 export const headers = (v: unknown) => liste(v, (h) => renommer(h, { nom: "name" }));
