@@ -262,13 +262,32 @@ function LoadStatus({ summary }: { summary: ScheduleLoadSummary }) {
             {s.message ? ` · ${text(s.message)}` : ""}
           </summary>
           {s.failures && (
-            <ul className="mt-1 space-y-0.5 pl-3 text-muted-foreground">
-              {s.failures.slice(0, 20).map((f, i) => (
-                <li key={i}>
-                  {f.name}: {text(f.message)} {f.httpStatus ? `(HTTP ${f.httpStatus})` : ""}
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* Échecs regroupés par connecteur : un type de source qui échoue en bloc saute aux yeux. */}
+              {s.failures.some((f) => f.detail) && (
+                <p className="mt-1 pl-3">
+                  {t("visualizer.schedules.failuresByConnector")}{" "}
+                  {Object.entries(
+                    s.failures.reduce<Record<string, number>>((acc, f) => {
+                      const k = f.detail || "?";
+                      acc[k] = (acc[k] ?? 0) + 1;
+                      return acc;
+                    }, {})
+                  )
+                    .sort(([, a], [, b]) => b - a)
+                    .map(([k, n]) => `${k} ×${n}`)
+                    .join(", ")}
+                </p>
+              )}
+              <ul className="mt-1 space-y-0.5 pl-3 text-muted-foreground">
+                {s.failures.slice(0, 20).map((f, i) => (
+                  <li key={i}>
+                    {f.name}
+                    {f.detail ? ` (${f.detail})` : ""}: {text(f.message)} {f.httpStatus ? `(HTTP ${f.httpStatus})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </details>
       ))}

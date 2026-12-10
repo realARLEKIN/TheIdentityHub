@@ -3259,7 +3259,8 @@
           "windows": "Quand",
           "explain": "Pourquoi c’est important"
         }
-      }
+      },
+      "failuresByConnector": "Échecs par connecteur :"
     }
   },
   "shortcuts": {

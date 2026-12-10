@@ -32,7 +32,8 @@ export type CallStatus = {
   message?: I18nMessage | string;
   httpStatus?: number;
   /** Appels « par objet » en échec (source, modèle de campagne). */
-  failures?: { name: string; message: I18nMessage | string; httpStatus?: number }[];
+  /** `detail` : connecteur de la source, pour voir si les échecs touchent un type de source précis. */
+  failures?: { name: string; detail?: string; message: I18nMessage | string; httpStatus?: number }[];
 };
 
 export type ScheduleLoad = {
@@ -67,7 +68,7 @@ async function run(envId: string, key: string, ctx: EnvironnementExecutionContex
 }
 
 /** Un appel rejoué objet par objet : statut cumulé, échecs listés ; `skip404` : un 404 veut dire « rien ». */
-async function perObject<T extends { id: string; name: string }>(envId: string, key: string, ctx: EnvironnementExecutionContext, objects: T[], param: string, concurrency: number, onRows: (o: T, rows: Row[]) => void, skip404 = false): Promise<CallStatus> {
+async function perObject<T extends { id: string; name: string; detail?: string }>(envId: string, key: string, ctx: EnvironnementExecutionContext, objects: T[], param: string, concurrency: number, onRows: (o: T, rows: Row[]) => void, skip404 = false): Promise<CallStatus> {
   const status: CallStatus = { key, status: "ok", count: 0, calls: 0, failures: [] };
   if (!objects.length) return { ...status, status: "notRun", failures: undefined };
   let stop: CallStatus["status"] | null = null;
@@ -87,7 +88,7 @@ async function perObject<T extends { id: string; name: string }>(envId: string, 
     }
     if (res.status.status === "error") {
       if (skip404 && res.httpStatus === 404) return;
-      status.failures!.push({ name: o.name, message: res.status.message ?? "", httpStatus: res.httpStatus });
+      status.failures!.push({ name: o.name, detail: o.detail || undefined, message: res.status.message ?? "", httpStatus: res.httpStatus });
       return;
     }
     status.count += res.rows.length;
@@ -123,7 +124,9 @@ async function loadIsc(envId: string, ctx: EnvironnementExecutionContext, concur
   };
 
   // Sources → planifications de chaque source.
-  const srcList = sources.rows.map((r) => ({ id: str(field(r, "id")), name: str(field(r, "name")) || str(field(r, "id")) })).filter((s) => s.id);
+  const srcList = sources.rows
+    .map((r) => ({ id: str(field(r, "id")), name: str(field(r, "name")) || str(field(r, "id")), detail: str(field(r, "connectorName")) || str(field(r, "type")) }))
+    .filter((s) => s.id);
   statuses.push(
     await perObject(envId, "isc.sources.schedules", ctx, srcList, "sourceId", concurrency, (s, rows) => {
       for (const r of rows) {

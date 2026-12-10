@@ -30,7 +30,7 @@ export type ScheduleCallStatus = {
   calls: number;
   message?: I18nMessage | string;
   httpStatus?: number;
-  failures?: { name: string; message: I18nMessage | string; httpStatus?: number }[];
+  failures?: { name: string; detail?: string; message: I18nMessage | string; httpStatus?: number }[];
 };
 
 export type ScheduleLoadSummary = {
