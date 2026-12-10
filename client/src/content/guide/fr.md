@@ -159,7 +159,7 @@ Composez des widgets (tuile, jauge, camembert, barres, tableau), puis assemblez-
 
 - **Critères** : filtrez les lignes avant le calcul (`equals`, `contains`, supérieur à…). Un **critère sur une liste** teste les champs d'un même élément.
 - **Critères de date** : `today - 30d`, `now - 12h`, `today - 1mo`. Le bouton « ? » détaille les conventions.
-- **Correspondances** : traduisez `1` / `0` en « OK » / « En échec » avec une couleur.
+- **Correspondances** : traduisez `1` / `0` en « OK » / « En échec » avec une **sévérité** — Bon, Neutre, Attention, Sérieux ou Critique — qui colore la part ou la tuile. Choisissez un champ ayant une correspondance comme **champ de sévérité** pour teinter aussi les lignes de la vue détaillée.
 - **Conformité** : un sens (plus bas = mieux, ou l'inverse) et deux seuils.
 - Aperçu sur un environnement de référence avant la diffusion en Supervision.
 

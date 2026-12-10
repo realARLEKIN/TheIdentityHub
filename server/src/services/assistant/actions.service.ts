@@ -117,6 +117,19 @@ function lisible(v: unknown): unknown {
   return v;
 }
 
+/** Corps réellement envoyé : une mise à jour se complète de l'état actuel quand le type le permet. */
+async function corpsEcriture(def: TypeAction, op: string, id: string | undefined, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (op !== "update" || !id || !def.complet) return data;
+  const actuel = await def.complet(id);
+  return actuel ? { ...actuel, ...data } : data;
+}
+
+/** Propriétés que le schéma ne connaît pas : refusées, plutôt qu'ignorées sans le dire. */
+function clesInconnues(schema: z.ZodType, data: Record<string, unknown>): string[] {
+  const props = (z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as { properties?: Record<string, unknown> }).properties;
+  return props ? Object.keys(data).filter((k) => !(k in props)) : [];
+}
+
 const estObjet = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
 /**
@@ -231,7 +244,10 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     }
 
     const ecriture = action.op === "create" ? def.create : def.update;
-    const parse = ecriture.schema.safeParse(substituer(data, () => ID_FICTIF));
+    const inconnues = clesInconnues(ecriture.schema, data);
+    if (inconnues.length) erreurs.push(`propriété(s) inconnue(s) pour ${def.label} : ${inconnues.join(", ")}`);
+    const corps = action.op === "update" && action.id && !REF.test(action.id) ? await corpsEcriture(def, action.op, action.id, data) : data;
+    const parse = ecriture.schema.safeParse(substituer(corps, () => ID_FICTIF));
     if (!parse.success) erreurs.push(...messagesZod(parse.error));
 
     const apercu: ApercuAction = {
@@ -362,7 +378,7 @@ export async function appliquerLot(
           "Content-Type": "application/json",
           ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify(await corpsEcriture(def, action.op, action.id, data)),
       });
       const corps = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
@@ -412,7 +428,11 @@ export function documentationActions(suppressions = false): string {
         `### \`${cle}\` — ${def.label}\n` +
         (def.note ? `${def.note}\n` : "") +
         `create (${def.create.methode}) : ${js(def.create.schema)}\n` +
-        `update (${def.update.methode}, champs partiels) : ${js(def.update.schema)}`
+        `update (${def.update.methode}, ${
+          def.update.methode === "PATCH" || def.complet
+            ? "champs partiels : les champs absents sont conservés"
+            : "objet complet : un champ absent reprend sa valeur par défaut, renvoie-les tous"
+        }) : ${js(def.update.schema)}`
       );
     })
     .join("\n\n");

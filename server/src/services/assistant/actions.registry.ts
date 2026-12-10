@@ -20,6 +20,7 @@ import {
   updateDashboardSchema,
   updateDashboardWidgetSchema,
 } from "../../schemas/dashboard.schema";
+import { widgetRowToApi } from "../dashboard/dashboard.service";
 import { createProcedureSchema, updateProcedureSchema } from "../../schemas/procedure.schema";
 import { createBulkScenarioSchema, updateBulkScenarioSchema } from "../../schemas/bulkScenario.schema";
 import { createFlowMatrixSchema, updateFlowMatrixSchema } from "../../schemas/flowMatrix.schema";
@@ -50,6 +51,12 @@ export type TypeAction = {
   update: Ecriture;
   /** Lecture de l'état actuel (aperçu d'une modification, contrôle d'existence). */
   lire: (id: string) => Promise<Record<string, unknown> | null>;
+  /**
+   * État complet sous la forme qu'attend la mise à jour. Présent : une mise à jour PUT ne porte que
+   * les champs qui changent, le reste est repris de l'objet (sinon un champ omis repartirait à sa
+   * valeur par défaut — les correspondances d'un widget, par exemple, seraient vidées).
+   */
+  complet?: (id: string) => Promise<Record<string, unknown> | null>;
   /** Écran de l'objet, quand il en a un — lien proposé après application. */
   lien?: (id: string, obj: Record<string, unknown>) => string | null;
   /** Précision pour le modèle, ajoutée au prompt. */
@@ -146,7 +153,15 @@ export const ACTION_TYPES = {
     create: widgets.post(createDashboardWidgetSchema),
     update: widgets.put(updateDashboardWidgetSchema),
     lire: async (id) => asRecord(await prisma.dashboardWidget.findUnique({ where: { id } })),
+    complet: async (id) => {
+      const row = await prisma.dashboardWidget.findUnique({ where: { id } });
+      return row ? widgetRowToApi(row) : null;
+    },
     lien: () => "/admin/dashboards",
+    note:
+      "Sévérité par valeur : `couleur` d'une entrée de `valueMappings[].entries[]` vaut good, neutral, warning, serious ou critical (Bon / Neutre / Attention / Sérieux / Critique). " +
+      "Elle colore la part ou la tuile ; `severityField` (un champ ayant une correspondance) tinte en plus les lignes de la modale de détail. " +
+      "Pour la changer, renvoie `valueMappings` en entier (chaque entrée avec sa `couleur`) : une liste envoyée remplace l'ancienne.",
   },
   dashboard: {
     label: "Dashboard",

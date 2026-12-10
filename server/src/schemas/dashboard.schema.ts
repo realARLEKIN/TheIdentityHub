@@ -25,7 +25,13 @@ export const valueMappingSchema = z.object({
         // Comparée en chaîne : les API renvoient indifféremment 1, "1" ou true.
         value: z.string(),
         label: z.string().trim().min(1),
-        couleur: z.string().trim().min(1).optional(),
+        // Rôle de statut (sévérité) : good | neutral | warning | serious | critical.
+        couleur: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe("Sévérité de la valeur : good, neutral, warning, serious ou critical."),
       })
     )
     .default([]),

@@ -159,7 +159,7 @@ Build widgets (tile, gauge, pie, bars, table), then assemble them into dashboard
 
 - **Criteria**: filter rows before computing (`equals`, `contains`, greater than…). A **criterion on a list** tests the fields of one same item.
 - **Date criteria**: `today - 30d`, `now - 12h`, `today - 1mo`. The “?” button details the conventions.
-- **Mappings**: turn `1` / `0` into “OK” / “Failed” with a colour.
+- **Mappings**: turn `1` / `0` into “OK” / “Failed” with a **severity** — Good, Neutral, Warning, Serious or Critical — that colours the slice or tile. Pick a mapped field as **severity field** to also tint the rows of the detail view.
 - **Compliance**: a direction (lower is better, or the opposite) and two thresholds.
 - Preview on a reference environment before publishing to Supervision.
 

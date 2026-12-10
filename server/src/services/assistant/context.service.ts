@@ -68,7 +68,7 @@ function tronquer(texte: string, max: number): string {
 }
 
 /** Instantané de la configuration — noms, structures et modèles, jamais de valeurs secrètes. */
-async function blocConfiguration(): Promise<string> {
+export async function blocConfiguration(): Promise<string> {
   const [authMethods, solutions, capabilities, requests, sequences, dashboards, widgets, procedures, scenarios, clients, folders, matrices, modeles] = await Promise.all([
     prisma.authMethod.findMany({ orderBy: { nom: "asc" } }),
     prisma.solution.findMany({ orderBy: { nom: "asc" }, include: { authMethod: { select: { nom: true } } } }),
@@ -148,7 +148,19 @@ async function blocConfiguration(): Promise<string> {
   if (dashboards.length || widgets.length) {
     l.push(`\n### Dashboards (${dashboards.length}) et widgets (${widgets.length})`);
     for (const d of dashboards) l.push(`- Dashboard [${d.solution.nom}] **${d.nom}** (id:${d.id}, ${parseJson<string[]>(d.widgetIds, []).length} widgets)`);
-    for (const w of widgets) l.push(`- Widget [${w.solution.nom}] **${w.titre}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\``);
+    for (const w of widgets) {
+      // Définition complète : sans elle, l'assistant ne voit ni les correspondances (et leur sévérité,
+      // `couleur`), ni le filtre, ni les seuils — et ne peut ni les lire ni les conserver.
+      const def = {
+        aggregation: parseJson(w.aggregation, null),
+        filter: w.filter ? parseJson(w.filter, null) : null,
+        valueMappings: parseJson(w.valueMappings, []),
+        severityField: w.severityField,
+        compliance: w.compliance ? parseJson(w.compliance, null) : null,
+        layout: parseJson(w.layout, null),
+      };
+      l.push(`- Widget [${w.solution.nom}] **${w.titre}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
+    }
   }
 
   if (scenarios.length) {
