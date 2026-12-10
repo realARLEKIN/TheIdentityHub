@@ -118,3 +118,53 @@ test("modifier une requête lue par le comparateur ou le modèle d'identité est
   const { blocConfiguration } = await import("./context.service");
   assert.match(await blocConfiguration(), /ISC - List sources.*⚠ read by: identity model SailPoint ISC/);
 });
+
+test("dupliquer puis modifier la copie dans le même lot laisse l'original intact", async () => {
+  const { apercuLot, appliquerLot } = await import("./actions.service");
+  const lot = {
+    actions: [
+      { op: "duplicate" as const, type: "widget" as const, id: widgetId, ref: "copie", data: {} },
+      { op: "update" as const, type: "widget" as const, id: "$ref:copie", data: { title: "Clusters (copy)" } },
+    ],
+  };
+  const apercu = await apercuLot(lot);
+  assert.deepEqual(apercu.map((a) => a.errors), [[], []]);
+  const results = await appliquerLot(lot, base);
+  assert.deepEqual(results.map((r) => r.status), ["ok", "ok"], JSON.stringify(results));
+  const copie = await prisma.dashboardWidget.findUniqueOrThrow({ where: { id: results[0].id! } });
+  assert.equal(copie.title, "Clusters (copy)");
+  assert.deepEqual(JSON.parse(copie.valueMappings), MAPPINGS);
+  assert.equal((await prisma.dashboardWidget.findUniqueOrThrow({ where: { id: widgetId } })).title, "Clusters by status");
+});
+
+test("une création qui ressemble à un objet existant est signalée", async () => {
+  const w = await prisma.dashboardWidget.findUniqueOrThrow({ where: { id: widgetId } });
+  const { apercuLot } = await import("./actions.service");
+  const [widget, requete, capability] = await apercuLot({
+    actions: [
+      { op: "create", type: "widget", data: { solutionId: w.solutionId, title: "Autre", type: "pie", capabilityKey: "isc.clusters", aggregation: { field: "status", mode: "countBy" } } },
+      { op: "create", type: "request", data: { solutionId: w.solutionId, name: "Sources bis", method: "GET", pathTemplate: "/sources/v1" } },
+      { op: "create", type: "capability", data: { key: "isc.sources.list", label: "x", kind: "collection" } },
+    ],
+  });
+  assert.match(widget.warnings?.join() ?? "", /Clusters by status/);
+  assert.match(requete.warnings?.join() ?? "", /ISC - List sources/);
+  assert.match(capability.warnings?.join() ?? "", /isc\.sources\.list/);
+});
+
+test("lecture : bloc ih-read et définition de l'objet ouvert à l'écran", async () => {
+  const { extraireLecture, lireDefinitions } = await import("./reading.service");
+  const req = await prisma.apiRequest.findFirstOrThrow({ where: { name: "ISC - List sources" } });
+  const lectures = extraireLecture('```ih-read\n[{ "type": "request", "id": "' + req.id + '" }, { "type": "nope", "id": "x" }]\n```');
+  assert.equal(lectures?.length, 2);
+  const texte = await lireDefinitions(lectures!);
+  assert.match(texte, /"pathTemplate": "\/sources\/v1"/);
+  assert.match(texte, /"pagination": \{\n  "mode": "none"/);
+  assert.match(texte, /Unknown type/);
+  assert.equal(extraireLecture("pas de bloc"), null);
+
+  const { construirePromptSysteme } = await import("./context.service");
+  const { reglagesAssistant } = await import("./assistantSettings.service");
+  const prompt = await construirePromptSysteme(await reglagesAssistant(), { path: `/admin/api-catalog?solution=${req.solutionId}&request=${req.id}` }, "en");
+  assert.match(prompt, /Object on screen: `request`[\s\S]*"\/sources\/v1"/);
+});

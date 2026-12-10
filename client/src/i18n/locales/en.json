@@ -2415,7 +2415,10 @@
       "impact_comparatorType": "Comparator types",
       "impact_sequence": "Sequences",
       "impact_widget": "Widgets",
-      "impact_bulkScenario": "Bulk scenarios"
+      "impact_bulkScenario": "Bulk scenarios",
+      "readingDefinitions": "Reading definitions",
+      "similarTitle": "Similar objects already exist — reuse or update them instead?",
+      "copyOf": "Copy of {{name}}"
     },
     "launcher": {
       "new": "New",

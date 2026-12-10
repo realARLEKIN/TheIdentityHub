@@ -59,6 +59,8 @@ export type TypeAction = {
   complet?: (id: string) => Promise<Record<string, unknown> | null>;
   /** Écran de l'objet, quand il en a un — lien proposé après application. */
   link?: (id: string, obj: Record<string, unknown>) => string | null;
+  /** Route `POST <base>/:id/duplicate` disponible : l'assistant peut proposer une copie. */
+  duplicable?: boolean;
   /** Précision pour le modèle, ajoutée au prompt. */
   note?: string;
 };
@@ -99,6 +101,7 @@ export const ACTION_TYPES = {
     link: (id) => `/clients/${id}`,
   },
   authMethod: {
+    duplicable: true,
     label: "Authentication method",
     create: authMethods.post(createAuthMethodSchema),
     update: authMethods.patch(updateAuthMethodSchema),
@@ -106,6 +109,7 @@ export const ACTION_TYPES = {
     link: (id) => `/admin/auth-methods/${id}`,
   },
   solution: {
+    duplicable: true,
     label: "Solution",
     create: solutions.post(createSolutionSchema),
     update: solutions.patch(updateSolutionSchema),
@@ -121,6 +125,7 @@ export const ACTION_TYPES = {
     note: "NEVER write credentials: the user enters them in the action card, on creation only.",
   },
   capability: {
+    duplicable: true,
     label: "Capability",
     create: capabilities.post(createCapabilitySchema),
     update: capabilities.put(updateCapabilitySchema),
@@ -135,6 +140,7 @@ export const ACTION_TYPES = {
     link: () => "/admin/api-catalog",
   },
   request: {
+    duplicable: true,
     label: "Catalog request",
     create: requests.post(createApiRequestSchema),
     update: requests.put(updateApiRequestSchema),
@@ -142,6 +148,7 @@ export const ACTION_TYPES = {
     link: () => "/admin/api-catalog",
   },
   sequence: {
+    duplicable: true,
     label: "Sequence",
     create: sequences.post(createApiSequenceSchema),
     update: sequences.put(updateApiSequenceSchema),
@@ -149,6 +156,7 @@ export const ACTION_TYPES = {
     link: () => "/admin/api-catalog",
   },
   widget: {
+    duplicable: true,
     label: "Widget",
     create: widgets.post(createDashboardWidgetSchema),
     update: widgets.put(updateDashboardWidgetSchema),
@@ -164,6 +172,7 @@ export const ACTION_TYPES = {
       "To change it, send `valueMappings` in full (each entry with its `color`): a list you send replaces the old one.",
   },
   dashboard: {
+    duplicable: true,
     label: "Dashboard",
     create: dashboards.post(createDashboardSchema),
     update: dashboards.put(updateDashboardSchema),
@@ -171,6 +180,7 @@ export const ACTION_TYPES = {
     link: () => "/admin/dashboards",
   },
   procedure: {
+    duplicable: true,
     label: "Procedure",
     create: procedures.post(createProcedureSchema),
     update: procedures.put(updateProcedureSchema),
@@ -178,6 +188,7 @@ export const ACTION_TYPES = {
     link: () => "/procedures",
   },
   bulkScenario: {
+    duplicable: true,
     label: "Bulk operation scenario",
     create: scenarios.post(createBulkScenarioSchema),
     update: scenarios.patch(updateBulkScenarioSchema),
@@ -210,6 +221,7 @@ export const ACTION_TYPES = {
     lire: async (id) => asRecord(await prisma.connection.findUnique({ where: { id } })),
   },
   flowMatrixTemplate: {
+    duplicable: true,
     label: "Matrix template",
     create: modeles.post(createFlowMatrixTemplateSchema),
     update: modeles.patch(updateFlowMatrixTemplateSchema),

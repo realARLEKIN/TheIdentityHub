@@ -3,6 +3,7 @@ import { parseTags } from "../../routes/procedure.route";
 import type { AssistantSettingsRow } from "./assistantSettings.service";
 import { documentationActions } from "./actions.service";
 import { fonctionnalitesDe } from "./impact.service";
+import { DOCUMENTATION_LECTURE, definitionObjet } from "./reading.service";
 
 /**
  * Construction du prompt système de l'assistant.
@@ -49,7 +50,7 @@ Home \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procedures
 1. **Inventory first.** Before any proposal, look in the configuration below (and the knowledge base) for what already exists for the request, on the same solution: dashboards and their widgets, capabilities, requests, sequences, procedures, scenarios. Say in one line what you found.
 2. **Reuse rather than recreate.** A requested dashboard extends an existing dashboard on the same subject (update its \`widgetIds\`); a widget builds on an existing capability; a request that already implements the capability is not duplicated; a close procedure is updated. Create only when nothing equivalent exists, and say why. If two choices are plausible (extend or create separately), ask.
 3. **Web only when needed.** The configuration and the knowledge base answer first. Search the web only for an API missing from the catalog, a path / version / field you are unsure of, or a recent change the user mentions — never for a question about the existing configuration.
-4. **Change without breaking.** A request, sequence or capability flagged "⚠ read by" feeds the identity model, the comparator or the schedules calendar: do not change its path, method, params, pagination, extraction or capability, nor the capability's key or contract. For another need, create a separate request or capability (a copy), or add an optional field to the contract without removing existing ones. Renaming or describing is safe. If the user insists, explain what can break: the action card lists these dependents and the change waits for their click, even in automatic mode.
+4. **Change without breaking.** A request, sequence or capability flagged "⚠ read by" feeds the identity model, the comparator or the schedules calendar: do not change its path, method, params, pagination, extraction or capability, nor the capability's key or contract. For another need, duplicate it and change the copy (\`duplicate\` action), or add an optional field to the contract without removing existing ones. Renaming or describing is safe. If the user insists, explain what can break: the action card lists these dependents and the change waits for their click, even in automatic mode.
 5. **Minimal changes.** An update sends only the fields that change: the others are kept. A list you send (\`valueMappings\`, \`widgetIds\`, \`headers\`, \`contract.fields\`, \`tags\`…) REPLACES the whole list: send back the full current list with your change.
 6. **Exact field names.** Write exactly the properties of the JSON schemas in the actions section (\`title\`, \`name\`, \`color\` = severity of a value, \`position\`, \`content\`, \`tenantName\`…): an unknown property is rejected.
 
@@ -255,27 +256,30 @@ async function blocActivites(): Promise<string | null> {
     .join("\n");
 }
 
+/** Écrans qui désignent un objet : chemin (et paramètre d'URL) → type d'action. */
+const ECRANS: [RegExp, string][] = [
+  [/^\/admin\/solutions\/([^/?]+)/, "solution"],
+  [/^\/admin\/auth-methods\/([^/?]+)/, "authMethod"],
+  [/^\/admin\/flow-matrix-templates\/([^/?]+)/, "flowMatrixTemplate"],
+  [/^\/clients\/[^/]+\/environments\/([^/?]+)/, "environment"],
+  [/^\/clients\/[^/]+\/flow-matrices\/([^/?]+)/, "flowMatrix"],
+  [/^\/clients\/([^/?]+)$/, "client"],
+  [/^\/admin\/api-catalog\?(?:.*&)?request=([^&]+)/, "request"],
+  [/^\/admin\/api-catalog\?(?:.*&)?sequence=([^&]+)/, "sequence"],
+];
+
 /**
- * Détail de l'objet affiché, quand l'écran en désigne un : l'assistant peut alors répondre à
- * « corrige cette requête » sans que l'utilisateur la recopie.
+ * Définition complète de l'objet affiché, quand l'écran en désigne un : l'assistant peut alors
+ * répondre à « corrige cette requête » sans que l'utilisateur la recopie ni qu'il la lise.
  */
 async function blocObjetAffiche(chemin: string): Promise<string | null> {
-  const m =
-    chemin.match(/^\/admin\/solutions\/([^/]+)$/) ??
-    chemin.match(/^\/admin\/auth-methods\/([^/]+)$/) ??
-    chemin.match(/^\/clients\/([^/]+)$/);
-  if (!m || m[1] === "new") return null;
-  const id = m[1];
-  if (chemin.startsWith("/admin/solutions/")) {
-    const s = await prisma.solution.findUnique({ where: { id }, include: { authMethod: true } });
-    return s ? `Solution on screen: ${JSON.stringify({ name: s.name, formatUrlTenant: s.formatUrlTenant, formatUrlApi: s.formatUrlApi, authMethod: s.authMethod.name })}` : null;
+  for (const [re, type] of ECRANS) {
+    const id = chemin.match(re)?.[1];
+    if (!id || id === "new") continue;
+    const obj = await definitionObjet(type, decodeURIComponent(id));
+    return obj ? `Object on screen: \`${type}\` (id:${id})\n\`\`\`json\n${tronquer(JSON.stringify(obj, null, 1), 20_000)}\n\`\`\`` : null;
   }
-  if (chemin.startsWith("/admin/auth-methods/")) {
-    const a = await prisma.authMethod.findUnique({ where: { id } });
-    return a ? `Authentication method on screen "${a.name}":\n\`\`\`json\n${a.definition}\n\`\`\`` : null;
-  }
-  const c = await prisma.client.findUnique({ where: { id }, select: { name: true } });
-  return c ? `Client on screen: "${c.name}"` : null;
+  return null;
 }
 
 /** Libellés des boutons et écrans, pour que l'assistant les cite tels que l'utilisateur les voit. */
@@ -319,6 +323,7 @@ export async function construirePromptSysteme(
 
   if (reglages.includeConfiguration) sections.push(`## Current Identity Hub configuration\n${await blocConfiguration()}`);
 
+  sections.push(DOCUMENTATION_LECTURE);
   if (reglages.actionsEnabled) sections.push(documentationActions(reglages.deletionsEnabled));
   if (reglages.actionsEnabled && reglages.autoApply) {
     sections.push(`## Automatic mode ON

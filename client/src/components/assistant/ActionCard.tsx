@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Loader2, Pencil, Play, Plus, ScanSearch, Trash2, Wand2, X, Zap } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleSlash, Copy, Loader2, Pencil, Play, Plus, ScanSearch, Trash2, Wand2, X, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -197,7 +197,7 @@ function LigneAction({
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(false);
-  const Icone = a.op === "create" ? Plus : a.op === "discover" ? ScanSearch : a.op === "delete" ? Trash2 : Pencil;
+  const Icone = a.op === "create" ? Plus : a.op === "duplicate" ? Copy : a.op === "discover" ? ScanSearch : a.op === "delete" ? Trash2 : Pencil;
   const { data: settings } = useAssistantSettings();
   const fait = resultat?.status === "ok";
 
@@ -211,7 +211,9 @@ function LigneAction({
       <div className="flex items-center gap-2">
         <Icone className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-xs text-muted-foreground">{t(`assistant.actions.types.${a.type}`, { defaultValue: a.typeLabel })}</span>
-        <span className="min-w-0 flex-1 truncate font-medium">{a.name ?? resultat?.name ?? "—"}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">
+          {a.op === "duplicate" && !fait ? t("assistant.actions.copyOf", { name: a.name ?? "—" }) : (a.name ?? resultat?.name ?? "—")}
+        </span>
         {a.changes && (
           <Button type="button" variant="link" size="inline" className="text-xs" onClick={() => setDetails((d) => !d)}>
             {t("assistant.actions.changes", { count: a.changes.length })}
@@ -251,6 +253,16 @@ function LigneAction({
         </p>
       )}
       {a.op === "delete" && (fait || !a.errors.length) && <Dependances liste={resultat?.dependencies ?? a.dependencies ?? []} />}
+      {a.warnings && !fait && (
+        <div className="mt-1.5 rounded-md border border-warning/40 bg-warning/10 px-2 py-1.5 text-xs">
+          <p className="font-medium text-warning">{t("assistant.actions.similarTitle")}</p>
+          <ul className="list-disc pl-4">
+            {a.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {a.impacts && !fait && (
         <div className={cn("mt-1.5 rounded-md border px-2 py-1.5 text-xs", a.critical ? "border-warning/40 bg-warning/10" : "border-border")}>
           <p className={cn("font-medium", a.critical && "text-warning")}>{t(a.critical ? "assistant.actions.impactCritical" : "assistant.actions.impactTitle")}</p>

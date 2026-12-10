@@ -72,6 +72,16 @@ export function ApiCatalogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
+  // Sélection reflétée dans l'URL : l'assistant voit ainsi la requête ou la séquence ouverte.
+  useEffect(() => {
+    if (!solutionId) return;
+    const next: Record<string, string> = { solution: solutionId };
+    if (mode === "requests" && selectedRequestId) next.request = selectedRequestId;
+    if (mode === "sequences" && selectedSequenceId) next.sequence = selectedSequenceId;
+    if (new URLSearchParams(next).toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solutionId, selectedRequestId, selectedSequenceId, mode]);
+
   const selectedSolution = useMemo(() => solutions?.find((s) => s.id === solutionId) ?? null, [solutions, solutionId]);
   const selectedRequest = useMemo(() => requests?.find((r) => r.id === selectedRequestId) ?? null, [requests, selectedRequestId]);
   const selectedSequence = useMemo(() => sequences?.find((s) => s.id === selectedSequenceId) ?? null, [sequences, selectedSequenceId]);

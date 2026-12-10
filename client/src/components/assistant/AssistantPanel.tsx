@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { BookmarkPlus, Copy, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2, Zap } from "lucide-react";
+import { BookmarkPlus, Copy, FileSearch, Globe, History, MessageSquarePlus, Search, SendHorizontal, Settings2, Sparkles, Square, Trash2, Zap } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -183,13 +183,14 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
       await sendAssistantMessage(
         conversationId,
         content,
-        { path: location.pathname, title: breadcrumb.map((b) => b.label).join(" › ") || undefined },
+        { path: (location.pathname + location.search).slice(0, 500), title: breadcrumb.map((b) => b.label).join(" › ") || undefined },
         (evt) => {
           if (evt.type === "conversation") {
             idCourant = evt.conversation.id;
             setConversationId(evt.conversation.id);
           } else if (evt.type === "delta") setFlux((f) => (f ?? "") + evt.text);
           else if (evt.type === "tool") setEtapes((e) => [...e, { name: evt.name, detail: evt.detail }]);
+          else if (evt.type === "reset") setFlux("");
           else if (evt.type === "error") setErreur({ code: evt.code, message: evt.error });
         },
         ctrl.signal,
@@ -339,11 +340,13 @@ function AssistantChat({ onNavigate }: { onNavigate: () => void }) {
                     <Search className="size-3.5 shrink-0" />
                   ) : e.name === "auto-apply" ? (
                     <Zap className="size-3.5 shrink-0 text-warning" />
+                  ) : e.name === "read" ? (
+                    <FileSearch className="size-3.5 shrink-0" />
                   ) : (
                     <Globe className="size-3.5 shrink-0" />
                   )}
                   <span className="shrink-0">
-                    {t(e.name === "WebSearch" ? "assistant.web.searching" : e.name === "auto-apply" ? "assistant.actions.autoApplying" : "assistant.web.reading")}
+                    {t(e.name === "WebSearch" ? "assistant.web.searching" : e.name === "auto-apply" ? "assistant.actions.autoApplying" : e.name === "read" ? "assistant.actions.readingDefinitions" : "assistant.web.reading")}
                   </span>
                   <span className="truncate font-mono">{e.detail}</span>
                 </li>

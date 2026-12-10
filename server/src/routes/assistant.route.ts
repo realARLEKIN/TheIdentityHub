@@ -22,6 +22,7 @@ import { decryptValues, encryptValues } from "../services/crypto";
 import { construirePromptSysteme } from "../services/assistant/context.service";
 import { ajouterChampsDecouverts } from "../services/assistant/discovery.service";
 import { appliquerAutomatiquement } from "../services/assistant/autoApply.service";
+import { extraireLecture, lireDefinitions } from "../services/assistant/reading.service";
 import {
   adresseLocale,
   apercuLot,
@@ -207,10 +208,11 @@ assistantRouter.post(
           onDelta: (t: string) => ecrire({ type: "delta", text: t }),
         };
         // Fournisseur choisi dans Administration → Assistant (issue #1).
-        const texte =
+        const appeler = (t: typeof tours) =>
           reglages.provider === "openai"
-            ? await streamOpenAI({
+            ? streamOpenAI({
                 ...commun,
+                tours: t,
                 url: reglages.openaiUrl,
                 key: cleOpenAI(reglages),
                 model: reglages.openaiModel,
@@ -219,8 +221,16 @@ assistantRouter.post(
                 web: reglages.openaiApi === "chat" ? null : commun.web,
               })
             : reglages.provider === "codex"
-              ? await streamCodex({ ...commun, cliPath: reglages.codexPath, model: reglages.codexModel })
-              : await streamClaude({ ...commun, cliPath: reglages.cliPath, model: reglages.model });
+              ? streamCodex({ ...commun, tours: t, cliPath: reglages.codexPath, model: reglages.codexModel })
+              : streamClaude({ ...commun, tours: t, cliPath: reglages.cliPath, model: reglages.model });
+        let texte = await appeler(tours);
+        // Lecture demandée (bloc ih-read) : définitions lues en base, puis UN second passage du modèle.
+        const lectures = abandon.signal.aborted ? null : extraireLecture(texte);
+        if (lectures) {
+          ecrire({ type: "tool", name: "read", detail: lectures.map((l) => `${l.type} ${l.id}`).join(", ") });
+          ecrire({ type: "reset" });
+          texte = await appeler([...tours, { role: "assistant", content: texte }, { role: "user", content: await lireDefinitions(lectures) }]);
+        }
         let message = await prisma.assistantMessage.create({
           data: { conversationId: conversation.id, role: "assistant", content: texte || "(réponse vide)" },
         });

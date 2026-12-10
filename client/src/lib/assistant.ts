@@ -98,6 +98,7 @@ export type StreamEvent =
   | { type: "conversation"; conversation: AssistantConversation }
   | { type: "delta"; text: string }
   | { type: "tool"; name: string; detail: string }
+  | { type: "reset" }
   | { type: "done"; message: AssistantMessage }
   | { type: "error"; code: AssistantErrorCode; error: string };
 
@@ -142,7 +143,7 @@ export async function sendAssistantMessage(
 
 // ─── Actions proposées (« proposer → appliquer ») ────────────────────────────────────────
 
-export type ActionOp = "create" | "update" | "discover" | "delete";
+export type ActionOp = "create" | "update" | "discover" | "delete" | "duplicate";
 export type ProposedAction = { op: ActionOp; type: string; ref?: string; id?: string; data: Record<string, unknown> };
 export type ActionLot = { title?: string; actions: ProposedAction[] };
 
@@ -160,6 +161,7 @@ export type ActionPreview = {
   /** Modification : ce qui s'appuie sur l'objet ; `critique` = une fonctionnalité clé en dépend. */
   impacts?: { kind: "visualizer" | "comparator" | "schedules" | "comparatorType" | "sequence" | "widget" | "bulkScenario"; names: string[] }[];
   critical?: boolean;
+  warnings?: string[];
   /** Suppression : ce qui part avec l'objet, ce qui est détaché, ce qui pointera vers un objet disparu. */
   dependencies?: Dependency[];
 };

@@ -328,7 +328,8 @@ There is no generic proxy route. Every call is a catalog request with its confir
   - **ChatGPT**, through the Codex CLI;
   - **OpenAI**, with an API key that is stored encrypted and never returned to the browser.
 - Each message carries a summary of the configuration (never credentials) and the knowledge base. For the two CLI providers, nothing secret is passed to the CLI.
-- Changes are proposed as action cards (**Propose → Apply**) and validated like the UI's own forms. These options are each off by default:
+- The assistant can ask for full object definitions with an `ih-read` block (up to 10 objects, read from the database only). The server answers it and runs the model once more within the same message (`reading.service`). The object the open screen shows (solution, authentication method, client, environment, flow matrix, matrix template, or the request or sequence selected in the API catalog, kept in the URL) is sent in full with each message.
+- Changes are proposed as action cards (**Propose → Apply**) and validated like the UI's own forms. Besides create, update, discover and delete, a `duplicate` action calls the object's duplicate route; a later `update` in the same batch can target the copy with `"id": "$ref:<ref>"`. A creation that looks like an existing object (same request method and path, same capability key, same name, identical widget) carries a warning on the card. These options are each off by default:
   - auto-apply;
   - deletions, shown with their dependents;
   - web documentation lookups, restricted to an allow-list of domains.

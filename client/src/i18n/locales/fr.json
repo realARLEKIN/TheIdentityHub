@@ -2415,7 +2415,10 @@
       "impact_comparatorType": "Types du comparateur",
       "impact_sequence": "Séquences",
       "impact_widget": "Widgets",
-      "impact_bulkScenario": "Scénarios d'opérations en masse"
+      "impact_bulkScenario": "Scénarios d'opérations en masse",
+      "readingDefinitions": "Lecture des définitions",
+      "similarTitle": "Des objets semblables existent déjà — les réutiliser ou les modifier plutôt ?",
+      "copyOf": "Copie de {{name}}"
     },
     "launcher": {
       "new": "Nouveau",

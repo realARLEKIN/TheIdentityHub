@@ -30,7 +30,7 @@ const ID_FICTIF = "cassistantref000000000000";
 const actionSchema = z.object({
   // "discover" : échantillonne une capability sur un environnement (lecture seule, voir discovery.service).
   // "delete" : suppression de l'objet ET de ses dépendances (réglage « Suppressions », voir deletion.service).
-  op: z.enum(["create", "update", "discover", "delete"]),
+  op: z.enum(["create", "update", "discover", "delete", "duplicate"]),
   type: z.enum(ACTION_TYPE_KEYS),
   ref: z
     .string()
@@ -150,7 +150,7 @@ export type ChampCredential = { key: string; label: string; secret: boolean };
 
 export type ApercuAction = {
   index: number;
-  op: "create" | "update" | "discover" | "delete";
+  op: "create" | "update" | "discover" | "delete" | "duplicate";
   type: string;
   typeLabel: string;
   name: string | null;
@@ -166,6 +166,8 @@ export type ApercuAction = {
   impacts?: ImpactItem[];
   /** Une fonctionnalité clé (modèle d'identité, comparateur, agenda) dépend de l'objet modifié. */
   critical?: boolean;
+  /** Création : objets existants qui semblent faire la même chose (à réutiliser plutôt). */
+  warnings?: string[];
 };
 
 /**
@@ -198,6 +200,54 @@ async function champsCredentials(lot: Lot, solutionId: unknown): Promise<ChampCr
     }));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Objets existants qui font sans doute déjà ce que la création propose : signalés sur la carte,
+ * sans bloquer (l'utilisateur peut vouloir un second objet). Rien n'est vérifié contre une
+ * référence `$ref` : un objet créé dans le lot n'a encore rien en base.
+ */
+async function doublons(type: string, data: Record<string, unknown>): Promise<string[]> {
+  const str = (v: unknown) => (typeof v === "string" && !REF.test(v) ? v : undefined);
+  const solutionId = str(data.solutionId);
+  const name = str(data.name);
+  const memeNom = (n: string | null | undefined) => Boolean(name && n && n.trim().toLowerCase() === name.trim().toLowerCase());
+  const deja = (o: { name?: string | null; title?: string | null; key?: string; id: string }) => `"${o.name ?? o.title ?? o.key}" (id ${o.id})`;
+  switch (type) {
+    case "request": {
+      const pathTemplate = str(data.pathTemplate);
+      if (!solutionId || !pathTemplate) return [];
+      const method = str(data.method) ?? "GET";
+      const r = await prisma.apiRequest.findMany({ where: { solutionId, method, pathTemplate } });
+      return r.map((o) => `une requête ${method} ${pathTemplate} existe déjà : ${deja(o)}`);
+    }
+    case "capability": {
+      const key = str(data.key);
+      const c = key ? await prisma.apiCapability.findUnique({ where: { key } }) : null;
+      return c ? [`la capability \`${key}\` existe déjà : ${deja(c)}`] : [];
+    }
+    case "dashboard":
+    case "procedure":
+    case "sequence": {
+      if (!solutionId || !name) return [];
+      const where = { where: { solutionId } };
+      const l: { id: string; name: string }[] =
+        type === "dashboard" ? await prisma.dashboard.findMany(where) : type === "procedure" ? await prisma.procedure.findMany(where) : await prisma.apiSequence.findMany(where);
+      return l.filter((o) => memeNom(o.name)).map((o) => `un objet du même nom existe déjà : ${deja(o)}`);
+    }
+    case "widget": {
+      const capabilityKey = str(data.capabilityKey);
+      if (!solutionId || !capabilityKey) return [];
+      const w = await prisma.dashboardWidget.findMany({ where: { solutionId, capabilityKey, type: str(data.type) } });
+      // Clés triées : l'ordre des propriétés écrites par le modèle ne doit pas masquer un doublon.
+      const canonique = (v: unknown): string =>
+        JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+      const aggregation = canonique(data.aggregation ?? null);
+      return w.filter((o) => canonique(lisible(o.aggregation)) === aggregation).map((o) => `un widget identique sur \`${capabilityKey}\` existe déjà : ${deja(o)}`);
+    }
+    default:
+      return [];
   }
 }
 
@@ -240,6 +290,27 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
       continue;
     }
 
+    if (action.op === "duplicate") {
+      const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, name: null, errors };
+      if (!def.duplicable) errors.push(`${def.label} : duplication non disponible`);
+      else if (!action.id || REF.test(action.id)) errors.push("une duplication doit désigner un objet existant par son « id »");
+      else {
+        const actuel = await def.lire(action.id);
+        if (!actuel) errors.push(`aucun objet ${def.label} d'id ${action.id}`);
+        else apercu.name = nomAffiche(actuel);
+      }
+      if (action.ref) {
+        if (refsDeclarees.has(action.ref)) errors.push(`ref « ${action.ref} » déclarée deux fois`);
+        refsDeclarees.add(action.ref);
+      }
+      apercus.push(apercu);
+      continue;
+    }
+
+    // Une modification peut viser un objet créé ou dupliqué plus haut dans le lot (`"id": "$ref:copie"`).
+    const refId = action.op === "update" ? action.id?.match(REF)?.[1] : undefined;
+    if (refId && !refsDeclarees.has(refId)) errors.push(`$ref:${refId} ne désigne aucun objet créé plus haut dans le lot`);
+
     for (const ref of refsUtilisees(data)) {
       if (!refsDeclarees.has(ref)) errors.push(`$ref:${ref} ne désigne aucun objet créé plus haut dans le lot`);
     }
@@ -252,8 +323,11 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     const inconnues = clesInconnues(ecriture.schema, data);
     if (inconnues.length) errors.push(`propriété(s) inconnue(s) pour ${def.label} : ${inconnues.join(", ")}`);
     const corps = action.op === "update" && action.id && !REF.test(action.id) ? await corpsEcriture(def, action.op, action.id, data) : data;
-    const parse = ecriture.schema.safeParse(substituer(corps, () => ID_FICTIF));
-    if (!parse.success) errors.push(...messagesZod(parse.error));
+    // Objet pas encore créé : un schéma complet (widget) ne se vérifie qu'une fois fusionné, à l'application.
+    if (!(refId && def.complet)) {
+      const parse = ecriture.schema.safeParse(substituer(corps, () => ID_FICTIF));
+      if (!parse.success) errors.push(...messagesZod(parse.error));
+    }
 
     const apercu: ApercuAction = {
       index,
@@ -264,8 +338,8 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
       errors,
     };
 
-    if (action.op === "update") {
-      if (!action.id || REF.test(action.id)) errors.push("une modification doit désigner un objet existant par son « id »");
+    if (action.op === "update" && !refId) {
+      if (!action.id) errors.push("une modification doit désigner un objet existant par son « id »");
       else {
         const actuel = await def.lire(action.id);
         if (!actuel) errors.push(`aucun objet ${def.label} d'id ${action.id}`);
@@ -276,6 +350,11 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
           if (impacts.length) Object.assign(apercu, { impacts, critical });
         }
       }
+    }
+
+    if (action.op === "create") {
+      const warnings = await doublons(action.type, data);
+      if (warnings.length) apercu.warnings = warnings;
     }
 
     if (action.op === "create" && action.type === "environment") {
@@ -322,7 +401,7 @@ export async function appliquerLot(
   for (const [index, action] of lot.actions.entries()) {
     const precedent = deja.find((r) => r.index === index && r.status === "ok");
     if (precedent) {
-      if (action.op === "create" && action.ref && precedent.id) ids.set(action.ref, precedent.id);
+      if ((action.op === "create" || action.op === "duplicate") && action.ref && precedent.id) ids.set(action.ref, precedent.id);
       results.push(precedent);
       continue;
     }
@@ -332,6 +411,7 @@ export async function appliquerLot(
     }
     const def = typeAction(action.type) as TypeAction;
     const data = substituer(sansSecrets(action), (name) => ids.get(name)) as Record<string, unknown>;
+    const cibleId = action.id ? (substituer(action.id, (name) => ids.get(name)) as string) : undefined;
 
     if (action.op === "delete") {
       try {
@@ -373,19 +453,42 @@ export async function appliquerLot(
       }
       continue;
     }
+    if (action.op === "duplicate") {
+      try {
+        if (!def.duplicable || !cibleId) throw new Error("duplication impossible");
+        const res = await fetch(`${base}${def.create.chemin()}/${encodeURIComponent(cibleId)}/duplicate`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
+          },
+          body: JSON.stringify(typeof data.suffix === "string" ? { suffix: data.suffix } : {}),
+        });
+        const corps = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        if (!res.ok) throw new Error(String(corps.error ?? res.statusText));
+        const id = String(corps.id);
+        if (action.ref) ids.set(action.ref, id);
+        results.push({ index, status: "ok", id, name: nomAffiche(corps), link: def.link ? def.link(id, corps) : null });
+      } catch (err) {
+        results.push({ index, status: "error", error: err instanceof Error ? err.message : String(err) });
+        arret = true;
+      }
+      continue;
+    }
+
     // Saisis par l'utilisateur dans la carte, jamais par l'assistant — et seulement à la création.
     if (action.op === "create" && action.type === "environment") data.credentials = credentials[String(index)] ?? {};
 
     const ecriture = action.op === "create" ? def.create : def.update;
     try {
-      if (action.op === "update" && !action.id) throw new Error("« id » manquant");
-      const res = await fetch(`${base}${ecriture.chemin(action.id)}`, {
+      if (action.op === "update" && !cibleId) throw new Error("« id » manquant");
+      const res = await fetch(`${base}${ecriture.chemin(cibleId)}`, {
         method: ecriture.method,
         headers: {
           "Content-Type": "application/json",
           ...(env.ACCESS_TOKEN ? { Authorization: `Bearer ${env.ACCESS_TOKEN}` } : {}),
         },
-        body: JSON.stringify(await corpsEcriture(def, action.op, action.id, data)),
+        body: JSON.stringify(await corpsEcriture(def, action.op, cibleId, data)),
       });
       const corps = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
@@ -395,7 +498,7 @@ export async function appliquerLot(
           : [];
         throw new Error([String(corps.error ?? res.statusText), ...precisions].join(" — "));
       }
-      const id = typeof corps.id === "string" ? corps.id : action.id;
+      const id = typeof corps.id === "string" ? corps.id : cibleId;
       if (action.op === "create" && action.ref && id) ids.set(action.ref, id);
       results.push({ index, status: "ok", id, name: nomAffiche(corps) ?? nomAffiche(data), link: id && def.link ? def.link(id, corps) : null });
     } catch (err) {
@@ -459,9 +562,11 @@ You can PROPOSE creations and changes; the user reviews them, then clicks "Apply
 \`\`\`
 
 Rules:
-- \`op\`: "create", "update", "discover"${suppressions ? ' or "delete"' : ""}. \`type\`: one of the types below.
+- \`op\`: "create", "update", "duplicate", "discover"${suppressions ? ' or "delete"' : ""}. \`type\`: one of the types below.
 - \`data\` follows EXACTLY the type's JSON schema (field names, enum values, required fields). For an update, put ONLY the fields that change, and \`id\` = the existing object's id (given in the configuration above, \`id:…\`).
 - To reference an object created earlier in the same batch, give it a \`ref\` and use the string \`"$ref:<ref>"\` instead of its id. Order the actions so that each reference is created before it is used.
+- Duplicate: \`{ "op": "duplicate", "type": "<type>", "id": "<existing id>", "ref": "copy", "data": { "suffix": "v2" } }\` copies an object (\`suffix\` is optional, appended to the name; a copied request or sequence is not linked to any capability). Types: ${Object.entries(ACTION_TYPES as Record<string, TypeAction>).filter(([, d]) => d.duplicable).map(([k]) => k).join(", ")}. To change an object that a key feature reads (step 4 of the working method), duplicate it, then update the copy in the same batch with \`"id": "$ref:copy"\`.
+- The card warns when a creation looks like an existing object (same request method and path, same capability key, same name, identical widget): prefer reusing or updating the existing one.
 - JSON fields (authentication definition, params, extraction, steps…) are given as JSON objects/arrays, not strings.
 - One \`${BLOC_ACTIONS}\` block per answer, after your explanations. None if the user only asks a question.
 - Never any credentials or secret in \`data\`.
