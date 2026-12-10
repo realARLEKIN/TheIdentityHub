@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiLevelError, bodyMessage, describeFailure, truncatedTotal } from "./failure";
+import { apiLevelError, bodyMessage, describeFailure, truncatedTotal, platformReason } from "./failure";
 
 test("bodyMessage reads each platform's error shape", () => {
   assert.equal(bodyMessage({ msg: "Invalid connection name", errorCode: "1" }), "Invalid connection name");
@@ -35,4 +35,11 @@ test("truncatedTotal flags a first page only", () => {
   // Règles Saviynt : { data, page: { limit, count, total } }
   assert.equal(truncatedTotal({ data: [], page: { limit: 100, count: 100, total: 204 } }, 100), 204);
   assert.equal(truncatedTotal({ data: [], page: { limit: 1000, count: 84, total: 84 } }, 84), null);
+});
+
+test("platformReason: ISC message with its trackingId, null without a readable body", () => {
+  const body = { detailCode: "500.0 Internal Fault", trackingId: "abc123", messages: [{ locale: "en-US", text: "An internal fault occurred." }] };
+  assert.equal(platformReason(body), "An internal fault occurred. (trackingId abc123)");
+  assert.equal(platformReason({ msg: "Invalid source" }), "Invalid source");
+  assert.equal(platformReason(null), null);
 });

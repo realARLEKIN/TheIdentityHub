@@ -1,3 +1,4 @@
+import { platformReason } from "../../comparator/failure";
 import { prisma } from "../../../lib/prisma";
 import { mapBounded } from "../../../lib/concurrency";
 import { badRequest } from "../../../lib/httpError";
@@ -57,7 +58,7 @@ async function run(envId: string, cle: string, ctx: EnvironnementExecutionContex
     if (!outcome.covered) return { rows: [], status: { cle, status: "missing", count: 0, calls: 0 } };
     if (outcome.confirmationRequired) return { rows: [], status: { cle, status: "confirmation", count: 0, calls: 0 } };
     const r = outcome.result;
-    if (r.status !== "ok") return { rows: [], httpStatus: r.httpStatus, status: { cle, status: "error", count: 0, calls: 1, message: r.message, httpStatus: r.httpStatus } };
+    if (r.status !== "ok") return { rows: [], httpStatus: r.httpStatus, status: { cle, status: "error", count: 0, calls: 1, message: platformReason(r.rawBody) ?? r.message, httpStatus: r.httpStatus } };
     const rows = asRows(r.extracted);
     return { rows, status: { cle, status: "ok", count: rows.length, calls: 1 } };
   } catch (err) {
@@ -72,7 +73,13 @@ async function perObject<T extends { id: string; name: string }>(envId: string, 
   let stop: CallStatus["status"] | null = null;
   await mapBounded(objects, concurrency, async (o) => {
     if (stop) return;
-    const res = await run(envId, cle, ctx, { [param]: o.id });
+    let res = await run(envId, cle, ctx, { [param]: o.id });
+    // Un 5xx d'ISC est souvent passager (appels en parallèle) : un second essai, une seconde après.
+    if ((res.httpStatus ?? 0) >= 500) {
+      status.calls += res.status.calls;
+      await new Promise((r) => setTimeout(r, 1000));
+      res = await run(envId, cle, ctx, { [param]: o.id });
+    }
     status.calls += res.status.calls;
     if (res.status.status === "missing" || res.status.status === "confirmation") {
       stop = res.status.status;

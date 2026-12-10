@@ -33,6 +33,17 @@ export function bodyMessage(body: unknown): string | null {
 }
 
 /**
+ * Raison donnée par la plateforme dans le corps de l'erreur (ISC `messages[].text`, Saviynt `msg`…),
+ * avec l'identifiant de suivi ISC que demande le support SailPoint : « HTTP 500 » seul ne dit rien.
+ */
+export function platformReason(body: unknown): string | null {
+  const reason = bodyMessage(body);
+  if (!reason) return null;
+  const tracking = body && typeof body === "object" ? (body as Record<string, unknown>).trackingId : undefined;
+  return typeof tracking === "string" && tracking ? `${reason} (trackingId ${tracking})` : reason;
+}
+
+/**
  * Erreur métier renvoyée en HTTP 2xx (Saviynt : `errorCode` / `errorcode` différent de "0").
  * Null quand la réponse ne porte pas ce champ ou qu'il vaut 0.
  */
