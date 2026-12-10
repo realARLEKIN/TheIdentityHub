@@ -95,3 +95,34 @@ export function actionsState(v: unknown): unknown {
     ])
   );
 }
+
+const chaque = (o: unknown, nom: string, f: (x: unknown) => unknown) => champ(o, nom, (l) => liste(l, f));
+const NOM = { nom: "name", ordre: "position" };
+
+/**
+ * Package d'export antérieur à la version 17 (clés françaises) remis aux noms anglais avant
+ * validation. Les paquets du marché enveloppent un package : ils passent aussi par ici.
+ */
+export function upgradeLegacyPackage(v: unknown): unknown {
+  if (!estObjet(v) || typeof v.formatVersion !== "number" || v.formatVersion >= 17) return v;
+  let p = renommer(v, { environnements: "environments" });
+  p = chaque(p, "authMethods", (a) => champ(renommer(a, NOM), "definition", authDefinition));
+  p = chaque(p, "solutions", (s) => renommer(s, NOM));
+  p = chaque(p, "clients", (c) => renommer(c, { ...NOM, actif: "active" }));
+  p = chaque(p, "environments", (e) => renommer(e, { nomTenant: "tenantName", actif: "active" }));
+  p = chaque(p, "apiCapabilities", (c) => champ(renommer(c, { cle: "key" }), "contract", contract));
+  p = chaque(p, "apiRequestFolders", (f) => renommer(f, NOM));
+  p = chaque(p, "apiRequests", (r) => {
+    let x = renommer(r, NOM);
+    x = champ(x, "headers", headers);
+    x = champ(x, "queryParams", queryParams);
+    return champ(x, "params", params);
+  });
+  p = chaque(p, "apiSequences", (s) => renommer(s, NOM));
+  p = chaque(p, "dashboards", (d) =>
+    chaque(renommer(d, NOM), "widgets", (w) => champ(renommer(w, { titre: "title" }), "valueMappings", valueMappings))
+  );
+  p = chaque(p, "procedures", (x) => renommer(x, { ...NOM, contenu: "content" }));
+  p = chaque(p, "flowMatrixTemplates", (t) => champ(renommer(t, { ...NOM, contenu: "content" }), "content", templateContent));
+  return chaque(p, "bulkScenarios", (b) => champ(renommer(b, NOM), "steps", bulkSteps));
+}

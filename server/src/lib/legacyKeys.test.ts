@@ -48,3 +48,24 @@ test("clés françaises converties, clés utilisateur et valeurs anglaises intac
     }
   );
 });
+
+test("package < v17 : sections renommées, package v17 laissé tel quel", () => {
+  const ancien = {
+    formatVersion: 16,
+    environnements: [{ ref: "e", nomTenant: "acme", actif: true }],
+    dashboards: [{ nom: "D", widgets: [{ titre: "W", valueMappings: [{ field: "s", entries: [{ value: "KO", couleur: "critical" }] }] }] }],
+    procedures: [{ nom: "P", contenu: "# x", tags: [] }],
+    flowMatrixTemplates: [{ nom: "T", contenu: { zones: [], systemes: [{ nom: "AD" }], connexions: [] } }],
+    bulkScenarios: [{ nom: "B", ordre: 2, steps: [{ nom: "s1" }] }],
+  };
+  assert.deepEqual(legacy.upgradeLegacyPackage(ancien), {
+    formatVersion: 16,
+    environments: [{ ref: "e", tenantName: "acme", active: true }],
+    dashboards: [{ name: "D", widgets: [{ title: "W", valueMappings: [{ field: "s", entries: [{ value: "KO", color: "critical" }] }] }] }],
+    procedures: [{ name: "P", content: "# x", tags: [] }],
+    flowMatrixTemplates: [{ name: "T", content: { zones: [], systems: [{ name: "AD" }], connections: [] } }],
+    bulkScenarios: [{ name: "B", position: 2, steps: [{ name: "s1" }] }],
+  });
+  const actuel = { formatVersion: 17, procedures: [{ nom: "garde ce nom" }] };
+  assert.equal(legacy.upgradeLegacyPackage(actuel), actuel);
+});

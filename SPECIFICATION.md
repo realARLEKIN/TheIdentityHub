@@ -341,7 +341,7 @@ There is no generic proxy route. Every call is a catalog request with its confir
   - **Import / Export.**
 
   The colours are applied at run time through CSS variables. The text drawn on the primary colour switches between light and dark to keep its contrast.
-- **Import / Export** packages are JSON envelopes (`format: "identityhub-package"`, `formatVersion` 16). They hold configuration only, **never credentials**; environments travel as skeletons.
+- **Import / Export** packages are JSON envelopes (`format: "identityhub-package"`, `formatVersion` 17). Packages from version 16 and older use French key names (`nom`, `environnements`…); they are converted to the English names when read. They hold configuration only, **never credentials**; environments travel as skeletons.
   - **Export:** objects are added to a cart, and their dependencies are added automatically. Selecting a solution brings its catalog and procedures.
   - **Import:** shows a preview. Each conflict is skipped, replaced or duplicated (`(import)`, `(import 2)`…). The import is applied in one transaction.
   - **Format changes:** a change that an older exe would silently misread increases `formatVersion`, so that the older exe refuses the package instead.

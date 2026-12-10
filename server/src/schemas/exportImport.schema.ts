@@ -1,3 +1,4 @@
+import { upgradeLegacyPackage } from "../lib/legacyKeys";
 import { z } from "zod";
 import { authDefinitionSchema } from "./authDefinition.schema";
 import {
@@ -46,7 +47,7 @@ export const exportSelectionSchema = z.object({
   bulkScenarioIds: z.array(z.string()).default([]),
 });
 
-export const packageSchema = z.object({
+export const packageSchema = z.preprocess(upgradeLegacyPackage, z.object({
   format: z.literal(PACKAGE_FORMAT),
   // v1 (sans catalogue) reste accepté : les sections catalogue sont alors absentes.
   formatVersion: z.union([
@@ -65,6 +66,7 @@ export const packageSchema = z.object({
     z.literal(SUPPORTED_PACKAGE_VERSIONS[12]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[13]),
     z.literal(SUPPORTED_PACKAGE_VERSIONS[14]),
+    z.literal(SUPPORTED_PACKAGE_VERSIONS[15]),
   ]),
   exportedAt: z.string(),
   authMethods: z.array(
@@ -252,7 +254,7 @@ export const packageSchema = z.object({
       })
     )
     .default([]),
-});
+}));
 
 export const importPreviewSchema = z.object({
   package: packageSchema,

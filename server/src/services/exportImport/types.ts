@@ -194,9 +194,11 @@ export const PACKAGE_FORMAT = "identityhub-package" as const;
 //   exe antérieur refuserait la requête à la validation avec une erreur obscure ; la version
 //   donne un refus explicite (« version incompatible »).
 // Version 16 : paramètre de type `file` (fichier fourni à l'exécution). Même raison de montée.
-export const PACKAGE_FORMAT_VERSION = 16 as const;
+// Version 17 : noms anglais (`nom` -> `name`, `environnements` -> `environments`…). Les packages
+//   antérieurs sont convertis à la lecture (`upgradeLegacyPackage`).
+export const PACKAGE_FORMAT_VERSION = 17 as const;
 /** Versions de package encore acceptées à l'import (les champs absents sont traités comme vides). */
-export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16] as const;
+export const SUPPORTED_PACKAGE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17] as const;
 
 export type ExportPackage = {
   format: typeof PACKAGE_FORMAT;
