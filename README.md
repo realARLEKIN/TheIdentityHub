@@ -225,6 +225,7 @@ Format, convert, query, de-duplicate and compare data — all in the browser.
 <summary>Details</summary>
 
 - JSON / XML formatter and auto-fix, JSON / XML → CSV converter, JSONPath tester, data-quality deduplication, and an environment **comparator** for a capability's output.
+- **Compare** two pasted texts, files or API responses, key by key or line by line. *Ignore patterns* takes regular expressions, one per line (e.g. `https://[^/]+/`), whose matches are masked on both sides before comparing, so a dev vs prod host no longer hides the real differences.
 - **Branding generator**: drop, paste or open a logo (the page opens on an empty drop zone) — it comes back ready to download, background removed and trimmed to the logo, and every step stays adjustable (Undo restores the full image, Keep the background) to get its main colours (up to 3, background left out) as HEX, RGB or CSS variables; pick any other colour with a zoom loupe that follows the cursor (picked colours are remembered on this computer); remove a plain background (tolerance and soft edge, everywhere or only connected to the edges; maximum settings everywhere by default); crop freely, to a preset ratio or PowerPoint-style (`Shift` keeps proportions, `Ctrl` crops the opposite side too), or trim to the content; download the logo (PNG with transparency, WebP, JPG, ½× to 2×) and the palette (`.css` variables or a plain `.txt` list). The whole tool fits on one screen; the image never leaves the browser.
 
 </details>

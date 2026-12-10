@@ -1765,7 +1765,10 @@
         "fold_other": "⋯ {{count}} identical lines — show",
         "copyAll": "Copy all",
         "copied": "Copied to clipboard",
-        "copyFailed": "Could not copy to clipboard"
+        "copyFailed": "Could not copy to clipboard",
+        "ignorePatterns": "Ignore patterns (regular expressions, one per line)",
+        "ignorePatternsPlaceholder": "https://[^/]+/",
+        "ignorePatternsInvalid": "Invalid pattern, skipped: {{patterns}}"
       },
       "table": {
         "key": "Item",

@@ -1765,7 +1765,10 @@
         "fold_other": "⋯ {{count}} lignes identiques — afficher",
         "copyAll": "Copier tout",
         "copied": "Copié dans le presse-papiers",
-        "copyFailed": "Impossible de copier dans le presse-papiers"
+        "copyFailed": "Impossible de copier dans le presse-papiers",
+        "ignorePatterns": "Motifs ignorés (expressions régulières, une par ligne)",
+        "ignorePatternsPlaceholder": "https://[^/]+/",
+        "ignorePatternsInvalid": "Motif invalide, non appliqué : {{patterns}}"
       },
       "table": {
         "key": "Élément",

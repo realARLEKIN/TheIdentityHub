@@ -7,10 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { SortableTableHead, useTableSort } from "@/components/SortableTableHead";
 import { cn } from "@/lib/utils";
 import { diffExtracted, summarizeDiff, type DiffRow, type DiffStatus } from "@/lib/capabilityDiff";
-import { diffSideBySide, summarizeSideBySide, toDiffText, type SideBySideRow } from "@/lib/toolbox/textDiff";
+import { compileIgnorePatterns, diffSideBySideIgnoring, ignoreInRows } from "@/lib/toolbox/ignorePatterns";
+import { summarizeSideBySide, toDiffText, type SideBySideRow } from "@/lib/toolbox/textDiff";
 import { isStructuredComparable, type CompareSideState } from "@/lib/toolbox/compareSource";
 import { CompareSourcePanel } from "@/pages/toolbox/components/CompareSourcePanel";
 import { OutputPanel } from "@/pages/toolbox/components/OutputPanel";
@@ -62,6 +64,8 @@ export function ToolboxComparePage() {
   const [onlyDiffs, setOnlyDiffs] = useState(true);
   const [ignoreFormatting, setIgnoreFormatting] = useState(true);
   const [ignoreKeyOrder, setIgnoreKeyOrder] = useState(false);
+  const [ignoreSource, setIgnoreSource] = useState("");
+  const ignore = useMemo(() => compileIgnorePatterns(ignoreSource), [ignoreSource]);
 
   const bothLoaded = !!leftSide && !!rightSide;
   const bothStructured = bothLoaded && isStructuredComparable(leftSide.comparable) && isStructuredComparable(rightSide.comparable);
@@ -74,8 +78,8 @@ export function ToolboxComparePage() {
 
   const structuredRows = useMemo<DiffRow[]>(() => {
     if (!bothLoaded || engine !== "structured") return [];
-    return diffExtracted(leftSide.comparable, rightSide.comparable);
-  }, [bothLoaded, engine, leftSide, rightSide]);
+    return ignoreInRows(diffExtracted(leftSide.comparable, rightSide.comparable), ignore.regexes);
+  }, [bothLoaded, engine, leftSide, rightSide, ignore]);
 
   const structuredSummary = useMemo(() => summarizeDiff(structuredRows), [structuredRows]);
   const visibleStructuredRows = onlyDiffs ? structuredRows.filter((r) => r.status !== "both") : structuredRows;
@@ -100,8 +104,8 @@ export function ToolboxComparePage() {
     if (!bothLoaded || engine !== "text") return null;
     const leftText = toDiffText(leftSide, textOptions);
     const rightText = toDiffText(rightSide, textOptions);
-    return { leftText, rightText, rows: diffSideBySide(leftText, rightText) };
-  }, [bothLoaded, engine, leftSide, rightSide, textOptions]);
+    return { leftText, rightText, rows: diffSideBySideIgnoring(leftText, rightText, ignore.regexes) };
+  }, [bothLoaded, engine, leftSide, rightSide, textOptions, ignore]);
   const textSummary = useMemo(() => summarizeSideBySide(textDiff?.rows ?? []), [textDiff]);
 
   const reportContent =
@@ -183,6 +187,22 @@ export function ToolboxComparePage() {
                 </>
               )}
             </div>
+            <label className="flex basis-full flex-col gap-1 text-sm">
+              {t("toolbox.compare.diff.ignorePatterns")}
+              <Textarea
+                value={ignoreSource}
+                onChange={(e) => setIgnoreSource(e.target.value)}
+                placeholder={t("toolbox.compare.diff.ignorePatternsPlaceholder")}
+                rows={2}
+                spellCheck={false}
+                className="font-mono text-xs"
+              />
+              {ignore.invalid.length > 0 && (
+                <span className="text-xs text-destructive">
+                  {t("toolbox.compare.diff.ignorePatternsInvalid", { patterns: ignore.invalid.join(", ") })}
+                </span>
+              )}
+            </label>
           </CardHeader>
           <CardContent className="min-h-0 flex-1 overflow-y-auto">
             {engine === "structured" ? (
