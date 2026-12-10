@@ -263,12 +263,12 @@ function avecResultats(m: { role: string; content: string; actionsState: string 
     .map(([i, e]) => {
       const lot = lots[Number(i)]?.lot;
       if (!lot) return null;
-      const title = `Bloc d'actions n°${Number(i) + 1}`;
+      const title = `Action block #${Number(i) + 1}`;
       if (e.autoIgnore && !e.results.length) {
-        const pourquoi = { errors: "il contient des erreurs de validation", credentials: "des credentials doivent être saisis", confirmation: "un appel soumis à confirmation", delete: "une suppression est toujours validée par l'utilisateur", critical: "il modifie un objet dont dépend une fonctionnalité clé" }[e.autoIgnore];
-        return `${title} — NON appliqué automatiquement (${pourquoi}) : en attente de validation par l'utilisateur.`;
+        const pourquoi = { errors: "it contains validation errors", credentials: "credentials must be entered", confirmation: "a call requires confirmation", delete: "a deletion is always confirmed by the user", critical: "it changes an object a key feature reads" }[e.autoIgnore];
+        return `${title} — NOT applied automatically (${pourquoi}): waiting for the user's review.`;
       }
-      return `${title} — résultat de l'application ${e.auto ? "AUTOMATIQUE (sans validation)" : "par l'utilisateur"} :\n${resumeApplication(lot, e.results)}`;
+      return `${title} — result of applying it ${e.auto ? "AUTOMATICALLY (no review)" : "by the user"}:\n${resumeApplication(lot, e.results)}`;
     })
     .filter(Boolean);
   return resumes.length ? `${m.content}\n\n${resumes.join("\n\n")}` : m.content;

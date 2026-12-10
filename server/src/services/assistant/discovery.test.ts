@@ -28,8 +28,8 @@ test("resumeDecouverte : noms et types seulement", () => {
     addedFields: ["connectorAttributes"],
   });
   assert.match(texte, /connectorAttributes \(object\)/);
-  assert.match(texte, /absents de l'échantillon : legacyField/);
-  assert.match(texte, /ajoutés au contrat par l'utilisateur : connectorAttributes/);
+  assert.match(texte, /missing from the sample: legacyField/);
+  assert.match(texte, /added to the contract by the user: connectorAttributes/);
 });
 
 test("comparerChamps : suit le mapping d'extraction", () => {

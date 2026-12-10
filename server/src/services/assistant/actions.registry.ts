@@ -99,7 +99,7 @@ export const ACTION_TYPES = {
     link: (id) => `/clients/${id}`,
   },
   authMethod: {
-    label: "Méthode d'authentification",
+    label: "Authentication method",
     create: authMethods.post(createAuthMethodSchema),
     update: authMethods.patch(updateAuthMethodSchema),
     lire: async (id) => asRecord(await prisma.authMethod.findUnique({ where: { id } })),
@@ -113,12 +113,12 @@ export const ACTION_TYPES = {
     link: (id) => `/admin/solutions/${id}`,
   },
   environment: {
-    label: "Environnement",
+    label: "Environment",
     create: environments.post(createEnvironnementSchema.omit({ credentials: true })),
     update: environments.patch(updateEnvironnementSchema.omit({ credentials: true })),
     lire: async (id) => asRecord(await prisma.environment.findUnique({ where: { id } })),
     link: (id, obj) => (typeof obj.clientId === "string" ? `/clients/${obj.clientId}/environments/${id}` : null),
-    note: "N'écris JAMAIS de credentials : l'utilisateur les saisit lui-même dans la carte d'action, à la création seulement.",
+    note: "NEVER write credentials: the user enters them in the action card, on creation only.",
   },
   capability: {
     label: "Capability",
@@ -128,21 +128,21 @@ export const ACTION_TYPES = {
     link: () => "/admin/api-capabilities",
   },
   folder: {
-    label: "Dossier du catalogue",
+    label: "Catalog folder",
     create: folders.post(createFolderSchema),
     update: folders.put(updateFolderSchema),
     lire: async (id) => asRecord(await prisma.apiRequestFolder.findUnique({ where: { id } })),
     link: () => "/admin/api-catalog",
   },
   request: {
-    label: "Requête du catalogue",
+    label: "Catalog request",
     create: requests.post(createApiRequestSchema),
     update: requests.put(updateApiRequestSchema),
     lire: async (id) => asRecord(await prisma.apiRequest.findUnique({ where: { id } })),
     link: () => "/admin/api-catalog",
   },
   sequence: {
-    label: "Séquence",
+    label: "Sequence",
     create: sequences.post(createApiSequenceSchema),
     update: sequences.put(updateApiSequenceSchema),
     lire: async (id) => asRecord(await prisma.apiSequence.findUnique({ where: { id } })),
@@ -159,9 +159,9 @@ export const ACTION_TYPES = {
     },
     link: () => "/admin/dashboards",
     note:
-      "Sévérité par valeur : `couleur` d'une entrée de `valueMappings[].entries[]` vaut good, neutral, warning, serious ou critical (Bon / Neutre / Attention / Sérieux / Critique). " +
-      "Elle colore la part ou la tuile ; `severityField` (un champ ayant une correspondance) tinte en plus les lignes de la modale de détail. " +
-      "Pour la changer, renvoie `valueMappings` en entier (chaque entrée avec sa `couleur`) : une liste envoyée remplace l'ancienne.",
+      "Severity per value: `color` of an entry in `valueMappings[].entries[]` is good, neutral, warning, serious or critical. " +
+      "It colours the slice or the tile; `severityField` (a field with a mapping) also tints the rows of the detail dialog. " +
+      "To change it, send `valueMappings` in full (each entry with its `color`): a list you send replaces the old one.",
   },
   dashboard: {
     label: "Dashboard",
@@ -171,53 +171,53 @@ export const ACTION_TYPES = {
     link: () => "/admin/dashboards",
   },
   procedure: {
-    label: "Procédure",
+    label: "Procedure",
     create: procedures.post(createProcedureSchema),
     update: procedures.put(updateProcedureSchema),
     lire: async (id) => asRecord(await prisma.procedure.findUnique({ where: { id } })),
     link: () => "/procedures",
   },
   bulkScenario: {
-    label: "Scénario d'opération en masse",
+    label: "Bulk operation scenario",
     create: scenarios.post(createBulkScenarioSchema),
     update: scenarios.patch(updateBulkScenarioSchema),
     lire: async (id) => asRecord(await prisma.bulkScenario.findUnique({ where: { id } })),
     link: () => "/bulk-operations",
   },
   flowMatrix: {
-    label: "Matrice de flux",
+    label: "Flow matrix",
     create: matrices.post(createFlowMatrixSchema),
     update: matrices.patch(updateFlowMatrixSchema),
     lire: async (id) => asRecord(await prisma.flowMatrix.findUnique({ where: { id } })),
     link: (id, obj) => (typeof obj.clientId === "string" ? `/clients/${obj.clientId}/flow-matrices/${id}` : null),
   },
   zone: {
-    label: "Zone (matrice de flux)",
+    label: "Zone (flow matrix)",
     create: zones.post(createZoneSchema),
     update: zones.patch(updateZoneSchema),
     lire: async (id) => asRecord(await prisma.zone.findUnique({ where: { id } })),
   },
   system: {
-    label: "Système (matrice de flux)",
+    label: "System (flow matrix)",
     create: systems.post(createSystemeSchema),
     update: systems.patch(updateSystemeSchema),
     lire: async (id) => asRecord(await prisma.system.findUnique({ where: { id } })),
   },
   connection: {
-    label: "Connexion (matrice de flux)",
+    label: "Connection (flow matrix)",
     create: connections.post(createConnexionSchema),
     update: connections.patch(updateConnexionSchema),
     lire: async (id) => asRecord(await prisma.connection.findUnique({ where: { id } })),
   },
   flowMatrixTemplate: {
-    label: "Modèle de matrice",
+    label: "Matrix template",
     create: modeles.post(createFlowMatrixTemplateSchema),
     update: modeles.patch(updateFlowMatrixTemplateSchema),
     lire: async (id) => asRecord(await prisma.flowMatrixTemplate.findUnique({ where: { id } })),
     link: (id) => `/admin/flow-matrix-templates/${id}`,
   },
   knowledge: {
-    label: "Fiche de connaissance (assistant)",
+    label: "Knowledge entry (assistant)",
     create: knowledge.post(createKnowledgeSchema),
     update: knowledge.put(updateKnowledgeSchema),
     lire: async (id) => asRecord(await prisma.assistantKnowledge.findUnique({ where: { id } })),

@@ -41,11 +41,11 @@ export function comparerChamps(
 
 /** Résumé rejoué à l'assistant dans l'historique : noms et types seulement. */
 export function resumeDecouverte(d: ResultatDecouverte): string {
-  const newFields = d.newFields.length ? d.newFields.map((f) => `${f.key} (${f.type}${f.presentInAll ? ", toujours présent" : ""})`).join(", ") : "aucun";
+  const newFields = d.newFields.length ? d.newFields.map((f) => `${f.key} (${f.type}${f.presentInAll ? ", always present" : ""})`).join(", ") : "none";
   return (
-    `découverte via « ${d.implementerName} » sur ${d.environment} : ${d.sampledItems} élément(s) échantillonné(s), racine \`${d.rootPathUsed || "(corps)"}\` ; ` +
-    `nouveaux champs : ${newFields}` +
-    (d.missingFields.length ? ` ; au contrat mais absents de l'échantillon : ${d.missingFields.join(", ")}` : "") +
-    (d.addedFields?.length ? ` ; ajoutés au contrat par l'utilisateur : ${d.addedFields.join(", ")}` : "")
+    `discovery via "${d.implementerName}" on ${d.environment}: ${d.sampledItems} item(s) sampled, root \`${d.rootPathUsed || "(body)"}\`; ` +
+    `new fields: ${newFields}` +
+    (d.missingFields.length ? `; in the contract but missing from the sample: ${d.missingFields.join(", ")}` : "") +
+    (d.addedFields?.length ? `; added to the contract by the user: ${d.addedFields.join(", ")}` : "")
   );
 }

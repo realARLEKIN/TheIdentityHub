@@ -411,12 +411,12 @@ export function resumeApplication(lot: Lot, results: ResultatAction[]): string {
   return results
     .map((r) => {
       const a = lot.actions[r.index];
-      const quoi = `${a.op} ${a.type}${r.name ? ` « ${r.name} »` : ""}`;
-      if (r.status === "ok" && a.op === "delete") return `- ${quoi} : SUPPRIMÉ${r.dependencies?.length ? ` — ${resumeDependances(r.dependencies)}` : ""}`;
-      if (r.status === "ok" && r.discovery) return `- ${quoi} : ${resumeDecouverte(r.discovery)}`;
-      if (r.status === "ok") return `- ${quoi} : appliqué (id ${r.id})`;
-      if (r.status === "error") return `- ${quoi} : ÉCHEC — ${r.error}`;
-      return `- ${quoi} : non appliqué (lot interrompu)`;
+      const quoi = `${a.op} ${a.type}${r.name ? ` "${r.name}"` : ""}`;
+      if (r.status === "ok" && a.op === "delete") return `- ${quoi}: DELETED${r.dependencies?.length ? ` — ${resumeDependances(r.dependencies)}` : ""}`;
+      if (r.status === "ok" && r.discovery) return `- ${quoi}: ${resumeDecouverte(r.discovery)}`;
+      if (r.status === "ok") return `- ${quoi}: applied (id ${r.id})`;
+      if (r.status === "error") return `- ${quoi}: FAILED — ${r.error}`;
+      return `- ${quoi}: not applied (batch stopped)`;
     })
     .join("\n");
 }
@@ -434,40 +434,40 @@ export function documentationActions(suppressions = false): string {
       return (
         `### \`${key}\` — ${def.label}\n` +
         (def.note ? `${def.note}\n` : "") +
-        `create (${def.create.method}) : ${js(def.create.schema)}\n` +
-        `update (${def.update.method}, champs partiels : les champs absents sont conservés) : ${js(def.update.schema)}`
+        `create (${def.create.method}): ${js(def.create.schema)}\n` +
+        `update (${def.update.method}, partial fields: absent fields are kept): ${js(def.update.schema)}`
       );
     })
     .join("\n\n");
 
   const regleSuppression = suppressions
-    ? `- Suppression (option « Suppressions » ACTIVÉE) : \`{ "op": "delete", "type": "<type>", "id": "<id existant>" }\` supprime l'objet ET ses dépendances. Propose-la UNIQUEMENT si l'utilisateur demande explicitement de supprimer. Avant le bloc, liste clairement ce qui disparaîtra avec l'objet (une solution emporte ses environnements, requêtes, séquences, dossiers, dashboards, widgets et procédures ; un client ses environnements et matrices ; une méthode d'authentification ses solutions et tout ce qu'elles contiennent ; une requête les séquences qui l'utilisent), ce qui sera seulement détaché (implémentations d'une capability, contenu d'un dossier) et ce qui pointera vers un objet disparu (widgets, scénarios). La carte affiche ce plan, calculé par l'application ; l'utilisateur clique sur « Supprimer » — une suppression n'est JAMAIS appliquée automatiquement. Ne mélange pas suppressions et créations dans un même bloc.`
-    : `- Suppression IMPOSSIBLE : l'option « Suppressions » est désactivée dans les réglages de l'assistant. N'émets JAMAIS d'action "delete". Si l'utilisateur demande de supprimer quelque chose, dis-lui que cette option est désactivée et propose-lui de l'activer dans Administration → Assistant (\`/admin/assistant\`, interrupteur « Suppressions »), puis de reformuler sa demande ; à défaut, indique-lui l'écran où il peut supprimer l'objet lui-même.`;
+    ? `- Deletion ("Deletions" option ON): \`{ "op": "delete", "type": "<type>", "id": "<existing id>" }\` deletes the object AND its dependents. Propose it ONLY if the user explicitly asks to delete. Before the block, list clearly what will disappear with the object (a solution takes its environments, requests, sequences, folders, dashboards, widgets and procedures; a client its environments and matrices; an authentication method its solutions and everything in them; a request the sequences using it), what will only be detached (a capability's implementations, a folder's content) and what will point to a missing object (widgets, scenarios). The card shows this plan, computed by the application; the user clicks "Delete" — a deletion is NEVER applied automatically. Do not mix deletions and creations in one block.`
+    : `- Deletion IMPOSSIBLE: the "Deletions" option is off in the assistant settings. NEVER emit a "delete" action. If the user asks to delete something, tell them this option is off and suggest turning it on in Administration → Assistant (\`/admin/assistant\`, "Deletions" switch), then asking again; otherwise, point them to the screen where they can delete the object themselves.`;
 
-  const doc = `## Créer et modifier des objets (actions)
-Tu peux PROPOSER des créations et des modifications ; l'utilisateur les vérifie puis clique sur « Appliquer ». Quand l'utilisateur te demande de créer, configurer, ajouter, renommer ou modifier quelque chose, termine ta réponse par UN bloc de code de langage \`${BLOC_ACTIONS}\` contenant un objet JSON :
+  const doc = `## Creating and changing objects (actions)
+You can PROPOSE creations and changes; the user reviews them, then clicks "Apply". When the user asks you to create, configure, add, rename or change something, end your answer with ONE code block of language \`${BLOC_ACTIONS}\` holding a JSON object:
 
 \`\`\`${BLOC_ACTIONS}
 {
-  "titre": "Résumé court du lot",
+  "title": "Short summary of the batch",
   "actions": [
-    { "op": "create", "type": "authMethod", "ref": "am", "data": { "nom": "…", "definition": { … } } },
-    { "op": "create", "type": "solution", "ref": "sol", "data": { "nom": "…", "authMethodId": "$ref:am", "formatUrlTenant": "…", "formatUrlApi": "…" } },
-    { "op": "update", "type": "request", "id": "<id existant>", "data": { "pathTemplate": "/v3/accounts" } }
+    { "op": "create", "type": "authMethod", "ref": "am", "data": { "name": "…", "definition": { … } } },
+    { "op": "create", "type": "solution", "ref": "sol", "data": { "name": "…", "authMethodId": "$ref:am", "formatUrlTenant": "…", "formatUrlApi": "…" } },
+    { "op": "update", "type": "request", "id": "<existing id>", "data": { "pathTemplate": "/v3/accounts" } }
   ]
 }
 \`\`\`
 
-Règles :
-- \`op\` : "create", "update", "discover"${suppressions ? ' ou "delete"' : ""}. \`type\` : l'un des types ci-dessous.
-- \`data\` respecte EXACTEMENT le schéma JSON du type (noms de champs, valeurs d'énumération, champs requis). Pour un update, ne mets QUE les champs qui changent, et \`id\` = l'identifiant de l'objet existant (donnés dans la configuration ci-dessus, \`id:…\`).
-- Pour référencer un objet créé plus haut dans le même lot, donne-lui un \`ref\` et utilise la chaîne \`"$ref:<ref>"\` à la place de son id. Ordonne les actions pour que chaque référence soit créée avant d'être utilisée.
-- Les champs JSON (définition d'authentification, params, extraction, étapes…) se donnent en objets/tableaux JSON, pas en chaînes.
-- Un seul bloc \`${BLOC_ACTIONS}\` par réponse, après tes explications. N'en mets pas si l'utilisateur pose seulement une question.
-- Jamais de credentials ni de secret dans \`data\`.
-- Découverte de champs : pour mettre une capability à jour avec les champs RÉELLEMENT renvoyés par l'API d'un environnement (nouveaux champs d'une version d'API, champs ajoutés par l'éditeur…), propose \`{ "op": "discover", "type": "capability", "id": "<id de la capability>", "data": { "environnementId": "<id d'environnement>", "implementerId": "<id de requête ou séquence, facultatif>", "inputs": { } } }\`. Le bouton de la carte est alors « Lancer » (et non « Appliquer ») quand le lot ne contient que des découvertes ; il lance l'échantillonnage (un vrai appel sur son tenant, en lecture) ; seuls les noms et types de champ reviennent, jamais les valeurs. La carte lui permet ensuite, d'un second clic, d'ajouter les nouveaux champs au contrat (en facultatif, avec le mapping d'extraction de la requête). Le résultat t'est rapporté dans l'historique : appuie-toi dessus pour proposer la suite (champ à rendre obligatoire, libellés, autres implémentations à mapper). Choisis un environnement de la solution de la requête ; sans \`implementerId\`, la première requête de cette solution qui implémente la capability est utilisée. Tu peux grouper plusieurs découvertes dans un même lot.
+Rules:
+- \`op\`: "create", "update", "discover"${suppressions ? ' or "delete"' : ""}. \`type\`: one of the types below.
+- \`data\` follows EXACTLY the type's JSON schema (field names, enum values, required fields). For an update, put ONLY the fields that change, and \`id\` = the existing object's id (given in the configuration above, \`id:…\`).
+- To reference an object created earlier in the same batch, give it a \`ref\` and use the string \`"$ref:<ref>"\` instead of its id. Order the actions so that each reference is created before it is used.
+- JSON fields (authentication definition, params, extraction, steps…) are given as JSON objects/arrays, not strings.
+- One \`${BLOC_ACTIONS}\` block per answer, after your explanations. None if the user only asks a question.
+- Never any credentials or secret in \`data\`.
+- Field discovery: to update a capability with the fields an environment's API ACTUALLY returns (new fields of an API version, fields added by the vendor…), propose \`{ "op": "discover", "type": "capability", "id": "<capability id>", "data": { "environmentId": "<environment id>", "implementerId": "<request or sequence id, optional>", "inputs": { } } }\`. The card's button is then "Run" (not "Apply") when the batch holds only discoveries; it runs the sampling (a real read call on their tenant); only field names and types come back, never values. The card then lets them, in a second click, add the new fields to the contract (as optional, with the request's extraction mapping). The result is reported to you in the history: build on it to propose the next step (field to make required, labels, other implementations to map). Pick an environment of the request's solution; without \`implementerId\`, the first request of that solution implementing the capability is used. You can group several discoveries in one batch.
 ${regleSuppression}
-- Si un lot précédent a échoué (résultat rapporté dans l'historique), propose un lot corrigé qui ne recrée pas ce qui a déjà été appliqué.
+- If a previous batch failed (result reported in the history), propose a corrected batch that does not recreate what was already applied.
 
 ${types}`;
   docCache.set(suppressions, doc);
@@ -477,6 +477,15 @@ ${types}`;
 const BLOC_REGEX = new RegExp("```" + BLOC_ACTIONS + "[^\\n]*\\n([\\s\\S]*?)```", "g");
 
 export type BlocExtrait = { lot: Lot; error?: undefined } | { lot?: undefined; error: string };
+
+/** Bloc écrit avant le passage aux noms anglais : titre et types renommés, pour le relire. */
+function lotAncien(brut: unknown): unknown {
+  if (!brut || typeof brut !== "object" || !("titre" in brut)) return brut;
+  const { titre, actions, ...reste } = brut as { titre: unknown; actions?: unknown };
+  const types: Record<string, string> = { environnement: "environment", systeme: "system", connexion: "connection" };
+  const liste = Array.isArray(actions) ? actions.map((a) => (a && typeof a === "object" && types[(a as { type?: string }).type ?? ""] ? { ...a, type: types[(a as { type: string }).type] } : a)) : actions;
+  return { ...reste, title: titre, actions: liste };
+}
 
 /** Blocs d'actions d'une réponse de l'assistant, dans leur ordre d'apparition. */
 export function extraireLots(content: string): BlocExtrait[] {
@@ -489,7 +498,7 @@ export function extraireLots(content: string): BlocExtrait[] {
       blocs.push({ error: `JSON illisible : ${err instanceof Error ? err.message : String(err)}` });
       continue;
     }
-    const parse = lotSchema.safeParse(brut);
+    const parse = lotSchema.safeParse(lotAncien(brut));
     blocs.push(parse.success ? { lot: parse.data } : { error: messagesZod(parse.error).join(" ; ") });
   }
   return blocs;

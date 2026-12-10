@@ -189,6 +189,6 @@ export async function planSuppression(type: string, id: string | undefined): Pro
 
 /** Résumé pour l'historique de l'assistant. */
 export function resumeDependances(dependencies: Dependance[]): string {
-  const effets: Record<EffetDependance, string> = { deleted: "supprimés avec", detached: "détachés (conservés)", broken: "référence désormais manquante" };
+  const effets: Record<EffetDependance, string> = { deleted: "deleted with it", detached: "detached (kept)", broken: "now pointing to a missing object" };
   return dependencies.map((d) => `${d.total} ${d.type} ${effets[d.effect]}${d.names.length ? ` (${d.names.join(", ")}${d.total > d.names.length ? "…" : ""})` : ""}`).join(" ; ");
 }

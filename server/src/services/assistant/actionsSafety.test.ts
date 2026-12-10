@@ -76,7 +76,7 @@ test("une propriété inconnue est refusée, pas ignorée", async () => {
 
 test("la sévérité par valeur est documentée et visible dans le contexte", async () => {
   const { documentationActions } = await import("./actions.service");
-  assert.match(documentationActions(), /good, neutral, warning, serious ou critical/);
+  assert.match(documentationActions(), /good, neutral, warning, serious or critical/);
   const { blocConfiguration } = await import("./context.service");
   assert.match(await blocConfiguration(), /"color":"critical"/);
 });
@@ -116,5 +116,5 @@ test("modifier une requête lue par le comparateur ou le modèle d'identité est
   assert.equal(renommage.critical, undefined);
 
   const { blocConfiguration } = await import("./context.service");
-  assert.match(await blocConfiguration(), /ISC - List sources.*⚠ lue par : modèle d'identité SailPoint ISC/);
+  assert.match(await blocConfiguration(), /ISC - List sources.*⚠ read by: identity model SailPoint ISC/);
 });

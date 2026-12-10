@@ -31,7 +31,7 @@ export const valueMappingSchema = z.object({
           .trim()
           .min(1)
           .optional()
-          .describe("Sévérité de la valeur : good, neutral, warning, serious ou critical."),
+          .describe("Severity of the value: good, neutral, warning, serious or critical."),
       })
     )
     .default([]),

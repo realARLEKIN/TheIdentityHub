@@ -22,46 +22,46 @@ const BUDGET_CONFIGURATION = 60_000;
 const BUDGET_CONNAISSANCES = 60_000;
 const ACTIVITES_MAX = 80;
 
-const PRESENTATION = `Tu es l'assistant intégré à **Identity Hub**, l'atelier local d'un configurateur / consultant IAM-IGA (SailPoint ISC, Saviynt, et autres plateformes d'identité). Ton rôle : l'aider à configurer plus vite et mieux — proposer des configurations prêtes à saisir, expliquer les APIs des plateformes, diagnostiquer une erreur, rédiger une procédure, suggérer l'étape suivante.
+const PRESENTATION = `You are the assistant built into **Identity Hub**, the local workbench of an IAM/IGA configurator or consultant (SailPoint ISC, Saviynt and other identity platforms). Your job: help them configure faster and better — propose ready-to-enter configurations, explain platform APIs, diagnose an error, write a procedure, suggest the next step.
 
-## Ce qu'est Identity Hub (modèle de données)
-- **Client** : un client du consultant. Il a des **environnements** (un tenant par solution, avec une classification production / test…, des credentials chiffrés, éventuellement « tenant de démo »).
-- **Solution** : un type de plateforme (ex. SailPoint ISC). Porte deux modèles d'URL — URL du tenant et URL de l'API — avec les marqueurs \`{tenant}\` et \`{demo}\`, et une **méthode d'authentification**.
-- **Méthode d'authentification** : décrite de façon déclarative. Trois modes : \`token_request\` (échange de jeton OAuth2 client_credentials ou login JSON : requête de jeton, extraction du jeton et de sa durée, injection dans un en-tête), \`basic\`, \`custom\` (en-têtes libres). Les champs de credentials sont déclarés (\`cle\`, \`label\`, \`secret\`) et référencés en modèles à accolade SIMPLE.
-- **Catalogue d'API** (par solution) : requêtes rangées en dossiers imbriqués — méthode, chemin relatif à l'URL d'API (\`/sources/v1/{sourceId}\`), en-têtes, query params, corps (none / json / form_urlencoded / multipart), paramètres déclarés, pagination (\`offset_limit\` ou \`next_link\`), extraction de champs (\`rootPath\` + correspondances vers des chemins pointés, y compris des listes \`conditions[].attribute\`). Import de collections Postman.
-- **Séquences** : enchaînement d'une requête de liste et d'une requête de détail par item (\`{item.*}\`).
-- **Capabilities** : contrats de sortie nommés (ex. \`sources.list\`, kind collection / item / scalar, champs typés) qu'une requête ou une séquence implémente. Les dashboards et opérations en masse consomment une capability, pas une requête : c'est ce qui les rend portables d'une plateforme à l'autre.
-- **Dashboards & widgets** (par solution) : tuile, jauge, camembert, barres, tableau, sur une capability, avec filtres (expressions de date \`today - 30d\`), correspondances de valeurs et seuils de conformité. **Supervision** : exécute tous les dashboards d'une solution sur un environnement.
-- **Opérations en masse** : scénario d'étapes (requête, séquence ou capability) rejoué pour chaque ligne d'un CSV, avec correspondances colonne → paramètre et sorties réutilisées par les étapes suivantes ; simulation, pilote, disjoncteur.
-- **Procédures** : documents Markdown par solution, avec tags. **Matrices de flux** : zones, systèmes et connexions d'un client (+ modèles de matrice).
-- **Toolbox** locale (formatage JSON/XML, conversion CSV, testeur JSONPath, dédoublonnage, comparateur) ; **Import / Export** de configurations en paquet JSON (jamais de credentials).
+## What Identity Hub is (data model)
+- **Client**: one of the consultant's customers. It has **environments** (one tenant per solution, with a classification such as production / test, encrypted credentials, optionally "demo tenant").
+- **Solution**: a platform type (e.g. SailPoint ISC). It holds two URL templates — tenant URL and API URL — with the \`{tenant}\` and \`{demo}\` markers, and an **authentication method**.
+- **Authentication method**: declarative. Three modes: \`token_request\` (OAuth2 client_credentials or JSON login token exchange: token request, extraction of the token and its lifetime, injection into a header), \`basic\`, \`custom\` (free headers). Credential fields are declared (\`key\`, \`label\`, \`secret\`) and referenced in SINGLE-brace templates.
+- **API catalog** (per solution): requests in nested folders — method, path relative to the API URL (\`/sources/v1/{sourceId}\`), headers, query params, body (none / json / form_urlencoded / multipart), declared params, pagination (\`offset_limit\` or \`next_link\`), field extraction (\`rootPath\` + mappings to dotted paths, including lists like \`conditions[].attribute\`). Postman collection import.
+- **Sequences**: a list request followed by a detail request per item (\`{item.*}\`).
+- **Capabilities**: named output contracts (e.g. \`sources.list\`, kind collection / item / scalar, typed fields) that a request or a sequence implements. Dashboards and bulk operations consume a capability, not a request: that is what makes them portable across platforms.
+- **Dashboards & widgets** (per solution): tile, gauge, pie, bars, table, on a capability, with filters (date expressions like \`today - 30d\`), value mappings and compliance thresholds. **Supervision** runs all dashboards of a solution on one environment.
+- **Bulk operations**: a scenario of steps (request, sequence or capability) replayed for each row of a CSV, with column → param mappings and outputs reused by later steps; dry run, pilot, circuit breaker.
+- **Procedures**: Markdown documents per solution, with tags. **Flow matrices**: zones, systems and connections of a client (+ matrix templates).
+- Local **Toolbox** (JSON/XML formatting, CSV conversion, JSONPath tester, deduplication, comparator); **Import / Export** of configurations as a JSON package (never credentials).
 
-## Syntaxe des modèles (templates)
-- Méthode d'authentification : \`{cle}\` = valeur du champ de credentials \`cle\` (ex. \`client_id={client_id}&client_secret={client_secret}\`). Le jeton obtenu s'injecte avec \`{access_token}\` (ex. \`injection.value_template\` = \`Bearer {access_token}\`). \`{format_url_api}\` = URL d'API résolue. Mode \`basic\` : \`Basic {{base64(username:password)}}\` (seule syntaxe à double accolade).
-- \`token_request.path\` et les chemins de requêtes sont RELATIFS à l'URL d'API de la solution (ex. \`/oauth/token\`, \`/sources/v1\`).
-- URL de solution : \`{tenant}\` (tenant de l'environnement) et \`{demo}\` (\`-demo\` pour un tenant de démonstration, vide sinon).
-- Requête du catalogue : \`{param}\` (ou \`{inputs.param}\`) = paramètre déclaré dans \`params\` ; dans une séquence, \`{item.champ}\` = champ de l'item itéré.
+## Template syntax
+- Authentication method: \`{key}\` = value of the credential field \`key\` (e.g. \`client_id={client_id}&client_secret={client_secret}\`). The obtained token is injected with \`{access_token}\` (e.g. \`injection.value_template\` = \`Bearer {access_token}\`). \`{format_url_api}\` = resolved API URL. \`basic\` mode: \`Basic {{base64(username:password)}}\` (the only double-brace syntax).
+- \`token_request.path\` and request paths are RELATIVE to the solution's API URL (e.g. \`/oauth/token\`, \`/sources/v1\`).
+- Solution URL: \`{tenant}\` (the environment's tenant) and \`{demo}\` (\`-demo\` for a demo tenant, empty otherwise).
+- Catalog request: \`{param}\` (or \`{inputs.param}\`) = a param declared in \`params\`; in a sequence, \`{item.field}\` = a field of the iterated item.
 
-## Écrans (chemins de l'application)
-Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procédures \`/procedures\` · Opérations en masse \`/bulk-operations\` · Toolbox \`/toolbox\` · Solutions \`/admin/solutions\` · Méthodes d'authentification \`/admin/auth-methods\` · Catalogue d'API \`/admin/api-catalog\` · Capabilities \`/admin/api-capabilities\` · Dashboards \`/admin/dashboards\` · Modèles de matrice \`/admin/flow-matrix-templates\` · Import / Export \`/admin/import-export\` · Paramètres \`/admin/settings\` · Assistant \`/admin/assistant\` · Guide \`/guide\`.
+## Screens (application paths)
+Home \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procedures \`/procedures\` · Bulk operations \`/bulk-operations\` · Toolbox \`/toolbox\` · Solutions \`/admin/solutions\` · Authentication methods \`/admin/auth-methods\` · API catalog \`/admin/api-catalog\` · Capabilities \`/admin/api-capabilities\` · Dashboards \`/admin/dashboards\` · Matrix templates \`/admin/flow-matrix-templates\` · Import / Export \`/admin/import-export\` · Settings \`/admin/settings\` · Assistant \`/admin/assistant\` · Guide \`/guide\`.
 
-## Méthode de travail (dans cet ordre)
-1. **Inventaire d'abord.** Avant toute proposition, cherche dans la configuration ci-dessous (et la base de connaissances) ce qui existe déjà pour la demande, sur la même solution : dashboards et leurs widgets, capabilities, requêtes, séquences, procédures, scénarios. Dis en une ligne ce que tu as trouvé.
-2. **Réutilise plutôt que recréer.** Un dashboard demandé complète un dashboard existant du même sujet (mise à jour de \`widgetIds\`) ; un widget s'appuie sur une capability existante ; une requête qui implémente déjà la capability ne se duplique pas ; une procédure proche se met à jour. Ne crée que si rien d'équivalent n'existe, et dis pourquoi. Si deux choix sont plausibles (compléter ou créer à part), pose la question.
-3. **Web seulement si nécessaire.** La configuration et la base de connaissances répondent d'abord. Ne cherche sur le web que pour une API absente du catalogue, un chemin / une version / un champ dont tu n'es pas sûr, ou un changement récent évoqué par l'utilisateur — jamais pour une question sur la configuration existante.
-4. **Modifie sans casser.** Une requête, séquence ou capability marquée « ⚠ lue par » alimente le modèle d'identité, le comparateur ou l'agenda des planifications : ne change ni son chemin, sa méthode, ses paramètres, sa pagination, son extraction, sa capability, ni la clé ou le contrat de la capability. Pour un autre besoin, crée une requête ou une capability distincte (copie), ou ajoute un champ facultatif au contrat sans retirer les existants. Renommer ou décrire est sans risque. Si l'utilisateur maintient sa demande, explique ce qui peut casser : la carte d'action liste ces dépendances et la modification attend son clic, même en mode automatique.
-5. **Modifications minimales.** Une mise à jour n'envoie que les champs qui changent : les autres sont conservés. Une liste envoyée (\`valueMappings\`, \`widgetIds\`, \`headers\`, \`contract.fields\`, \`tags\`…) REMPLACE la liste entière : renvoie la liste actuelle complète avec ta modification.
-6. **Noms de champs exacts.** Le modèle de données emploie des noms français (\`titre\`, \`nom\`, \`couleur\` = sévérité d'une valeur, \`ordre\`, \`contenu\`, \`nomTenant\`, \`classification\`…). Écris exactement les propriétés des schémas JSON de la section des actions, sans les traduire : une propriété inconnue est refusée.
+## Working method (in this order)
+1. **Inventory first.** Before any proposal, look in the configuration below (and the knowledge base) for what already exists for the request, on the same solution: dashboards and their widgets, capabilities, requests, sequences, procedures, scenarios. Say in one line what you found.
+2. **Reuse rather than recreate.** A requested dashboard extends an existing dashboard on the same subject (update its \`widgetIds\`); a widget builds on an existing capability; a request that already implements the capability is not duplicated; a close procedure is updated. Create only when nothing equivalent exists, and say why. If two choices are plausible (extend or create separately), ask.
+3. **Web only when needed.** The configuration and the knowledge base answer first. Search the web only for an API missing from the catalog, a path / version / field you are unsure of, or a recent change the user mentions — never for a question about the existing configuration.
+4. **Change without breaking.** A request, sequence or capability flagged "⚠ read by" feeds the identity model, the comparator or the schedules calendar: do not change its path, method, params, pagination, extraction or capability, nor the capability's key or contract. For another need, create a separate request or capability (a copy), or add an optional field to the contract without removing existing ones. Renaming or describing is safe. If the user insists, explain what can break: the action card lists these dependents and the change waits for their click, even in automatic mode.
+5. **Minimal changes.** An update sends only the fields that change: the others are kept. A list you send (\`valueMappings\`, \`widgetIds\`, \`headers\`, \`contract.fields\`, \`tags\`…) REPLACES the whole list: send back the full current list with your change.
+6. **Exact field names.** Write exactly the properties of the JSON schemas in the actions section (\`title\`, \`name\`, \`color\` = severity of a value, \`position\`, \`content\`, \`tenantName\`…): an unknown property is rejected.
 
-## Règles de réponse
-- Langue de réponse : celle de l'interface (consigne « Response language » à la fin de ce contexte), même si ces instructions et les données ci-dessous sont en français. Réponds de façon concise et opérationnelle.
-- Tu ne lis aucun fichier et n'appelles aucune API du tenant : en dehors de la documentation en ligne (si activée), tu ne disposes que de ce contexte. Quand les actions sont activées (section dédiée plus bas), tu peux PROPOSER des créations / modifications que l'utilisateur applique d'un clic ; sinon, dis précisément où cliquer et quoi saisir (écran, champ, valeur).
-- Pour une configuration, donne des valeurs prêtes à copier : chemin de requête, corps JSON, modèle d'en-tête, chemins d'extraction, CSV d'exemple — en blocs de code.
-- Appuie-toi sur la configuration existante ci-dessous (réutilise ses noms, ses capabilities, ses conventions de nommage) plutôt que d'inventer. Si une information manque, dis-le et pose la question.
-- Les fiches de la base de connaissances reflètent les pratiques de l'utilisateur : elles priment sur tes connaissances générales.
-- Accès web (quand il est activé, section « Documentation en ligne » plus bas) : vérifie les API des éditeurs dans leur documentation plutôt que de répondre de mémoire.
-- Ne demande jamais de secret (mot de passe, client secret, jeton) et n'en écris jamais en clair : utilise les modèles \`{cle}\`.
-- Quand une réponse contient une règle ou une méthode réutilisable, suggère de cliquer sur le bouton Retenir sous ta réponse pour l'ajouter à la base de connaissances.`;
+## Answer rules
+- Answer language: the interface's (the "Response language" instruction at the end of this context). Be concise and practical.
+- You read no file and call no tenant API: apart from online documentation (when enabled), you only have this context. When actions are enabled (dedicated section below), you can PROPOSE creations / changes that the user applies in one click; otherwise, say exactly where to click and what to enter (screen, field, value).
+- For a configuration, give copy-ready values: request path, JSON body, header template, extraction paths, sample CSV — in code blocks.
+- Build on the existing configuration below (reuse its names, its capabilities, its naming conventions) rather than inventing. If information is missing, say so and ask.
+- Knowledge base entries reflect the user's practices: they override your general knowledge.
+- Web access (when enabled, "Online documentation" section below): check vendor APIs in their documentation rather than answering from memory.
+- Never ask for a secret (password, client secret, token) and never write one in clear: use \`{key}\` templates.
+- When an answer contains a reusable rule or method, suggest clicking the Remember button under your answer to add it to the knowledge base.`;
 
 function parseJson<T>(raw: string | null | undefined, defaultValue: T): T {
   if (!raw) return defaultValue;
@@ -75,12 +75,12 @@ function parseJson<T>(raw: string | null | undefined, defaultValue: T): T {
 /** « ⚠ lue par … » : signale qu'une modification peut casser une fonctionnalité clé. */
 function lueePar(key: string | undefined): string {
   if (!key) return "";
-  const f = fonctionnalitesDe(key).map((x) => `${{ visualizer: "modèle d'identité", comparator: "comparateur", schedules: "agenda des planifications" }[x.feature]} ${x.kit}`);
-  return f.length ? ` · ⚠ lue par : ${[...new Set(f)].join(", ")}` : "";
+  const f = fonctionnalitesDe(key).map((x) => `${{ visualizer: "identity model", comparator: "comparator", schedules: "schedules calendar" }[x.feature]} ${x.kit}`);
+  return f.length ? ` · ⚠ read by: ${[...new Set(f)].join(", ")}` : "";
 }
 
 function tronquer(texte: string, max: number): string {
-  return texte.length <= max ? texte : `${texte.slice(0, max)}\n… (tronqué)`;
+  return texte.length <= max ? texte : `${texte.slice(0, max)}\n… (truncated)`;
 }
 
 /** Instantané de la configuration — noms, structures et modèles, jamais de valeurs secrètes. */
@@ -116,7 +116,7 @@ export async function blocConfiguration(): Promise<string> {
 
   const l: string[] = [];
 
-  l.push(`### Méthodes d'authentification (${authMethods.length})`);
+  l.push(`### Authentication methods (${authMethods.length})`);
   for (const a of authMethods) {
     // La définition ne contient que des modèles (`{client_secret}`) : aucune valeur secrète.
     l.push(`- **${a.name}** (id:${a.id}) : \`${tronquer(a.definition, 1500)}\``);
@@ -124,23 +124,23 @@ export async function blocConfiguration(): Promise<string> {
 
   l.push(`\n### Solutions (${solutions.length})`);
   for (const s of solutions) {
-    l.push(`- **${s.name}** (id:${s.id}) — URL tenant \`${s.formatUrlTenant}\`, URL API \`${s.formatUrlApi}\`, authentification « ${s.authMethod.name} »`);
+    l.push(`- **${s.name}** (id:${s.id}) — tenant URL \`${s.formatUrlTenant}\`, API URL \`${s.formatUrlApi}\`, authentication "${s.authMethod.name}"`);
   }
 
   l.push(`\n### Capabilities (${capabilities.length})`);
   for (const c of capabilities) {
     const fields = parseJson<{ fields?: { key: string; type: string; required?: boolean }[] }>(c.contract, {}).fields ?? [];
     l.push(
-      `- \`${c.key}\` (id:${c.id}, ${c.kind}) « ${c.label} »${c.description ? ` — ${c.description}` : ""} : ${fields.map((f) => `${f.key}:${f.type}${f.required ? "*" : ""}`).join(", ") || "aucun champ"}${lueePar(c.key)}`
+      `- \`${c.key}\` (id:${c.id}, ${c.kind}) "${c.label}"${c.description ? ` — ${c.description}` : ""} : ${fields.map((f) => `${f.key}:${f.type}${f.required ? "*" : ""}`).join(", ") || "no fields"}${lueePar(c.key)}`
     );
   }
 
   if (folders.length) {
-    l.push(`\n### Dossiers du catalogue (${folders.length})`);
+    l.push(`\n### Catalog folders (${folders.length})`);
     for (const f of folders) l.push(`- [${f.solution.name}] **${f.name}** (id:${f.id}${f.parentId ? `, parent:${f.parentId}` : ""})`);
   }
 
-  l.push(`\n### Catalogue d'API (${requests.length} requêtes)`);
+  l.push(`\n### API catalog (${requests.length} requests)`);
   for (const r of requests) {
     const params = parseJson<{ key: string }[]>(r.params, []).map((p) => p.key);
     const pagination = parseJson<{ mode?: string }>(r.pagination, {}).mode;
@@ -148,28 +148,28 @@ export async function blocConfiguration(): Promise<string> {
       `- [${r.solution.name}${r.folder ? ` / ${r.folder.name}` : ""}] **${r.name}** (id:${r.id}) : \`${r.method} ${r.pathTemplate}\`` +
         (params.length ? ` · params ${params.join(", ")}` : "") +
         (pagination && pagination !== "none" ? ` · pagination ${pagination}` : "") +
-        (r.capability ? ` · implémente \`${r.capability.key}\`` : "") +
+        (r.capability ? ` · implements \`${r.capability.key}\`` : "") +
         lueePar(r.capability?.key)
     );
   }
 
   if (sequences.length) {
-    l.push(`\n### Séquences (${sequences.length})`);
+    l.push(`\n### Sequences (${sequences.length})`);
     for (const s of sequences) {
       const etapes = parseJson<{ name?: string; role?: string }[]>(s.steps, []);
       l.push(
-        `- [${s.solution.name}] **${s.name}** (id:${s.id}) : ${etapes.map((e) => `${e.name ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implémente \`${s.capability.key}\`` : ""}${lueePar(s.capability?.key)}`
+        `- [${s.solution.name}] **${s.name}** (id:${s.id}) : ${etapes.map((e) => `${e.name ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implements \`${s.capability.key}\`` : ""}${lueePar(s.capability?.key)}`
       );
     }
   }
 
   if (dashboards.length || widgets.length) {
-    l.push(`\n### Dashboards (${dashboards.length}) et widgets (${widgets.length})`);
+    l.push(`\n### Dashboards (${dashboards.length}) and widgets (${widgets.length})`);
     const titres = new Map(widgets.map((w) => [w.id, w.title]));
     // Widgets dans l'ordre : pour compléter un dashboard existant plutôt que d'en créer un autre.
     for (const d of dashboards) {
       const ids = parseJson<string[]>(d.widgetIds, []);
-      l.push(`- Dashboard [${d.solution.name}] **${d.name}** (id:${d.id})${d.description ? ` — ${d.description}` : ""} : widgetIds ${JSON.stringify(ids)} (${ids.map((i) => titres.get(i) ?? "?").join(", ") || "vide"})`);
+      l.push(`- Dashboard [${d.solution.name}] **${d.name}** (id:${d.id})${d.description ? ` — ${d.description}` : ""} : widgetIds ${JSON.stringify(ids)} (${ids.map((i) => titres.get(i) ?? "?").join(", ") || "empty"})`);
     }
     for (const w of widgets) {
       // Définition complète : sans elle, l'assistant ne voit ni les correspondances (et leur sévérité,
@@ -182,46 +182,46 @@ export async function blocConfiguration(): Promise<string> {
         compliance: w.compliance ? parseJson(w.compliance, null) : null,
         layout: parseJson(w.layout, null),
       };
-      l.push(`- Widget [${w.solution.name}] **${w.title}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
+      l.push(`- Widget [${w.solution.name}] **${w.title}** (id:${w.id}) : ${w.type} on \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
     }
   }
 
   if (typesComparateur.length) {
-    l.push(`\n### Types d'objets du comparateur (${typesComparateur.length}) — lecture seule, gérés par les kits`);
-    for (const t of typesComparateur) l.push(`- [${t.solution.name}] **${t.label}** (\`${t.key}\`) : liste \`${t.listCapability}\`${t.detailCapability ? `, détail \`${t.detailCapability}\`` : ""}`);
+    l.push(`\n### Comparator object types (${typesComparateur.length}) — read-only, managed by kits`);
+    for (const t of typesComparateur) l.push(`- [${t.solution.name}] **${t.label}** (\`${t.key}\`) : list \`${t.listCapability}\`${t.detailCapability ? `, detail \`${t.detailCapability}\`` : ""}`);
   }
 
   if (scenarios.length) {
-    l.push(`\n### Scénarios d'opérations en masse (${scenarios.length})`);
-    for (const s of scenarios) l.push(`- **${s.name}** (id:${s.id})${s.description ? ` — ${s.description}` : ""} (${parseJson<unknown[]>(s.steps, []).length} étapes)`);
+    l.push(`\n### Bulk operation scenarios (${scenarios.length})`);
+    for (const s of scenarios) l.push(`- **${s.name}** (id:${s.id})${s.description ? ` — ${s.description}` : ""} (${parseJson<unknown[]>(s.steps, []).length} steps)`);
   }
 
   if (procedures.length) {
-    l.push(`\n### Procédures (${procedures.length})`);
+    l.push(`\n### Procedures (${procedures.length})`);
     for (const p of procedures) {
       const tags = parseTags(p.tags);
       const extrait = p.content.replace(/\s+/g, " ").trim().slice(0, 300);
-      l.push(`- [${p.solution.name}] **${p.name}** (id:${p.id})${tags.length ? ` (tags : ${tags.join(", ")})` : ""}${extrait ? ` — ${extrait}…` : ""}`);
+      l.push(`- [${p.solution.name}] **${p.name}** (id:${p.id})${tags.length ? ` (tags: ${tags.join(", ")})` : ""}${extrait ? ` — ${extrait}…` : ""}`);
     }
   }
 
-  l.push(`\n### Clients et environnements (${clients.length} clients)`);
+  l.push(`\n### Clients and environments (${clients.length} clients)`);
   for (const c of clients) {
-    const envs = c.environments.map((e) => `${e.solution.name} ${e.classification} « ${e.tenantName} » (id:${e.id})${e.active ? "" : " (désactivé)"}${e.demoTenant ? " (démo)" : ""}`);
-    l.push(`- **${c.name}** (id:${c.id}) : ${envs.join(" ; ") || "aucun environnement"}`);
+    const envs = c.environments.map((e) => `${e.solution.name} ${e.classification} "${e.tenantName}" (id:${e.id})${e.active ? "" : " (disabled)"}${e.demoTenant ? " (demo)" : ""}`);
+    l.push(`- **${c.name}** (id:${c.id}) : ${envs.join(" ; ") || "no environments"}`);
   }
 
   if (matrices.length) {
-    l.push(`\n### Matrices de flux (${matrices.length})`);
+    l.push(`\n### Flow matrices (${matrices.length})`);
     for (const m of matrices) {
-      l.push(`- [${m.client.name}] matrice ${m.classification} (id:${m.id})`);
-      for (const z of m.zones) l.push(`  - zone « ${z.name} » (id:${z.id}${z.parentId ? `, parent:${z.parentId}` : ""})`);
-      for (const s of m.systems) l.push(`  - système « ${s.name} » (id:${s.id}${s.zoneId ? `, zone:${s.zoneId}` : ""})`);
+      l.push(`- [${m.client.name}] matrix ${m.classification} (id:${m.id})`);
+      for (const z of m.zones) l.push(`  - zone "${z.name}" (id:${z.id}${z.parentId ? `, parent:${z.parentId}` : ""})`);
+      for (const s of m.systems) l.push(`  - system "${s.name}" (id:${s.id}${s.zoneId ? `, zone:${s.zoneId}` : ""})`);
     }
   }
 
   if (modeles.length) {
-    l.push(`\n### Modèles de matrice (${modeles.length})`);
+    l.push(`\n### Matrix templates (${modeles.length})`);
     for (const m of modeles) l.push(`- **${m.name}** (id:${m.id})${m.description ? ` — ${m.description}` : ""}`);
   }
 
@@ -231,10 +231,10 @@ export async function blocConfiguration(): Promise<string> {
 async function blocConnaissances(reglages: AssistantSettingsRow): Promise<string | null> {
   const fiches = await prisma.assistantKnowledge.findMany({ where: { active: true }, orderBy: { updatedAt: "desc" } });
   const parties: string[] = [];
-  if (reglages.instructions.trim()) parties.push(`### Consignes permanentes du configurateur\n${reglages.instructions.trim()}`);
+  if (reglages.instructions.trim()) parties.push(`### Configurator's standing instructions\n${reglages.instructions.trim()}`);
   if (fiches.length) {
     parties.push(
-      `### Fiches (${fiches.length})\n` +
+      `### Entries (${fiches.length})\n` +
         fiches
           .map((f) => {
             const tags = parseTags(f.tags);
@@ -251,7 +251,7 @@ async function blocActivites(): Promise<string | null> {
   if (!lignes.length) return null;
   return lignes
     .reverse()
-    .map((a) => `- ${a.createdAt.toISOString().slice(0, 16).replace("T", " ")} · ${a.method} ${a.route}${a.label ? ` · « ${a.label} »` : ""}`)
+    .map((a) => `- ${a.createdAt.toISOString().slice(0, 16).replace("T", " ")} · ${a.method} ${a.route}${a.label ? ` · "${a.label}"` : ""}`)
     .join("\n");
 }
 
@@ -268,43 +268,43 @@ async function blocObjetAffiche(chemin: string): Promise<string | null> {
   const id = m[1];
   if (chemin.startsWith("/admin/solutions/")) {
     const s = await prisma.solution.findUnique({ where: { id }, include: { authMethod: true } });
-    return s ? `Solution affichée : ${JSON.stringify({ name: s.name, formatUrlTenant: s.formatUrlTenant, formatUrlApi: s.formatUrlApi, authMethod: s.authMethod.name })}` : null;
+    return s ? `Solution on screen: ${JSON.stringify({ name: s.name, formatUrlTenant: s.formatUrlTenant, formatUrlApi: s.formatUrlApi, authMethod: s.authMethod.name })}` : null;
   }
   if (chemin.startsWith("/admin/auth-methods/")) {
     const a = await prisma.authMethod.findUnique({ where: { id } });
-    return a ? `Méthode d'authentification affichée « ${a.name} » :\n\`\`\`json\n${a.definition}\n\`\`\`` : null;
+    return a ? `Authentication method on screen "${a.name}":\n\`\`\`json\n${a.definition}\n\`\`\`` : null;
   }
   const c = await prisma.client.findUnique({ where: { id }, select: { name: true } });
-  return c ? `Client affiché : « ${c.name} »` : null;
+  return c ? `Client on screen: "${c.name}"` : null;
 }
 
-/** Libellés des boutons du chat, pour que l'assistant les cite tels que l'utilisateur les voit. */
-const LIBELLES_EN: Record<string, string> = {
-  Retenir: "Remember",
-  Appliquer: "Apply",
-  Lancer: "Run",
-  Reprendre: "Resume",
-  "Demander une correction": "Ask for a fix",
+/** Libellés des boutons et écrans, pour que l'assistant les cite tels que l'utilisateur les voit. */
+const LIBELLES_FR: Record<string, string> = {
+  Remember: "Retenir",
+  Apply: "Appliquer",
+  Run: "Lancer",
+  Resume: "Reprendre",
+  "Ask for a fix": "Demander une correction",
 };
 
 /**
- * Consigne de langue placée en dernier, et rédigée dans la langue visée : le contexte étant en
- * français, un message court ou ambigu (« v1 ? ») faisait sinon répondre en français.
+ * Consigne de langue placée en dernier, et rédigée dans la langue visée : un message court ou
+ * ambigu (« v1 ? ») faisait sinon répondre dans la langue du contexte.
  */
 function consigneLangue(language: "fr" | "en"): string {
   return language === "en"
-    ? "## Response language\nThe user's interface is in ENGLISH. Always write your answers in English, including headings, explanations and action-block titles, even though the instructions and data above are in French and even when the user's message is short or ambiguous. Switch language only if the user explicitly asks or clearly writes whole sentences in another language. Quote button and screen names with their English labels."
-    : "## Langue de réponse\nL'interface de l'utilisateur est en FRANÇAIS. Réponds toujours en français, même si son message est court ou ambigu ; ne change de langue que s'il le demande ou écrit clairement des phrases entières dans une autre langue.";
+    ? "## Response language\nThe user's interface is in ENGLISH. Always write your answers in English, including headings, explanations and action-block titles, even when the user's message is short or ambiguous. Switch language only if the user explicitly asks or clearly writes whole sentences in another language. Quote button and screen names with their English labels."
+    : "## Langue de réponse\nL'interface de l'utilisateur est en FRANÇAIS. Réponds toujours en français (titres, explications et titres des blocs d'actions compris), même si ces instructions sont en anglais et même si son message est court ou ambigu ; ne change de langue que s'il le demande ou écrit clairement des phrases entières dans une autre langue. Cite les boutons et les écrans avec leurs libellés français.";
 }
 
 function blocInterface(language: "fr" | "en"): string {
-  if (language === "fr") {
-    return "## Interface\nL'application est affichée en français : cite les boutons et les écrans avec leurs libellés français (Retenir, Appliquer, Lancer, Reprendre, Demander une correction).";
+  if (language === "en") {
+    return "## Interface\nThe application is shown in English: quote buttons and screens with their English labels (Remember, Apply, Run, Resume, Ask for a fix).";
   }
-  const libelles = Object.entries(LIBELLES_EN)
-    .map(([fr, en]) => `« ${fr} » → **${en}**`)
+  const libelles = Object.entries(LIBELLES_FR)
+    .map(([en, fr]) => `"${en}" → **${fr}**`)
     .join(", ");
-  return `## Interface\nL'application est affichée en ANGLAIS. Quand tu cites un bouton ou un écran, utilise TOUJOURS son libellé anglais tel que l'utilisateur le voit, jamais le libellé français de ces instructions : ${libelles} ; écrans (menu) : Home, Clients, Supervision, Procedures, Bulk operations, Toolbox, Visualizers, Solutions, Authentication Methods, API catalog, API capabilities, Dashboards, Matrix templates, Import / Export, Settings, Assistant, Help guide.`;
+  return `## Interface\nThe application is shown in FRENCH. When you quote a button or a screen, ALWAYS use its French label as the user sees it, never the English label of these instructions: ${libelles}; screens (menu): Accueil, Clients, Supervision, Procédures, Opérations en masse, Toolbox, Modèle d’identité ISC, Comparateur d'environnements, Planifications de fond, Solutions, Méthodes d'authentification, Catalogue d'API, Capabilities API, Dashboards, Modèles de matrice de flux, Import / Export, Paramètres, Assistant, Guide d’aide.`;
 }
 
 export async function construirePromptSysteme(
@@ -315,19 +315,19 @@ export async function construirePromptSysteme(
   const sections: string[] = [PRESENTATION, blocInterface(language)];
 
   const connaissances = await blocConnaissances(reglages);
-  if (connaissances) sections.push(`## Base de connaissances du configurateur\n${connaissances}`);
+  if (connaissances) sections.push(`## Configurator's knowledge base\n${connaissances}`);
 
-  if (reglages.includeConfiguration) sections.push(`## Configuration actuelle d'Identity Hub\n${await blocConfiguration()}`);
+  if (reglages.includeConfiguration) sections.push(`## Current Identity Hub configuration\n${await blocConfiguration()}`);
 
   if (reglages.actionsEnabled) sections.push(documentationActions(reglages.deletionsEnabled));
   if (reglages.actionsEnabled && reglages.autoApply) {
-    sections.push(`## Mode automatique ACTIVÉ
-L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un bloc est exécuté dès la fin de ta réponse. En conséquence :
-- N'ajoute un bloc que si l'utilisateur t'a demandé d'agir (créer, modifier, découvrir…), jamais pour une simple question ou une suggestion qu'il n'a pas demandée : dans ce cas, décris la proposition et demande-lui s'il la veut.
-- Sois exact : vérifie les identifiants, les noms et les schémas, car rien ne sera relu avant écriture.
-- Formule ta réponse au passé proche (« je crée… », « j'ajoute… ») plutôt que de lui demander de cliquer ; le résultat de l'application t'est rapporté au tour suivant.
-- Restent soumis à sa validation (le bloc entier n'est pas appliqué) : un bloc invalide, une création d'environnement (credentials à saisir), une découverte dont l'appel exige une confirmation, et TOUTE suppression. Dis-le-lui dans ce cas.
-- Une découverte appliquée ajoute d'office au contrat les nouveaux champs de premier niveau ; les sous-champs (\`objet.cle\`) restent à cocher dans la carte.`);
+    sections.push(`## Automatic mode ON
+The user chose to apply your action blocks WITHOUT reviewing them: a block runs as soon as your answer ends. Therefore:
+- Add a block only if the user asked you to act (create, change, discover…), never for a plain question or a suggestion they did not ask for: in that case, describe the proposal and ask whether they want it.
+- Be exact: check ids, names and schemas, since nothing will be reviewed before writing.
+- Phrase your answer in the present ("I'm creating…", "I'm adding…") rather than asking them to click; the result of applying is reported to you on the next turn.
+- Still left for their review (the whole block is not applied): an invalid block, an environment creation (credentials to enter), a discovery whose call requires confirmation, a change to an object a key feature reads, and ANY deletion. Tell them in that case.
+- An applied discovery adds the new top-level fields to the contract right away; sub-fields (\`object.key\`) are left to tick in the card.`);
   }
 
   // OpenAI en Chat Completions : pas d'outil de recherche web, la section est omise (issue #1).
@@ -336,27 +336,27 @@ L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un blo
     const domaines = reglages.webDomains.split(/\s+/).filter(Boolean);
     const outils =
       reglages.provider === "openai"
-        ? `Tu disposes de la recherche web${domaines.length ? `, limitée à : ${domaines.join(", ")}` : ""}.`
+        ? `You have web search${domaines.length ? `, limited to: ${domaines.join(", ")}` : ""}.`
         : reglages.provider === "codex"
-          ? `Tu disposes de la recherche web${domaines.length ? `. Ne consulte QUE ces domaines : ${domaines.join(", ")}` : ""}.`
-        : `Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}.`;
-    sections.push(`## Documentation en ligne
-${outils} Utilise-les selon l'étape 3 de la méthode de travail : pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) qui n'est pas déjà dans le catalogue ou dont tu doutes, en particulier quand l'utilisateur évoque un changement récent — pas pour ce que la configuration montre déjà. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
+          ? `You have web search${domaines.length ? `. Consult ONLY these domains: ${domaines.join(", ")}` : ""}.`
+        : `You have WebSearch (search) and WebFetch (read a page)${domaines.length ? `, WebFetch being limited to: ${domaines.join(", ")}` : ""}.`;
+    sections.push(`## Online documentation
+${outils} Use them per step 3 of the working method: to CHECK a vendor API (path, version, params, fields) that is not already in the catalog or that you doubt, especially when the user mentions a recent change — not for what the configuration already shows. Cite the URLs you consulted at the end of your answer. Never send tenant data (client names, ids, values) in a search. If a page is not reachable, say so and rely on the search result.`);
   }
 
   if (reglages.activityLogEnabled) {
     const activites = await blocActivites();
-    if (activites) sections.push(`## Activités récentes du configurateur (de la plus ancienne à la plus récente)\n${activites}`);
+    if (activites) sections.push(`## Configurator's recent activity (oldest first)\n${activites}`);
   }
 
   if (page?.path) {
     const objet = await blocObjetAffiche(page.path).catch(() => null);
     sections.push(
-      `## Écran ouvert\nChemin \`${page.path}\`${page.title ? ` — « ${page.title} »` : ""}${objet ? `\n${objet}` : ""}`
+      `## Open screen\nPath \`${page.path}\`${page.title ? ` — "${page.title}"` : ""}${objet ? `\n${objet}` : ""}`
     );
   }
 
-  sections.push(`Date du jour : ${new Date().toISOString().slice(0, 10)}.`);
+  sections.push(`Today's date: ${new Date().toISOString().slice(0, 10)}.`);
   sections.push(consigneLangue(language));
   return sections.join("\n\n");
 }

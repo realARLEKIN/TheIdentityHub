@@ -18,4 +18,5 @@
 - Platform calls (SailPoint ISC, Saviynt) go through the API catalog (`installCall` / `runCapability`), never called directly from a feature. Calls used by several features go in the "Shared calls" folder; a feature's pack is registered as a kit feature in `server/src/services/kits/definitions.ts`.
 - Secrets (credentials, `MASTER_KEY`, API keys) are never returned to the browser, logged, or passed to CLIs.
 - Code comments are in French; commit messages and README in English.
+- Data model names (Prisma models and fields, API routes and payloads, stored JSON keys, export formats) and the assistant prompt are in English. Do not add French names there.
 - Keep `README.md` up to date when a feature changes.
