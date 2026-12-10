@@ -585,7 +585,7 @@ function ImportPanel({ initialPack }: { initialPack?: Pack }) {
     authMethod: t("search.types.authMethod"),
     solution: t("search.types.solution"),
     client: t("search.types.client"),
-    environment: t("search.types.environnement"),
+    environment: t("search.types.environment"),
     apiCapability: t("admin.importExport.types.apiCapability"),
     apiRequest: t("admin.importExport.types.apiRequest"),
     apiSequence: t("admin.importExport.types.apiSequence"),

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+import * as legacy from "./legacyKeys";
 
 /**
  * Applique les migrations Prisma sans dépendre du CLI `prisma`.
@@ -14,6 +15,39 @@ import { PrismaClient } from "@prisma/client";
  * checksum sha256 du fichier) : le CLI reste utilisable en développement sur une base
  * créée ici, et inversement.
  */
+
+/**
+ * Étapes de données jouées juste après le SQL de la migration du même nom, avant qu'elle soit
+ * marquée appliquée : le SQL ne sait pas renommer les clés à l'intérieur des colonnes JSON.
+ */
+const DATA_STEPS: Record<string, [table: string, column: string, convert: (v: unknown) => unknown][]> = {
+  "20261211120000_english_data_model": [
+    ["auth_methods", "definition", legacy.authDefinition],
+    ["api_requests", "headers", legacy.headers],
+    ["api_requests", "query_params", legacy.queryParams],
+    ["api_requests", "params", legacy.params],
+    ["api_capabilities", "contract", legacy.contract],
+    ["dashboard_widgets", "value_mappings", legacy.valueMappings],
+    ["bulk_scenarios", "steps", legacy.bulkSteps],
+    ["flow_matrix_templates", "content", legacy.templateContent],
+    ["assistant_messages", "actions_state", legacy.actionsState],
+  ],
+};
+
+export async function convertJsonColumn(db: PrismaClient, table: string, column: string, convert: (v: unknown) => unknown) {
+  const rows = await db.$queryRawUnsafe<{ id: string; v: string | null }[]>(`SELECT "id", "${column}" AS v FROM "${table}"`);
+  for (const { id, v } of rows) {
+    if (!v) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(v);
+    } catch {
+      continue; // valeur illisible : laissée telle quelle, l'application la signalera comme avant
+    }
+    const next = JSON.stringify(convert(parsed));
+    if (next !== JSON.stringify(parsed)) await db.$executeRawUnsafe(`UPDATE "${table}" SET "${column}" = ? WHERE "id" = ?`, next, id);
+  }
+}
 
 function resolveMigrationsDir(): string {
   // dist/lib/migrate.js -> ../../prisma/migrations
@@ -126,6 +160,7 @@ async function applyPending(db: PrismaClient, migrationsDir: string): Promise<st
     for (const statement of statements) {
       await db.$executeRawUnsafe(statement);
     }
+    for (const [table, column, convert] of DATA_STEPS[name] ?? []) await convertJsonColumn(db, table, column, convert);
 
     await db.$executeRawUnsafe(
       `INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "started_at", "applied_steps_count")
