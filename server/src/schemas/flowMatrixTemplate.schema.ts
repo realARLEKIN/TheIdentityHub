@@ -139,7 +139,12 @@ export const createFlowMatrixTemplateSchema = z.object({
 
 export const updateFlowMatrixTemplateSchema = z.object({
   nom: z.string().trim().min(1, "Le nom est requis").optional(),
-  description: z.string().trim().nullish().transform((v) => v || null),
+  // Absente : inchangée (la route ne l'écrit pas). Vide : effacée.
+  description: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v || null)),
   contenu: templateContenuSchema.optional(),
 });
 

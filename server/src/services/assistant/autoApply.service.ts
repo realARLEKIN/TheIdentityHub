@@ -11,7 +11,8 @@ import { ajouterChampsDecouverts } from "./discovery.service";
  * - il contient une erreur de validation ;
  * - il crée un environnement dont les credentials doivent être saisis dans la carte ;
  * - il lance une découverte dont l'appel est soumis à confirmation (méthode ou requête marquée) ;
- * - il contient une suppression (toujours validée d'un clic).
+ * - il contient une suppression (toujours validée d'un clic) ;
+ * - il modifie un objet dont dépend une fonctionnalité clé (modèle d'identité, comparateur, agenda).
  *
  * Une découverte appliquée ajoute aussi au contrat ses nouveaux champs de premier niveau
  * (les sous-champs `objet.cle` restent à cocher dans la carte, pour ne pas dupliquer un objet).
@@ -30,6 +31,8 @@ export async function appliquerAutomatiquement(messageId: string, contenu: strin
       ? "delete"
       : apercu.some((a) => a.erreurs.length)
       ? "errors"
+      : apercu.some((a) => a.critique)
+      ? "critical"
       : apercu.some((a) => a.credentials?.length)
         ? "credentials"
         : apercu.some((a) => a.decouverte?.confirmation)

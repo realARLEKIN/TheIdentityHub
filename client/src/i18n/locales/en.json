@@ -2405,7 +2405,17 @@
       "deletedDone": "Deleted",
       "deletionsOff": "Deletions are turned off.",
       "enableDeletions": "Enable them in the assistant settings",
-      "autoSkip_delete": "a deletion always needs your confirmation"
+      "autoSkip_delete": "a deletion always needs your confirmation",
+      "autoSkip_critical": "it changes an object a key feature relies on",
+      "impactTitle": "Used by",
+      "impactCritical": "Key features rely on this object: check the change won't break them",
+      "impact_visualizer": "Identity model",
+      "impact_comparator": "Environment comparator",
+      "impact_schedules": "Background schedules",
+      "impact_comparatorType": "Comparator types",
+      "impact_sequence": "Sequences",
+      "impact_widget": "Widgets",
+      "impact_bulkScenario": "Bulk scenarios"
     },
     "launcher": {
       "new": "New",

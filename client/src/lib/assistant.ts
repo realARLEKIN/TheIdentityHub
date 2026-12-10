@@ -157,6 +157,9 @@ export type ActionPreview = {
   credentials?: { cle: string; label: string; secret: boolean }[];
   /** Découverte de champs : ce qui sera exécuté, et où. */
   decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
+  /** Modification : ce qui s'appuie sur l'objet ; `critique` = une fonctionnalité clé en dépend. */
+  impacts?: { kind: "visualizer" | "comparator" | "schedules" | "comparatorType" | "sequence" | "widget" | "bulkScenario"; noms: string[] }[];
+  critique?: boolean;
   /** Suppression : ce qui part avec l'objet, ce qui est détaché, ce qui pointera vers un objet disparu. */
   dependances?: Dependency[];
 };
@@ -199,7 +202,7 @@ export type ActionBloc = {
     /** Appliqué par le mode automatique. */
     auto?: boolean;
     /** Mode automatique : bloc laissé à la validation de l'utilisateur, et pourquoi. */
-    autoIgnore?: "errors" | "credentials" | "confirmation" | "delete";
+    autoIgnore?: "errors" | "credentials" | "confirmation" | "delete" | "critical";
   } | null;
 };
 

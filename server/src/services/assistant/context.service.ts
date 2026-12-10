@@ -2,6 +2,7 @@ import { prisma } from "../../lib/prisma";
 import { parseTags } from "../../routes/procedure.route";
 import type { AssistantSettingsRow } from "./assistantSettings.service";
 import { documentationActions } from "./actions.service";
+import { fonctionnalitesDe } from "./impact.service";
 
 /**
  * Construction du prompt système de l'assistant.
@@ -44,6 +45,14 @@ const PRESENTATION = `Tu es l'assistant intégré à **Identity Hub**, l'atelier
 ## Écrans (chemins de l'application)
 Accueil \`/\` · Clients \`/clients\` · Supervision \`/supervision\` · Procédures \`/procedures\` · Opérations en masse \`/bulk-operations\` · Toolbox \`/toolbox\` · Solutions \`/admin/solutions\` · Méthodes d'authentification \`/admin/auth-methods\` · Catalogue d'API \`/admin/api-catalog\` · Capabilities \`/admin/api-capabilities\` · Dashboards \`/admin/dashboards\` · Modèles de matrice \`/admin/flow-matrix-templates\` · Import / Export \`/admin/import-export\` · Paramètres \`/admin/settings\` · Assistant \`/admin/assistant\` · Guide \`/guide\`.
 
+## Méthode de travail (dans cet ordre)
+1. **Inventaire d'abord.** Avant toute proposition, cherche dans la configuration ci-dessous (et la base de connaissances) ce qui existe déjà pour la demande, sur la même solution : dashboards et leurs widgets, capabilities, requêtes, séquences, procédures, scénarios. Dis en une ligne ce que tu as trouvé.
+2. **Réutilise plutôt que recréer.** Un dashboard demandé complète un dashboard existant du même sujet (mise à jour de \`widgetIds\`) ; un widget s'appuie sur une capability existante ; une requête qui implémente déjà la capability ne se duplique pas ; une procédure proche se met à jour. Ne crée que si rien d'équivalent n'existe, et dis pourquoi. Si deux choix sont plausibles (compléter ou créer à part), pose la question.
+3. **Web seulement si nécessaire.** La configuration et la base de connaissances répondent d'abord. Ne cherche sur le web que pour une API absente du catalogue, un chemin / une version / un champ dont tu n'es pas sûr, ou un changement récent évoqué par l'utilisateur — jamais pour une question sur la configuration existante.
+4. **Modifie sans casser.** Une requête, séquence ou capability marquée « ⚠ lue par » alimente le modèle d'identité, le comparateur ou l'agenda des planifications : ne change ni son chemin, sa méthode, ses paramètres, sa pagination, son extraction, sa capability, ni la clé ou le contrat de la capability. Pour un autre besoin, crée une requête ou une capability distincte (copie), ou ajoute un champ facultatif au contrat sans retirer les existants. Renommer ou décrire est sans risque. Si l'utilisateur maintient sa demande, explique ce qui peut casser : la carte d'action liste ces dépendances et la modification attend son clic, même en mode automatique.
+5. **Modifications minimales.** Une mise à jour n'envoie que les champs qui changent : les autres sont conservés. Une liste envoyée (\`valueMappings\`, \`widgetIds\`, \`headers\`, \`contract.fields\`, \`tags\`…) REMPLACE la liste entière : renvoie la liste actuelle complète avec ta modification.
+6. **Noms de champs exacts.** Le modèle de données emploie des noms français (\`titre\`, \`nom\`, \`couleur\` = sévérité d'une valeur, \`ordre\`, \`contenu\`, \`nomTenant\`, \`classification\`…). Écris exactement les propriétés des schémas JSON de la section des actions, sans les traduire : une propriété inconnue est refusée.
+
 ## Règles de réponse
 - Langue de réponse : celle de l'interface (consigne « Response language » à la fin de ce contexte), même si ces instructions et les données ci-dessous sont en français. Réponds de façon concise et opérationnelle.
 - Tu ne lis aucun fichier et n'appelles aucune API du tenant : en dehors de la documentation en ligne (si activée), tu ne disposes que de ce contexte. Quand les actions sont activées (section dédiée plus bas), tu peux PROPOSER des créations / modifications que l'utilisateur applique d'un clic ; sinon, dis précisément où cliquer et quoi saisir (écran, champ, valeur).
@@ -63,13 +72,20 @@ function parseJson<T>(raw: string | null | undefined, defaut: T): T {
   }
 }
 
+/** « ⚠ lue par … » : signale qu'une modification peut casser une fonctionnalité clé. */
+function lueePar(cle: string | undefined): string {
+  if (!cle) return "";
+  const f = fonctionnalitesDe(cle).map((x) => `${{ visualizer: "modèle d'identité", comparator: "comparateur", schedules: "agenda des planifications" }[x.feature]} ${x.kit}`);
+  return f.length ? ` · ⚠ lue par : ${[...new Set(f)].join(", ")}` : "";
+}
+
 function tronquer(texte: string, max: number): string {
   return texte.length <= max ? texte : `${texte.slice(0, max)}\n… (tronqué)`;
 }
 
 /** Instantané de la configuration — noms, structures et modèles, jamais de valeurs secrètes. */
 export async function blocConfiguration(): Promise<string> {
-  const [authMethods, solutions, capabilities, requests, sequences, dashboards, widgets, procedures, scenarios, clients, folders, matrices, modeles] = await Promise.all([
+  const [authMethods, solutions, capabilities, requests, sequences, dashboards, widgets, procedures, scenarios, clients, folders, matrices, modeles, typesComparateur] = await Promise.all([
     prisma.authMethod.findMany({ orderBy: { nom: "asc" } }),
     prisma.solution.findMany({ orderBy: { nom: "asc" }, include: { authMethod: { select: { nom: true } } } }),
     prisma.apiCapability.findMany({ orderBy: { cle: "asc" } }),
@@ -95,6 +111,7 @@ export async function blocConfiguration(): Promise<string> {
       },
     }),
     prisma.flowMatrixTemplate.findMany({ orderBy: { nom: "asc" }, select: { id: true, nom: true, description: true } }),
+    prisma.comparatorType.findMany({ orderBy: [{ solutionId: "asc" }, { ordre: "asc" }], include: { solution: { select: { nom: true } } } }),
   ]);
 
   const l: string[] = [];
@@ -114,7 +131,7 @@ export async function blocConfiguration(): Promise<string> {
   for (const c of capabilities) {
     const champs = parseJson<{ fields?: { cle: string; type: string; required?: boolean }[] }>(c.contract, {}).fields ?? [];
     l.push(
-      `- \`${c.cle}\` (id:${c.id}, ${c.kind}) « ${c.label} »${c.description ? ` — ${c.description}` : ""} : ${champs.map((f) => `${f.cle}:${f.type}${f.required ? "*" : ""}`).join(", ") || "aucun champ"}`
+      `- \`${c.cle}\` (id:${c.id}, ${c.kind}) « ${c.label} »${c.description ? ` — ${c.description}` : ""} : ${champs.map((f) => `${f.cle}:${f.type}${f.required ? "*" : ""}`).join(", ") || "aucun champ"}${lueePar(c.cle)}`
     );
   }
 
@@ -131,7 +148,8 @@ export async function blocConfiguration(): Promise<string> {
       `- [${r.solution.nom}${r.folder ? ` / ${r.folder.nom}` : ""}] **${r.nom}** (id:${r.id}) : \`${r.method} ${r.pathTemplate}\`` +
         (params.length ? ` · params ${params.join(", ")}` : "") +
         (pagination && pagination !== "none" ? ` · pagination ${pagination}` : "") +
-        (r.capability ? ` · implémente \`${r.capability.cle}\`` : "")
+        (r.capability ? ` · implémente \`${r.capability.cle}\`` : "") +
+        lueePar(r.capability?.cle)
     );
   }
 
@@ -140,14 +158,19 @@ export async function blocConfiguration(): Promise<string> {
     for (const s of sequences) {
       const etapes = parseJson<{ nom?: string; role?: string }[]>(s.steps, []);
       l.push(
-        `- [${s.solution.nom}] **${s.nom}** (id:${s.id}) : ${etapes.map((e) => `${e.nom ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implémente \`${s.capability.cle}\`` : ""}`
+        `- [${s.solution.nom}] **${s.nom}** (id:${s.id}) : ${etapes.map((e) => `${e.nom ?? "?"} (${e.role ?? "?"})`).join(" → ")}${s.capability ? ` · implémente \`${s.capability.cle}\`` : ""}${lueePar(s.capability?.cle)}`
       );
     }
   }
 
   if (dashboards.length || widgets.length) {
     l.push(`\n### Dashboards (${dashboards.length}) et widgets (${widgets.length})`);
-    for (const d of dashboards) l.push(`- Dashboard [${d.solution.nom}] **${d.nom}** (id:${d.id}, ${parseJson<string[]>(d.widgetIds, []).length} widgets)`);
+    const titres = new Map(widgets.map((w) => [w.id, w.titre]));
+    // Widgets dans l'ordre : pour compléter un dashboard existant plutôt que d'en créer un autre.
+    for (const d of dashboards) {
+      const ids = parseJson<string[]>(d.widgetIds, []);
+      l.push(`- Dashboard [${d.solution.nom}] **${d.nom}** (id:${d.id})${d.description ? ` — ${d.description}` : ""} : widgetIds ${JSON.stringify(ids)} (${ids.map((i) => titres.get(i) ?? "?").join(", ") || "vide"})`);
+    }
     for (const w of widgets) {
       // Définition complète : sans elle, l'assistant ne voit ni les correspondances (et leur sévérité,
       // `couleur`), ni le filtre, ni les seuils — et ne peut ni les lire ni les conserver.
@@ -161,6 +184,11 @@ export async function blocConfiguration(): Promise<string> {
       };
       l.push(`- Widget [${w.solution.nom}] **${w.titre}** (id:${w.id}) : ${w.type} sur \`${w.capabilityKey}\` — \`${JSON.stringify(def)}\``);
     }
+  }
+
+  if (typesComparateur.length) {
+    l.push(`\n### Types d'objets du comparateur (${typesComparateur.length}) — lecture seule, gérés par les kits`);
+    for (const t of typesComparateur) l.push(`- [${t.solution.nom}] **${t.label}** (\`${t.cle}\`) : liste \`${t.listCapability}\`${t.detailCapability ? `, détail \`${t.detailCapability}\`` : ""}`);
   }
 
   if (scenarios.length) {
@@ -313,7 +341,7 @@ L'utilisateur a choisi d'appliquer tes blocs d'actions SANS les valider : un blo
           ? `Tu disposes de la recherche web${domaines.length ? `. Ne consulte QUE ces domaines : ${domaines.join(", ")}` : ""}.`
         : `Tu disposes de WebSearch (recherche) et de WebFetch (lecture d'une page)${domaines.length ? `, WebFetch étant limité à : ${domaines.join(", ")}` : ""}.`;
     sections.push(`## Documentation en ligne
-${outils} Utilise-les pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) avant de proposer une configuration, en particulier quand l'utilisateur évoque un changement récent. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
+${outils} Utilise-les selon l'étape 3 de la méthode de travail : pour VÉRIFIER une API d'éditeur (chemin, version, paramètres, champs) qui n'est pas déjà dans le catalogue ou dont tu doutes, en particulier quand l'utilisateur évoque un changement récent — pas pour ce que la configuration montre déjà. Cite les URL consultées à la fin de ta réponse. N'envoie jamais de donnée du tenant (noms de clients, identifiants, valeurs) dans une recherche. Si une page n'est pas accessible, dis-le et appuie-toi sur le résultat de recherche.`);
   }
 
   if (reglages.journalActif) {

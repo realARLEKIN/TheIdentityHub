@@ -88,3 +88,33 @@ test("l'export d'un dashboard transporte la sévérité de chaque valeur", async
   const [exporte] = await exportDashboards(prisma, [d.id]);
   assert.deepEqual(exporte.widgets[0].valueMappings, MAPPINGS);
 });
+
+test("aucune mise à jour ne réécrit un champ que l'assistant n'a pas envoyé", async () => {
+  const { ACTION_TYPES } = await import("./actions.registry");
+  for (const [cle, def] of Object.entries(ACTION_TYPES as Record<string, import("./actions.registry").TypeAction>)) {
+    if (def.complet) continue; // complété de l'état actuel avant l'envoi
+    const vide = def.update.schema.safeParse({});
+    assert.ok(vide.success, `${cle} : une mise à jour vide devrait être valide (champs partiels)`);
+    assert.deepEqual(vide.data, {}, `${cle} : une valeur par défaut écraserait un champ non envoyé`);
+  }
+});
+
+test("modifier une requête lue par le comparateur ou le modèle d'identité est signalé et bloque le mode automatique", async () => {
+  const w = await prisma.dashboardWidget.findUniqueOrThrow({ where: { id: widgetId } });
+  const cap = await prisma.apiCapability.create({ data: { cle: "isc.sources.list", label: "Sources", kind: "collection", contract: JSON.stringify({ fields: [] }) } });
+  const vide = JSON.stringify([]);
+  const req = await prisma.apiRequest.create({
+    data: { solutionId: w.solutionId, capabilityId: cap.id, nom: "ISC - List sources", method: "GET", pathTemplate: "/sources/v1", headers: vide, queryParams: vide, params: vide, pagination: JSON.stringify({ mode: "none" }), extraction: JSON.stringify({ rootPath: "", mapping: {} }) },
+  });
+  const { apercuLot } = await import("./actions.service");
+  const [risque] = await apercuLot({ actions: [{ op: "update", type: "request" as const, id: req.id, data: { pathTemplate: "/v3/sources" } }] });
+  assert.equal(risque.critique, true);
+  const kinds = risque.impacts!.map((i) => i.kind);
+  assert.ok(kinds.includes("visualizer") && kinds.includes("comparator"), JSON.stringify(risque.impacts));
+
+  const [renommage] = await apercuLot({ actions: [{ op: "update", type: "request" as const, id: req.id, data: { nom: "Sources (ISC)" } }] });
+  assert.equal(renommage.critique, undefined);
+
+  const { blocConfiguration } = await import("./context.service");
+  assert.match(await blocConfiguration(), /ISC - List sources.*⚠ lue par : modèle d'identité SailPoint ISC/);
+});

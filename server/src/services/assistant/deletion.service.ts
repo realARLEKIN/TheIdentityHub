@@ -28,7 +28,7 @@ function dep(type: string, effet: EffetDependance, noms: (string | null | undefi
 
 type CibleScenario = { kind?: string; id?: string; key?: string };
 /** Scénarios d'opération en masse dont une étape vise l'objet (lien porté dans le JSON `steps`). */
-async function scenariosVisant(test: (cible: CibleScenario) => boolean): Promise<string[]> {
+export async function scenariosVisant(test: (cible: CibleScenario) => boolean): Promise<string[]> {
   const scenarios = await prisma.bulkScenario.findMany({ select: { nom: true, steps: true } });
   return scenarios
     .filter((s) => {
@@ -41,7 +41,7 @@ async function scenariosVisant(test: (cible: CibleScenario) => boolean): Promise
     .map((s) => s.nom);
 }
 
-function etapesSequence(steps: string): { requestId?: string }[] {
+export function etapesSequence(steps: string): { requestId?: string }[] {
   try {
     const v = JSON.parse(steps);
     return Array.isArray(v) ? v : [];

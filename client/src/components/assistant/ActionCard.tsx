@@ -251,6 +251,19 @@ function LigneAction({
         </p>
       )}
       {a.op === "delete" && (fait || !a.erreurs.length) && <Dependances liste={resultat?.dependances ?? a.dependances ?? []} />}
+      {a.impacts && !fait && (
+        <div className={cn("mt-1.5 rounded-md border px-2 py-1.5 text-xs", a.critique ? "border-warning/40 bg-warning/10" : "border-border")}>
+          <p className={cn("font-medium", a.critique && "text-warning")}>{t(a.critique ? "assistant.actions.impactCritical" : "assistant.actions.impactTitle")}</p>
+          <ul className="space-y-0.5 pl-3">
+            {a.impacts.map((i) => (
+              <li key={i.kind}>
+                <span className="font-medium">{t(`assistant.actions.impact_${i.kind}`)}</span>
+                <span className="text-muted-foreground"> — {i.noms.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {a.decouverte && !resultat?.decouverte && (
         <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">

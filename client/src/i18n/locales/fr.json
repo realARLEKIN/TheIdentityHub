@@ -2405,7 +2405,17 @@
       "deletedDone": "Supprimé",
       "deletionsOff": "Les suppressions sont désactivées.",
       "enableDeletions": "Les activer dans les réglages de l'assistant",
-      "autoSkip_delete": "une suppression demande toujours votre confirmation"
+      "autoSkip_delete": "une suppression demande toujours votre confirmation",
+      "autoSkip_critical": "il modifie un objet dont dépend une fonctionnalité clé",
+      "impactTitle": "Utilisé par",
+      "impactCritical": "Des fonctionnalités clés dépendent de cet objet : vérifiez que la modification ne les casse pas",
+      "impact_visualizer": "Modèle d'identité",
+      "impact_comparator": "Comparateur d'environnements",
+      "impact_schedules": "Agenda des planifications",
+      "impact_comparatorType": "Types du comparateur",
+      "impact_sequence": "Séquences",
+      "impact_widget": "Widgets",
+      "impact_bulkScenario": "Scénarios d'opérations en masse"
     },
     "launcher": {
       "new": "Nouveau",

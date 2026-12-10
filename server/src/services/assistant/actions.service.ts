@@ -3,6 +3,7 @@ import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import { authDefinitionSchema } from "../../schemas/authDefinition.schema";
 import { ACTION_TYPES, ACTION_TYPE_KEYS, typeAction, type TypeAction } from "./actions.registry";
+import { impactModification, type ImpactItem } from "./impact.service";
 import { planSuppression, resumeDependances, type Dependance } from "./deletion.service";
 import { reglagesAssistant } from "./assistantSettings.service";
 import { lancerDecouverte, resoudreDecouverte, resumeDecouverte, discoverDataSchema, type ResultatDecouverte } from "./discovery.service";
@@ -161,6 +162,10 @@ export type ApercuAction = {
   decouverte?: { implementeur: string; appel: string | null; environnement: string; confirmation: boolean };
   /** Suppression : dépendances supprimées, détachées ou laissées orphelines. */
   dependances?: Dependance[];
+  /** Modification : ce qui s'appuie sur l'objet (fonctionnalités clés, widgets, scénarios…). */
+  impacts?: ImpactItem[];
+  /** Une fonctionnalité clé (modèle d'identité, comparateur, agenda) dépend de l'objet modifié. */
+  critique?: boolean;
 };
 
 /**
@@ -267,6 +272,8 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
         else {
           apercu.nom = apercu.nom ?? nomAffiche(actuel);
           apercu.changements = Object.entries(data).flatMap(([champ, apres]) => differences(champ, lisible(actuel[champ]), apres));
+          const { impacts, critique } = await impactModification(action.type, action.id, data);
+          if (impacts.length) Object.assign(apercu, { impacts, critique });
         }
       }
     }
@@ -428,11 +435,7 @@ export function documentationActions(suppressions = false): string {
         `### \`${cle}\` — ${def.label}\n` +
         (def.note ? `${def.note}\n` : "") +
         `create (${def.create.methode}) : ${js(def.create.schema)}\n` +
-        `update (${def.update.methode}, ${
-          def.update.methode === "PATCH" || def.complet
-            ? "champs partiels : les champs absents sont conservés"
-            : "objet complet : un champ absent reprend sa valeur par défaut, renvoie-les tous"
-        }) : ${js(def.update.schema)}`
+        `update (${def.update.methode}, champs partiels : les champs absents sont conservés) : ${js(def.update.schema)}`
       );
     })
     .join("\n\n");
@@ -498,7 +501,7 @@ export type EtatBloc = {
   /** Appliqué par le mode automatique, sans clic de l'utilisateur. */
   auto?: boolean;
   /** Mode automatique : raison pour laquelle ce bloc a été laissé à la validation de l'utilisateur. */
-  autoIgnore?: "errors" | "credentials" | "confirmation" | "delete";
+  autoIgnore?: "errors" | "credentials" | "confirmation" | "delete" | "critical";
 };
 export type EtatActions = Record<string, EtatBloc>;
 
