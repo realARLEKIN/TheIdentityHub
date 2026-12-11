@@ -13,7 +13,63 @@ process.env.MIGRATIONS_DIR ??= path.join(__dirname, "../../../prisma/migrations"
 type Prisma = typeof import("../../lib/prisma")["prisma"];
 let prisma: Prisma;
 let environmentId = "";
+let solutionId = "";
 let requestId = "";
+
+/** Requête du catalogue sur la solution de test ; `params` liste les clés obligatoires. */
+async function creerRequete(
+  method: string,
+  pathTemplate: string,
+  params: string[],
+  extra: { bodyTemplate?: string; capabilityId?: string } = {}
+) {
+  const request = await prisma.apiRequest.create({
+    data: {
+      solutionId,
+      name: `${method} ${pathTemplate}`,
+      method,
+      pathTemplate,
+      headers: "[]",
+      queryParams: "[]",
+      bodyType: extra.bodyTemplate ? "json" : "none",
+      bodyTemplate: extra.bodyTemplate ?? null,
+      params: JSON.stringify(params.map((key) => ({ key, label: key, type: "string", required: true }))),
+      pagination: JSON.stringify({ mode: "none" }),
+      extraction: JSON.stringify({ rootPath: "", mapping: {} }),
+      capabilityId: extra.capabilityId ?? null,
+    },
+  });
+  return request.id;
+}
+
+async function creerCapability(key: string) {
+  const capability = await prisma.apiCapability.create({
+    data: { key, label: key, kind: "item", contract: JSON.stringify({ fields: [] }) },
+  });
+  return capability.id;
+}
+
+/** Planifie puis simule le scénario sur les lignes, et attend la fin (5 s au plus : aucune attente réelle). */
+async function simuler(rawSteps: unknown[], rows: Record<string, string>[]) {
+  const { createBulkScenarioSchema } = await import("../../schemas/bulkScenario.schema");
+  const { planScenario } = await import("./plan.service");
+  const { startBulkRun, getRun, runRows } = await import("./runner.service");
+
+  const { steps } = createBulkScenarioSchema.parse({ name: "Scenario", steps: rawSteps });
+  const environments = [
+    { id: environmentId, solutionId, solutionName: "Tenant", clientName: "Acme", classification: "development", tenantName: "acme-dev" },
+  ];
+  const plan = await planScenario(steps, environments, Object.keys(rows[0]));
+  assert.equal(plan.runnable, true, JSON.stringify(plan.steps.map((s) => [s.path, s.resolved, s.missing])));
+
+  const runId = await startBulkRun({ scenario: { name: "Scenario", steps }, plan, rows, simulate: true });
+  const debut = Date.now();
+  while (getRun(runId)!.progress.status === "running") {
+    assert.ok(Date.now() - debut < 5000, "simulation took too long (did it wait?)");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return { progress: getRun(runId)!.progress, rows: runRows(runId, false)!.sort((a, b) => a.row - b.row) };
+}
 
 before(async () => {
   const { runMigrations } = await import("../../lib/migrate");
@@ -38,32 +94,15 @@ before(async () => {
   const solution = await prisma.solution.create({
     data: { name: "Tenant", formatUrlTenant: "http://127.0.0.1:9", formatUrlApi: "http://127.0.0.1:9/api", authMethodId: auth.id },
   });
+  solutionId = solution.id;
   const client = await prisma.client.create({ data: { name: "Acme" } });
   const env = await prisma.environment.create({
-    data: { clientId: client.id, solutionId: solution.id, classification: "development", tenantName: "acme-dev" },
+    data: { clientId: client.id, solutionId, classification: "development", tenantName: "acme-dev" },
   });
   await prisma.credential.create({ data: { environmentId: env.id, values: encryptValues({ user: "u", pass: "p" }) } });
   environmentId = env.id;
 
-  const request = await prisma.apiRequest.create({
-    data: {
-      solutionId: solution.id,
-      name: "Add member",
-      method: "POST",
-      pathTemplate: "/groups/{group}/members",
-      headers: "[]",
-      queryParams: "[]",
-      bodyType: "json",
-      bodyTemplate: '{"user":"{user}"}',
-      params: JSON.stringify([
-        { key: "group", label: "Group", type: "string", required: true },
-        { key: "user", label: "User", type: "string", required: true },
-      ]),
-      pagination: JSON.stringify({ mode: "none" }),
-      extraction: JSON.stringify({ rootPath: "", mapping: {} }),
-    },
-  });
-  requestId = request.id;
+  requestId = await creerRequete("POST", "/groups/{group}/members", ["group", "user"], { bodyTemplate: '{"user":"{user}"}' });
 });
 
 after(async () => {
@@ -72,11 +111,7 @@ after(async () => {
 });
 
 test("simulation from a CSV walks conditions, loops and stops without sending or waiting", async () => {
-  const { createBulkScenarioSchema } = await import("../../schemas/bulkScenario.schema");
-  const { planScenario } = await import("./plan.service");
-  const { startBulkRun, getRun, runRows } = await import("./runner.service");
-
-  const { steps } = createBulkScenarioSchema.parse({ name: "Onboard", steps: [
+  const { progress, rows } = await simuler([
     {
       target: {
         kind: "condition",
@@ -107,27 +142,11 @@ test("simulation from a CSV walks conditions, loops and stops without sending or
         else: [{ target: { kind: "stop", outcome: "skipped" } }],
       },
     },
-  ] });
-  const rows = [
+  ], [
     { email: "a@x.io", status: "Active", groups: "g1; g2" },
     { email: "b@x.io", status: "inactive", groups: "g3" },
-  ];
-  const environments = [
-    { id: environmentId, solutionId: "", solutionName: "Tenant", clientName: "Acme", classification: "development", tenantName: "acme-dev" },
-  ];
-  environments[0].solutionId = (await prisma.environment.findUniqueOrThrow({ where: { id: environmentId } })).solutionId;
+  ]);
 
-  const plan = await planScenario(steps, environments, ["email", "status", "groups"]);
-  assert.equal(plan.runnable, true, JSON.stringify(plan.steps.map((s) => s.missing)));
-
-  const runId = await startBulkRun({ scenario: { name: "Onboard", steps }, plan, rows, simulate: true });
-  const debut = Date.now();
-  while (getRun(runId)!.progress.status === "running") {
-    assert.ok(Date.now() - debut < 5000, "simulation took too long (did it wait?)");
-    await new Promise((r) => setTimeout(r, 20));
-  }
-
-  const { progress } = getRun(runId)!;
   assert.deepEqual(progress.failures, []);
   assert.equal(progress.okRows, 1);
   assert.equal(progress.skippedRows, 1);
@@ -135,12 +154,104 @@ test("simulation from a CSV walks conditions, loops and stops without sending or
   assert.deepEqual(progress.stepStats["0"], { ok: 2, failed: 0, then: 1, else: 1 });
   assert.equal(progress.stepStats["0.then.1.steps.0"].ok, 2);
 
-  const [ligne1, ligne2] = runRows(runId, false)!.sort((a, b) => a.row - b.row);
+  const [ligne1, ligne2] = rows;
   assert.deepEqual(
     ligne1.simulated!.map((c) => `${c.method} ${c.url} ${c.body}`),
     [
       'POST http://127.0.0.1:9/api/groups/g1/members {"user":"a@x.io"}',
       'POST http://127.0.0.1:9/api/groups/g2/members {"user":"a@x.io"}',
+    ]
+  );
+  assert.equal(ligne2.skipped, true);
+  assert.deepEqual(ligne2.simulated, []);
+});
+
+test("simulation resolves sequence and capability steps, chaining outputs through markers", async () => {
+  const { MARQUEUR_SIMULATION } = await import("./runner.service");
+
+  // Séquence directe : source (recherche de l'utilisateur) puis une étape itérée.
+  const chercher = await creerRequete("GET", "/users/{login}", ["login"]);
+  const droits = await creerRequete("GET", "/users/{id}/entitlements", ["id"]);
+  const sequence = await prisma.apiSequence.create({
+    data: {
+      solutionId,
+      name: "Find user with entitlements",
+      steps: JSON.stringify([
+        { role: "source", requestId: chercher, inputBindings: [] },
+        { role: "iterate", requestId: droits, inputBindings: [{ param: "id", fromPath: "id" }] },
+      ]),
+    },
+  });
+
+  // Capability servie par une requête.
+  await creerRequete("POST", "/users/{id}/disable", ["id", "reason"], {
+    bodyTemplate: '{"reason":"{reason}"}',
+    capabilityId: await creerCapability("user.disable"),
+  });
+  // Capability servie par une séquence (aucune requête ne l'implémente).
+  const lister = await creerRequete("GET", "/users/{id}/accounts", ["id"]);
+  await prisma.apiSequence.create({
+    data: {
+      solutionId,
+      name: "List accounts",
+      capabilityId: await creerCapability("user.accounts"),
+      steps: JSON.stringify([{ role: "source", requestId: lister, inputBindings: [] }]),
+    },
+  });
+
+  const { progress, rows } = await simuler(
+    [
+      {
+        target: {
+          kind: "condition",
+          left: "{action}",
+          operator: "equals",
+          right: "leave",
+          then: [
+            {
+              name: "Find user",
+              target: { kind: "sequence", id: sequence.id },
+              mappings: [{ param: "login", source: { kind: "column", name: "login" } }],
+              outputs: [{ as: "uid", fromPath: "id" }],
+            },
+            {
+              target: { kind: "capability", key: "user.accounts" },
+              mappings: [{ param: "id", source: { kind: "output", alias: "uid" } }],
+            },
+            {
+              target: { kind: "capability", key: "user.disable" },
+              mappings: [
+                { param: "id", source: { kind: "output", alias: "uid" } },
+                { param: "reason", source: { kind: "constant", value: "leaver" } },
+              ],
+            },
+          ],
+          else: [{ target: { kind: "stop", outcome: "skipped" } }],
+        },
+      },
+    ],
+    [
+      { login: "jdoe", action: "leave" },
+      { login: "asmith", action: "stay" },
+    ]
+  );
+
+  assert.deepEqual(progress.failures, []);
+  assert.equal(progress.okRows, 1);
+  assert.equal(progress.skippedRows, 1);
+  assert.equal(progress.callsMade, 0);
+  for (const path of ["0.then.0", "0.then.1", "0.then.2"]) assert.equal(progress.stepStats[path].ok, 1, path);
+
+  // Sortie inconnue en simulation : la suite reçoit le marqueur visible, encodé dans l'URL.
+  const uid = encodeURIComponent(`${MARQUEUR_SIMULATION}uid»`);
+  const [ligne1, ligne2] = rows;
+  assert.deepEqual(
+    ligne1.simulated!.map((c) => `${c.method} ${c.url}${c.body ? ` ${c.body}` : ""}`),
+    [
+      // Séquence : seule la requête source est montrée (l'itération dépend de sa réponse).
+      "GET http://127.0.0.1:9/api/users/jdoe",
+      `GET http://127.0.0.1:9/api/users/${uid}/accounts`,
+      `POST http://127.0.0.1:9/api/users/${uid}/disable {"reason":"leaver"}`,
     ]
   );
   assert.equal(ligne2.skipped, true);
