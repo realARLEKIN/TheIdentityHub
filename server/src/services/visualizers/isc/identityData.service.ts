@@ -226,7 +226,7 @@ export async function analyzeOne(environmentId: string, identityId: string, prof
   const identity = toIdentityDoc(hits[0]);
   const prep = preparedFor(environmentId, profileId ?? identity.profileId ?? "");
   const accounts = await accountsOf(environmentId, [identity.id], ctx);
-  return analyzeIdentity(prep, identity, accounts);
+  return analyzeIdentity(prep, identity, accounts, { trace: true });
 }
 
 /** Les N premières identités d'un profil, leurs comptes par lots, et leur analyse (rien n'est gardé). */

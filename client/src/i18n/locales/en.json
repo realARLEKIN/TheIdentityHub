@@ -3008,6 +3008,11 @@
             "status": "Status",
             "reason": "Reason"
           }
+        },
+        "trace": {
+          "title": "How it is computed",
+          "hint": "Each step of the transform with the value it gives for this identity. A step that cannot be recomputed here is marked, and the steps around it still show their values.",
+          "constant": "constant"
         }
       },
       "layout": {

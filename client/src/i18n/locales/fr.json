@@ -3008,6 +3008,11 @@
             "status": "Statut",
             "reason": "Motif"
           }
+        },
+        "trace": {
+          "title": "Comment c'est calculé",
+          "hint": "Chaque étape du transform avec la valeur qu'elle donne pour cette identité. Une étape non recalculable ici est signalée, et les étapes autour montrent quand même leurs valeurs.",
+          "constant": "constante"
         }
       },
       "layout": {

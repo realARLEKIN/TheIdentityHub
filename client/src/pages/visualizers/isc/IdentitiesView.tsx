@@ -15,6 +15,7 @@ import type {
   IscIdentityModel,
   IscMechanism,
   IscReason,
+  IscTraceNode,
   IscScanCell,
   IscTargetCell,
 } from "@/lib/visualizers";
@@ -112,6 +113,27 @@ function Value({ v, noAccount }: { v: unknown; noAccount?: boolean }) {
   if (noAccount) return <span className="text-xs text-muted-foreground italic">{t("visualizer.isc.data.noAccount")}</span>;
   if (!s) return <span className="text-xs text-muted-foreground italic">{t("visualizer.isc.data.empty")}</span>;
   return <span className="font-mono text-xs break-all">{s}</span>;
+}
+
+/** Chaîne de recalcul d'un transform : chaque étape, imbriquée, avec la valeur produite ou la raison de l'échec. */
+function TraceTree({ nodes }: { nodes: IscTraceNode[] }) {
+  const { t } = useTranslation();
+  const reason = useReason();
+  return (
+    <ul className="space-y-1 border-l pl-2.5">
+      {nodes.map((n, i) => (
+        <li key={i} className="space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs">
+            <span className="rounded bg-muted px-1.5 font-mono text-[11px]">{n.type === "value" ? t("visualizer.isc.data.trace.constant") : n.type}</span>
+            {n.label && <span className="font-mono text-[11px] text-muted-foreground">{n.label}</span>}
+            <span aria-hidden className="text-muted-foreground">→</span>
+            {n.error ? <span className="text-warning">{reason(n.error)}</span> : <Value v={n.value} />}
+          </div>
+          {n.children && n.children.length > 0 && <TraceTree nodes={n.children} />}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function useReason() {
@@ -803,6 +825,19 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
           )}
         {step("border-l-blue-600", `${t("visualizer.isc.data.col.identity")} · ${row.attr}`, <StatusBadge status={row.identity.status} />, <Value v={row.identity.value} />)}
       </div>
+      {(row.identity.trace?.length || row.targets.some((x) => x.trace?.length)) && (
+        <Fold title={t("visualizer.isc.data.trace.title")} defaultOpen={row.identity.status === "calc" || row.identity.status === "bad"}>
+          <p className="text-xs text-muted-foreground">{t("visualizer.isc.data.trace.hint")}</p>
+          {row.identity.trace && row.identity.trace.length > 0 && <TraceTree nodes={row.identity.trace} />}
+          {row.targets
+            .filter((x) => x.trace?.length)
+            .map((x) => (
+              <SubFold key={x.port} title={`${x.sourceName} · ${x.attribute}`} defaultOpen={x.status !== "ok"}>
+                <TraceTree nodes={x.trace!} />
+              </SubFold>
+            ))}
+        </Fold>
+      )}
       {row.targets.length > 0 && (
       <Fold title={t("visualizer.isc.data.targets")} count={row.targets.length}>
         {row.targets.map((x) => (

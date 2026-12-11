@@ -129,7 +129,9 @@ export const getLastIscLoad = (environmentId: string) =>
 
 export type IscDataStatus = "ok" | "bad" | "drift" | "calc" | "none";
 export type IscReason = { code: string; params?: Record<string, string> };
-export type IscValueCell = { value: unknown; status: IscDataStatus; expected?: unknown; reason?: IscReason };
+/** Étape d'un recalcul de transform (analyse d'une identité seulement). */
+export type IscTraceNode = { type: string; label?: string; value?: unknown; error?: IscReason; children?: IscTraceNode[] };
+export type IscValueCell = { value: unknown; status: IscDataStatus; expected?: unknown; reason?: IscReason; trace?: IscTraceNode[] };
 export type IscTargetCell = IscValueCell & { sourceId: string; sourceName: string; attribute: string; mechanisms: IscMechanism[]; port: string };
 export type IscAnalysisRow = {
   attr: string;

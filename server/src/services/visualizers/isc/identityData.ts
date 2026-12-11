@@ -24,6 +24,11 @@ export type DataStatus = "ok" | "bad" | "drift" | "calc" | "none";
 export type Reason = { code: string; params?: Record<string, string> };
 
 export type EvalResult = { ok: true; value: unknown } | { ok: false; reason: Reason };
+/**
+ * Trace d'un recalcul : un nœud par étape du transform (imbrications et références suivies),
+ * avec la valeur produite ou la raison de l'échec. Ne sert qu'à l'affichage d'une identité.
+ */
+export type TraceNode = { type: string; label?: string; value?: unknown; error?: Reason; children?: TraceNode[] };
 
 const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
@@ -56,15 +61,51 @@ function sourceIdOf(a: Row, ctx: EvalContext): string | undefined {
   return str(a.sourceId) ?? ctx.sourceIdByName.get(str(a.sourceName) ?? str(a.applicationName) ?? "");
 }
 
-/** Évalue un transform ISC sur des valeurs réelles, ou dit pourquoi ce n'est pas possible. */
-export function evaluateTransform(def: unknown, ctx: EvalContext, implicit?: EvalResult, depth = 0): EvalResult {
+/** Libellé d'une étape de trace : ce qu'elle lit ou référence. */
+function traceLabel(o: Row): string | undefined {
+  const a = obj(o.attributes) ?? {};
+  switch (o.type) {
+    case "accountAttribute":
+      return [str(a.sourceName) ?? str(a.applicationName), str(a.attributeName)].filter(Boolean).join(".") || undefined;
+    case "identityAttribute":
+      return str(a.name);
+    case "reference":
+    case "rule":
+      return str(a.id) ?? str(a.name);
+    default:
+      return str(o.name);
+  }
+}
+
+/**
+ * Évalue un transform ISC sur des valeurs réelles, ou dit pourquoi ce n'est pas possible.
+ * Avec `trace`, chaque étape y ajoute son nœud ; une concaténation ou une première valeur
+ * valide poursuit alors au-delà d'une étape non recalculable, pour montrer toute la chaîne
+ * (le résultat, lui, reste « non recalculable »).
+ */
+export function evaluateTransform(def: unknown, ctx: EvalContext, implicit?: EvalResult, depth = 0, trace?: TraceNode[]): EvalResult {
+  const o = obj(def);
+  const node: TraceNode | undefined = trace ? { type: o ? (str(o.type) ?? "?") : "value", label: o ? traceLabel(o) : undefined } : undefined;
+  if (node) trace!.push(node);
+  const r = evaluateNode(def, ctx, implicit, depth, node);
+  if (node) {
+    if (r.ok) node.value = r.value;
+    else node.error = r.reason;
+  }
+  return r;
+}
+
+function evaluateNode(def: unknown, ctx: EvalContext, implicit: EvalResult | undefined, depth: number, node: TraceNode | undefined): EvalResult {
   if (depth > MAX_DEPTH) return fail("tooDeep");
   if (typeof def === "string" || typeof def === "number" || typeof def === "boolean") return ok(def);
   const o = obj(def);
   if (!o) return fail("unsupported", { type: "?" });
   const a = obj(o.attributes) ?? {};
   const type = str(o.type) ?? "?";
-  const sub = (d: unknown, imp?: EvalResult) => evaluateTransform(d, ctx, imp, depth + 1);
+  const sub = (d: unknown, imp?: EvalResult) => {
+    if (node && !node.children) node.children = [];
+    return evaluateTransform(d, ctx, imp, depth + 1, node?.children);
+  };
   /** Entrée explicite (`attributes.input`), sinon l'entrée implicite héritée. */
   const input = (): EvalResult => (a.input !== undefined ? sub(a.input, implicit) : (implicit ?? fail("noInput", { type })));
   const onText = (f: (s: string) => unknown): EvalResult => {
@@ -165,21 +206,29 @@ export function evaluateTransform(def: unknown, ctx: EvalContext, implicit?: Eva
     case "concat": {
       const values = Array.isArray(a.values) ? a.values : [];
       let out = "";
+      let failed: EvalResult | null = null;
       for (const v of values) {
         const r = sub(v, implicit);
-        if (!r.ok) return r;
-        out += asText(r.value) ?? "";
+        if (!r.ok) {
+          failed ??= r;
+          if (!node) return r;
+        } else out += asText(r.value) ?? "";
       }
-      return ok(out);
+      return failed ?? ok(out);
     }
     case "firstValid": {
+      // Une étape non recalculable AVANT la première valeur non vide laisse le résultat inconnu
+      // (elle aurait pu gagner) ; après, elle n'est jamais atteinte.
       const values = Array.isArray(a.values) ? a.values : [];
+      let failed: EvalResult | null = null;
       for (const v of values) {
         const r = sub(v, implicit);
-        if (!r.ok) return r;
-        if (!isEmpty(r.value)) return r;
+        if (!r.ok) {
+          failed ??= r;
+          if (!node) return r;
+        } else if (!isEmpty(r.value)) return failed ?? r;
       }
-      return ok(null);
+      return failed ?? ok(null);
     }
     case "conditional": {
       const expr = str(a.expression);
@@ -214,8 +263,8 @@ export function evaluateTransform(def: unknown, ctx: EvalContext, implicit?: Eva
 }
 
 /** Entrée implicite d'une correspondance de profil : l'attribut de compte porté à côté du transform. */
-function implicitOfMapping(a: Row, ctx: EvalContext): EvalResult | undefined {
-  return str(a.attributeName) ? evaluateTransform({ type: "accountAttribute", attributes: a }, ctx) : undefined;
+function implicitOfMapping(a: Row, ctx: EvalContext, trace?: TraceNode[]): EvalResult | undefined {
+  return str(a.attributeName) ? evaluateTransform({ type: "accountAttribute", attributes: a }, ctx, undefined, 0, trace) : undefined;
 }
 
 /** Premier attribut de compte lu par un transform (références suivies) : l'« origine » affichée. */
@@ -260,7 +309,7 @@ export function identityRefs(def: unknown, transforms: Map<string, Row>, acc = n
   return acc;
 }
 
-export type ValueCell = { value: unknown; status: DataStatus; expected?: unknown; reason?: Reason };
+export type ValueCell = { value: unknown; status: DataStatus; expected?: unknown; reason?: Reason; trace?: TraceNode[] };
 export type TargetCell = ValueCell & { sourceId: string; sourceName: string; attribute: string; mechanisms: Mechanism[]; port: string };
 export type AnalysisRow = {
   attr: string;
@@ -379,7 +428,7 @@ export type PreparedProfile = ReturnType<typeof prepareProfile>;
 const MECH_ORDER: Mechanism[] = ["C", "U", "S"];
 
 /** Analyse d'une identité le long du lignage de son profil. */
-export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, accountDocs: AccountDoc[]): IdentityAnalysis {
+export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, accountDocs: AccountDoc[], opts: { trace?: boolean } = {}): IdentityAnalysis {
   const accounts = new Map<string, Row>();
   for (const acc of accountDocs) if (!accounts.has(acc.sourceId)) accounts.set(acc.sourceId, acc.attributes ?? {});
   const ctx: EvalContext = { accounts, sourceIdByName: prep.sourceIdByName, identity: identity.attributes ?? {}, transforms: prep.transforms };
@@ -414,10 +463,13 @@ export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, ac
       }
       if (attr === "manager") identityCell = { value, status: "calc", reason: { code: "managerResolved" } };
       else {
-        const r = evaluateTransform(def, ctx, implicitOfMapping(a, ctx));
+        // Trace : l'entrée implicite de la correspondance (attribut du compte) en tête, puis le transform.
+        const trace: TraceNode[] | undefined = opts.trace ? [] : undefined;
+        const r = evaluateTransform(def, ctx, implicitOfMapping(a, ctx, trace), 0, trace);
         if (!r.ok) identityCell = { value, status: "calc", reason: r.reason };
         else if (normalize(r.value) === normalize(value)) identityCell = { value, status: "ok", expected: r.value };
         else identityCell = { value, status: "bad", expected: r.value, reason: { code: "notRefreshed" } };
+        if (trace) identityCell.trace = trace;
       }
     }
     counts[identityCell.status]++;
@@ -434,12 +486,14 @@ export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, ac
         else {
           const actual = acct[f.field] ?? null;
           // Synchronisation : copie directe de l'attribut d'identité. Politique : transform recalculé.
-          const exp: EvalResult = f.mechanisms.has("S") ? ok(value) : evaluateTransform(f.transform, ctx);
+          const trace: TraceNode[] | undefined = opts.trace && !f.mechanisms.has("S") ? [] : undefined;
+          const exp: EvalResult = f.mechanisms.has("S") ? ok(value) : evaluateTransform(f.transform, ctx, undefined, 0, trace);
           if (!exp.ok) cell = { value: actual, status: isEmpty(actual) ? "none" : "calc", reason: isEmpty(actual) ? { code: "empty" } : exp.reason };
           else if (normalize(exp.value) === normalize(actual)) cell = { value: actual, status: "ok", expected: exp.value };
           else if (f.mechanisms.has("S")) cell = { value: actual, status: "bad", expected: exp.value, reason: { code: "syncMismatch", params: { source: base.sourceName, field: f.field } } };
           else if (f.mechanisms.has("U")) cell = { value: actual, status: "bad", expected: exp.value, reason: { code: "updateMismatch", params: { source: base.sourceName, field: f.field } } };
           else cell = { value: actual, status: "drift", expected: exp.value, reason: { code: "createOnly", params: { field: f.field } } };
+          if (trace) cell.trace = trace;
         }
         counts[cell.status]++;
         return { ...base, ...cell };

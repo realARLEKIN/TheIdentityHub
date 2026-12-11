@@ -31,6 +31,37 @@ test("evaluateTransform : transforms simples recalculés", () => {
   assert.deepEqual(evaluateTransform({ type: "reference", attributes: { id: "Lower", input: acc("EMAIL") } }, ctx()), { ok: true, value: "elodie.durand@acme.com" });
 });
 
+test("evaluateTransform : trace d'une chaîne lookup → concat → firstValid", () => {
+  const acct = (n: string) => ({ type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: n } });
+  const def = {
+    type: "firstValid",
+    attributes: {
+      values: [
+        { type: "dateFormat", attributes: { input: acct("HIRE") } },
+        { type: "concat", attributes: { values: [{ type: "lookup", attributes: { input: acct("STATUS"), table: { Active: "A" } } }, "-", acct("LAST_NAME")] } },
+      ],
+    },
+  };
+  // Sans trace : on s'arrête à la première étape non recalculable.
+  assert.equal(evaluateTransform(def, ctx()).ok, false);
+  const trace: import("./identityData").TraceNode[] = [];
+  const r = evaluateTransform(def, ctx(), undefined, 0, trace);
+  // Le résultat reste inconnu (dateFormat aurait pu gagner)…
+  assert.equal(r.ok, false);
+  // … mais la trace montre toute la chaîne avec les valeurs réelles.
+  const [root] = trace;
+  assert.equal(root.type, "firstValid");
+  assert.equal(root.children![0].error?.code, "unsupported");
+  const concat = root.children![1];
+  assert.equal(concat.value, "A-Durand");
+  assert.deepEqual(concat.children!.map((c) => c.value), ["A", "-", "Durand"]);
+  assert.equal(concat.children![0].children![0].label, "Workday.STATUS");
+
+  // Étape non recalculable APRÈS la première valeur valide : jamais atteinte, le résultat est connu.
+  const after = { type: "firstValid", attributes: { values: [acct("LAST_NAME"), { type: "rule", attributes: { name: "X" } }] } };
+  assert.deepEqual(evaluateTransform(after, ctx(), undefined, 0, []), { ok: true, value: "Durand" });
+});
+
 test("evaluateTransform : règles et Velocity complexes non évalués", () => {
   assert.equal(evaluateTransform({ type: "rule", attributes: { name: "Gen" } }, ctx()).ok, false);
   assert.equal(evaluateTransform({ type: "static", attributes: { value: "#if($a)x#end" } }, ctx()).ok, false);
@@ -78,6 +109,11 @@ test("analyzeIdentity : origine, identité, cibles (sync, update, création)", (
   );
   const row = (a: string) => an.rows.find((r) => r.attr === a)!;
   assert.equal(row("email").identity.status, "ok");
+  assert.equal(row("email").identity.trace, undefined, "pas de trace pendant un balayage");
+  const traced = analyzeIdentity(prep, { id: "i1", name: "John", attributes: { email: "john.doe@acme.com" } }, [{ id: "a1", sourceId: "wd", attributes: { EMAIL: "John.Doe@Acme.com" } }], { trace: true });
+  // Entrée implicite de la correspondance d'abord, puis le transform appliqué.
+  assert.deepEqual(traced.rows.find((r) => r.attr === "email")!.identity.trace!.map((n) => [n.type, n.value]), [["accountAttribute", "John.Doe@Acme.com"], ["reference", "john.doe@acme.com"]]);
+  assert.equal(traced.rows.find((r) => r.attr === "email")!.identity.trace![1].children![0].type, "lower", "référence suivie");
   assert.equal(row("email").origin?.value, "John.Doe@Acme.com");
   assert.equal(row("email").transform?.type, "lower");
   const mail = row("email").targets.find((t) => t.attribute === "mail")!;
