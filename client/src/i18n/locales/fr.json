@@ -2218,7 +2218,10 @@
       "filteredBy": "Seulement les échecs de : {{step}}",
       "clearFilter": "Tout afficher",
       "stepRemoved": "Étape retirée",
-      "undo": "Annuler"
+      "undo": "Annuler",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "fitView": "Ajuster à la vue"
     }
   },
   "zoom": {

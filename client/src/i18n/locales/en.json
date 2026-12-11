@@ -2218,7 +2218,10 @@
       "filteredBy": "Only failures of: {{step}}",
       "clearFilter": "Show all",
       "stepRemoved": "Step removed",
-      "undo": "Undo"
+      "undo": "Undo",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit to view"
     }
   },
   "zoom": {

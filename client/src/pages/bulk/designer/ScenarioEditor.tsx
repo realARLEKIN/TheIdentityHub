@@ -24,6 +24,7 @@ import { SaveButton } from "@/components/SaveButton";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesGuard";
 import { DRAG_MIME, ScenarioFlow } from "./ScenarioFlow";
 import { StepInspector } from "./StepInspector";
+import { FlowViewport } from "./FlowViewport";
 import { KIND_STYLE, nouvelleEtape, STEP_KINDS, useDescribeStep, type StepKind } from "./stepKinds";
 
 type DraftState = { name: string; description: string; steps: BulkStep[] };
@@ -291,7 +292,7 @@ export function ScenarioEditor({
                     <span className="text-xs text-muted-foreground">{t("bulk.flow.armedHint", { kind: t(`bulk.flow.kinds.${armed}`) })}</span>
                   )}
                 </div>
-                <div className="min-h-0 flex-1 overflow-auto bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] p-2">
+                <FlowViewport className="min-h-0 flex-1">
                   <ScenarioFlow
                     steps={draft.steps}
                     describe={describe}
@@ -304,7 +305,7 @@ export function ScenarioEditor({
                     onInsert={inserer_}
                     onDropData={deposer}
                   />
-                </div>
+                </FlowViewport>
               </div>
 
               <div className="min-h-0 overflow-y-auto rounded-lg border p-3">
