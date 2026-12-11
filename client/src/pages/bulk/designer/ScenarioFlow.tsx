@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { layoutFlow } from "@/lib/bulk/flowLayout";
 import { etapeA } from "@/lib/bulk/tree";
 import type { BulkStep, BulkStepStats } from "@/lib/types";
@@ -63,8 +64,6 @@ export function ScenarioFlow({
   const [menu, setMenu] = useState<string | null>(null);
   const [survol, setSurvol] = useState<string | null>(null);
   const editable = !!insertKinds;
-
-  const menuSlot = menu ? layout.slots.find((s) => `${s.liste}:${s.index}` === menu) : undefined;
 
   return (
     <div className="relative mx-auto" style={{ width: layout.width, height: layout.height }}>
@@ -164,62 +163,63 @@ export function ScenarioFlow({
         layout.slots.map((s) => {
           const cle = `${s.liste}:${s.index}`;
           const actif = !!armed || menu === cle || survol === cle;
+          // Menu dans un portail : il déborde du cadre défilant au lieu d'y être coupé.
           return (
-            <button
+            <Popover
               key={`slot-${cle}`}
-              type="button"
-              aria-label={t("bulk.flow.insertHere")}
-              title={t("bulk.flow.insertHere")}
-              onClick={() => (armed ? onInsert?.(s.liste, s.index, armed) : setMenu(menu === cle ? null : cle))}
-              onDragOver={(e) => {
-                if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
-                e.preventDefault();
-                setSurvol(cle);
+              open={menu === cle}
+              onOpenChange={(ouvert) => {
+                if (ouvert && armed) return onInsert?.(s.liste, s.index, armed);
+                setMenu(ouvert ? cle : null);
               }}
-              onDragLeave={() => setSurvol(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setSurvol(null);
-                const data = e.dataTransfer.getData(DRAG_MIME);
-                if (data) onDropData?.(s.liste, s.index, data);
-              }}
-              className={cn(
-                "absolute flex items-center justify-center rounded-full border transition-all",
-                actif
-                  ? "size-7 border-primary bg-primary text-primary-foreground ring-4 ring-primary/20"
-                  : "size-6 border-muted-foreground/50 bg-card text-muted-foreground hover:border-primary hover:text-primary"
-              )}
-              style={{ left: s.x - (actif ? 14 : 12), top: s.y - (actif ? 14 : 12) }}
             >
-              <Plus className="size-3.5" />
-            </button>
+              <PopoverTrigger
+                aria-label={t("bulk.flow.insertHere")}
+                title={t("bulk.flow.insertHere")}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+                  e.preventDefault();
+                  setSurvol(cle);
+                }}
+                onDragLeave={() => setSurvol(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setSurvol(null);
+                  const data = e.dataTransfer.getData(DRAG_MIME);
+                  if (data) onDropData?.(s.liste, s.index, data);
+                }}
+                className={cn(
+                  "absolute flex items-center justify-center rounded-full border transition-all",
+                  actif
+                    ? "size-7 border-primary bg-primary text-primary-foreground ring-4 ring-primary/20"
+                    : "size-6 border-muted-foreground/50 bg-card text-muted-foreground hover:border-primary hover:text-primary"
+                )}
+                style={{ left: s.x - (actif ? 14 : 12), top: s.y - (actif ? 14 : 12) }}
+              >
+                <Plus className="size-3.5" />
+              </PopoverTrigger>
+              <PopoverContent side="right" align="start" className="w-48 p-1.5">
+                <div role="menu" aria-label={t("bulk.flow.chooseStep")} className="flex flex-col gap-0.5">
+                  {insertKinds!.map((k) => (
+                    <button
+                      key={k.key}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(null);
+                        onInsert?.(s.liste, s.index, k.key);
+                      }}
+                      className="flex min-h-9 items-center gap-2 rounded-md px-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent"
+                    >
+                      <span className={cn("size-2.5 shrink-0 rounded-sm", k.dot)} />
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
           );
         })}
-
-      {editable && menuSlot && (
-        <div
-          role="menu"
-          aria-label={t("bulk.flow.chooseStep")}
-          className="absolute z-10 flex w-48 flex-col gap-0.5 rounded-lg border bg-popover p-1.5 shadow-lg"
-          style={{ left: menuSlot.x + 22, top: menuSlot.y - 14 }}
-        >
-          {insertKinds!.map((k) => (
-            <button
-              key={k.key}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(null);
-                onInsert?.(menuSlot.liste, menuSlot.index, k.key);
-              }}
-              className="flex min-h-9 items-center gap-2 rounded-md px-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent"
-            >
-              <span className={cn("size-2.5 shrink-0 rounded-sm", k.dot)} />
-              {k.label}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -46,11 +47,14 @@ function libelleEnvironnement(env: Environment): string {
  * sont relâchées à la fin du lot — la reprise passe par le CSV des échecs.
  */
 export function BulkRunner({
+  initialScenarioId,
   scenarios,
   catalogue,
   clientId,
   onClientChange,
 }: {
+  /** Scénario présélectionné (lancé depuis la bibliothèque ou le concepteur). */
+  initialScenarioId?: string | null;
   scenarios: BulkScenario[];
   catalogue: CatalogueBulk;
   clientId: string;
@@ -63,7 +67,7 @@ export function BulkRunner({
   const { data: clients } = useClients();
   const { data: tousEnvironnements } = useEnvironnements();
 
-  const [scenarioId, setScenarioId] = useState("");
+  const [scenarioId, setScenarioId] = useState(initialScenarioId ?? "");
   const [arbitrages, setArbitrages] = useState<Record<number, string>>({});
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [fichier, setFichier] = useState<Fichier | null>(null);
@@ -367,6 +371,34 @@ export function BulkRunner({
             </div>
           </div>
         </section>
+
+        {/* Aucun scénario choisi : la liste sous les yeux plutôt qu'un écran vide. */}
+        {clientId && !scenario && scenarios.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-medium">{t("bulk.run.quickPick")}</h2>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {scenarios.map((s) => {
+                const indisponible = !!s.availability && !s.availability.runnable;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setScenarioId(s.id)}
+                    className="flex min-h-16 flex-col items-start gap-0.5 rounded-lg border bg-card px-3 py-2.5 text-left hover:border-primary hover:bg-muted/40"
+                  >
+                    <span className="w-full truncate text-sm font-medium">{s.name}</span>
+                    <span className="w-full truncate text-xs text-muted-foreground">
+                      {s.description || t("bulk.designer.noDescription")}
+                    </span>
+                    <span className={cn("text-xs", indisponible ? "text-destructive" : "text-muted-foreground")}>
+                      {indisponible ? t("bulk.run.notAvailable") : t("bulk.designer.stepsCount", { count: s.steps.length })}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 2. Où — réduit au strict nécessaire */}
         {scenario && besoins && besoins.solutions.length + besoins.choix.length + besoins.manquantes.length > 0 && (

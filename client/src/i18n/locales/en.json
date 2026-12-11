@@ -2012,7 +2012,6 @@
       "newTitle": "New scenario",
       "empty": "No scenario yet.",
       "searchPlaceholder": "Search scenarios…",
-      "selectHint": "Select a scenario, or create one.",
       "nameLabel": "Scenario name",
       "stepsTitle": "Steps",
       "stepNameLabel": "Step label",
@@ -2052,7 +2051,13 @@
       "fileConstantPlaceholder": "Name of the file attached at launch",
       "waitUnit": "seconds (1–300)",
       "waitHint": "Pauses this row before the next step, so a change the platform applies asynchronously can take effect. Skipped in simulation; a cancelled run stops waiting at once.",
-      "waitLabel": "Wait {{seconds}} s"
+      "waitLabel": "Wait {{seconds}} s",
+      "backToList": "All scenarios",
+      "runIt": "Run",
+      "stepsCount_one": "{{count}} step",
+      "stepsCount_other": "{{count}} steps",
+      "noDescription": "No description",
+      "libraryHint": "Pick a scenario to edit its flow, or run it on a client."
     },
     "run": {
       "description": "Replays a scenario for every row of a CSV file, or once when the scenario needs no file. The file is read in your browser: it never reaches the server, and it is released once processing ends.",
@@ -2134,7 +2139,8 @@
       "attachMissing_other": "{{count}} referenced files are not attached: {{names}}. The run cannot start.",
       "attachTooLarge": "{{name}} exceeds {{max}} MB: not attached.",
       "attachTotalTooLarge": "The attached files would exceed {{max}} MB in total.",
-      "skippedRows": "Skipped rows"
+      "skippedRows": "Skipped rows",
+      "quickPick": "Scenarios"
     },
     "confirm": {
       "title": "Launch a mass operation?",
@@ -2147,7 +2153,7 @@
       "confirmButton": "Launch the batch"
     },
     "flow": {
-      "hint": "Each row of the file runs this flow from top to bottom. Drag a step from the palette onto a +, or pick one and click a +; drag a step to move it with its branches.",
+      "hint": "Each row of the file runs this flow from top to bottom. Drag a step from the palette onto a +, or pick one and click a +; drag a step to move it with its branches. Backspace or Delete removes the selected step.",
       "palette": "Steps",
       "armedHint": "Click a + to insert {{kind}}.",
       "start": "Start · each row of the file",
@@ -2210,7 +2216,9 @@
       "statsFailed": "Failed",
       "statsBranches": "True {{then}} · False {{else}}",
       "filteredBy": "Only failures of: {{step}}",
-      "clearFilter": "Show all"
+      "clearFilter": "Show all",
+      "stepRemoved": "Step removed",
+      "undo": "Undo"
     }
   },
   "zoom": {

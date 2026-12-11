@@ -2012,7 +2012,6 @@
       "newTitle": "Nouveau scénario",
       "empty": "Aucun scénario pour l'instant.",
       "searchPlaceholder": "Rechercher un scénario…",
-      "selectHint": "Sélectionnez un scénario, ou créez-en un.",
       "nameLabel": "Nom du scénario",
       "stepsTitle": "Étapes",
       "stepNameLabel": "Libellé de l'étape",
@@ -2052,7 +2051,13 @@
       "fileConstantPlaceholder": "Nom du fichier joint au lancement",
       "waitUnit": "secondes (1–300)",
       "waitHint": "Met cette ligne en pause avant l'étape suivante, le temps qu'un changement appliqué de façon asynchrone par la plateforme prenne effet. Ignorée en simulation ; une exécution annulée cesse d'attendre aussitôt.",
-      "waitLabel": "Attente {{seconds}} s"
+      "waitLabel": "Attente {{seconds}} s",
+      "backToList": "Tous les scénarios",
+      "runIt": "Exécuter",
+      "stepsCount_one": "{{count}} étape",
+      "stepsCount_other": "{{count}} étapes",
+      "noDescription": "Sans description",
+      "libraryHint": "Choisissez un scénario pour modifier son schéma, ou exécutez-le sur un client."
     },
     "run": {
       "description": "Rejoue un scénario pour chaque ligne d’un fichier CSV, ou une seule fois quand le scénario n’a besoin d’aucun fichier. Le fichier est lu dans votre navigateur : il n’est jamais déposé sur le serveur, et il est relâché à la fin du traitement.",
@@ -2134,7 +2139,8 @@
       "attachMissing_other": "{{count}} fichiers cités ne sont pas joints : {{names}}. Le lot ne peut pas partir.",
       "attachTooLarge": "{{name}} dépasse {{max}} Mo : non joint.",
       "attachTotalTooLarge": "Les fichiers joints dépasseraient {{max}} Mo au total.",
-      "skippedRows": "Lignes ignorées"
+      "skippedRows": "Lignes ignorées",
+      "quickPick": "Scénarios"
     },
     "confirm": {
       "title": "Lancer une opération de masse ?",
@@ -2147,7 +2153,7 @@
       "confirmButton": "Lancer le lot"
     },
     "flow": {
-      "hint": "Chaque ligne du fichier parcourt ce schéma de haut en bas. Glissez une étape de la palette sur un +, ou choisissez-en une puis cliquez sur un + ; glissez une étape pour la déplacer avec ses branches.",
+      "hint": "Chaque ligne du fichier parcourt ce schéma de haut en bas. Glissez une étape de la palette sur un +, ou choisissez-en une puis cliquez sur un + ; glissez une étape pour la déplacer avec ses branches. Retour arrière ou Suppr retire l'étape sélectionnée.",
       "palette": "Étapes",
       "armedHint": "Cliquez sur un + pour insérer : {{kind}}.",
       "start": "Début · chaque ligne du fichier",
@@ -2210,7 +2216,9 @@
       "statsFailed": "En échec",
       "statsBranches": "Vrai {{then}} · Faux {{else}}",
       "filteredBy": "Seulement les échecs de : {{step}}",
-      "clearFilter": "Tout afficher"
+      "clearFilter": "Tout afficher",
+      "stepRemoved": "Étape retirée",
+      "undo": "Annuler"
     }
   },
   "zoom": {

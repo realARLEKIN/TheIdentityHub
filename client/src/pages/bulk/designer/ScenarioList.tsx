@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Search, Workflow } from "lucide-react";
+import { Pencil, Play, Plus, Search, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { useReorderBulkScenarios } from "@/hooks/useBulkOperations";
 import { applyDropToGroups, SortableProvider, SortableRow, type SortableDropTarget } from "@/components/Sortable";
 import type { BulkScenario } from "@/lib/types";
@@ -14,15 +13,19 @@ function normalize(s: string): string {
   return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
+/**
+ * Bibliothèque des scénarios, en pleine largeur : c'est l'accueil du menu. Chaque scénario
+ * s'ouvre dans le concepteur ou part directement à l'exécution.
+ */
 export function ScenarioList({
   scenarios,
-  selectedId,
   onSelect,
+  onRun,
   onNew,
 }: {
   scenarios: BulkScenario[];
-  selectedId: string | null;
   onSelect: (id: string) => void;
+  onRun: (id: string) => void;
   onNew: () => void;
 }) {
   const { t } = useTranslation();
@@ -43,25 +46,25 @@ export function ScenarioList({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="px-1 pb-2">
-        <Button type="button" size="sm" className="w-full" onClick={onNew}>
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative max-w-sm min-w-48 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("bulk.designer.searchPlaceholder")}
+            className="h-8 pl-8"
+          />
+        </div>
+        <p className="flex-1 text-xs text-muted-foreground">{t("bulk.designer.libraryHint")}</p>
+        <Button type="button" size="sm" onClick={onNew}>
           <Plus /> {t("bulk.designer.new")}
         </Button>
       </div>
 
-      <div className="relative px-1 pb-2">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("bulk.designer.searchPlaceholder")}
-          className="h-8 pl-8"
-        />
-      </div>
-
       <SortableProvider onDrop={handleDrop}>
-        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
           {scenarios.length === 0 && (
             <p className="px-2 py-6 text-center text-xs text-muted-foreground">{t("bulk.designer.empty")}</p>
           )}
@@ -70,18 +73,24 @@ export function ScenarioList({
           )}
           {filtered.map((scenario) => {
             const row = (
-              <button
-                type="button"
-                onClick={() => onSelect(scenario.id)}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60",
-                  scenario.id === selectedId && "bg-accent text-accent-foreground hover:bg-accent"
-                )}
-              >
-                <Workflow className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate">{scenario.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{scenario.steps.length}</span>
-              </button>
+              <div className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 hover:bg-muted/40">
+                <Workflow className="size-4 shrink-0 text-muted-foreground" />
+                <button type="button" onClick={() => onSelect(scenario.id)} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-sm font-medium">{scenario.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {scenario.description || t("bulk.designer.noDescription")}
+                  </span>
+                </button>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {t("bulk.designer.stepsCount", { count: scenario.steps.length })}
+                </span>
+                <Button type="button" variant="outline" size="sm" onClick={() => onSelect(scenario.id)}>
+                  <Pencil /> {t("common.edit")}
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => onRun(scenario.id)}>
+                  <Play /> {t("bulk.designer.runIt")}
+                </Button>
+              </div>
             );
             return dndEnabled ? (
               <SortableRow key={scenario.id} id={scenario.id} groupId={GROUPE}>

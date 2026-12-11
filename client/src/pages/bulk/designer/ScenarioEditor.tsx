@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,11 +40,16 @@ function initialDraft(scenario: BulkScenario | null): DraftState {
 export function ScenarioEditor({
   scenario,
   catalogue,
+  onBack,
+  onRun,
   onSaved,
   onDeleted,
 }: {
   scenario: BulkScenario | null;
   catalogue: CatalogueBulk;
+  onBack: () => void;
+  /** Absent pour un scénario pas encore créé. */
+  onRun?: () => void;
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -92,6 +97,44 @@ export function ScenarioEditor({
       setSelected(r.path);
     }
   }
+
+  /** Retire l'étape sélectionnée (avec ses branches) ; « Annuler » remet le schéma d'avant. */
+  function retirer() {
+    if (!selected) return;
+    const avant = draft.steps;
+    const chemin = selected;
+    patch({ steps: supprimer(avant, chemin) });
+    setSelected(null);
+    toast(t("bulk.flow.stepRemoved"), {
+      action: {
+        label: t("bulk.flow.undo"),
+        onClick: () => {
+          patch({ steps: avant });
+          setSelected(chemin);
+        },
+      },
+    });
+  }
+
+  // Retour arrière / Suppr retire l'étape sélectionnée, Échap désarme la palette — sauf pendant
+  // une saisie ou dans une boîte de dialogue, où ces touches gardent leur sens habituel.
+  const retirerRef = useRef(retirer);
+  retirerRef.current = retirer;
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const cible = e.target as HTMLElement | null;
+      if (cible?.closest("input, textarea, select, [contenteditable=true], [role=combobox], [role=dialog], [role=listbox], [role=menu]")) return;
+      if (e.key === "Escape") {
+        setArmed(null);
+        setSelected(null);
+      } else if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        retirerRef.current();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   /** Monter / descendre dans la même liste : l'équivalent clavier du glisser-déposer. */
   function decaler(delta: -1 | 1) {
@@ -154,11 +197,19 @@ export function ScenarioEditor({
     <div className="flex h-full min-h-0 flex-col">
       <UnsavedChangesGuard dirty={dirty} />
       <div className="flex items-center gap-2 border-b px-4 py-3">
+        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft /> {t("bulk.designer.backToList")}
+        </Button>
         <Badge variant="outline">{t("bulk.designer.badge")}</Badge>
         <span className="min-w-0 flex-1 truncate font-medium">
           {draft.name.trim() || t("bulk.designer.newTitle")}
         </span>
         {dirty && <span className="text-xs text-warning">{t("apiCatalog.unsavedChanges")}</span>}
+        {onRun && (
+          <Button type="button" variant="outline" size="sm" onClick={onRun} disabled={dirty} title={dirty ? t("apiCatalog.unsavedChanges") : undefined}>
+            <Play /> {t("bulk.designer.runIt")}
+          </Button>
+        )}
         <SaveButton saved={updateScenario.isSuccess} type="submit" form="bulk-scenario-form" size="sm" disabled={isSaving}>
           {isEdit ? t("common.save") : t("common.create")}
         </SaveButton>
@@ -172,8 +223,9 @@ export function ScenarioEditor({
         )}
       </div>
 
-      <div className="@container min-h-0 flex-1 overflow-y-auto p-4">
-        <form id="bulk-scenario-form" onSubmit={onSubmit} className="space-y-4">
+      {/* Le schéma prend toute la hauteur restante ; en dessous de 36rem, c'est la page qui défile. */}
+      <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+        <form id="bulk-scenario-form" onSubmit={onSubmit} className="flex min-h-[36rem] flex-1 flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="bulk-nom">{t("bulk.designer.nameLabel")}</Label>
@@ -189,12 +241,12 @@ export function ScenarioEditor({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
             <Label>{t("bulk.designer.stepsTitle")}</Label>
             <p className="text-xs text-muted-foreground">{t("bulk.flow.hint")}</p>
 
-            <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
-              <div className="min-w-0 rounded-lg border">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="flex min-h-96 min-w-0 flex-col rounded-lg border">
                 <div className="flex flex-wrap items-center gap-1.5 border-b p-2" role="toolbar" aria-label={t("bulk.flow.palette")}>
                   {STEP_KINDS.map((k) => (
                     <Button
@@ -219,7 +271,7 @@ export function ScenarioEditor({
                     <span className="text-xs text-muted-foreground">{t("bulk.flow.armedHint", { kind: t(`bulk.flow.kinds.${armed}`) })}</span>
                   )}
                 </div>
-                <div className="max-h-[75vh] overflow-auto bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] p-2">
+                <div className="min-h-0 flex-1 overflow-auto bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] p-2">
                   <ScenarioFlow
                     steps={draft.steps}
                     describe={describe}
@@ -235,7 +287,7 @@ export function ScenarioEditor({
                 </div>
               </div>
 
-              <div className="self-start rounded-lg border p-3 @4xl:sticky @4xl:top-0">
+              <div className="min-h-0 overflow-y-auto rounded-lg border p-3">
                 {etapeSelectionnee && selected && position ? (
                   <>
                     <div className="mb-3 flex justify-end gap-1">
@@ -269,10 +321,7 @@ export function ScenarioEditor({
                       steps={draft.steps}
                       catalogue={catalogue}
                       onChange={(step) => patch({ steps: remplacer(draft.steps, selected, step) })}
-                      onDelete={() => {
-                        patch({ steps: supprimer(draft.steps, selected) });
-                        setSelected(null);
-                      }}
+                      onDelete={retirer}
                     />
                   </>
                 ) : (

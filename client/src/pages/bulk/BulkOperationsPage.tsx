@@ -29,10 +29,12 @@ export function BulkOperationsPage() {
   useSetBreadcrumb([{ label: t("nav.bulkOperations") }]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [onglet, setOnglet] = useState<Onglet>(searchParams.get("tab") === "scenarios" ? "scenarios" : "run");
+  const [onglet, setOnglet] = useState<Onglet>(searchParams.get("tab") === "run" ? "run" : "scenarios");
   const { clientId, setClientId } = useActiveClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // Scénario présélectionné à l'exécution (bouton « Exécuter » de la bibliothèque ou du concepteur).
+  const [aExecuter, setAExecuter] = useState<string | null>(null);
 
   // L'onglet d'exécution demande la liste ANNOTÉE pour le client : le serveur y dit ce qui
   // empêcherait chaque scénario de tourner chez lui.
@@ -63,9 +65,15 @@ export function BulkOperationsPage() {
   function changerOnglet(next: Onglet) {
     setOnglet(next);
     setCreating(false);
+    if (next === "scenarios") setAExecuter(null);
     const params = new URLSearchParams(searchParams);
     params.set("tab", next);
     setSearchParams(params, { replace: true });
+  }
+
+  function executer(id: string) {
+    setAExecuter(id);
+    changerOnglet("run");
   }
 
   function changerClient(id: string) {
@@ -96,50 +104,48 @@ export function BulkOperationsPage() {
         <Skeleton className="h-full min-h-64 w-full" />
       ) : onglet === "run" ? (
         <BulkRunner
+          key={aExecuter ?? "run"}
+          initialScenarioId={aExecuter}
           scenarios={scenarios}
           catalogue={catalogue}
           clientId={clientId}
           onClientChange={changerClient}
         />
       ) : (
-        <div className="flex min-h-0 flex-1 gap-4">
-          <div className="flex w-56 shrink-0 flex-col rounded-lg border p-2 lg:w-72">
-            <ScenarioList
-              scenarios={scenarios}
-              selectedId={selectedId}
-              onSelect={(id) => {
+        // Bibliothèque en pleine largeur, ou concepteur en pleine largeur : jamais les deux,
+        // le schéma a besoin de toute la place.
+        creating || selected ? (
+          <div className="min-h-0 min-w-0 flex-1 rounded-lg border">
+            <ScenarioEditor
+              key={`scenario-${selectedId ?? "new"}`}
+              scenario={selected}
+              catalogue={catalogue}
+              onBack={() => {
+                setSelectedId(null);
+                setCreating(false);
+              }}
+              onRun={selected ? () => executer(selected.id) : undefined}
+              onSaved={(id) => {
                 setSelectedId(id);
                 setCreating(false);
               }}
-              onNew={() => {
+              onDeleted={() => {
                 setSelectedId(null);
-                setCreating(true);
+                setCreating(false);
               }}
             />
           </div>
-
-          <div className="min-w-0 flex-1 rounded-lg border">
-            {creating || selected ? (
-              <ScenarioEditor
-                key={`scenario-${selectedId ?? "new"}`}
-                scenario={selected}
-                catalogue={catalogue}
-                onSaved={(id) => {
-                  setSelectedId(id);
-                  setCreating(false);
-                }}
-                onDeleted={() => {
-                  setSelectedId(null);
-                  setCreating(false);
-                }}
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center">
-                <p className="text-sm text-muted-foreground">{t("bulk.designer.selectHint")}</p>
-              </div>
-            )}
-          </div>
-        </div>
+        ) : (
+          <ScenarioList
+            scenarios={scenarios}
+            onSelect={setSelectedId}
+            onRun={executer}
+            onNew={() => {
+              setSelectedId(null);
+              setCreating(true);
+            }}
+          />
+        )
       )}
     </div>
   );
