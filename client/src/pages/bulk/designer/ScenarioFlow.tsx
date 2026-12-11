@@ -104,8 +104,8 @@ export function ScenarioFlow({
       {layout.labels.map((l) => (
         <span
           key={`label-${l.branch}-${l.x}-${l.y}`}
-          className="absolute w-12 text-right text-xs font-bold text-foreground/80"
-          style={{ left: l.x - 60, top: l.y + 8 }}
+          className="absolute text-right text-xs font-bold text-foreground/80"
+          style={{ left: l.x - 60, top: l.y + 8, width: 48 }}
         >
           {l.branch === "then" ? t("bulk.flow.branchThen") : t("bulk.flow.branchElse")}
         </span>
@@ -163,6 +163,9 @@ export function ScenarioFlow({
         layout.slots.map((s) => {
           const cle = `${s.liste}:${s.index}`;
           const actif = !!armed || menu === cle || survol === cle;
+          // Taille en px, comme tout le schéma : en rem, le zoom d'affichage la changerait sans
+          // déplacer le centre, et le + quitterait la ligne.
+          const taille = actif ? 28 : 24;
           // Menu dans un portail : il déborde du cadre défilant au lieu d'y être coupé.
           return (
             <Popover
@@ -191,10 +194,10 @@ export function ScenarioFlow({
                 className={cn(
                   "absolute flex items-center justify-center rounded-full border transition-all",
                   actif
-                    ? "size-7 border-primary bg-primary text-primary-foreground ring-4 ring-primary/20"
-                    : "size-6 border-muted-foreground/50 bg-card text-muted-foreground hover:border-primary hover:text-primary"
+                    ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/20"
+                    : "border-muted-foreground/50 bg-card text-muted-foreground hover:border-primary hover:text-primary"
                 )}
-                style={{ left: s.x - (actif ? 14 : 12), top: s.y - (actif ? 14 : 12) }}
+                style={{ left: s.x - taille / 2, top: s.y - taille / 2, width: taille, height: taille }}
               >
                 <Plus className="size-3.5" />
               </PopoverTrigger>
