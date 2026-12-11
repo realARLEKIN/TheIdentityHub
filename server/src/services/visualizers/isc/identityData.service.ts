@@ -15,12 +15,15 @@ import {
   EXPORT_ROWS_MAX,
   prepareProfile,
   previewBody,
+  referencedIdentities,
+  referenceKey,
   readPreview,
   type AttributePreview,
   type DriftFilter,
   type AccountDoc,
   type IdentityAnalysis,
   type IdentityDoc,
+  type PreparedProfile,
   type ProfileScan,
 } from "./identityData";
 
@@ -126,6 +129,8 @@ function toIdentityDoc(r: Row): IdentityDoc {
   return {
     id: String(r.id ?? raw.id ?? ""),
     name: String(r.displayName ?? r.name ?? raw.name ?? r.id ?? ""),
+    uid: str(raw.name) ?? str(r.name),
+    managerId: str(obj(raw.manager)?.id),
     attributes,
     email: str(r.email) ?? str(attributes.email),
     employeeNumber: str(r.employeeNumber),
@@ -181,8 +186,9 @@ export async function searchIdentities(environmentId: string, profileId: string,
           if (owner) byIdentity.set(owner, [...(byIdentity.get(owner) ?? []), acc]);
         }
       }
+      const references = await loadReferences(environmentId, prep, docs, ctx);
       for (const d of docs) {
-        const c = analyzeIdentity(prep, d, byIdentity.get(d.id) ?? []).counts;
+        const c = analyzeIdentity(prep, d, byIdentity.get(d.id) ?? [], { references: references.get(d.id) }).counts;
         issues.set(d.id, c.bad + c.drift);
       }
     } catch {
@@ -203,6 +209,35 @@ export async function searchIdentities(environmentId: string, profileId: string,
     };
   });
   return { items, hasMore: rows.length >= n };
+}
+
+/**
+ * Identités référencées par getReferenceIdentityAttribute (manager, uid nommés), lues par lots
+ * avec la recherche d'identités, seulement si un transform du profil en a besoin.
+ * Rend, par identité analysée, la table `manager` / `uid:<nom>` → attributs (null si absente).
+ */
+async function loadReferences(environmentId: string, prep: PreparedProfile, docs: IdentityDoc[], ctx: EnvironnementExecutionContext): Promise<Map<string, Map<string, Row | null>>> {
+  const out = new Map<string, Map<string, Row | null>>();
+  const need = referencedIdentities(prep);
+  if (!need.manager && !need.uids.length) return out;
+  const byQuery = async (clauses: string[]) => {
+    const found: IdentityDoc[] = [];
+    for (let i = 0; i < clauses.length; i += IDS_PER_FILTER) {
+      const part = clauses.slice(i, i + IDS_PER_FILTER);
+      found.push(...asRows(await run(environmentId, SEARCH_KEY, { query: part.join(" OR "), limit: part.length, offset: 0 }, ctx)).map(toIdentityDoc));
+    }
+    return found;
+  };
+  const managerIds = need.manager ? [...new Set(docs.map((d) => d.managerId).filter((x): x is string => Boolean(x)))] : [];
+  const managers = new Map((await byQuery(managerIds.map((id) => `id:${quoted(id)}`))).map((d) => [d.id, d.attributes]));
+  const named = new Map((await byQuery(need.uids.map((u) => `name:${quoted(u)}`))).map((d) => [d.uid ?? "", d.attributes]));
+  const shared = new Map<string, Row | null>(need.uids.map((u) => [referenceKey(u), named.get(u) ?? null]));
+  for (const d of docs) {
+    const refs = new Map(shared);
+    if (need.manager) refs.set("manager", d.managerId ? (managers.get(d.managerId) ?? null) : null);
+    out.set(d.id, refs);
+  }
+  return out;
 }
 
 function preparedFor(environmentId: string, profileId: string) {
@@ -229,7 +264,8 @@ export async function analyzeOne(environmentId: string, identityId: string, prof
   const identity = toIdentityDoc(hits[0]);
   const prep = preparedFor(environmentId, profileId ?? identity.profileId ?? "");
   const accounts = await accountsOf(environmentId, [identity.id], ctx);
-  return analyzeIdentity(prep, identity, accounts, { trace: true });
+  const references = (await loadReferences(environmentId, prep, [identity], ctx)).get(identity.id);
+  return analyzeIdentity(prep, identity, accounts, { trace: true, references });
 }
 
 /** Les N premières identités d'un profil, leurs comptes par lots, et leur analyse (rien n'est gardé). */
@@ -260,7 +296,8 @@ async function readSample(environmentId: string, profileId: string, sample: numb
     }
   });
 
-  const analyses = identities.map((d) => analyzeIdentity(prep, d, byIdentity.get(d.id) ?? []));
+  const references = await loadReferences(environmentId, prep, identities, ctx);
+  const analyses = identities.map((d) => analyzeIdentity(prep, d, byIdentity.get(d.id) ?? [], { references: references.get(d.id) }));
   return { analyses, accountsCount, truncated: identities.length >= wanted };
 }
 

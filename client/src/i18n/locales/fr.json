@@ -2892,7 +2892,8 @@
           "dateFormat": "Le format de date {{format}} n'est pas recalculé ici.",
           "dateExpression": "L'expression de date {{expression}} n'est pas valide.",
           "random": "{{type}} donne une valeur aléatoire : jamais comparée.",
-          "nameMac": "{{value}} contient un nom commençant par Mac : la capitalisation d'ISC (MacDonald ou Macdonald) n'est pas documentée, il n'est donc pas comparé."
+          "nameMac": "{{value}} contient un nom commençant par Mac : la capitalisation d'ISC (MacDonald ou Macdonald) n'est pas documentée, il n'est donc pas comparé.",
+          "referenceNotLoaded": "L'identité {{uid}} référencée par ce transform n'a pas été chargée."
         },
         "errors": {
           "searchFailed": "La recherche d'identités a échoué",

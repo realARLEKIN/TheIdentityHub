@@ -1,5 +1,6 @@
 import type { Mechanism } from "./model";
 import { iso3166, normalizeNames } from "./transformText";
+import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { dateMath, dateMathOutput, parseIso, readDate, sameInstant, writeDate } from "./transformDates";
 
 /**
@@ -61,10 +62,40 @@ export type EvalContext = {
   transforms: Map<string, Row>;
   /** Instant « now » des transforms de date (ms) ; l'heure courante par défaut. */
   now?: number;
+  /**
+   * Identités référencées par getReferenceIdentityAttribute, chargées à part : `manager` et
+   * `uid:<nom>` → attributs ; null = référence absente (pas de manager). Clé manquante = non chargée.
+   */
+  references?: Map<string, Row | null>;
 };
 
 function sourceIdOf(a: Row, ctx: EvalContext): string | undefined {
   return str(a.sourceId) ?? ctx.sourceIdByName.get(str(a.sourceName) ?? str(a.applicationName) ?? "");
+}
+
+/** Clé d'une identité référencée : le manager, ou une identité désignée par son uid. */
+export const referenceKey = (uid: string) => (uid === "manager" ? "manager" : `uid:${uid}`);
+
+/** Identités que les transforms du profil vont chercher (getReferenceIdentityAttribute). */
+export function referencedIdentities(prep: PreparedProfile): { manager: boolean; uids: string[] } {
+  const uids = new Set<string>();
+  let manager = false;
+  const walk = (v: unknown, depth = 0) => {
+    if (depth > MAX_DEPTH || !v || typeof v !== "object") return;
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
+    const o = v as Row;
+    const a = obj(o.attributes);
+    if (o.type === "rule" && a?.operation === "getReferenceIdentityAttribute" && str(a.uid)) {
+      if (a.uid === "manager") manager = true;
+      else uids.add(a.uid as string);
+    }
+    Object.values(o).forEach((x) => walk(x, depth + 1));
+  };
+  // Correspondances du profil, champs des politiques et transforms nommés (références suivies).
+  walk(prep.rows.map((r) => r.def));
+  walk(prep.fields.map((f) => f.transform));
+  walk([...prep.transforms.values()]);
+  return { manager, uids: [...uids] };
 }
 
 /** Libellé d'une étape de trace : ce qu'elle lit ou référence. */
@@ -75,8 +106,10 @@ function traceLabel(o: Row): string | undefined {
       return [str(a.sourceName) ?? str(a.applicationName), str(a.attributeName)].filter(Boolean).join(".") || undefined;
     case "identityAttribute":
       return str(a.name);
-    case "reference":
     case "rule":
+      if (a.operation === "getReferenceIdentityAttribute") return `${str(a.uid) ?? "?"}.${str(a.attributeName) ?? "?"}`;
+      return str(a.id) ?? str(a.name);
+    case "reference":
       return str(a.id) ?? str(a.name);
     default:
       return str(o.name);
@@ -330,8 +363,26 @@ function evaluateNode(def: unknown, ctx: EvalContext, implicit: EvalResult | und
     case "randomAlphaNumeric":
     case "randomNumeric":
       return fail("random", { type });
-    case "rule":
+    case "e164phone": {
+      // Numéro invalide → null, comme ISC (libphonenumber, métadonnées complètes).
+      const region = (str(a.defaultRegion) ?? "US").toUpperCase() as CountryCode;
+      return onText((s) => {
+        const n = parsePhoneNumberFromString(s, region);
+        return n && n.isValid() ? n.number : null;
+      });
+    }
+    case "rule": {
+      if (a.operation === "getReferenceIdentityAttribute") {
+        const uid = str(a.uid);
+        const attr = str(a.attributeName);
+        if (!uid || !attr) return fail("unsupported", { type: "getReferenceIdentityAttribute" });
+        const key = referenceKey(uid);
+        if (!ctx.references?.has(key)) return fail("referenceNotLoaded", { uid });
+        const ref = ctx.references.get(key);
+        return ok(ref ? (ref[attr] ?? null) : null);
+      }
       return fail("rule", { name: str(a.name) ?? "?" });
+    }
     default:
       return fail("unsupported", { type });
   }
@@ -410,7 +461,7 @@ export type AnalysisData = {
   provisioningPoliciesBySource: Record<string, Row[]>;
   attributeSyncBySource: Record<string, Row | null>;
 };
-export type IdentityDoc = { id: string; name: string; attributes: Row; email?: string; employeeNumber?: string; lifecycleState?: string; profileId?: string; profileName?: string; modified?: string };
+export type IdentityDoc = { id: string; name: string; uid?: string; managerId?: string; attributes: Row; email?: string; employeeNumber?: string; lifecycleState?: string; profileId?: string; profileName?: string; modified?: string };
 export type AccountDoc = { id: string; name?: string; sourceId: string; sourceName?: string; disabled?: boolean; attributes: Row };
 
 type TargetField = { sourceId: string; field: string; mechanisms: Set<Mechanism>; transform: unknown; attrs: Set<string> };
@@ -503,10 +554,10 @@ export type PreparedProfile = ReturnType<typeof prepareProfile>;
 const MECH_ORDER: Mechanism[] = ["C", "U", "S"];
 
 /** Analyse d'une identité le long du lignage de son profil. */
-export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, accountDocs: AccountDoc[], opts: { trace?: boolean } = {}): IdentityAnalysis {
+export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, accountDocs: AccountDoc[], opts: { trace?: boolean; references?: Map<string, Row | null> } = {}): IdentityAnalysis {
   const accounts = new Map<string, Row>();
   for (const acc of accountDocs) if (!accounts.has(acc.sourceId)) accounts.set(acc.sourceId, acc.attributes ?? {});
-  const ctx: EvalContext = { accounts, sourceIdByName: prep.sourceIdByName, identity: identity.attributes ?? {}, transforms: prep.transforms };
+  const ctx: EvalContext = { accounts, sourceIdByName: prep.sourceIdByName, identity: identity.attributes ?? {}, transforms: prep.transforms, references: opts.references };
   const used = new Map<string, Set<string>>();
   const markUsed = (sid: string | null | undefined, attr: string) => {
     if (!sid) return;

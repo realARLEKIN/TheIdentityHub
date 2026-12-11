@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateScan, analyzeIdentity, evaluateTransform, prepareProfile, previewBody, readPreview, type EvalContext } from "./identityData";
+import { aggregateScan, analyzeIdentity, evaluateTransform, prepareProfile, previewBody, readPreview, referencedIdentities, type EvalContext } from "./identityData";
 
 const ctx = (over: Partial<EvalContext> = {}): EvalContext => ({
   accounts: new Map([["wd", { FIRST_NAME: "Élodie ", LAST_NAME: "Durand", EMAIL: "Elodie.Durand@Acme.com", STATUS: "Active" }]]),
@@ -37,7 +37,7 @@ test("evaluateTransform : trace d'une chaîne lookup → concat → firstValid",
     type: "firstValid",
     attributes: {
       values: [
-        { type: "e164phone", attributes: { input: acct("PHONE") } },
+        { type: "rule", attributes: { name: "Custom" } },
         { type: "concat", attributes: { values: [{ type: "lookup", attributes: { input: acct("STATUS"), table: { Active: "A" } } }, "-", acct("LAST_NAME")] } },
       ],
     },
@@ -46,12 +46,12 @@ test("evaluateTransform : trace d'une chaîne lookup → concat → firstValid",
   assert.equal(evaluateTransform(def, ctx()).ok, false);
   const trace: import("./identityData").TraceNode[] = [];
   const r = evaluateTransform(def, ctx(), undefined, 0, trace);
-  // Le résultat reste inconnu (e164phone aurait pu gagner)…
+  // Le résultat reste inconnu (la règle aurait pu gagner)…
   assert.equal(r.ok, false);
   // … mais la trace montre toute la chaîne avec les valeurs réelles.
   const [root] = trace;
   assert.equal(root.type, "firstValid");
-  assert.equal(root.children![0].error?.code, "unsupported");
+  assert.equal(root.children![0].error?.code, "rule");
   const concat = root.children![1];
   assert.equal(concat.value, "A-Durand");
   assert.deepEqual(concat.children!.map((c) => c.value), ["A", "-", "Durand"]);
@@ -182,4 +182,36 @@ test("previewBody / readPreview : vérification par l'aperçu d'identité d'ISC"
   assert.equal(v.city.verdict, "notPreviewable");
   assert.deepEqual(v.title.errors, ["Source not found"]);
   assert.equal(readPreview(prep, an, { previewAttributes: [{ name: "email", value: "other@acme.com" }] }).find((r) => r.attr === "email")!.verdict, "disagree");
+});
+
+test("evaluateTransform : e164phone (exemples de la documentation SailPoint)", () => {
+  assert.deepEqual(evaluateTransform({ type: "e164phone", attributes: { input: "779.284.2727" } }, ctx()), { ok: true, value: "+17792842727" });
+  assert.deepEqual(evaluateTransform({ type: "e164phone", attributes: { input: "512-777-2222" } }, ctx()), { ok: true, value: "+15127772222" });
+  assert.deepEqual(evaluateTransform({ type: "e164phone", attributes: { input: "06 12 34 56 78", defaultRegion: "FR" } }, ctx()), { ok: true, value: "+33612345678" });
+  assert.deepEqual(evaluateTransform({ type: "e164phone", attributes: { input: "12" } }, ctx()), { ok: true, value: null }, "numéro invalide → null");
+});
+
+test("getReferenceIdentityAttribute : manager et uid nommé", () => {
+  const ref = (uid: string, attributeName: string) => ({ type: "rule", attributes: { name: "Cloud Services Deployment Utility", operation: "getReferenceIdentityAttribute", uid, attributeName } });
+  const refs = new Map<string, Record<string, unknown> | null>([["manager", { email: "boss@acme.com" }], ["uid:corporate.admin", { phone: "+15550000" }]]);
+  assert.deepEqual(evaluateTransform(ref("manager", "email"), ctx({ references: refs })), { ok: true, value: "boss@acme.com" });
+  assert.deepEqual(evaluateTransform(ref("corporate.admin", "phone"), ctx({ references: refs })), { ok: true, value: "+15550000" });
+  assert.deepEqual(evaluateTransform(ref("manager", "email"), ctx({ references: new Map([["manager", null]]) })), { ok: true, value: null }, "pas de manager → null");
+  assert.equal((evaluateTransform(ref("manager", "email"), ctx()) as { reason: { code: string } }).reason.code, "referenceNotLoaded");
+  const trace: import("./identityData").TraceNode[] = [];
+  evaluateTransform(ref("manager", "email"), ctx({ references: refs }), undefined, 0, trace);
+  assert.equal(trace[0].label, "manager.email");
+
+  const prep = prepareProfile(
+    {
+      sources: [],
+      identityAttributes: [],
+      transforms: [{ id: "t9", name: "Mgr phone", type: "rule", raw: { id: "t9", name: "Mgr phone", ...ref("corporate.admin", "phone") } }],
+      identityProfiles: [{ id: "p1", raw: { id: "p1", identityAttributeConfig: { attributeTransforms: [{ identityAttributeName: "managerEmail", transformDefinition: ref("manager", "email") }] } } }],
+      provisioningPoliciesBySource: {},
+      attributeSyncBySource: {},
+    },
+    "p1"
+  );
+  assert.deepEqual(referencedIdentities(prep), { manager: true, uids: ["corporate.admin"] });
 });

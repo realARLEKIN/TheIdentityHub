@@ -2892,7 +2892,8 @@
           "dateFormat": "Date format {{format}} is not recomputed here.",
           "dateExpression": "Date expression {{expression}} is not valid.",
           "random": "{{type}} gives a random value: never compared.",
-          "nameMac": "{{value}} has a name starting with Mac: how ISC capitalises those (MacDonald or Macdonald) is not documented, so it is not compared."
+          "nameMac": "{{value}} has a name starting with Mac: how ISC capitalises those (MacDonald or Macdonald) is not documented, so it is not compared.",
+          "referenceNotLoaded": "The identity {{uid}} referenced by this transform was not loaded."
         },
         "errors": {
           "searchFailed": "The identity search failed",
