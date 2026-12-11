@@ -2887,7 +2887,11 @@
           "unsupported": "Le transform de type {{type}} n'est pas recalculé ici.",
           "unresolved": "Le transform {{name}} n'existe pas dans le tenant.",
           "noInput": "Le transform {{type}} n'a pas d'entrée à partir de laquelle recalculer.",
-          "tooDeep": "Chaîne de transforms trop profonde pour être recalculée."
+          "tooDeep": "Chaîne de transforms trop profonde pour être recalculée.",
+          "dateParse": "La date {{value}} ne suit pas le format {{format}} : ISC échoue aussi dessus, elle n'est donc pas comparée.",
+          "dateFormat": "Le format de date {{format}} n'est pas recalculé ici.",
+          "dateExpression": "L'expression de date {{expression}} n'est pas valide.",
+          "random": "{{type}} donne une valeur aléatoire : jamais comparée."
         },
         "errors": {
           "searchFailed": "La recherche d'identités a échoué",

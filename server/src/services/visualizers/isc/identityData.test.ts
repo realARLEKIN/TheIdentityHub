@@ -37,7 +37,7 @@ test("evaluateTransform : trace d'une chaîne lookup → concat → firstValid",
     type: "firstValid",
     attributes: {
       values: [
-        { type: "dateFormat", attributes: { input: acct("HIRE") } },
+        { type: "e164phone", attributes: { input: acct("PHONE") } },
         { type: "concat", attributes: { values: [{ type: "lookup", attributes: { input: acct("STATUS"), table: { Active: "A" } } }, "-", acct("LAST_NAME")] } },
       ],
     },
@@ -46,7 +46,7 @@ test("evaluateTransform : trace d'une chaîne lookup → concat → firstValid",
   assert.equal(evaluateTransform(def, ctx()).ok, false);
   const trace: import("./identityData").TraceNode[] = [];
   const r = evaluateTransform(def, ctx(), undefined, 0, trace);
-  // Le résultat reste inconnu (dateFormat aurait pu gagner)…
+  // Le résultat reste inconnu (e164phone aurait pu gagner)…
   assert.equal(r.ok, false);
   // … mais la trace montre toute la chaîne avec les valeurs réelles.
   const [root] = trace;

@@ -2887,7 +2887,11 @@
           "unsupported": "Transform type {{type}} is not recomputed here.",
           "unresolved": "Transform {{name}} is not in the tenant.",
           "noInput": "Transform {{type}} has no input to recompute from.",
-          "tooDeep": "Transform chain too deep to recompute."
+          "tooDeep": "Transform chain too deep to recompute.",
+          "dateParse": "The date {{value}} does not match the format {{format}}: ISC fails on it too, so it is not compared.",
+          "dateFormat": "Date format {{format}} is not recomputed here.",
+          "dateExpression": "Date expression {{expression}} is not valid.",
+          "random": "{{type}} gives a random value: never compared."
         },
         "errors": {
           "searchFailed": "The identity search failed",

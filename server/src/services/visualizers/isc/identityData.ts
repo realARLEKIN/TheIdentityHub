@@ -1,4 +1,5 @@
 import type { Mechanism } from "./model";
+import { dateMath, dateMathOutput, parseIso, readDate, sameInstant, writeDate } from "./transformDates";
 
 /**
  * Données réelles d'une identité, lues le long du lignage du modèle (onglet « Identités »).
@@ -45,6 +46,8 @@ export function normalize(v: unknown): string {
   return String(v).trim();
 }
 const isEmpty = (v: unknown) => normalize(v) === "";
+/** Valeur attendue et valeur réelle équivalentes (même texte, ou même instant écrit autrement). */
+export const sameValue = (a: unknown, b: unknown) => normalize(a) === normalize(b) || sameInstant(a, b);
 const asText = (v: unknown): string | null => (v === null || v === undefined ? null : Array.isArray(v) ? v.map(String).join(",") : String(v));
 
 export type EvalContext = {
@@ -55,6 +58,8 @@ export type EvalContext = {
   identity: Row;
   /** Transforms nommés du tenant, par id et par nom. */
   transforms: Map<string, Row>;
+  /** Instant « now » des transforms de date (ms) ; l'heure courante par défaut. */
+  now?: number;
 };
 
 function sourceIdOf(a: Row, ctx: EvalContext): string | undefined {
@@ -102,6 +107,7 @@ function evaluateNode(def: unknown, ctx: EvalContext, implicit: EvalResult | und
   if (!o) return fail("unsupported", { type: "?" });
   const a = obj(o.attributes) ?? {};
   const type = str(o.type) ?? "?";
+  const now = ctx.now ?? Date.now();
   const sub = (d: unknown, imp?: EvalResult) => {
     if (node && !node.children) node.children = [];
     return evaluateTransform(d, ctx, imp, depth + 1, node?.children);
@@ -255,6 +261,62 @@ function evaluateNode(def: unknown, ctx: EvalContext, implicit: EvalResult | und
       const r = sub(target, imp);
       return r;
     }
+    case "dateFormat": {
+      const inFmt = str(a.inputFormat) ?? "ISO8601";
+      const outFmt = str(a.outputFormat) ?? "ISO8601";
+      const r = input();
+      if (!r.ok) return r;
+      const text = asText(r.value);
+      if (text === null || !text.trim()) return ok(null);
+      const ms = readDate(text, inFmt, now);
+      if (ms === null) return fail("dateParse", { value: text, format: inFmt });
+      const out = writeDate(ms, outFmt);
+      return out === null ? fail("dateFormat", { format: outFmt }) : ok(out);
+    }
+    case "dateMath": {
+      const expression = str(a.expression) ?? "";
+      let base: number | null = null;
+      // Avec « now », ISC ignore l'entrée.
+      if (!/^\s*now/.test(expression)) {
+        const r = input();
+        if (!r.ok) return r;
+        const text = asText(r.value);
+        if (text === null || !text.trim()) return ok(null);
+        base = parseIso(text);
+        if (base === null) return fail("dateParse", { value: text, format: "ISO8601" });
+      }
+      const ms = dateMath(expression, base, a.roundUp === true || a.roundUp === "true", now);
+      return ms === null ? fail("dateExpression", { expression }) : ok(dateMathOutput(ms));
+    }
+    case "dateCompare": {
+      const date = (v: unknown): EvalResult => {
+        if (typeof v === "string" && v.trim().toLowerCase() === "now") return ok(now);
+        const r = typeof v === "string" ? ok(v) : sub(v, implicit);
+        if (!r.ok) return r;
+        const text = asText(r.value) ?? "";
+        const ms = parseIso(text);
+        return ms === null ? fail("dateParse", { value: text, format: "ISO8601" }) : ok(ms);
+      };
+      const first = date(a.firstDate);
+      const second = date(a.secondDate);
+      if (!first.ok) return first;
+      if (!second.ok) return second;
+      const x = first.value as number;
+      const y = second.value as number;
+      const op = (str(a.operator) ?? "").toLowerCase();
+      const cmp = op === "lt" ? x < y : op === "lte" ? x <= y : op === "gt" ? x > y : op === "gte" ? x >= y : null;
+      if (cmp === null) return fail("unsupported", { type });
+      const branch = cmp ? a.positiveCondition : a.negativeCondition;
+      return typeof branch === "string" ? ok(branch) : sub(branch, implicit);
+    }
+    case "base64Encode":
+      return onText((s) => Buffer.from(s, "utf8").toString("base64"));
+    case "base64Decode":
+      return onText((s) => Buffer.from(s, "base64").toString("utf8"));
+    case "uuid":
+    case "randomAlphaNumeric":
+    case "randomNumeric":
+      return fail("random", { type });
     case "rule":
       return fail("rule", { name: str(a.name) ?? "?" });
     default:
@@ -467,7 +529,7 @@ export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, ac
         const trace: TraceNode[] | undefined = opts.trace ? [] : undefined;
         const r = evaluateTransform(def, ctx, implicitOfMapping(a, ctx, trace), 0, trace);
         if (!r.ok) identityCell = { value, status: "calc", reason: r.reason };
-        else if (normalize(r.value) === normalize(value)) identityCell = { value, status: "ok", expected: r.value };
+        else if (sameValue(r.value, value)) identityCell = { value, status: "ok", expected: r.value };
         else identityCell = { value, status: "bad", expected: r.value, reason: { code: "notRefreshed" } };
         if (trace) identityCell.trace = trace;
       }
@@ -489,7 +551,7 @@ export function analyzeIdentity(prep: PreparedProfile, identity: IdentityDoc, ac
           const trace: TraceNode[] | undefined = opts.trace && !f.mechanisms.has("S") ? [] : undefined;
           const exp: EvalResult = f.mechanisms.has("S") ? ok(value) : evaluateTransform(f.transform, ctx, undefined, 0, trace);
           if (!exp.ok) cell = { value: actual, status: isEmpty(actual) ? "none" : "calc", reason: isEmpty(actual) ? { code: "empty" } : exp.reason };
-          else if (normalize(exp.value) === normalize(actual)) cell = { value: actual, status: "ok", expected: exp.value };
+          else if (sameValue(exp.value, actual)) cell = { value: actual, status: "ok", expected: exp.value };
           else if (f.mechanisms.has("S")) cell = { value: actual, status: "bad", expected: exp.value, reason: { code: "syncMismatch", params: { source: base.sourceName, field: f.field } } };
           else if (f.mechanisms.has("U")) cell = { value: actual, status: "bad", expected: exp.value, reason: { code: "updateMismatch", params: { source: base.sourceName, field: f.field } } };
           else cell = { value: actual, status: "drift", expected: exp.value, reason: { code: "createOnly", params: { field: f.field } } };
