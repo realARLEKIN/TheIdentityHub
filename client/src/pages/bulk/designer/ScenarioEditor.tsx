@@ -42,6 +42,7 @@ export function ScenarioEditor({
   scenario,
   catalogue,
   onBack,
+  onDirtyChange,
   onRun,
   onSaved,
   onDeleted,
@@ -49,6 +50,8 @@ export function ScenarioEditor({
   scenario: BulkScenario | null;
   catalogue: CatalogueBulk;
   onBack: () => void;
+  /** Prévient la page : un changement d'onglet doit alors demander confirmation. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** Absent pour un scénario pas encore créé. */
   onRun?: () => void;
   onSaved: (id: string) => void;
@@ -72,6 +75,12 @@ export function ScenarioEditor({
   const duplicateScenario = useDuplicateBulkScenario();
 
   const dirty = JSON.stringify(draft) !== initialSnapshot.current;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  // Démonté (retour, suppression, autre onglet) : plus rien à protéger.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
   const etapeSelectionnee = selected ? etapeA(draft.steps, selected) : undefined;
 
   const insertKinds = useMemo(

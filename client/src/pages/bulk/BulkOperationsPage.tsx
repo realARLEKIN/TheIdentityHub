@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesGuard";
 import { useActiveClient } from "@/hooks/useActiveClient";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -35,6 +36,9 @@ export function BulkOperationsPage() {
   const [creating, setCreating] = useState(false);
   // Scénario présélectionné à l'exécution (bouton « Exécuter » de la bibliothèque ou du concepteur).
   const [aExecuter, setAExecuter] = useState<string | null>(null);
+  // Brouillon modifié dans le concepteur : changer d'onglet le démonterait sans rien dire.
+  const [brouillonModifie, setBrouillonModifie] = useState(false);
+  const [ongletDemande, setOngletDemande] = useState<Onglet | null>(null);
 
   // L'onglet d'exécution demande la liste ANNOTÉE pour le client : le serveur y dit ce qui
   // empêcherait chaque scénario de tourner chez lui.
@@ -82,11 +86,22 @@ export function BulkOperationsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <UnsavedChangesDialog
+        open={!!ongletDemande}
+        onKeepEditing={() => setOngletDemande(null)}
+        onDiscard={() => {
+          if (ongletDemande) changerOnglet(ongletDemande);
+          setOngletDemande(null);
+        }}
+      />
       <PageHeader
         title={t("bulk.title")}
         description={onglet === "run" ? t("bulk.run.description") : t("bulk.designer.description")}
         actions={
-          <Tabs value={onglet} onValueChange={(v) => changerOnglet(v as Onglet)}>
+          <Tabs
+            value={onglet}
+            onValueChange={(v) => (brouillonModifie && v !== onglet ? setOngletDemande(v as Onglet) : changerOnglet(v as Onglet))}
+          >
             <TabsList>
               <TabsTrigger value="run">{t("bulk.tabs.run")}</TabsTrigger>
               <TabsTrigger value="scenarios">{t("bulk.tabs.scenarios")}</TabsTrigger>
@@ -120,6 +135,7 @@ export function BulkOperationsPage() {
               key={`scenario-${selectedId ?? "new"}`}
               scenario={selected}
               catalogue={catalogue}
+              onDirtyChange={setBrouillonModifie}
               onBack={() => {
                 setSelectedId(null);
                 setCreating(false);
