@@ -2891,7 +2891,8 @@
           "dateParse": "The date {{value}} does not match the format {{format}}: ISC fails on it too, so it is not compared.",
           "dateFormat": "Date format {{format}} is not recomputed here.",
           "dateExpression": "Date expression {{expression}} is not valid.",
-          "random": "{{type}} gives a random value: never compared."
+          "random": "{{type}} gives a random value: never compared.",
+          "nameMac": "{{value}} has a name starting with Mac: how ISC capitalises those (MacDonald or Macdonald) is not documented, so it is not compared."
         },
         "errors": {
           "searchFailed": "The identity search failed",

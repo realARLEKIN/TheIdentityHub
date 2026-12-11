@@ -1,4 +1,5 @@
 import type { Mechanism } from "./model";
+import { iso3166, normalizeNames } from "./transformText";
 import { dateMath, dateMathOutput, parseIso, readDate, sameInstant, writeDate } from "./transformDates";
 
 /**
@@ -308,6 +309,18 @@ function evaluateNode(def: unknown, ctx: EvalContext, implicit: EvalResult | und
       if (cmp === null) return fail("unsupported", { type });
       const branch = cmp ? a.positiveCondition : a.negativeCondition;
       return typeof branch === "string" ? ok(branch) : sub(branch, implicit);
+    }
+    case "iso3166": {
+      const format = str(a.format) ?? "alpha2";
+      return onText((s) => iso3166(s, format));
+    }
+    case "normalizeNames": {
+      const r = input();
+      if (!r.ok) return r;
+      const text = asText(r.value);
+      if (text === null) return ok(null);
+      const out = normalizeNames(text);
+      return out === null ? fail("nameMac", { value: text }) : ok(out);
     }
     case "base64Encode":
       return onText((s) => Buffer.from(s, "utf8").toString("base64"));
