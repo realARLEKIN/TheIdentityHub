@@ -52,9 +52,9 @@ test("Saviynt rules: documented paths, methods and delete by ruleId", () => {
     assert.equal(list.method, "GET");
     assert.equal(list.pathTemplate, path);
     assert.equal(list.extraction.rootPath, "data");
-    // `limit=1000` est refusé par Saviynt (HTTP 400) : pages de 100, offset / limit.
+    // Saviynt refuse `limit=1000` comme `offset` / `limit=100` (HTTP 400) : aucun paramètre de pagination.
     assert.deepEqual(list.queryParams, []);
-    assert.deepEqual(list.pagination, { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 100, startOffset: 0 });
+    assert.equal(list.pagination.mode, "none");
     assert.equal(cat.get(`sav.rules.${kind}.create`)!.method, "POST");
     assert.equal(cat.get(`sav.rules.${kind}.update`)!.method, "PUT");
     const del = cat.get(`sav.rules.${kind}.delete`)!;
