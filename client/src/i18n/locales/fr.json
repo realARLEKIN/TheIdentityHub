@@ -3018,6 +3018,42 @@
           "title": "Comment c'est calculé",
           "hint": "Chaque étape du transform avec la valeur qu'elle donne pour cette identité. Une étape non recalculable ici est signalée, et les étapes autour montrent quand même leurs valeurs.",
           "constant": "constante"
+        },
+        "preview": {
+          "button": "Vérifier avec ISC",
+          "hint": "ISC calcule lui-même les attributs de cette identité, avec les correspondances de son profil (rien n'est enregistré), et on les compare au recalcul fait ici.",
+          "title": "Aperçu ISC",
+          "failed": "L'aperçu ISC a échoué",
+          "count": {
+            "agree_one": "{{count}} concorde",
+            "agree_other": "{{count}} concordent",
+            "disagree_one": "{{count}} diffère du recalcul",
+            "disagree_other": "{{count}} diffèrent du recalcul",
+            "iscOnly_one": "{{count}} calculé par ISC seul",
+            "iscOnly_other": "{{count}} calculés par ISC seul",
+            "iscError_one": "{{count}} en erreur",
+            "iscError_other": "{{count}} en erreur",
+            "stale_one": "{{count}} pas encore sur l'identité",
+            "stale_other": "{{count}} pas encore sur l'identité"
+          },
+          "verdict": {
+            "agree": "concorde",
+            "disagree": "diffère",
+            "iscOnly": "ISC seul",
+            "iscError": "erreur",
+            "notPreviewable": "non prévisualisé",
+            "missing": "aucune valeur"
+          },
+          "why": {
+            "agree": "ISC calcule la même valeur que le recalcul fait ici.",
+            "disagree": "ISC calcule une autre valeur que le recalcul fait ici : la valeur d'ISC fait foi, le recalcul de ce transform est faux.",
+            "iscOnly": "Non recalculé ici : c'est la valeur d'ISC elle-même.",
+            "iscError": "ISC signale une erreur : {{errors}}",
+            "notPreviewable": "ISC ne prévisualise que les correspondances accountAttribute, reference et rule.",
+            "missing": "ISC n'a renvoyé aucune valeur pour cet attribut."
+          },
+          "identityMatches": "L'identité la porte déjà.",
+          "identityDiffers": "L'identité ne la porte pas encore : sa prochaine actualisation la changera."
         }
       },
       "layout": {
@@ -3080,7 +3116,8 @@
           "error": "échec",
           "confirmation": "confirmation requise",
           "notRun": "non exécuté"
-        }
+        },
+        "preview": "Aperçu ISC de {{name}}"
       }
     },
     "schedules": {

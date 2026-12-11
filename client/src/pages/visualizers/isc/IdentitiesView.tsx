@@ -1,12 +1,12 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCcw, RefreshCw, Search, SquareFunction } from "lucide-react";
+import { BadgeCheck, ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCcw, RefreshCw, Search, SquareFunction } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useIscIdentityAnalysis, useIscIdentitySearch, useScanIscProfile } from "@/hooks/useVisualizers";
+import { usePreviewIscIdentity, useIscIdentityAnalysis, useIscIdentitySearch, useScanIscProfile } from "@/hooks/useVisualizers";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import type {
   IscAnalysisRow,
@@ -16,6 +16,8 @@ import type {
   IscMechanism,
   IscReason,
   IscTraceNode,
+  IscAttributePreview,
+  IscPreviewVerdict,
   IscScanCell,
   IscTargetCell,
 } from "@/lib/visualizers";
@@ -272,6 +274,21 @@ function OneIdentity({
   }, [analysis.errorUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const [row, setRow] = useState<string | null>(null);
   useEffect(() => setRow(null), [selectedId]);
+  // « Vérifier avec ISC » : résultat gardé pour l'identité affichée, effacé au changement d'identité.
+  const preview = usePreviewIscIdentity();
+  const { reset: resetPreview } = preview;
+  useEffect(() => resetPreview(), [selectedId, resetPreview]);
+  const verify = () => {
+    const name = analysis.data?.identity.name ?? "";
+    preview.mutate(
+      { environmentId, identityId: selectedId!, profileId: profileId || undefined },
+      {
+        onSuccess: (d) => logCalls(t("visualizer.isc.console.preview", { name }), d.trace),
+        onError: (err) => logFailure(t("visualizer.isc.console.preview", { name }), apiErr(err, "visualizer.isc.data.preview.failed")),
+      }
+    );
+  };
+  const previews = preview.data && preview.variables?.identityId === selectedId ? preview.data.attributes : null;
   const current = analysis.data?.rows.find((r) => r.attr === row) ?? analysis.data?.rows.find((r) => r.identity.status === "bad" || r.targets.some((x) => x.status === "bad" || x.status === "drift")) ?? analysis.data?.rows[0];
   const authoritative = model.profiles.find((p) => p.id === profileId)?.authoritativeSourceId ?? null;
 
@@ -383,6 +400,7 @@ function OneIdentity({
             selectedRow={current?.attr ?? null}
             onRow={setRow}
             onShowOnFlow={() => onShowOnFlow(toFlowValues(analysis.data!))}
+            verify={{ run: verify, pending: preview.isPending, error: preview.error ? apiErr(preview.error, "visualizer.isc.data.preview.failed") : null, results: previews }}
           />
         ) : null}
       </section>
@@ -394,7 +412,7 @@ function OneIdentity({
         title={analysis.data && current ? `${current.displayName ?? current.attr} · ${analysis.data.identity.name}` : t("visualizer.isc.data.chain")}
         railLabel={t("visualizer.isc.data.chain")}
       >
-        {analysis.data && current ? <ValueChain row={current} /> : <p className="p-4 text-sm text-muted-foreground">{t("visualizer.isc.data.chainHint")}</p>}
+        {analysis.data && current ? <ValueChain row={current} preview={previews?.find((p) => p.attr === current.attr)} /> : <p className="p-4 text-sm text-muted-foreground">{t("visualizer.isc.data.chainHint")}</p>}
       </SidePanel>
     </div>
   );
@@ -420,6 +438,7 @@ function IdentityPanel({
   selectedRow,
   onRow,
   onShowOnFlow,
+  verify,
 }: {
   environmentId: string;
   profileId: string;
@@ -430,6 +449,7 @@ function IdentityPanel({
   selectedRow: string | null;
   onRow: (attr: string) => void;
   onShowOnFlow: () => void;
+  verify: { run: () => void; pending: boolean; error: string | null; results: IscAttributePreview[] | null };
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<IscDataStatus | null>(null);
@@ -493,6 +513,9 @@ function IdentityPanel({
                 includeIdentity
               />
             )}
+            <Button variant="outline" size="sm" className="h-7" onClick={verify.run} disabled={verify.pending} title={t("visualizer.isc.data.preview.hint")}>
+              {verify.pending ? <Loader2 className="animate-spin" /> : <BadgeCheck />} {t("visualizer.isc.data.preview.button")}
+            </Button>
             <Button variant="outline" size="sm" className="h-7" onClick={() => setSyncing(true)} title={t("visualizer.isc.sync.oneHint")}>
               <RefreshCcw /> {t("visualizer.isc.sync.button")}
             </Button>
@@ -513,6 +536,8 @@ function IdentityPanel({
           ))}
           {!a.accounts.length && <span className="text-xs text-muted-foreground">{t("visualizer.isc.data.noAccounts")}</span>}
         </div>
+        {verify.error && <p className="rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs text-destructive">{verify.error}</p>}
+        {verify.results && <PreviewSummary results={verify.results} />}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-1.5">
         <div className="relative">
@@ -794,7 +819,33 @@ function RawAccounts({ a }: { a: IscIdentityAnalysis }) {
   );
 }
 
-function ValueChain({ row }: { row: IscAnalysisRow }) {
+const VERDICT_TEXT: Record<IscPreviewVerdict, string> = {
+  agree: "text-success",
+  disagree: "text-destructive",
+  iscOnly: "text-foreground",
+  iscError: "text-destructive",
+  notPreviewable: "text-muted-foreground",
+  missing: "text-muted-foreground",
+};
+
+/** Bilan de la vérification par ISC : accords, désaccords, valeurs qu'ISC seul sait calculer. */
+function PreviewSummary({ results }: { results: IscAttributePreview[] }) {
+  const { t } = useTranslation();
+  const count = (v: IscPreviewVerdict) => results.filter((r) => r.verdict === v).length;
+  const stale = results.filter((r) => r.identityMatches === false).length;
+  return (
+    <p className="flex flex-wrap gap-x-3 text-xs">
+      <b>{t("visualizer.isc.data.preview.title")}</b>
+      <span className="text-success">{t("visualizer.isc.data.preview.count.agree", { count: count("agree") })}</span>
+      {count("disagree") > 0 && <span className="text-destructive">{t("visualizer.isc.data.preview.count.disagree", { count: count("disagree") })}</span>}
+      {count("iscOnly") > 0 && <span>{t("visualizer.isc.data.preview.count.iscOnly", { count: count("iscOnly") })}</span>}
+      {count("iscError") > 0 && <span className="text-destructive">{t("visualizer.isc.data.preview.count.iscError", { count: count("iscError") })}</span>}
+      {stale > 0 && <span className="text-warning">{t("visualizer.isc.data.preview.count.stale", { count: stale })}</span>}
+    </p>
+  );
+}
+
+function ValueChain({ row, preview }: { row: IscAnalysisRow; preview?: IscAttributePreview }) {
   const { t } = useTranslation();
   const reason = useReason();
   const step = (kind: string, label: React.ReactNode, right: React.ReactNode, value: React.ReactNode) => (
@@ -824,6 +875,19 @@ function ValueChain({ row }: { row: IscAnalysisRow }) {
             row.identity.expected !== undefined ? <Value v={row.identity.expected} /> : <span className="text-xs text-muted-foreground italic">{t("visualizer.isc.data.notEvaluated")}</span>
           )}
         {step("border-l-blue-600", `${t("visualizer.isc.data.col.identity")} · ${row.attr}`, <StatusBadge status={row.identity.status} />, <Value v={row.identity.value} />)}
+        {preview &&
+          step(
+            "border-l-primary",
+            t("visualizer.isc.data.preview.title"),
+            <span className={cn("font-medium", VERDICT_TEXT[preview.verdict])}>{t(`visualizer.isc.data.preview.verdict.${preview.verdict}`)}</span>,
+            <div className="space-y-1">
+              {preview.iscValue !== undefined && <Value v={preview.iscValue} />}
+              <p className="text-xs text-muted-foreground">
+                {t(`visualizer.isc.data.preview.why.${preview.verdict}`, { errors: (preview.errors ?? []).join(" · ") })}
+                {preview.identityMatches !== undefined && <> {t(preview.identityMatches ? "visualizer.isc.data.preview.identityMatches" : "visualizer.isc.data.preview.identityDiffers")}</>}
+              </p>
+            </div>
+          )}
       </div>
       {(row.identity.trace?.length || row.targets.some((x) => x.trace?.length)) && (
         <Fold title={t("visualizer.isc.data.trace.title")} defaultOpen={row.identity.status === "calc" || row.identity.status === "bad"}>

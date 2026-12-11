@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateScan, analyzeIdentity, evaluateTransform, prepareProfile, type EvalContext } from "./identityData";
+import { aggregateScan, analyzeIdentity, evaluateTransform, prepareProfile, previewBody, readPreview, type EvalContext } from "./identityData";
 
 const ctx = (over: Partial<EvalContext> = {}): EvalContext => ({
   accounts: new Map([["wd", { FIRST_NAME: "Élodie ", LAST_NAME: "Durand", EMAIL: "Elodie.Durand@Acme.com", STATUS: "Active" }]]),
@@ -129,4 +129,57 @@ test("analyzeIdentity : origine, identité, cibles (sync, update, création)", (
   const dept = scan.rows.find((r) => r.attr === "department")!.cells.find((c) => c.column === "tgt:sn|department")!;
   assert.equal(dept.counts.drift, 2);
   assert.equal(dept.issues[0].name, "John");
+});
+
+test("previewBody / readPreview : vérification par l'aperçu d'identité d'ISC", () => {
+  const prep = prepareProfile(
+    {
+      sources: [{ id: "wd", name: "Workday" }],
+      identityAttributes: [],
+      transforms: [{ id: "t1", name: "Lower", type: "lower", raw: { id: "t1", name: "Lower", type: "lower", attributes: {} } }],
+      identityProfiles: [
+        {
+          id: "p1",
+          raw: {
+            id: "p1",
+            identityAttributeConfig: {
+              attributeTransforms: [
+                { identityAttributeName: "email", transformDefinition: { type: "reference", attributes: { id: "Lower", sourceName: "Workday", attributeName: "EMAIL" } } },
+                { identityAttributeName: "department", transformDefinition: { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "DEPT" } } },
+                { identityAttributeName: "uid", transformDefinition: { type: "rule", attributes: { name: "Gen" } } },
+                { identityAttributeName: "city", transformDefinition: { type: "upper", attributes: { input: "paris" } } },
+                { identityAttributeName: "title", transformDefinition: { type: "accountAttribute", attributes: { sourceName: "Workday", attributeName: "TITLE" } } },
+              ],
+            },
+          },
+        },
+      ],
+      provisioningPoliciesBySource: {},
+      attributeSyncBySource: {},
+    },
+    "p1"
+  );
+  // Seules les correspondances acceptées par l'aperçu partent, telles quelles.
+  const body = previewBody(prep, "i1");
+  assert.deepEqual(body.identityAttributeConfig.attributeTransforms.map((t) => t.identityAttributeName), ["email", "department", "uid", "title"]);
+  const an = analyzeIdentity(prep, { id: "i1", name: "John", attributes: { email: "john@acme.com", department: "Sales", uid: "jdoe", city: "PARIS", title: "CEO" } }, [
+    { id: "a1", sourceId: "wd", attributes: { EMAIL: "John@Acme.com", DEPT: "Finance", TITLE: "CEO" } },
+  ]);
+  const res = readPreview(prep, an, {
+    previewAttributes: [
+      { name: "email", value: "john@acme.com" },
+      { name: "department", value: "Finance", previousValue: "Sales" },
+      { name: "uid", value: "jdoe" },
+      { name: "title", value: null, errorMessages: [{ locale: "en-US", text: "Source not found" }] },
+    ],
+  });
+  const v = Object.fromEntries(res.map((r) => [r.attr, r]));
+  assert.equal(v.email.verdict, "agree");
+  assert.equal(v.department.verdict, "agree");
+  assert.equal(v.department.identityMatches, false, "ISC confirme l'écart : l'identité n'est pas à jour");
+  assert.equal(v.uid.verdict, "iscOnly", "règle : seule ISC sait la calculer");
+  assert.equal(v.uid.identityMatches, true);
+  assert.equal(v.city.verdict, "notPreviewable");
+  assert.deepEqual(v.title.errors, ["Source not found"]);
+  assert.equal(readPreview(prep, an, { previewAttributes: [{ name: "email", value: "other@acme.com" }] }).find((r) => r.attr === "email")!.verdict, "disagree");
 });

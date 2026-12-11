@@ -14,6 +14,9 @@ import {
   driftSummary,
   EXPORT_ROWS_MAX,
   prepareProfile,
+  previewBody,
+  readPreview,
+  type AttributePreview,
   type DriftFilter,
   type AccountDoc,
   type IdentityAnalysis,
@@ -329,4 +332,20 @@ export async function syncIdentities(environmentId: string, identityIds: string[
     }
   });
   return { results, durationMs: Date.now() - started };
+}
+
+/* ─── Vérification par ISC ─── */
+
+const PREVIEW_KEY = "isc.identityProfiles.identityPreview";
+
+/**
+ * « Vérifier avec ISC » : ISC calcule lui-même les attributs d'une identité avec les correspondances
+ * de son profil (aperçu non enregistré), confrontés à notre recalcul et à la valeur de l'identité.
+ */
+export async function previewOne(environmentId: string, identityId: string, profileId?: string): Promise<{ attributes: AttributePreview[] }> {
+  const analysis = await analyzeOne(environmentId, identityId, profileId);
+  const prep = preparedFor(environmentId, profileId ?? analysis.identity.profileId ?? "");
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
+  const response = await run(environmentId, PREVIEW_KEY, { body: previewBody(prep, analysis.identity.id) }, ctx);
+  return { attributes: readPreview(prep, analysis, response) };
 }

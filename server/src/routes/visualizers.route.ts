@@ -6,7 +6,7 @@ import { installStarterPack, readiness } from "../services/visualizers/isc/catal
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
 import { installSchedulePack, lastScheduleLoad, loadSchedules, scheduleEnvironments, scheduleReadiness, scheduleWeek, type ScheduleLoad } from "../services/visualizers/schedules/load.service";
-import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, SYNC_MAX, syncIdentities, withTrace } from "../services/visualizers/isc/identityData.service";
+import { analyzeOne, exportDrifts, previewOne, scanProfile, searchIdentities, SCAN_MAX, SYNC_MAX, syncIdentities, withTrace } from "../services/visualizers/isc/identityData.service";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -135,6 +135,16 @@ visualizersRouter.get(
   asyncHandler(async (req, res) => {
     const { environmentId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.query);
     const { value, trace } = await withTrace(() => analyzeOne(environmentId, req.params.id, profileId));
+    res.json({ ...value, trace });
+  })
+);
+
+// « Vérifier avec ISC » : aperçu calculé par ISC (non enregistré), une identité.
+visualizersRouter.post(
+  "/isc/identities/:id/preview",
+  asyncHandler(async (req, res) => {
+    const { environmentId, profileId } = envSchema.extend({ profileId: z.string().trim().min(1).optional() }).parse(req.body);
+    const { value, trace } = await withTrace(() => previewOne(environmentId, req.params.id, profileId));
     res.json({ ...value, trace });
   })
 );

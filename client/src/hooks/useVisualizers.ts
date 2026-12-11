@@ -7,7 +7,7 @@ import {
   installIscPack,
   listIscEnvironments,
   loadIscModel,
-  scanIscProfile,
+  previewIscIdentity, scanIscProfile,
   searchIscIdentities,
 } from "@/lib/visualizers";
 
@@ -71,6 +71,10 @@ export function useIscIdentityAnalysis(environmentId: string, identityId: string
     enabled: Boolean(environmentId && identityId),
     ...DATA_QUERY,
   });
+}
+
+export function usePreviewIscIdentity() {
+  return useMutation({ mutationFn: previewIscIdentity });
 }
 
 export function useScanIscProfile() {

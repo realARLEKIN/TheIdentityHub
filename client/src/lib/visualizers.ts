@@ -181,6 +181,15 @@ export const getIscIdentityAnalysis = (environmentId: string, identityId: string
 export const scanIscProfile = (p: { environmentId: string; profileId: string; sample: number }) =>
   request<IscProfileScan>("/isc/identities/scan", { method: "POST", body: JSON.stringify(p) });
 
+/** « Vérifier avec ISC » : ISC calcule lui-même les attributs (aperçu non enregistré). */
+export type IscPreviewVerdict = "agree" | "disagree" | "iscOnly" | "iscError" | "notPreviewable" | "missing";
+export type IscAttributePreview = { attr: string; verdict: IscPreviewVerdict; iscValue?: unknown; errors?: string[]; identityMatches?: boolean };
+export const previewIscIdentity = (p: { environmentId: string; identityId: string; profileId?: string }) =>
+  request<{ attributes: IscAttributePreview[]; trace?: IscCapabilityStatus[] }>(`/isc/identities/${encodeURIComponent(p.identityId)}/preview`, {
+    method: "POST",
+    body: JSON.stringify({ environmentId: p.environmentId, ...(p.profileId ? { profileId: p.profileId } : {}) }),
+  });
+
 /** Synchronisation des attributs : écrit dans le tenant, après confirmation de l'utilisateur. */
 export type IscSyncResult = { identityId: string; ok: boolean; jobId?: string; status?: string; error?: { message: string; i18n?: I18nMessage } };
 export const syncIscIdentities = (p: { environmentId: string; identityIds: string[] }) =>

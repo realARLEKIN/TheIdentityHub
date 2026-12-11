@@ -748,3 +748,49 @@ export function driftSummary(analyses: IdentityAnalysis[], f: DriftFilter): (Omi
   const scan = aggregateScan(analyses, 0);
   return scan.rows.flatMap((r) => r.cells.filter((c) => keepColumn(f, c.attr, c.column, c.sourceId)).map(({ issues: _issues, ...c }) => ({ ...c, displayName: r.displayName })));
 }
+
+/* ─── Vérification par ISC (aperçu d'identité) ─── */
+
+/** Types de correspondance que l'aperçu d'identité d'ISC accepte en tête (documentation de l'API). */
+const PREVIEWABLE = new Set(["accountAttribute", "reference", "rule"]);
+
+/**
+ * agree : ISC donne ce que l'on a recalculé ; disagree : ISC donne autre chose ;
+ * iscOnly : on ne savait pas recalculer, ISC donne la valeur ; iscError : ISC signale une erreur ;
+ * notPreviewable : correspondance que l'aperçu refuse ; missing : ISC n'a rien renvoyé.
+ */
+export type PreviewVerdict = "agree" | "disagree" | "iscOnly" | "iscError" | "notPreviewable" | "missing";
+export type AttributePreview = { attr: string; verdict: PreviewVerdict; iscValue?: unknown; errors?: string[]; identityMatches?: boolean };
+
+/** Corps de l'aperçu : les correspondances du profil acceptées par ISC, telles quelles. */
+export function previewBody(prep: PreparedProfile, identityId: string) {
+  const attributeTransforms = prep.rows
+    .filter((r) => r.def && PREVIEWABLE.has(str(r.def.type) ?? ""))
+    .map((r) => ({ identityAttributeName: r.attr, transformDefinition: r.def }));
+  return { identityId, identityAttributeConfig: { enabled: true, attributeTransforms } };
+}
+
+/** Réponse de l'aperçu confrontée à notre recalcul et à la valeur de l'identité, attribut par attribut. */
+export function readPreview(prep: PreparedProfile, analysis: IdentityAnalysis, response: unknown): AttributePreview[] {
+  const list = obj(response)?.previewAttributes;
+  const byName = new Map<string, Row>();
+  for (const p of Array.isArray(list) ? list : []) {
+    const o = obj(p);
+    const name = o && str(o.name);
+    if (name) byName.set(name, o);
+  }
+  return analysis.rows
+    .filter((row) => prep.rows.some((r) => r.attr === row.attr && r.def))
+    .map((row): AttributePreview => {
+      const def = prep.rows.find((r) => r.attr === row.attr)!.def!;
+      if (!PREVIEWABLE.has(str(def.type) ?? "")) return { attr: row.attr, verdict: "notPreviewable" };
+      const p = byName.get(row.attr);
+      if (!p) return { attr: row.attr, verdict: "missing" };
+      const errors = (Array.isArray(p.errorMessages) ? p.errorMessages : []).map((e) => str(obj(e)?.text) ?? "").filter(Boolean);
+      const iscValue = p.value ?? null;
+      if (errors.length) return { attr: row.attr, verdict: "iscError", iscValue, errors };
+      const identityMatches = sameValue(iscValue, row.identity.value);
+      if (row.identity.expected === undefined) return { attr: row.attr, verdict: "iscOnly", iscValue, identityMatches };
+      return { attr: row.attr, verdict: sameValue(iscValue, row.identity.expected) ? "agree" : "disagree", iscValue, identityMatches };
+    });
+}

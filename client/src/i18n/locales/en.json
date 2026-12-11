@@ -3018,6 +3018,42 @@
           "title": "How it is computed",
           "hint": "Each step of the transform with the value it gives for this identity. A step that cannot be recomputed here is marked, and the steps around it still show their values.",
           "constant": "constant"
+        },
+        "preview": {
+          "button": "Verify with ISC",
+          "hint": "ISC computes this identity's attributes itself, with its profile mappings (nothing is saved), and they are compared with the recomputation here.",
+          "title": "ISC preview",
+          "failed": "The ISC preview failed",
+          "count": {
+            "agree_one": "{{count}} agrees",
+            "agree_other": "{{count}} agree",
+            "disagree_one": "{{count}} differs from the recomputation",
+            "disagree_other": "{{count}} differ from the recomputation",
+            "iscOnly_one": "{{count}} computed by ISC only",
+            "iscOnly_other": "{{count}} computed by ISC only",
+            "iscError_one": "{{count}} in error",
+            "iscError_other": "{{count}} in error",
+            "stale_one": "{{count}} not yet on the identity",
+            "stale_other": "{{count}} not yet on the identity"
+          },
+          "verdict": {
+            "agree": "agrees",
+            "disagree": "differs",
+            "iscOnly": "ISC only",
+            "iscError": "error",
+            "notPreviewable": "not previewed",
+            "missing": "no value"
+          },
+          "why": {
+            "agree": "ISC computes the same value as the recomputation here.",
+            "disagree": "ISC computes another value than the recomputation here: ISC's value is the right one, the recomputation of this transform is wrong.",
+            "iscOnly": "Not recomputed here: this is ISC's own value.",
+            "iscError": "ISC reports an error: {{errors}}",
+            "notPreviewable": "ISC only previews accountAttribute, reference and rule mappings.",
+            "missing": "ISC returned no value for this attribute."
+          },
+          "identityMatches": "The identity already holds it.",
+          "identityDiffers": "The identity does not hold it yet: its next refresh will change it."
         }
       },
       "layout": {
@@ -3080,7 +3116,8 @@
           "error": "failed",
           "confirmation": "needs confirmation",
           "notRun": "not run"
-        }
+        },
+        "preview": "ISC preview of {{name}}"
       }
     },
     "schedules": {

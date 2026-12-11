@@ -418,4 +418,28 @@ export const ISC_STARTER_PACK: PackEntry[] = [
       }
     ),
   },
+  {
+    capability: {
+      key: "isc.identityProfiles.identityPreview",
+      label: "ISC — Identity preview",
+      description: "Computes the identity attributes of one identity with the given mappings, without saving anything. Parameter: body ({ identityId, identityAttributeConfig }).",
+      kind: "item",
+      contract: { fields: [f("raw", "object")] },
+    },
+    scope: "onDemand",
+    required: false,
+    usage: { fr: "Onglet Identités : « Vérifier avec ISC », valeurs calculées par ISC lui-même pour une identité (rien n'est enregistré)", en: "Identities tab: \"Verify with ISC\", values computed by ISC itself for one identity (nothing is saved)" },
+    request: req(
+      "ISC - Identity preview",
+      "Non-persisted preview of an identity's attributes with the mappings sent (accountAttribute, reference and rule only). Needs the idn:identity-profile:manage scope.",
+      "POST",
+      "/identity-profiles/v1/identity-preview",
+      {
+        params: [{ key: "body", label: "Request body (JSON)", type: "json" as const, required: true }],
+        bodyType: "json",
+        bodyTemplate: "{body}",
+        mapping: { raw: "." },
+      }
+    ),
+  },
 ];
