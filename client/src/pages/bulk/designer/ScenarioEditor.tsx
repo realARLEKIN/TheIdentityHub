@@ -21,6 +21,7 @@ import { cheminDans, decouper, deplacer, etapeA, inserer, listeA, remplacer, sup
 import type { BulkScenario, BulkStep } from "@/lib/types";
 import { UnsavedChangesGuard } from "@/hooks/useUnsavedChanges";
 import { SaveButton } from "@/components/SaveButton";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesGuard";
 import { DRAG_MIME, ScenarioFlow } from "./ScenarioFlow";
 import { StepInspector } from "./StepInspector";
 import { KIND_STYLE, nouvelleEtape, STEP_KINDS, useDescribeStep, type StepKind } from "./stepKinds";
@@ -61,6 +62,8 @@ export function ScenarioEditor({
   const initialSnapshot = useRef(JSON.stringify(initialDraft(scenario)));
   const [selected, setSelected] = useState<string | null>(null);
   const [armed, setArmed] = useState<StepKind | null>(null);
+  // « Tous les scénarios » ne change pas de route : la garde de navigation ne le voit pas.
+  const [confirmerRetour, setConfirmerRetour] = useState(false);
   const describe = useDescribeStep(catalogue);
 
   const createScenario = useCreateBulkScenario();
@@ -196,8 +199,16 @@ export function ScenarioEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <UnsavedChangesGuard dirty={dirty} />
+      <UnsavedChangesDialog
+        open={confirmerRetour}
+        onKeepEditing={() => setConfirmerRetour(false)}
+        onDiscard={() => {
+          setConfirmerRetour(false);
+          onBack();
+        }}
+      />
       <div className="flex items-center gap-2 border-b px-4 py-3">
-        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+        <Button type="button" variant="ghost" size="sm" onClick={() => (dirty ? setConfirmerRetour(true) : onBack())}>
           <ArrowLeft /> {t("bulk.designer.backToList")}
         </Button>
         <Badge variant="outline">{t("bulk.designer.badge")}</Badge>
