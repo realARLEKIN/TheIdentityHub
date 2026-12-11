@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { COMPARATOR_PACKS, ISC_REFERENCES, RETIRED_PACK_ITEMS } from "./packs";
 import { isReference, referencePath } from "./references";
 import { assertCapabilityCoverage, assertTemplatesAreSafe } from "../apiCatalog/validation";
-import { alignByDefault } from "./types.service";
+import { alignByDefault, writeEnabledOnRefresh } from "./types.service";
 import { ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 import { LEGACY_ISC_PATH } from "../kits/definitions";
 
@@ -52,9 +52,9 @@ test("Saviynt rules: documented paths, methods and delete by ruleId", () => {
     assert.equal(list.method, "GET");
     assert.equal(list.pathTemplate, path);
     assert.equal(list.extraction.rootPath, "data");
-    // `limit=1000` est refusé par Saviynt (HTTP 400) : aucun paramètre de pagination.
+    // `limit=1000` est refusé par Saviynt (HTTP 400) : pages de 100, offset / limit.
     assert.deepEqual(list.queryParams, []);
-    assert.equal(list.pagination.mode, "none");
+    assert.deepEqual(list.pagination, { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 100, startOffset: 0 });
     assert.equal(cat.get(`sav.rules.${kind}.create`)!.method, "POST");
     assert.equal(cat.get(`sav.rules.${kind}.update`)!.method, "PUT");
     const del = cat.get(`sav.rules.${kind}.delete`)!;
@@ -167,4 +167,14 @@ test("Saviynt: analytics read page by page; organizations per the reference; rol
     assert.ok(!cat.has(key));
     assert.ok(RETIRED_PACK_ITEMS.saviynt.calls.includes(key));
   }
+});
+
+test("pack update: a type promoted from toVerify to supported aligns by default, other switches are kept", () => {
+  const types = new Map(COMPARATOR_PACKS.saviynt.types.map((t) => [t.key, t]));
+  for (const key of ["securitysystems", "endpoints"]) assert.equal(types.get(key)!.writeStatus, "supported");
+  const seed = types.get("endpoints")!;
+  assert.equal(writeEnabledOnRefresh({ writeStatus: "toVerify", writeEnabled: false }, seed), true);
+  assert.equal(writeEnabledOnRefresh({ writeStatus: "supported", writeEnabled: false }, seed), false);
+  assert.equal(writeEnabledOnRefresh({ writeStatus: "toVerify", writeEnabled: false }, types.get("technicalrules")!), false);
+  assert.equal(writeEnabledOnRefresh({ writeStatus: "toVerify", writeEnabled: true }, types.get("connections")!), false);
 });

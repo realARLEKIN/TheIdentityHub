@@ -184,6 +184,8 @@ export async function installCall(solutionId: string, folderId: string, entry: C
 
 /** Alignement présélectionné à l'installation : le type a un appel de mise à jour et une API d'écriture. */
 export const alignByDefault = (s: Pick<TypeSeed, "writeStatus" | "updateCapability">) => s.writeStatus !== "unsupported" && Boolean(s.updateCapability);
+export const writeEnabledOnRefresh = (row: { writeStatus: string; writeEnabled: boolean }, seed: Pick<TypeSeed, "writeStatus" | "updateCapability">) =>
+  seed.writeStatus === "unsupported" ? false : row.writeStatus === "toVerify" && seed.writeStatus === "supported" ? alignByDefault(seed) || row.writeEnabled : row.writeEnabled;
 
 const seedData = (s: TypeSeed) => ({
   key: s.key,
@@ -251,12 +253,13 @@ export async function installPack(solutionId: string, packKey: keyof typeof COMP
         types.push({ key: seed.key, outcome: "already" });
         continue;
       }
-      // Réglages du pack réappliqués ; l'interrupteur d'alignement de l'utilisateur est conservé
-      // (sauf si le type n'a plus d'API d'écriture).
+      // Réglages du pack réappliqués ; l'interrupteur d'alignement de l'utilisateur est conservé,
+      // sauf si le type n'a plus d'API d'écriture, ou s'il passe de « à vérifier » à « pris en
+      // charge » : il s'aligne alors par défaut, comme sur une installation neuve.
       const row = existingRows.find((t) => t.key === seed.key)!;
       await prisma.comparatorType.update({
         where: { id: row.id },
-        data: { ...seedData(seed), writeEnabled: seed.writeStatus === "unsupported" ? false : row.writeEnabled },
+        data: { ...seedData(seed), writeEnabled: writeEnabledOnRefresh(row, seed) },
       });
       types.push({ key: seed.key, outcome: "updated" });
       continue;

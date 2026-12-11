@@ -667,17 +667,17 @@ const SAV_ENDPOINT_WRITABLE = ["accessquery", "accountNameRule", "accountNameVal
  * - POST   même chemin, corps = la règle          → { msg: "Rule Inserted Successfully" }
  * - PUT    même chemin, corps = la règle complète → { msg: "Rule Updated Successfully" }
  * - DELETE même chemin ?id={ruleId}               → seule une règle INACTIVE se supprime (ROLE_ADMIN).
- * La liste est appelée SANS paramètre de pagination : un `limit=1000` est refusé par Saviynt
- * (HTTP 400). Saviynt renvoie alors sa page par défaut, et le comparateur signale un `page.total`
- * supérieur à ce qui a été lu (lecture partielle). */
+ * La liste est lue par pages de 100 (`offset` / `limit`) : Saviynt refuse un `limit=1000`
+ * (HTTP 400) et s'arrête à 100 sans pagination. La lecture continue tant qu'une page est pleine. */
 const savRules = (kind: "technical" | "userUpdate", key: string, label: string): CatalogEntry[] => {
   const path = `/ECM/api/v5/rules/${kind}`;
   const what = kind === "technical" ? "technical rule" : "user update rule";
   return [
     {
       capability: { key: `sav.${key}.list`, label: `Saviynt — ${label}`, description: `All ${what}s, with conditions, actions and owners.`, kind: "collection", contract: { fields: [f("ruleName", "string", true), f("raw", "object")] } },
-      request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, no paging parameter: Saviynt returns its default page; a list longer than that page is flagged as a partial read).`, "GET", path, {
+      request: req(`Saviynt - List ${what}s`, `All ${what}s (GET ${path}, read 100 at a time with offset / limit: Saviynt refuses a larger limit).`, "GET", path, {
         requiresConfirmation: false,
+        pagination: { mode: "offset_limit", offsetParam: "offset", limitParam: "limit", pageSize: 100, startOffset: 0 },
         rootPath: "data",
         mapping: { ruleName: "ruleName", raw: "." },
       }),
@@ -823,7 +823,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       writableFields: SAV_SECURITY_SYSTEM_WRITABLE,
       alwaysInclude: ["displayName"],
       createCapability: "sav.securitySystems.create",
-      writeStatus: "toVerify",
+      writeStatus: "supported",
       note: "updateSecuritySystem (PUT) and createSecuritySystem (POST), designated by systemname; displayName is always sent because Saviynt requires it. A security system refers to its connection by name: create the connection first. The endpoints list is ignored here (compared under Endpoints).",
     },
     {
@@ -838,7 +838,7 @@ export const SAVIYNT_COMPARATOR_PACK: ComparatorPack = {
       writableFields: SAV_ENDPOINT_WRITABLE,
       alwaysInclude: [],
       createCapability: "sav.endpoints.create",
-      writeStatus: "toVerify",
+      writeStatus: "supported",
       note: "updateEndpoint (PUT) and createEndpoint (POST), designated by endpointname. The list labels custom properties \"Custom Property 1\"… while writes expect customproperty1…: those fields are compared but not copied.",
     },
     {
