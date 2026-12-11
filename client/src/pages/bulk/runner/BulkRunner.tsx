@@ -19,6 +19,9 @@ import type { BulkPlan, BulkRowResult, BulkScenario, Environment, FileInput } fr
 import { FILE_INPUT_MAX_BYTES, FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSize, formatBytes, readFileAsInput } from "@/lib/fileInput";
 import { BulkConfirmDialog, type BulkConfirmation } from "./BulkConfirmDialog";
 import { RunProgressPanel } from "./RunProgressPanel";
+import { ScenarioFlow } from "../designer/ScenarioFlow";
+import { useDescribeStep } from "../designer/stepKinds";
+import { etapeA } from "@/lib/bulk/tree";
 
 /** Un fichier plus gros que ça n'est plus un extrait métier : mieux vaut le découper. */
 const MAX_LIGNES = 20000;
@@ -68,6 +71,13 @@ export function BulkRunner({
   const [joints, setJoints] = useState<FileInput[]>([]);
   const inputJoints = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<BulkPlan | null>(null);
+  // Étape cliquée dans la revue : la liste des échecs se limite à elle (et à ses étapes imbriquées).
+  const [filtreEtape, setFiltreEtape] = useState<string | null>(null);
+  const describe = useDescribeStep(catalogue);
+  const libelleEtape = (path: string) => {
+    const etape = scenario ? etapeA(scenario.steps, path) : undefined;
+    return etape ? describe(etape).title : null;
+  };
   const [pilotRows, setPilotRows] = useState("");
   const [coupeCircuit, setCoupeCircuit] = useState("");
   const [optionsOuvertes, setOptionsOuvertes] = useState(false);
@@ -120,7 +130,8 @@ export function BulkRunner({
     [besoins, selection]
   );
 
-  const pret = !!besoins && besoins.choix.length === 0 && besoins.manquantes.length === 0 && environmentIds.length > 0;
+  const pret = !!besoins && besoins.choix.length === 0 && besoins.manquantes.length === 0 &&
+    (environmentIds.length > 0 || besoins.solutions.length === 0);
 
   /**
    * Le plan est redemandé au serveur à chaque changement d'assiette : c'est LUI qui fait foi,
@@ -182,7 +193,7 @@ export function BulkRunner({
   }
 
   async function executer(simulate: boolean, confirmed = false) {
-    if (!scenarioId || environmentIds.length === 0) return;
+    if (!scenarioId || !pret) return;
     // Sans fichier, rien à lancer si le scénario lit des colonnes, et pas d'aperçu du tout.
     if (!fichier && (besoinFichier || simulate)) return;
     enAttente.current = { simulate };
@@ -292,6 +303,27 @@ export function BulkRunner({
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       <div className="min-w-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        {/* Revue d'exécution : le schéma du scénario, avec les passages et échecs de chaque étape. */}
+        {progress && scenario && (
+          <section className="space-y-2 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-medium">{t("bulk.flow.reviewTitle")}</h2>
+              <span className="text-xs text-muted-foreground">{t("bulk.flow.reviewHint")}</span>
+            </div>
+            <div className="max-h-[60vh] overflow-auto rounded-md border bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] p-2">
+              <ScenarioFlow
+                steps={scenario.steps}
+                describe={describe}
+                startLabel={t("bulk.flow.start")}
+                endLabel={t("bulk.flow.end")}
+                selected={filtreEtape}
+                onSelect={(p) => setFiltreEtape(filtreEtape === p ? null : p)}
+                stats={progress.stepStats}
+              />
+            </div>
+          </section>
+        )}
+
         {/* 1. Pour qui, et quoi */}
         <section className="space-y-3 rounded-lg border p-4">
           <h2 className="text-sm font-medium">{t("bulk.run.step1")}</h2>
@@ -337,7 +369,7 @@ export function BulkRunner({
         </section>
 
         {/* 2. Où — réduit au strict nécessaire */}
-        {scenario && besoins && (
+        {scenario && besoins && besoins.solutions.length + besoins.choix.length + besoins.manquantes.length > 0 && (
           <section className="space-y-3 rounded-lg border p-4">
             <h2 className="text-sm font-medium">{t("bulk.run.step2")}</h2>
 
@@ -407,13 +439,13 @@ export function BulkRunner({
 
             <ol className="space-y-2">
               {plan.steps.map((step) => (
-                <li key={step.index} className="rounded-md border p-2 text-xs">
+                // Indentation = imbrication dans une condition ou une boucle.
+                <li key={step.path} className="rounded-md border p-2 text-xs" style={{ marginLeft: step.depth * 16 }}>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{step.index + 1}</Badge>
                     {step.method && <span className="font-mono text-[11px] text-muted-foreground">{step.method}</span>}
                     <span className="min-w-0 flex-1 truncate font-medium">
-                      {step.label ||
-                        (step.target.kind === "wait" ? t("bulk.designer.waitLabel", { seconds: step.target.seconds }) : "")}
+                      {step.label || libelleEtape(step.path)}
                     </span>
                     {step.solution && <Badge variant="outline">{step.solution.name}</Badge>}
                     {step.requiresConfirmation && <Badge variant="outline">{t("bulk.run.mutating")}</Badge>}
@@ -688,6 +720,10 @@ export function BulkRunner({
         <aside className="w-72 shrink-0 overflow-hidden rounded-lg border p-3 xl:w-80">
           <RunProgressPanel
             progress={progress}
+            stepFilter={filtreEtape}
+            stepFilterLabel={filtreEtape ? libelleEtape(filtreEtape) : null}
+            labelOf={libelleEtape}
+            onClearFilter={() => setFiltreEtape(null)}
             isCancelling={annuler.isPending}
             onCancel={() => runId && annuler.mutate(runId)}
           />

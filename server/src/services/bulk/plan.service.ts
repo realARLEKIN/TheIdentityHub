@@ -5,6 +5,7 @@ import { getConfirmMethods } from "../appSettings.service";
 import { resolveCapability, resolveCapabilitySequence } from "../apiCatalog/capabilityResolver.service";
 import { parseSequenceSteps, requestToDefinition } from "../apiCatalog/serialization";
 import { resolveRequiresConfirmation } from "../apiCatalog/validation";
+import { aplatir, parcourir, referencesDe } from "./steps";
 
 /**
  * Plan d'exécution d'un scénario : ce que chaque étape va réellement appeler, SUR QUELLE
@@ -45,7 +46,12 @@ export type ParamNeed = {
 };
 
 export type StepPlan = {
+  /** Rang dans l'ordre de parcours de l'arbre (profondeur d'abord). */
   index: number;
+  /** Chemin de l'étape dans l'arbre (`2`, `2.then.0`…) : clé des compteurs et des échecs. */
+  path: string;
+  /** Profondeur d'imbrication (0 = niveau principal). */
+  depth: number;
   /** Libellé affiché : nom de l'étape, sinon celui de la cible résolue. */
   label: string;
   target: BulkStep["target"];
@@ -144,9 +150,14 @@ export async function planScenario(
     if (!envParSolution.has(env.solutionId)) envParSolution.set(env.solutionId, env);
   }
 
-  for (const [index, step] of steps.entries()) {
+  const plats: { step: BulkStep; path: string; depth: number }[] = [];
+  parcourir(steps, (step, path, depth) => plats.push({ step, path, depth }));
+
+  for (const [index, { step, path, depth }] of plats.entries()) {
     const plan: StepPlan = {
       index,
+      path,
+      depth,
       label: step.name ?? "",
       target: step.target,
       resolved: false,
@@ -158,10 +169,20 @@ export async function planScenario(
       onError: step.onError,
     };
 
-    // Une attente n'appelle rien : pas de solution, pas de paramètre, toujours résolue.
-    if (step.target.kind === "wait") {
-      // Libellé laissé vide sans nom : l'écran le traduit à partir de `target`.
+    // Étapes de flux (attente, condition, boucle, valeur, arrêt) : rien n'est appelé, elles sont
+    // toujours résolues. Libellé laissé vide sans nom : l'écran le traduit à partir de `target`.
+    const t = step.target;
+    if (t.kind === "wait" || t.kind === "condition" || t.kind === "forEach" || t.kind === "set" || t.kind === "stop") {
       plan.resolved = true;
+      const gabarits =
+        t.kind === "condition" ? [t.left, t.right] : t.kind === "forEach" ? [t.items] : t.kind === "set" ? [t.value] : [];
+      // Un nom cité qui n'est pas une sortie déjà produite désigne une colonne du fichier.
+      for (const nom of gabarits.flatMap(referencesDe)) {
+        if (aliasDisponibles.has(nom)) continue;
+        if (!requiredColumns.includes(nom)) requiredColumns.push(nom);
+        if (columns.length > 0 && !colonnes.has(nom) && !plan.unknownColumns.includes(nom)) plan.unknownColumns.push(nom);
+      }
+      if (t.kind === "set" || t.kind === "forEach") aliasDisponibles.add(t.as);
       plans.push(plan);
       continue;
     }
@@ -194,7 +215,7 @@ export async function planScenario(
         definition = sequence.requete.definition;
         requiresConfirmationBrut = sequence.requete.row.requiresConfirmation;
       }
-    } else {
+    } else if (step.target.kind === "capability") {
       // Capability : servie par une solution du lot. Une épingle restreint le choix.
       const epingle = step.target.solutionId ?? null;
       const candidats = (await solutionsQuiImplementent(step.target.key, environments)).filter(
@@ -333,7 +354,7 @@ export async function besoinsDuScenario(steps: BulkStep[]): Promise<{
   const solutionIds = new Set<string>();
   const capabilityKeys: { key: string; solutionId: string | null }[] = [];
 
-  for (const step of steps) {
+  for (const step of aplatir(steps)) {
     if (step.target.kind === "request") {
       const row = await prisma.apiRequest.findUnique({ where: { id: step.target.id }, select: { solutionId: true } });
       if (row) solutionIds.add(row.solutionId);

@@ -78,7 +78,7 @@ function depuisSequence(sequence: ApiSequence, catalogue: CatalogueBulk, prefixe
 }
 
 export function resoudreCible(target: BulkStepTarget, catalogue: CatalogueBulk): CibleResolue {
-  if (target.kind === "wait") return VIDE;
+  if (target.kind !== "request" && target.kind !== "sequence" && target.kind !== "capability") return VIDE;
   if (target.kind === "request") {
     const requete = catalogue.requests.find((r) => r.id === target.id);
     return requete ? depuisRequete(requete, catalogue) : VIDE;

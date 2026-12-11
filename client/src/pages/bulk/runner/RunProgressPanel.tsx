@@ -17,10 +17,20 @@ export function RunProgressPanel({
   progress,
   onCancel,
   isCancelling,
+  stepFilter,
+  stepFilterLabel,
+  onClearFilter,
+  labelOf,
 }: {
   progress: BulkRunProgress;
   onCancel: () => void;
   isCancelling: boolean;
+  /** Chemin de l'étape choisie dans la revue : seuls ses échecs (et ceux de ses étapes imbriquées) restent. */
+  stepFilter?: string | null;
+  stepFilterLabel?: string | null;
+  onClearFilter?: () => void;
+  /** Libellé d'une étape par son chemin, pour les étapes sans nom (le serveur ne traduit pas). */
+  labelOf?: (path: string) => string | null;
 }) {
   const { t } = useTranslation();
   const tMessage = useI18nMessage();
@@ -34,6 +44,9 @@ export function RunProgressPanel({
     f.i18n ? [f.httpStatus ? `HTTP ${f.httpStatus}` : null, tMessage(f.i18n)].filter(Boolean).join(" — ") : f.message;
 
   const enCours = progress.status === "running";
+  const echecs = stepFilter
+    ? progress.failures.filter((f) => f.path === stepFilter || f.path?.startsWith(`${stepFilter}.`))
+    : progress.failures;
   const pourcent = progress.totalRows > 0 ? Math.round((progress.processedRows / progress.totalRows) * 100) : 0;
   const duree = Math.max(1, Math.round(((progress.finishedAt ?? Date.now()) - progress.startedAt) / 1000));
 
@@ -84,6 +97,12 @@ export function RunProgressPanel({
             {progress.callsSaved}
           </dd>
         </div>
+        {progress.skippedRows > 0 && (
+          <div className="col-span-2 rounded-md border p-2">
+            <dt className="text-muted-foreground">{t("bulk.run.skippedRows")}</dt>
+            <dd className="text-base font-semibold">{progress.skippedRows}</dd>
+          </div>
+        )}
       </dl>
 
       <p className="text-xs text-muted-foreground">
@@ -100,11 +119,19 @@ export function RunProgressPanel({
       {/* Échecs au fil de l'eau, du plus récent au plus ancien : on surveille ce qui casse MAINTENANT. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <p className="mb-1 text-xs font-medium">{t("bulk.run.failuresTitle")}</p>
-        {progress.failures.length === 0 ? (
+        {stepFilter && (
+          <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">{t("bulk.flow.filteredBy", { step: stepFilterLabel ?? stepFilter })}</span>
+            <Button type="button" variant="link" size="inline" onClick={onClearFilter}>
+              {t("bulk.flow.clearFilter")}
+            </Button>
+          </p>
+        )}
+        {echecs.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("bulk.run.noFailures")}</p>
         ) : (
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
-            {[...progress.failures].reverse().map((f, i) => (
+            {[...echecs].reverse().map((f, i) => (
               <li
                 key={`${f.row}-${f.stepIndex}-${i}`}
                 className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs"
@@ -114,7 +141,7 @@ export function RunProgressPanel({
                     {t("bulk.run.rowNumber", { row: f.row })}
                   </Badge>
                   <span className="min-w-0 flex-1 truncate" title={f.stepLabel}>
-                    {f.stepLabel}
+                    {f.stepLabel || (f.path && labelOf?.(f.path)) || ""}
                   </span>
                 </div>
                 {f.solutionName && <p className="mt-0.5 text-muted-foreground">{f.solutionName}</p>}

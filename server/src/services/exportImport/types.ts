@@ -1,3 +1,4 @@
+import type { CONDITION_OPERATORS } from "../../schemas/bulkScenario.schema";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { AuthDefinition } from "../../schemas/authDefinition.schema";
 import type { ApiRequestDefinition } from "../../schemas/apiCatalog.schema";
@@ -147,7 +148,19 @@ export type ExportedBulkStep = {
     | { kind: "request"; requestRef: string }
     | { kind: "sequence"; sequenceRef: string }
     | { kind: "capability"; key: string; solutionRef: string | null }
-    | { kind: "wait"; seconds: number };
+    | { kind: "wait"; seconds: number }
+    // Étapes de flux : voyagent telles quelles, leurs étapes imbriquées exportées de même.
+    | {
+        kind: "condition";
+        left: string;
+        operator: (typeof CONDITION_OPERATORS)[number];
+        right: string;
+        then: ExportedBulkStep[];
+        else: ExportedBulkStep[];
+      }
+    | { kind: "forEach"; items: string; separator: string; as: string; steps: ExportedBulkStep[] }
+    | { kind: "set"; as: string; value: string }
+    | { kind: "stop"; outcome: "skipped" | "failed" };
   mappings: {
     param: string;
     source:

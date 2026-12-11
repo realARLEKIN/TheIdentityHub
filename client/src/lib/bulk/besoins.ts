@@ -1,4 +1,5 @@
 import { solutionsImplementant, type CatalogueBulk } from "./target";
+import { aplatir } from "./tree";
 import type { BulkScenario, Environment } from "@/lib/types";
 
 /**
@@ -63,9 +64,10 @@ export function calculerBesoins(
     requises.set(id, { id, name, environments, origine });
   };
 
-  scenario.steps.forEach((step, stepIndex) => {
+  // Rang dans l'ordre de parcours de l'arbre : celui du plan serveur (branches et boucles comprises).
+  aplatir(scenario.steps).forEach((step, stepIndex) => {
     const target = step.target;
-    if (target.kind === "wait") return;
+    if (target.kind !== "request" && target.kind !== "sequence" && target.kind !== "capability") return;
     if (target.kind === "request" || target.kind === "sequence") {
       const source =
         target.kind === "request"

@@ -1,5 +1,6 @@
 import type { FileInput } from "../../schemas/apiCatalog.schema";
 import { attendre } from "./wait";
+import { elements, evaluer, interpoler } from "./steps";
 import crypto from "node:crypto";
 
 import { mapBounded } from "../../lib/concurrency";
@@ -37,6 +38,8 @@ export type RowFailure = {
   /** Numéro de ligne du fichier, tel que l'utilisateur le voit (1 = première ligne de données). */
   row: number;
   stepIndex: number;
+  /** Chemin de l'étape dans l'arbre (`2.then.0`) : situe l'échec sur le schéma du scénario. */
+  path?: string;
   stepLabel: string;
   /** Solution qui a refusé — utile dès qu'un scénario en traverse plusieurs. */
   solutionName?: string;
@@ -47,6 +50,14 @@ export type RowFailure = {
   i18n?: I18nMessage;
 };
 
+export type StepStats = { ok: number; failed: number; then?: number; else?: number };
+
+/** Incrémente un compteur d'étape (une étape de boucle compte chaque passage). */
+export function compter(state: { progress: { stepStats: Record<string, StepStats> } }, path: string, champ: keyof StepStats) {
+  const c = (state.progress.stepStats[path] ??= { ok: 0, failed: 0 });
+  c[champ] = (c[champ] ?? 0) + 1;
+}
+
 export type RunProgress = {
   runId: string;
   status: RunStatus;
@@ -55,6 +66,13 @@ export type RunProgress = {
   processedRows: number;
   okRows: number;
   failedRows: number;
+  /** Lignes terminées par une étape « arrêt » en mode ignoré : ni réussies, ni en échec. */
+  skippedRows: number;
+  /**
+   * Compteurs par étape (clé : chemin) — combien de passages ont réussi ou échoué, et pour une
+   * condition combien de lignes ont pris chaque branche. C'est ce qui montre OÙ un lot casse.
+   */
+  stepStats: Record<string, StepStats>;
   /** Appels réellement émis, et appels évités par la mémoïsation des recherches. */
   callsMade: number;
   callsSaved: number;
@@ -72,6 +90,8 @@ type RowResult = {
   source: Record<string, string>;
   outputs: Record<string, string>;
   ok: boolean;
+  /** Ligne terminée par une étape « arrêt » (ignorée). */
+  skipped?: boolean;
   failure?: RowFailure;
   /** Mode simulation : l'appel résolu, sans valeur d'en-tête. */
   simulated?: { step: string; method: string; url: string; headerNames: string[]; body?: string }[];
@@ -199,6 +219,8 @@ export async function startBulkRun(input: RunInput): Promise<string> {
       processedRows: 0,
       okRows: 0,
       failedRows: 0,
+      skippedRows: 0,
+      stepStats: {},
       callsMade: 0,
       callsSaved: 0,
       throttled: 0,
@@ -260,6 +282,7 @@ async function executer(state: RunState, input: RunInput) {
   const memo = new Map<string, Promise<ExecutionResult>>();
   const fichiers = new Map((input.files ?? []).map((f) => [f.name, f]));
   let echecsConsecutifs = 0;
+  const parChemin = new Map(input.plan.steps.map((p) => [p.path, p]));
 
   await mapBounded(input.rows, concurrence, async (row, index) => {
     if (state.cancelled || state.progress.stoppedByCircuitBreaker) return;
@@ -274,65 +297,108 @@ async function executer(state: RunState, input: RunInput) {
       simulated: input.simulate ? [] : undefined,
     };
 
-    for (const [i, step] of input.scenario.steps.entries()) {
-      if (state.cancelled) return;
-      const plan = input.plan.steps[i];
-      try {
-        const entrees = construireEntrees(step, plan, row, alias, fichiers);
-        const issue = await jouerEtape({
-          state,
-          step,
-          plan,
-          entrees,
-          context: plan.environmentId ? contextes.get(plan.environmentId) : undefined,
-          simulate: input.simulate,
-          memo,
-          resultat,
-        });
+    const echouer = (plan: StepPlan, message: string, httpStatus?: number, i18n?: I18nMessage) => {
+      resultat.ok = false;
+      resultat.failure = {
+        row: numero,
+        stepIndex: plan.index,
+        path: plan.path,
+        stepLabel: plan.label,
+        solutionName: plan.solution?.name,
+        httpStatus,
+        message,
+        i18n,
+      };
+      compter(state, plan.path, "failed");
+    };
 
-        if (issue.ok) {
-          for (const output of step.outputs) {
-            if (input.simulate) {
-              // Rien n'a été envoyé : la valeur réelle est inconnue. Un marqueur visible garde
-              // les étapes suivantes résolvables — sans lui, l'aperçu échouerait sur TOUT
-              // scénario chaîné, alors que montrer la chaîne entière est précisément son rôle.
-              alias[output.as] = `${MARQUEUR_SIMULATION}${output.as}»`;
-              continue;
-            }
-            const value = getByPath(issue.extracted, output.fromPath);
-            if (value !== undefined && value !== null) alias[output.as] = String(value);
-          }
-          Object.assign(resultat.outputs, alias);
-        } else {
-          resultat.ok = false;
-          resultat.failure = {
-            row: numero,
-            stepIndex: i,
-            stepLabel: plan.label,
-            solutionName: plan.solution?.name,
-            httpStatus: issue.httpStatus,
-            message: issue.message,
-            i18n: issue.i18n,
-          };
-          if (step.onError === "stopRow") break;
+    /** Rejoue une liste d'étapes pour la ligne ; `true` = la ligne s'arrête là. */
+    const jouer = async (steps: BulkStep[], prefixe: string): Promise<boolean> => {
+      for (const [i, step] of steps.entries()) {
+        if (state.cancelled) return true;
+        const path = prefixe ? `${prefixe}.${i}` : String(i);
+        const plan = parChemin.get(path);
+        if (!plan) throw new Error(`Step ${path} missing from the plan`);
+        const t = step.target;
+
+        // --- Étapes de flux : évaluées localement, rien n'est appelé ----------------------
+        if (t.kind === "condition") {
+          const vrai = evaluer(t.operator, interpoler(t.left, row, alias), interpoler(t.right, row, alias));
+          compter(state, path, "ok");
+          compter(state, path, vrai ? "then" : "else");
+          if (await jouer(vrai ? t.then : t.else, `${path}.${vrai ? "then" : "else"}`)) return true;
+          continue;
         }
-      } catch (e) {
-        resultat.ok = false;
-        resultat.failure = {
-          row: numero,
-          stepIndex: i,
-          stepLabel: plan.label,
-          solutionName: plan.solution?.name,
-          message: e instanceof Error ? e.message : String(e),
-        };
-        if (step.onError === "stopRow") break;
+        if (t.kind === "forEach") {
+          compter(state, path, "ok");
+          for (const item of elements(t.items, t.separator, row, alias)) {
+            alias[t.as] = item;
+            if (await jouer(t.steps, `${path}.steps`)) return true;
+          }
+          continue;
+        }
+        if (t.kind === "set") {
+          alias[t.as] = interpoler(t.value, row, alias);
+          Object.assign(resultat.outputs, alias);
+          compter(state, path, "ok");
+          continue;
+        }
+        if (t.kind === "stop") {
+          if (t.outcome === "failed") echouer(plan, "Row stopped by a Stop row step (outcome: failed)");
+          else {
+            resultat.skipped = true;
+            compter(state, path, "ok");
+          }
+          return true;
+        }
+
+        // --- Appel (ou attente) -----------------------------------------------------------
+        try {
+          const entrees = construireEntrees(step, plan, row, alias, fichiers);
+          const issue = await jouerEtape({
+            state,
+            step,
+            plan,
+            entrees,
+            context: plan.environmentId ? contextes.get(plan.environmentId) : undefined,
+            simulate: input.simulate,
+            memo,
+            resultat,
+          });
+
+          if (issue.ok) {
+            for (const output of step.outputs) {
+              if (input.simulate) {
+                // Rien n'a été envoyé : la valeur réelle est inconnue. Un marqueur visible garde
+                // les étapes suivantes résolvables — sans lui, l'aperçu échouerait sur TOUT
+                // scénario chaîné, alors que montrer la chaîne entière est précisément son rôle.
+                alias[output.as] = `${MARQUEUR_SIMULATION}${output.as}»`;
+                continue;
+              }
+              const value = getByPath(issue.extracted, output.fromPath);
+              if (value !== undefined && value !== null) alias[output.as] = String(value);
+            }
+            Object.assign(resultat.outputs, alias);
+            compter(state, path, "ok");
+          } else {
+            echouer(plan, issue.message, issue.httpStatus, issue.i18n);
+            if (step.onError === "stopRow") return true;
+          }
+        } catch (e) {
+          echouer(plan, e instanceof Error ? e.message : String(e));
+          if (step.onError === "stopRow") return true;
+        }
       }
-    }
+      return false;
+    };
+
+    await jouer(input.scenario.steps, "");
 
     state.results.push(resultat);
     state.progress.processedRows += 1;
     if (resultat.ok) {
-      state.progress.okRows += 1;
+      if (resultat.skipped) state.progress.skippedRows += 1;
+      else state.progress.okRows += 1;
       echecsConsecutifs = 0;
     } else {
       state.progress.failedRows += 1;

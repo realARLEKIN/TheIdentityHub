@@ -827,7 +827,34 @@ export type BulkStepTarget =
   | { kind: "sequence"; id: string }
   | { kind: "capability"; key: string; solutionId?: string | null }
   /** Pause de la ligne avant l'étape suivante (1 à 300 s) : rien n'est appelé. */
-  | { kind: "wait"; seconds: number };
+  | { kind: "wait"; seconds: number }
+  /** Une règle `left operator right` : la ligne suit `then` ou `else`, puis les branches se rejoignent. */
+  | {
+      kind: "condition";
+      left: string;
+      operator: BulkConditionOperator;
+      right: string;
+      then: BulkStep[];
+      else: BulkStep[];
+    }
+  /** Rejoue `steps` pour chaque élément de `items` (gabarit découpé sur `separator`), exposé sous `as`. */
+  | { kind: "forEach"; items: string; separator: string; as: string; steps: BulkStep[] }
+  /** Calcule une valeur (gabarit) exposée sous l'alias `as`, sans appel. */
+  | { kind: "set"; as: string; value: string }
+  /** Termine la ligne : ignorée ou en échec. */
+  | { kind: "stop"; outcome: "skipped" | "failed" };
+
+export const BULK_CONDITION_OPERATORS = [
+  "isEmpty",
+  "isNotEmpty",
+  "equals",
+  "notEquals",
+  "contains",
+  "matches",
+  "greaterThan",
+  "lessThan",
+] as const;
+export type BulkConditionOperator = (typeof BULK_CONDITION_OPERATORS)[number];
 
 /** Ce qui alimente un paramètre : une colonne du fichier, une sortie précédente, ou une constante. */
 export type BulkStepSource =
@@ -887,6 +914,9 @@ export type BulkParamNeed = {
 
 export type BulkStepPlan = {
   index: number;
+  /** Chemin de l'étape dans l'arbre (`2`, `2.then.0`…). */
+  path: string;
+  depth: number;
   label: string;
   target: BulkStepTarget;
   resolved: boolean;
@@ -917,12 +947,16 @@ export type BulkPlan = {
   solutions: { id: string; name: string }[];
 };
 
+export type BulkStepStats = { ok: number; failed: number; then?: number; else?: number };
+
 export type BulkRunStatus = "running" | "done" | "cancelled";
 
 export type BulkRowFailure = {
   /** Numéro de ligne du fichier tel que l'utilisateur le voit (1 = première ligne de données). */
   row: number;
   stepIndex: number;
+  /** Chemin de l'étape qui a échoué : la situe sur le schéma du scénario. */
+  path?: string;
   stepLabel: string;
   solutionName?: string;
   httpStatus?: number;
@@ -940,6 +974,10 @@ export type BulkRunProgress = {
   processedRows: number;
   okRows: number;
   failedRows: number;
+  /** Lignes terminées par une étape « arrêt » en mode ignoré. */
+  skippedRows: number;
+  /** Passages réussis / en échec par étape (clé : chemin), et branches prises par une condition. */
+  stepStats: Record<string, BulkStepStats>;
   /** Appels réellement émis, et appels évités par la mémoïsation des recherches. */
   callsMade: number;
   callsSaved: number;

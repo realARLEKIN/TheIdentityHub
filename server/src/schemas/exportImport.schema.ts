@@ -14,8 +14,46 @@ import {
 } from "./apiCatalog.schema";
 import { widgetSchema } from "./dashboard.schema";
 import { templateContenuSchema } from "./flowMatrixTemplate.schema";
-import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES, WAIT_MAX_SECONDS } from "./bulkScenario.schema";
-import { PACKAGE_FORMAT, SUPPORTED_PACKAGE_VERSIONS } from "../services/exportImport/types";
+import {
+  aliasSchema,
+  CONDITION_OPERATORS,
+  stepMappingSchema,
+  stepOutputSchema,
+  STEP_ERROR_POLICIES,
+  WAIT_MAX_SECONDS,
+} from "./bulkScenario.schema";
+import { PACKAGE_FORMAT, SUPPORTED_PACKAGE_VERSIONS, type ExportedBulkStep } from "../services/exportImport/types";
+
+/** Étape de scénario exportée (récursive : conditions et boucles portent leurs étapes). */
+const exportedBulkStepSchema: z.ZodType<ExportedBulkStep> = z.object({
+  name: z.string().optional(),
+  target: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("request"), requestRef: z.string() }),
+    z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),
+    z.object({ kind: z.literal("capability"), key: z.string(), solutionRef: z.string().nullable().default(null) }),
+    z.object({ kind: z.literal("wait"), seconds: z.number().int().min(1).max(WAIT_MAX_SECONDS) }),
+    z.object({
+      kind: z.literal("condition"),
+      left: z.string(),
+      operator: z.enum(CONDITION_OPERATORS),
+      right: z.string().default(""),
+      then: z.array(z.lazy(() => exportedBulkStepSchema)).default([]),
+      else: z.array(z.lazy(() => exportedBulkStepSchema)).default([]),
+    }),
+    z.object({
+      kind: z.literal("forEach"),
+      items: z.string().trim().min(1),
+      separator: z.string().min(1).default(","),
+      as: aliasSchema,
+      steps: z.array(z.lazy(() => exportedBulkStepSchema)).default([]),
+    }),
+    z.object({ kind: z.literal("set"), as: aliasSchema, value: z.string() }),
+    z.object({ kind: z.literal("stop"), outcome: z.enum(["skipped", "failed"]).default("skipped") }),
+  ]),
+  mappings: z.array(stepMappingSchema).default([]),
+  outputs: z.array(stepOutputSchema).default([]),
+  onError: z.enum(STEP_ERROR_POLICIES).default("stopRow"),
+});
 
 /** Méthodes que les packages v1/v2 considéraient comme mutantes par dérivation. */
 const LEGACY_MUTATING_METHODS: readonly string[] = ["POST", "PUT", "PATCH", "DELETE"];
@@ -238,20 +276,7 @@ export const packageSchema = z.preprocess(upgradeLegacyPackage, z.object({
         name: z.string(),
         description: z.string().nullable(),
         position: z.number().int().default(0),
-        steps: z.array(
-          z.object({
-            name: z.string().optional(),
-            target: z.discriminatedUnion("kind", [
-              z.object({ kind: z.literal("request"), requestRef: z.string() }),
-              z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),
-              z.object({ kind: z.literal("capability"), key: z.string(), solutionRef: z.string().nullable().default(null) }),
-              z.object({ kind: z.literal("wait"), seconds: z.number().int().min(1).max(WAIT_MAX_SECONDS) }),
-            ]),
-            mappings: z.array(stepMappingSchema).default([]),
-            outputs: z.array(stepOutputSchema).default([]),
-            onError: z.enum(STEP_ERROR_POLICIES).default("stopRow"),
-          })
-        ),
+        steps: z.array(exportedBulkStepSchema),
       })
     )
     .default([]),

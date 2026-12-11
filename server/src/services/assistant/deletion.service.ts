@@ -28,12 +28,21 @@ function dep(type: string, effect: EffetDependance, names: (string | null | unde
 
 type CibleScenario = { kind?: string; id?: string; key?: string };
 /** Scénarios d'opération en masse dont une étape vise l'objet (lien porté dans le JSON `steps`). */
+type EtapeBrute = { target?: CibleScenario & { then?: EtapeBrute[]; else?: EtapeBrute[]; steps?: EtapeBrute[] } };
+
+/** Cibles de toutes les étapes, branches des conditions et corps des boucles compris. */
+function ciblesImbriquees(steps: EtapeBrute[]): CibleScenario[] {
+  return (Array.isArray(steps) ? steps : []).flatMap((e) =>
+    e.target ? [e.target, ...ciblesImbriquees([...(e.target.then ?? []), ...(e.target.else ?? []), ...(e.target.steps ?? [])])] : []
+  );
+}
+
 export async function scenariosVisant(test: (cible: CibleScenario) => boolean): Promise<string[]> {
   const scenarios = await prisma.bulkScenario.findMany({ select: { name: true, steps: true } });
   return scenarios
     .filter((s) => {
       try {
-        return (JSON.parse(s.steps) as { target?: CibleScenario }[]).some((e) => e.target && test(e.target));
+        return ciblesImbriquees(JSON.parse(s.steps)).some(test);
       } catch {
         return false;
       }

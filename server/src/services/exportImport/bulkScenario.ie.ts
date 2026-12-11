@@ -36,6 +36,32 @@ function parseSteps(raw: string): BulkStep[] {
   }
 }
 
+function exporterEtape(step: BulkStep): ExportedBulkStep {
+  const t = step.target;
+  const target: ExportedBulkStep["target"] =
+    t.kind === "capability"
+      ? { kind: "capability", key: t.key, solutionRef: t.solutionId ?? null }
+      : t.kind === "request"
+        ? { kind: "request", requestRef: t.id }
+        : t.kind === "sequence"
+          ? { kind: "sequence", sequenceRef: t.id }
+          : t.kind === "condition"
+            ? { ...t, then: t.then.map(exporterEtape), else: t.else.map(exporterEtape) }
+            : t.kind === "forEach"
+              ? { ...t, steps: t.steps.map(exporterEtape) }
+              : t;
+  return { name: step.name, target, mappings: step.mappings, outputs: step.outputs, onError: step.onError };
+}
+
+/** Toutes les étapes exportées, à plat (branches et corps de boucle compris). */
+function aplatirExportees(steps: ExportedBulkStep[]): ExportedBulkStep[] {
+  return steps.flatMap((s) => {
+    const t = s.target;
+    const enfants = t.kind === "condition" ? [...t.then, ...t.else] : t.kind === "forEach" ? t.steps : [];
+    return [s, ...aplatirExportees(enfants)];
+  });
+}
+
 export async function exportBulkScenarios(db: Db, scenarioIds: string[]): Promise<ExportedBulkScenario[]> {
   if (scenarioIds.length === 0) return [];
   const rows = await db.bulkScenario.findMany({ where: { id: { in: scenarioIds } } });
@@ -44,20 +70,7 @@ export async function exportBulkScenarios(db: Db, scenarioIds: string[]): Promis
     name: r.name,
     description: r.description,
     position: r.position,
-    steps: parseSteps(r.steps).map((step): ExportedBulkStep => ({
-      name: step.name,
-      target:
-        step.target.kind === "wait"
-          ? step.target
-          : step.target.kind === "capability"
-          ? { kind: "capability", key: step.target.key, solutionRef: step.target.solutionId ?? null }
-          : step.target.kind === "request"
-            ? { kind: "request", requestRef: step.target.id }
-            : { kind: "sequence", sequenceRef: step.target.id },
-      mappings: step.mappings,
-      outputs: step.outputs,
-      onError: step.onError,
-    })),
+    steps: parseSteps(r.steps).map(exporterEtape),
   }));
 }
 
@@ -72,7 +85,7 @@ export async function solutionsDesScenarios(db: Db, scenarioIds: string[]): Prom
   const solutionIds = new Set<string>();
 
   for (const scenario of scenarios) {
-    for (const step of scenario.steps) {
+    for (const step of aplatirExportees(scenario.steps)) {
       if (step.target.kind === "request") requestIds.push(step.target.requestRef);
       else if (step.target.kind === "sequence") sequenceIds.push(step.target.sequenceRef);
       else if (step.target.kind === "capability" && step.target.solutionRef) solutionIds.add(step.target.solutionRef);
@@ -112,25 +125,35 @@ function cibleImportee(
   sequenceRefMap: Map<string, string>,
   solutionRefMap: Map<string, string>
 ): BulkStep["target"] {
-  if (step.target.kind === "wait") return step.target;
-  if (step.target.kind === "capability") {
+  const t = step.target;
+  const importer = (s: ExportedBulkStep): BulkStep => ({
+    name: s.name,
+    target: cibleImportee(s, nomScenario, requestRefMap, sequenceRefMap, solutionRefMap),
+    mappings: s.mappings,
+    outputs: s.outputs,
+    onError: s.onError,
+  });
+  if (t.kind === "condition") return { ...t, then: t.then.map(importer), else: t.else.map(importer) };
+  if (t.kind === "forEach") return { ...t, steps: t.steps.map(importer) };
+  if (t.kind === "wait" || t.kind === "set" || t.kind === "stop") return t;
+  if (t.kind === "capability") {
     // Une épingle de solution non importée est retirée plutôt que de pointer dans le vide :
     // le scénario redevient simplement « servi par la solution qui implémente la clé ».
-    const solutionId = step.target.solutionRef ? (solutionRefMap.get(step.target.solutionRef) ?? null) : null;
-    return { kind: "capability", key: step.target.key, solutionId };
+    const solutionId = t.solutionRef ? (solutionRefMap.get(t.solutionRef) ?? null) : null;
+    return { kind: "capability", key: t.key, solutionId };
   }
 
   const id =
-    step.target.kind === "request"
-      ? requestRefMap.get(step.target.requestRef)
-      : sequenceRefMap.get(step.target.sequenceRef);
+    t.kind === "request"
+      ? requestRefMap.get(t.requestRef)
+      : sequenceRefMap.get(t.sequenceRef);
 
   if (!id) {
     throw badRequest(
       `Dépendance manquante : une étape du scénario "${nomScenario}" cible un appel absent du package`
     );
   }
-  return step.target.kind === "request" ? { kind: "request", id } : { kind: "sequence", id };
+  return t.kind === "request" ? { kind: "request", id } : { kind: "sequence", id };
 }
 
 export async function applyBulkScenarios(
