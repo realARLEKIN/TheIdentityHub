@@ -394,4 +394,28 @@ export const ISC_STARTER_PACK: PackEntry[] = [
       },
     }),
   },
+  {
+    capability: {
+      key: "isc.identities.synchronizeAttributes",
+      label: "ISC — Synchronize identity attributes",
+      description: "Starts attribute synchronization for one identity (all attributes configured for sync on its accounts). Parameter: identityId. Writes to the tenant.",
+      kind: "item",
+      contract: { fields: [f("id"), f("status"), f("raw", "object")] },
+    },
+    scope: "onDemand",
+    required: false,
+    usage: { fr: "Onglet Identités : synchronisation des attributs d'identités en écart (écrit dans le tenant, après confirmation)", en: "Identities tab: attribute synchronization of identities with drifts (writes to the tenant, after confirmation)" },
+    request: req(
+      "ISC - Synchronize identity attributes",
+      "Attribute synchronization for a single identity (experimental API, once every 10 seconds per identity). Answers 202 with the sync job.",
+      "POST",
+      "/identities/v1/{identityId}/synchronize-attributes",
+      {
+        params: [{ key: "identityId", label: "Identity ID", type: "string" as const, required: true }],
+        headers: [...json, { name: "X-SailPoint-Experimental", valueTemplate: "true" }],
+        requiresConfirmation: true,
+        mapping: { id: "id", status: "status", raw: "." },
+      }
+    ),
+  },
 ];

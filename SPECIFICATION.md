@@ -267,13 +267,14 @@ There is no generic proxy route. Every call is a catalog request with its confir
 - **SailPoint ISC identity model.** The visualizer shows lineage: source attributes → identity profile mappings → transforms and rules → identity attributes → provisioning. It can also:
   - show real identity values along the lineage;
   - scan a profile (200 to 5,000 identities);
-  - export the drifts to Excel or CSV.
+  - export the drifts to Excel or CSV;
+  - start ISC attribute synchronization for one identity, or from a scan for the identities that don't match on the attributes you pick (all of them, or a batch you tick).
 
   Rules it keeps:
-  - All 13 of its calls come from the catalog.
+  - All 14 of its calls come from the catalog.
   - The model is built on the server and kept in memory per environment.
   - Identity values are read for the screen only: never stored, logged or sent to the assistant.
-  - It is read-only towards the tenant.
+  - It is read-only towards the tenant, except attribute synchronization: `POST /api/visualizers/isc/identities/sync` (`identityIds`, `confirmed: true`) calls `isc.identities.synchronizeAttributes` once per identity (`POST /identities/v1/{identityId}/synchronize-attributes`, experimental header), with the supervision concurrency, and returns one result per identity — a failure carries ISC's reason and tracking ID and doesn't stop the others. Only target columns count: an identity-vs-origin gap needs an identity refresh, not a sync.
 
   Its design document is [`docs/archive/isc-identity-visualizer-SPEC.md`](docs/archive/isc-identity-visualizer-SPEC.md).
 - **Background schedules** (ISC and Saviynt). A weekly agenda of aggregations, workflows, searches, campaigns and job triggers, with graded overlaps and time-zone handling. It exports to Excel: the *Agenda* sheet laid out like the screen, plus a list.

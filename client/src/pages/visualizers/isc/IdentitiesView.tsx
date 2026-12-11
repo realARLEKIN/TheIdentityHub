@@ -1,7 +1,7 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCw, Search, SquareFunction } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleSlash, Columns3, Download, EqualNot, Filter, History, Loader2, Lock, Network, Play, RefreshCcw, RefreshCw, Search, SquareFunction } from "lucide-react";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,8 @@ import { MECH_COLOR } from "./lineage";
 import { Fold, SidePanel, SubFold } from "./panels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DriftExportDialog } from "./DriftExportDialog";
+import { SyncDialog } from "./SyncDialog";
+import { syncGroups } from "@/lib/iscSync";
 import { logOnce, useIscCallLog } from "./iscConsole";
 import { readScanMemory, readTargetFilter, writeScanMemory, writeTargetFilter, type TargetFilter } from "./scanMemory";
 
@@ -411,6 +413,7 @@ function IdentityPanel({
   const [filter, setFilter] = useState<IscDataStatus | null>(null);
   const [tab, setTab] = useState<"lineage" | "raw">("lineage");
   const [exporting, setExporting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [attrQ, setAttrQ] = useState("");
   const [hiddenCols, setHiddenCols] = useState<string[]>([]);
   const [grouped, setGrouped] = useState(true);
@@ -468,6 +471,10 @@ function IdentityPanel({
                 includeIdentity
               />
             )}
+            <Button variant="outline" size="sm" className="h-7" onClick={() => setSyncing(true)} title={t("visualizer.isc.sync.oneHint")}>
+              <RefreshCcw /> {t("visualizer.isc.sync.button")}
+            </Button>
+            {syncing && <SyncDialog open onOpenChange={setSyncing} environmentId={environmentId} identities={[{ id: id.id, name: id.name }]} />}
             <Button variant="outline" size="icon-sm" onClick={onReload} disabled={refreshing} title={t("visualizer.isc.data.reload")} aria-label={t("visualizer.isc.data.reload")}>
               {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             </Button>
@@ -891,6 +898,9 @@ function ProfileScanView({
   const cell = cellKey ? (shown?.rows.flatMap((r) => r.cells).find((c) => c.attr === cellKey.attr && c.column === cellKey.column) ?? null) : null;
 
   const [exporting, setExporting] = useState<null | "scan" | "cell">(null);
+  // Synchronisation : attributs pré-cochés (tous ceux en écart, ou celui de la cellule ouverte).
+  const [syncAttrs, setSyncAttrs] = useState<string[] | null>(null);
+  const toSync = useMemo(() => syncGroups(shown?.rows ?? [], visibleCell), [shown, targetFilter]); // eslint-disable-line react-hooks/exhaustive-deps
   const profileName = profileOptions.find((o) => o.value === profileId)?.label ?? profileId;
 
   const { logCalls, logFailure } = useIscCallLog(environmentId);
@@ -992,6 +1002,11 @@ function ProfileScanView({
             </span>
           )}
           {shown && (
+            <Button variant="outline" size="sm" onClick={() => setSyncAttrs(toSync.map((g) => g.attr))} disabled={!toSync.length} title={t("visualizer.isc.sync.scanHint")}>
+              <RefreshCcw /> {t("visualizer.isc.sync.button")}
+            </Button>
+          )}
+          {shown && (
             <Button variant="outline" size="sm" onClick={() => setExporting("scan")}>
               <Download /> {t("visualizer.isc.data.export.button")}
             </Button>
@@ -1049,6 +1064,11 @@ function ProfileScanView({
               <p className="p-3 text-sm text-muted-foreground">{t("visualizer.isc.data.scan.noIssue")}</p>
             )}
             <div className="border-t p-2">
+              {cell.sourceId && cell.issues.length > 0 && (
+                <Button variant="outline" size="sm" className="mb-1.5 w-full" onClick={() => setSyncAttrs([cell.attr])}>
+                  <RefreshCcw /> {t("visualizer.isc.sync.cellButton")}
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="w-full" onClick={() => setExporting("cell")}>
                 <Download /> {t("visualizer.isc.data.export.cellButton")}
               </Button>
@@ -1057,6 +1077,7 @@ function ProfileScanView({
         )}
       </SidePanel>
 
+      {syncAttrs && <SyncDialog open onOpenChange={(o) => !o && setSyncAttrs(null)} environmentId={environmentId} groups={toSync} initialAttrs={syncAttrs} />}
       {exporting && (
         <DriftExportDialog
           open

@@ -179,6 +179,11 @@ export const getIscIdentityAnalysis = (environmentId: string, identityId: string
 export const scanIscProfile = (p: { environmentId: string; profileId: string; sample: number }) =>
   request<IscProfileScan>("/isc/identities/scan", { method: "POST", body: JSON.stringify(p) });
 
+/** Synchronisation des attributs : écrit dans le tenant, après confirmation de l'utilisateur. */
+export type IscSyncResult = { identityId: string; ok: boolean; jobId?: string; status?: string; error?: { message: string; i18n?: I18nMessage } };
+export const syncIscIdentities = (p: { environmentId: string; identityIds: string[] }) =>
+  request<{ results: IscSyncResult[]; durationMs: number; trace?: IscCapabilityStatus[] }>("/isc/identities/sync", { method: "POST", body: JSON.stringify({ ...p, confirmed: true }) });
+
 /* ─── Export des écarts (issue #2) ─── */
 
 export type IscDriftFilter = {

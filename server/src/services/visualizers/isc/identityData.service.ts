@@ -5,6 +5,7 @@ import { msg } from "../../../lib/i18nMessage";
 import { runCapability } from "../../apiCatalog/capabilityResolver.service";
 import { loadEnvironnementExecutionContext, type EnvironnementExecutionContext } from "../../apiCatalog/executor.service";
 import { getSupervisionConcurrency } from "../../appSettings.service";
+import { platformReason } from "../../comparator/failure";
 import { lastLoad, type CapabilityStatus } from "./load.service";
 import {
   aggregateScan,
@@ -73,9 +74,9 @@ export async function withTrace<T>(fn: () => Promise<T>): Promise<{ value: T; tr
   return { value, trace: [...trace.values()] };
 }
 
-async function run(environmentId: string, key: string, inputs: Row, ctx: EnvironnementExecutionContext): Promise<unknown> {
+async function run(environmentId: string, key: string, inputs: Row, ctx: EnvironnementExecutionContext, confirmed = false): Promise<unknown> {
   const started = Date.now();
-  const outcome = await runCapability(environmentId, key, inputs, ctx);
+  const outcome = await runCapability(environmentId, key, inputs, ctx, { confirmed });
   const durationMs = Date.now() - started;
   if (!outcome.covered) {
     const m = msg("visualizer.isc.data.errors.missingCall", { key: key });
@@ -89,7 +90,11 @@ async function run(environmentId: string, key: string, inputs: Row, ctx: Environ
   }
   const r = outcome.result;
   if (r.status !== "ok") {
-    const m = msg("visualizer.isc.data.errors.callFailed", { key: key, status: r.httpStatus ?? "—" });
+    // Raison donnée par ISC (`messages[].text`, trackingId) : « HTTP 404 » seul ne dit pas quoi corriger.
+    const reason = platformReason(r.rawBody);
+    const m = reason
+      ? msg("visualizer.isc.data.errors.callFailedReason", { key: key, status: r.httpStatus ?? "—", reason })
+      : msg("visualizer.isc.data.errors.callFailed", { key: key, status: r.httpStatus ?? "—" });
     record(key, { ok: false, durationMs, implementedBy: outcome.request.name, message: m });
     throw new HttpError(502, `Échec de ${key}`, m);
   }
@@ -294,4 +299,34 @@ export async function exportDrifts(
     rows,
     summary: driftSummary(read.analyses, filter),
   };
+}
+
+/* ─── Synchronisation des attributs ─── */
+
+const SYNC_KEY = "isc.identities.synchronizeAttributes";
+export const SYNC_MAX = SCAN_MAX;
+export type SyncResult = { identityId: string; ok: boolean; jobId?: string; status?: string; error?: { message: string; i18n?: ReturnType<typeof msg> } };
+
+/**
+ * Lance la synchronisation des attributs, une identité par appel (l'API ISC n'a pas de lot).
+ * Écrit dans le tenant : la route exige la confirmation de l'utilisateur. Un échec n'arrête pas
+ * les autres identités ; chacune a son résultat.
+ */
+export async function syncIdentities(environmentId: string, identityIds: string[]): Promise<{ results: SyncResult[]; durationMs: number }> {
+  const started = Date.now();
+  const ctx = await loadEnvironnementExecutionContext(environmentId);
+  const concurrency = await getSupervisionConcurrency();
+  const ids = [...new Set(identityIds)];
+  const results: SyncResult[] = new Array(ids.length);
+  await mapBounded(ids, concurrency, async (identityId, i) => {
+    try {
+      const job = obj(await run(environmentId, SYNC_KEY, { identityId }, ctx, true));
+      results[i] = { identityId, ok: true, jobId: str(job?.id), status: str(job?.status) };
+    } catch (err) {
+      // Appel absent du catalogue (409) : même erreur pour toutes, on s'arrête et on le dit.
+      if (err instanceof HttpError && err.status === 409) throw err;
+      results[i] = { identityId, ok: false, error: err instanceof HttpError ? { message: err.message, i18n: err.i18n } : { message: String(err) } };
+    }
+  });
+  return { results, durationMs: Date.now() - started };
 }

@@ -6,7 +6,7 @@ import { installStarterPack, readiness } from "../services/visualizers/isc/catal
 import { lastLoad, loadIscModel, type IscRawModel } from "../services/visualizers/isc/load.service";
 import { visualizerAvailability } from "../services/visualizers/registry";
 import { installSchedulePack, lastScheduleLoad, loadSchedules, scheduleEnvironments, scheduleReadiness, scheduleWeek, type ScheduleLoad } from "../services/visualizers/schedules/load.service";
-import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, withTrace } from "../services/visualizers/isc/identityData.service";
+import { analyzeOne, exportDrifts, scanProfile, searchIdentities, SCAN_MAX, SYNC_MAX, syncIdentities, withTrace } from "../services/visualizers/isc/identityData.service";
 
 /**
  * Visualiseurs — premier d'entre eux : le modèle d'identité SailPoint ISC.
@@ -173,6 +173,21 @@ visualizersRouter.post(
       .extend({ profileId: z.string().trim().min(1), sample: z.coerce.number().int().min(1).max(SCAN_MAX).default(200) })
       .parse(req.body);
     const { value, trace } = await withTrace(() => scanProfile(environmentId, profileId, sample));
+    res.json({ ...value, trace });
+  })
+);
+
+/**
+ * Synchronisation des attributs (écrit dans le tenant) : une identité, un lot choisi ou toutes
+ * celles en écart. `confirmed` : l'utilisateur a validé la liste dans la boîte de confirmation.
+ */
+visualizersRouter.post(
+  "/isc/identities/sync",
+  asyncHandler(async (req, res) => {
+    const { environmentId, identityIds } = envSchema
+      .extend({ identityIds: z.array(z.string().trim().min(1)).min(1).max(SYNC_MAX), confirmed: z.literal(true) })
+      .parse(req.body);
+    const { value, trace } = await withTrace(() => syncIdentities(environmentId, identityIds));
     res.json({ ...value, trace });
   })
 );
