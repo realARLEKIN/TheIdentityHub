@@ -21,6 +21,7 @@ import { FILE_INPUT_MAX_BYTES, FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSize, forma
 import { BulkConfirmDialog, type BulkConfirmation } from "./BulkConfirmDialog";
 import { RunProgressPanel } from "./RunProgressPanel";
 import { ScenarioFlow } from "../designer/ScenarioFlow";
+import { FlowViewport } from "../designer/FlowViewport";
 import { useDescribeStep } from "../designer/stepKinds";
 import { etapeA } from "@/lib/bulk/tree";
 
@@ -314,7 +315,7 @@ export function BulkRunner({
               <h2 className="text-sm font-medium">{t("bulk.flow.reviewTitle")}</h2>
               <span className="text-xs text-muted-foreground">{t("bulk.flow.reviewHint")}</span>
             </div>
-            <div className="max-h-[60vh] overflow-auto rounded-md border bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] p-2">
+            <FlowViewport className="h-[60vh] overflow-hidden rounded-md border">
               <ScenarioFlow
                 steps={scenario.steps}
                 describe={describe}
@@ -324,7 +325,7 @@ export function BulkRunner({
                 onSelect={(p) => setFiltreEtape(filtreEtape === p ? null : p)}
                 stats={progress.stepStats}
               />
-            </div>
+            </FlowViewport>
           </section>
         )}
 
