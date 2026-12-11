@@ -146,7 +146,8 @@ export type ExportedBulkStep = {
   target:
     | { kind: "request"; requestRef: string }
     | { kind: "sequence"; sequenceRef: string }
-    | { kind: "capability"; key: string; solutionRef: string | null };
+    | { kind: "capability"; key: string; solutionRef: string | null }
+    | { kind: "wait"; seconds: number };
   mappings: {
     param: string;
     source:

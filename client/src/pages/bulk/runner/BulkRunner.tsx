@@ -411,7 +411,10 @@ export function BulkRunner({
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{step.index + 1}</Badge>
                     {step.method && <span className="font-mono text-[11px] text-muted-foreground">{step.method}</span>}
-                    <span className="min-w-0 flex-1 truncate font-medium">{step.label}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {step.label ||
+                        (step.target.kind === "wait" ? t("bulk.designer.waitLabel", { seconds: step.target.seconds }) : "")}
+                    </span>
                     {step.solution && <Badge variant="outline">{step.solution.name}</Badge>}
                     {step.requiresConfirmation && <Badge variant="outline">{t("bulk.run.mutating")}</Badge>}
                   </div>

@@ -65,6 +65,7 @@ export function calculerBesoins(
 
   scenario.steps.forEach((step, stepIndex) => {
     const target = step.target;
+    if (target.kind === "wait") return;
     if (target.kind === "request" || target.kind === "sequence") {
       const source =
         target.kind === "request"

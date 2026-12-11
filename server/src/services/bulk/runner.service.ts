@@ -1,4 +1,5 @@
 import type { FileInput } from "../../schemas/apiCatalog.schema";
+import { attendre } from "./wait";
 import crypto from "node:crypto";
 
 import { mapBounded } from "../../lib/concurrency";
@@ -364,6 +365,12 @@ async function jouerEtape(args: {
   resultat: RowResult;
 }): Promise<IssueEtape> {
   const { state, step, plan, entrees, context, simulate, memo, resultat } = args;
+
+  if (step.target.kind === "wait") {
+    // La simulation n'envoie rien : attendre n'y aurait aucun effet à laisser se propager.
+    if (!simulate) await attendre(step.target.seconds * 1000, state);
+    return { ok: true, extracted: null };
+  }
 
   if (!plan.resolved || !plan.request || !plan.environmentId || !context) {
     return { ok: false, message: `Étape non résolue sur ce lot : ${plan.label}` };

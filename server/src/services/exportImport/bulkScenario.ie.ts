@@ -47,7 +47,9 @@ export async function exportBulkScenarios(db: Db, scenarioIds: string[]): Promis
     steps: parseSteps(r.steps).map((step): ExportedBulkStep => ({
       name: step.name,
       target:
-        step.target.kind === "capability"
+        step.target.kind === "wait"
+          ? step.target
+          : step.target.kind === "capability"
           ? { kind: "capability", key: step.target.key, solutionRef: step.target.solutionId ?? null }
           : step.target.kind === "request"
             ? { kind: "request", requestRef: step.target.id }
@@ -73,7 +75,7 @@ export async function solutionsDesScenarios(db: Db, scenarioIds: string[]): Prom
     for (const step of scenario.steps) {
       if (step.target.kind === "request") requestIds.push(step.target.requestRef);
       else if (step.target.kind === "sequence") sequenceIds.push(step.target.sequenceRef);
-      else if (step.target.solutionRef) solutionIds.add(step.target.solutionRef);
+      else if (step.target.kind === "capability" && step.target.solutionRef) solutionIds.add(step.target.solutionRef);
     }
   }
 
@@ -110,6 +112,7 @@ function cibleImportee(
   sequenceRefMap: Map<string, string>,
   solutionRefMap: Map<string, string>
 ): BulkStep["target"] {
+  if (step.target.kind === "wait") return step.target;
   if (step.target.kind === "capability") {
     // Une épingle de solution non importée est retirée plutôt que de pointer dans le vide :
     // le scénario redevient simplement « servi par la solution qui implémente la clé ».

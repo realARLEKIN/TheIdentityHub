@@ -2053,7 +2053,12 @@
       "deleteConfirm": "Le scénario et ses étapes seront supprimés. Les requêtes et séquences qu'il enchaîne ne sont pas touchées.",
       "deleteSuccess": "Scénario supprimé.",
       "deleteFailed": "Échec de la suppression du scénario.",
-      "fileConstantPlaceholder": "Nom du fichier joint au lancement"
+      "fileConstantPlaceholder": "Nom du fichier joint au lancement",
+      "targetWait": "Attente",
+      "waitSeconds": "Durée d'attente de l'étape {{step}}, en secondes",
+      "waitUnit": "secondes (1–300)",
+      "waitHint": "Met cette ligne en pause avant l'étape suivante, le temps qu'un changement appliqué de façon asynchrone par la plateforme prenne effet. Ignorée en simulation ; une exécution annulée cesse d'attendre aussitôt.",
+      "waitLabel": "Attente {{seconds}} s"
     },
     "run": {
       "description": "Rejoue un scénario pour chaque ligne d’un fichier CSV, ou une seule fois quand le scénario n’a besoin d’aucun fichier. Le fichier est lu dans votre navigateur : il n’est jamais déposé sur le serveur, et il est relâché à la fin du traitement.",

@@ -158,6 +158,14 @@ export async function planScenario(
       onError: step.onError,
     };
 
+    // Une attente n'appelle rien : pas de solution, pas de paramètre, toujours résolue.
+    if (step.target.kind === "wait") {
+      // Libellé laissé vide sans nom : l'écran le traduit à partir de `target`.
+      plan.resolved = true;
+      plans.push(plan);
+      continue;
+    }
+
     let definition: Omit<ApiRequestDefinition, "requiresConfirmation"> | null = null;
     let requiresConfirmationBrut: boolean | null = null;
     let solutionId: string | null = null;
@@ -332,7 +340,7 @@ export async function besoinsDuScenario(steps: BulkStep[]): Promise<{
     } else if (step.target.kind === "sequence") {
       const row = await prisma.apiSequence.findUnique({ where: { id: step.target.id }, select: { solutionId: true } });
       if (row) solutionIds.add(row.solutionId);
-    } else {
+    } else if (step.target.kind === "capability") {
       capabilityKeys.push({ key: step.target.key, solutionId: step.target.solutionId ?? null });
       if (step.target.solutionId) solutionIds.add(step.target.solutionId);
     }

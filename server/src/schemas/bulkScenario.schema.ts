@@ -12,7 +12,9 @@ import { FILE_INPUTS_MAX_TOTAL_BYTES, fileInputSchema } from "./apiCatalog.schem
  * C'est ce qui permet d'enchaîner deux plateformes sur la même ligne.
  */
 
-export const STEP_TARGET_KINDS = ["request", "sequence", "capability"] as const;
+export const STEP_TARGET_KINDS = ["request", "sequence", "capability", "wait"] as const;
+/** Pause maximale d'une étape « attente » : au-delà, c'est un autre lot qu'il faut planifier. */
+export const WAIT_MAX_SECONDS = 300;
 export const STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
 
 /**
@@ -21,6 +23,9 @@ export const STEP_ERROR_POLICIES = ["stopRow", "continue"] as const;
  *
  * `solutionId` épingle facultativement la solution qui doit servir la capability : utile quand
  * plusieurs environnements du lot l'implémentent, cas qui serait sinon ambigu (cf. plan).
+ *
+ * `wait` n'appelle rien : il met la LIGNE en pause, le temps qu'un changement asynchrone de la
+ * plateforme prenne effet avant l'étape suivante.
  */
 export const stepTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("request"), id: z.string().trim().min(1) }),
@@ -30,6 +35,7 @@ export const stepTargetSchema = z.discriminatedUnion("kind", [
     key: z.string().trim().min(1),
     solutionId: z.string().trim().min(1).nullable().optional(),
   }),
+  z.object({ kind: z.literal("wait"), seconds: z.number().int().min(1).max(WAIT_MAX_SECONDS) }),
 ]);
 
 /**

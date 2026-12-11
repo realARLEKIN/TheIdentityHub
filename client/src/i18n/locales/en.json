@@ -2053,7 +2053,12 @@
       "deleteConfirm": "The scenario and its steps will be deleted. The requests and sequences it chains are untouched.",
       "deleteSuccess": "Scenario deleted.",
       "deleteFailed": "Could not delete the scenario.",
-      "fileConstantPlaceholder": "Name of the file attached at launch"
+      "fileConstantPlaceholder": "Name of the file attached at launch",
+      "targetWait": "Wait",
+      "waitSeconds": "Wait duration of step {{step}}, in seconds",
+      "waitUnit": "seconds (1–300)",
+      "waitHint": "Pauses this row before the next step, so a change the platform applies asynchronously can take effect. Skipped in simulation; a cancelled run stops waiting at once.",
+      "waitLabel": "Wait {{seconds}} s"
     },
     "run": {
       "description": "Replays a scenario for every row of a CSV file, or once when the scenario needs no file. The file is read in your browser: it never reaches the server, and it is released once processing ends.",

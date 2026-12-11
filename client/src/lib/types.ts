@@ -825,7 +825,9 @@ export type BulkStepErrorPolicy = (typeof BULK_STEP_ERROR_POLICIES)[number];
 export type BulkStepTarget =
   | { kind: "request"; id: string }
   | { kind: "sequence"; id: string }
-  | { kind: "capability"; key: string; solutionId?: string | null };
+  | { kind: "capability"; key: string; solutionId?: string | null }
+  /** Pause de la ligne avant l'étape suivante (1 à 300 s) : rien n'est appelé. */
+  | { kind: "wait"; seconds: number };
 
 /** Ce qui alimente un paramètre : une colonne du fichier, une sortie précédente, ou une constante. */
 export type BulkStepSource =

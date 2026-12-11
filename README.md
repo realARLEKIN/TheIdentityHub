@@ -110,6 +110,7 @@ Replay a chain of API calls for every row of a CSV — across platforms, with si
 
 - Replay a chain of catalog calls **for each row of a CSV**: create hundreds of accounts, revoke a list of accesses, open tickets.
 - A scenario belongs to **no single solution**: each step carries its own, so one row can **read on one platform and write on another**, feeding the second call with a value extracted from the first.
+- A **Wait** step pauses the row for 1 to 300 seconds before the next step, for platforms that apply a change asynchronously (skipped in simulation; cancelling a run stops the wait at once).
 - Guided run: **client → scenario → environments → what will happen → file**. Only the scenarios that client's environments can serve are offered, the tenant is picked for you when there is only one, and the steps are shown before the file is asked for.
 - The **file never leaves the page**: it is read in the browser, only the retained rows are sent at launch, and they are released when the batch ends.
 - **Blocked before it starts** if a required parameter is fed by neither a column nor an earlier step's output — the missing headers are named.

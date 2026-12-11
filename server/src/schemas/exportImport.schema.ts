@@ -14,7 +14,7 @@ import {
 } from "./apiCatalog.schema";
 import { widgetSchema } from "./dashboard.schema";
 import { templateContenuSchema } from "./flowMatrixTemplate.schema";
-import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES } from "./bulkScenario.schema";
+import { stepMappingSchema, stepOutputSchema, STEP_ERROR_POLICIES, WAIT_MAX_SECONDS } from "./bulkScenario.schema";
 import { PACKAGE_FORMAT, SUPPORTED_PACKAGE_VERSIONS } from "../services/exportImport/types";
 
 /** Méthodes que les packages v1/v2 considéraient comme mutantes par dérivation. */
@@ -245,6 +245,7 @@ export const packageSchema = z.preprocess(upgradeLegacyPackage, z.object({
               z.object({ kind: z.literal("request"), requestRef: z.string() }),
               z.object({ kind: z.literal("sequence"), sequenceRef: z.string() }),
               z.object({ kind: z.literal("capability"), key: z.string(), solutionRef: z.string().nullable().default(null) }),
+              z.object({ kind: z.literal("wait"), seconds: z.number().int().min(1).max(WAIT_MAX_SECONDS) }),
             ]),
             mappings: z.array(stepMappingSchema).default([]),
             outputs: z.array(stepOutputSchema).default([]),

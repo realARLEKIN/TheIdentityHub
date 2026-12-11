@@ -30,6 +30,8 @@ import { SaveButton } from "@/components/SaveButton";
 const ScenarioDiagram = lazy(() => import("./ScenarioDiagram").then((m) => ({ default: m.ScenarioDiagram })));
 
 const STEP_GROUP = "bulk-steps";
+/** Miroir de WAIT_MAX_SECONDS côté serveur. */
+const WAIT_MAX_SECONDS = 300;
 
 /**
  * Libellés des valeurs de listes déroulantes.
@@ -42,6 +44,7 @@ const LIBELLES_CIBLE: Record<string, string> = {
   request: "bulk.designer.targetRequest",
   sequence: "bulk.designer.targetSequence",
   capability: "bulk.designer.targetCapability",
+  wait: "bulk.designer.targetWait",
 };
 
 const LIBELLES_ERREUR: Record<string, string> = {
@@ -122,12 +125,15 @@ export function ScenarioEditor({
 
   /** Changer de type de cible remet à zéro les correspondances : les paramètres diffèrent. */
   function setTargetKind(index: number, kind: BulkStepTarget["kind"]) {
-    const target: BulkStepTarget = kind === "capability" ? { kind, key: "" } : { kind, id: "" };
-    patchStep(index, { target, mappings: [] });
+    const target: BulkStepTarget =
+      kind === "wait" ? { kind, seconds: 5 } : kind === "capability" ? { kind, key: "" } : { kind, id: "" };
+    // Une attente ne produit rien : ses sorties n'auraient aucune valeur à exposer.
+    patchStep(index, { target, mappings: [], ...(kind === "wait" ? { outputs: [] } : {}) });
   }
 
   function setTargetValue(index: number, value: string) {
     const courant = draft.steps[index].target;
+    if (courant.kind === "wait") return;
     const target: BulkStepTarget =
       courant.kind === "capability" ? { kind: "capability", key: value } : { kind: courant.kind, id: value };
     patchStep(index, { target, mappings: [] });
@@ -277,7 +283,8 @@ export function ScenarioEditor({
               {draft.steps.map((step, index) => {
                 const cible = cibles[index];
                 const alias = aliasDisponibles(index);
-                const valeurCible = step.target.kind === "capability" ? step.target.key : step.target.id;
+                const valeurCible =
+                  step.target.kind === "capability" ? step.target.key : step.target.kind === "wait" ? "" : step.target.id;
                 const solutionsPossibles =
                   step.target.kind === "capability" ? solutionsImplementant(step.target.key, catalogue) : [];
 
@@ -302,9 +309,28 @@ export function ScenarioEditor({
                             <SelectItem value="request">{t("bulk.designer.targetRequest")}</SelectItem>
                             <SelectItem value="sequence">{t("bulk.designer.targetSequence")}</SelectItem>
                             <SelectItem value="capability">{t("bulk.designer.targetCapability")}</SelectItem>
+                            <SelectItem value="wait">{t("bulk.designer.targetWait")}</SelectItem>
                           </SelectContent>
                         </Select>
                         {cible.method && <MethodBadge method={cible.method as ApiRequest["method"]} />}
+                        {step.target.kind === "wait" ? (
+                          <div className="flex min-w-48 flex-1 items-center gap-2">
+                            <Input
+                              type="number"
+                              min={1}
+                              max={WAIT_MAX_SECONDS}
+                              step={1}
+                              className="w-24"
+                              aria-label={t("bulk.designer.waitSeconds", { step: index + 1 })}
+                              value={step.target.seconds}
+                              onChange={(e) => {
+                                const seconds = Math.min(WAIT_MAX_SECONDS, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                                patchStep(index, { target: { kind: "wait", seconds } });
+                              }}
+                            />
+                            <span className="text-sm text-muted-foreground">{t("bulk.designer.waitUnit")}</span>
+                          </div>
+                        ) : (
                         <div className="min-w-48 flex-1">
                           <SearchableSelect aria-label={t("a11y.stepTarget", { step: index + 1 })}
                             value={valeurCible}
@@ -320,6 +346,7 @@ export function ScenarioEditor({
                             }
                           />
                         </div>
+                        )}
                         {draft.steps.length > 1 && (
                           <Button aria-label={t("a11y.removeRow")} title={t("a11y.removeRow")}
                             type="button"
@@ -332,6 +359,10 @@ export function ScenarioEditor({
                         )}
                       </div>
 
+                      {step.target.kind === "wait" ? (
+                        <p className="text-xs text-muted-foreground">{t("bulk.designer.waitHint")}</p>
+                      ) : (
+                      <>
                       {/* Quelle solution sert l'étape — l'information clé d'un scénario qui en mêle plusieurs. */}
                       {cible.solution && (
                         <p className="text-xs text-muted-foreground">
@@ -516,6 +547,8 @@ export function ScenarioEditor({
                           <Plus /> {t("bulk.designer.addOutput")}
                         </Button>
                       </div>
+                      </>
+                      )}
                     </div>
                   </SortableRow>
                 );
@@ -548,7 +581,11 @@ export function ScenarioEditor({
               <Suspense fallback={<Skeleton className="h-64 w-full" />}>
                 <ScenarioDiagram
                   steps={draft.steps.map((step, index) => ({
-                    label: step.name || cibles[index].label || t("bulk.designer.unresolvedStep"),
+                    label:
+                      step.name ||
+                      (step.target.kind === "wait"
+                        ? t("bulk.designer.waitLabel", { seconds: step.target.seconds })
+                        : cibles[index].label || t("bulk.designer.unresolvedStep")),
                     method: cibles[index].method,
                     solution: cibles[index].solution?.name,
                     columns: step.mappings
