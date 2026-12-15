@@ -80,6 +80,9 @@ function lireRecents(): string[] {
  * actions (lancer la supervision, vérifier la santé, rendre un client actif) pour agir sans
  * ouvrir la fiche d'abord. Vide, elle propose les dernières entrées ouvertes.
  */
+/** Ouvre la recherche depuis une autre page : `window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))`. */
+export const OPEN_SEARCH_EVENT = "ih:open-search";
+
 export function GlobalSearch() {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -117,8 +120,13 @@ export function GlobalSearch() {
         setOpen(true);
       }
     };
+    const ouvrir = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_SEARCH_EVENT, ouvrir);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_SEARCH_EVENT, ouvrir);
+    };
   }, []);
 
   const entries = useMemo<Entry[]>(() => {

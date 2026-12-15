@@ -64,9 +64,33 @@
     "inactive": "Inactive"
   },
   "notFound": {
-    "code": "Error 404",
-    "title": "Page not found",
-    "backHome": "Back to home"
+    "code": "HTTP 404 · not found",
+    "title": "This page has no identity",
+    "subtitle": "No source correlates it, no role grants it, and the last access review could not find it either.",
+    "backHome": "Back to home",
+    "goBack": "Go back",
+    "search": "Search",
+    "anotherReviewer": "Ask another reviewer",
+    "review": {
+      "requestedBy": "Requested by",
+      "you": "You",
+      "entitlement": "Entitlement",
+      "source": "Source",
+      "noSource": "none (uncorrelated)",
+      "decision": "Decision",
+      "notFound": "Not found",
+      "note": "Reviewer note"
+    },
+    "notes": [
+      "These aren't the pages you're looking for.",
+      "There is no spoon. There is no page either.",
+      "Don't panic. Your access is fine; this page just never existed.",
+      "Aggregated every source twice. Still nothing.",
+      "Provisioned in a parallel universe, revoked in this one.",
+      "Even the service account couldn't find it, and it has access to everything.",
+      "Orphan account detected. Owner unknown. Probably this page.",
+      "Requested by you, certified by nobody, granted by no one."
+    ]
   },
   "search": {
     "placeholder": "Search something…",

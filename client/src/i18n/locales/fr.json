@@ -64,9 +64,33 @@
     "inactive": "Inactif"
   },
   "notFound": {
-    "code": "Erreur 404",
-    "title": "Page introuvable",
-    "backHome": "Retour à l'accueil"
+    "code": "HTTP 404 · introuvable",
+    "title": "Cette page n'a pas d'identité",
+    "subtitle": "Aucune source ne la corrèle, aucun rôle ne l'accorde, et la dernière revue d'accès ne l'a pas trouvée non plus.",
+    "backHome": "Retour à l'accueil",
+    "goBack": "Revenir",
+    "search": "Rechercher",
+    "anotherReviewer": "Demander à un autre réviseur",
+    "review": {
+      "requestedBy": "Demandé par",
+      "you": "Vous",
+      "entitlement": "Droit",
+      "source": "Source",
+      "noSource": "aucune (non corrélée)",
+      "decision": "Décision",
+      "notFound": "Introuvable",
+      "note": "Note du réviseur"
+    },
+    "notes": [
+      "Ce n'est pas la page que vous recherchez.",
+      "La cuillère n'existe pas. La page non plus.",
+      "Pas de panique : vos accès vont bien, cette page n'a simplement jamais existé.",
+      "Toutes les sources agrégées deux fois. Toujours rien.",
+      "Provisionnée dans un univers parallèle, révoquée dans celui-ci.",
+      "Même le compte de service ne l'a pas trouvée, et il a accès à tout.",
+      "Compte orphelin détecté. Propriétaire inconnu. Sans doute cette page.",
+      "Demandée par vous, certifiée par personne, accordée par aucun."
+    ]
   },
   "search": {
     "placeholder": "Rechercher…",
