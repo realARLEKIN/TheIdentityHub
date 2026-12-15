@@ -44,7 +44,10 @@ export function parseCsv(source: string, hasHeader: boolean): ParsedCsv {
   const delimiter = result.meta.delimiter || ",";
 
   if (hasHeader) {
-    const rows = result.data as Record<string, string>[];
+    // Une ligne plus longue que l'en-tête (souvent un « ; » final d'un export Excel) reçoit de
+    // papaparse un tableau `__parsed_extra`. Ces cellules sans en-tête ne sont adressables par
+    // aucun nom : on les retire, sinon une ligne n'est plus un simple objet texte→texte.
+    const rows = (result.data as Record<string, unknown>[]).map(({ __parsed_extra: _extra, ...cells }) => cells as Record<string, string>);
     const columns = result.meta.fields ?? [];
     return { columns, rows, delimiter };
   }
