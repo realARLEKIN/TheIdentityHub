@@ -30,7 +30,7 @@ import type { ApiMethod, RunConfirmation, ParamInputValue } from "@/lib/types";
 type CompareMode = "capability" | "direct";
 
 /** Forme unifiée d'une cible résolue (requête ou séquence), qu'elle vienne d'une capability ou du choix direct. */
-type ResolvedTarget = {
+export type ApiCompareTarget = {
   id: string;
   name: string;
   type: "request" | "sequence";
@@ -45,29 +45,14 @@ function envLabel(env: { client?: { name: string }; classification: string; tena
 }
 
 /**
- * Troisième source d'un côté du comparateur générique (Lot G) : exécuter en direct une
- * capability OU une requête/séquence choisie directement dans le catalogue, sur un
- * Environnement. Contrairement à `CapabilityDataSource.tsx` (Qualité de données), aucun
- * filtre de `kind` n'est appliqué — le comparateur compare n'importe quel type de résultat —
- * et toutes les méthodes HTTP sont admises (pas seulement les lectures).
+ * Choix de la cible d'un appel (capability ou requête/séquence directe), sans environnement ni
+ * variables. Utilisé seul par le mode « même objet » du comparateur, où la cible est commune aux
+ * deux côtés.
  */
-export function ApiCompareSource({
-  sideLabel,
-  onLoaded,
-}: {
-  /** Libellé du côté (« Gauche »/« Droite ») — utilisé dans la console d'activité. */
-  sideLabel: string;
-  onLoaded: (side: CompareSideState) => void;
-}) {
+export function ApiTargetPicker({ onChange }: { onChange: (target: ApiCompareTarget | null) => void }) {
   const { t } = useTranslation();
-  const tMessage = useI18nMessage();
-  const { push } = useConsole();
-
   const { data: capabilities } = useCapabilities();
   const { data: solutions } = useSolutions();
-  const { data: environments } = useEnvironnements();
-  const runApiRequest = useRunApiRequest();
-  const runSequence = useRunSequence();
 
   const [mode, setMode] = useState<CompareMode>("capability");
 
@@ -95,7 +80,7 @@ export function ApiCompareSource({
   );
 
   // --- Résolution unifiée -----------------------------------------------------
-  const resolved: ResolvedTarget | null = useMemo(() => {
+  const resolved: ApiCompareTarget | null = useMemo(() => {
     if (mode === "capability") {
       if (!implementerChoisi) return null;
       return {
@@ -120,6 +105,126 @@ export function ApiCompareSource({
     return { id: seq.id, name: seq.name, type: "sequence", method: null, solutionId: directSolutionId, solutionName };
   }, [mode, implementerChoisi, directTargetId, directSolutionId, directRequests, directSequences, solutions]);
 
+  useEffect(() => {
+    setImplementerId("");
+  }, [capabilityId]);
+
+  useEffect(() => {
+    if (!implementerId && implementers && implementers.length > 0) setImplementerId(implementers[0].id);
+  }, [implementers, implementerId]);
+
+  useEffect(() => {
+    setDirectTargetId("");
+  }, [directSolutionId]);
+
+  useEffect(() => {
+    onChange(resolved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolved]);
+
+  return (
+    <div className="space-y-3">
+      <Tabs value={mode} onValueChange={(v) => setMode(v as CompareMode)}>
+        <TabsList>
+          <TabsTrigger value="capability">{t("toolbox.compare.source.modeCapability")}</TabsTrigger>
+          <TabsTrigger value="direct">{t("toolbox.compare.source.modeDirect")}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {mode === "capability" ? (
+        <div className={cn("grid gap-3", showImplementerPicker ? "sm:grid-cols-2" : "sm:grid-cols-1")}>
+          <div className="space-y-1">
+            <Label className="text-xs">{t("toolbox.compare.source.capabilityLabel")}</Label>
+            <SearchableSelect aria-label={t("toolbox.compare.source.capabilityLabel")}
+              className="w-full"
+              value={capabilityId}
+              onValueChange={setCapabilityId}
+              placeholder={t("toolbox.compare.source.capabilityPlaceholder")}
+              options={(capabilities ?? []).map((c) => ({ value: c.id, label: `${c.label} (${c.key})` }))}
+            />
+          </div>
+          {showImplementerPicker && (
+            <div className="space-y-1">
+              <Label className="text-xs">{t("toolbox.compare.source.implementerLabel")}</Label>
+              <SearchableSelect aria-label={t("toolbox.compare.source.implementerLabel")}
+                className="w-full"
+                value={implementerId}
+                onValueChange={setImplementerId}
+                disabled={!capabilityId || (implementers ?? []).length === 0}
+                options={(implementers ?? []).map((r) => ({
+                  value: r.id,
+                  label: r.type === "sequence" ? `${r.name} · ${r.solutionName} (séquence)` : `${r.name} · ${r.solutionName}`,
+                }))}
+              />
+            </div>
+          )}
+          {capabilityId && implementers && implementers.length === 0 && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">{t("toolbox.compare.source.noImplementer")}</p>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label className="text-xs">{t("toolbox.compare.source.solutionLabel")}</Label>
+            <SearchableSelect aria-label={t("toolbox.compare.source.solutionLabel")}
+              className="w-full"
+              value={directSolutionId}
+              onValueChange={setDirectSolutionId}
+              placeholder={t("toolbox.compare.source.solutionPlaceholder")}
+              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.name }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">{t("toolbox.compare.source.targetLabel")}</Label>
+            <SearchableSelect aria-label={t("toolbox.compare.source.targetLabel")}
+              className="w-full"
+              value={directTargetId}
+              onValueChange={setDirectTargetId}
+              disabled={!directSolutionId}
+              placeholder={t("toolbox.compare.source.targetPlaceholder")}
+              options={directTargetOptions.map((o) => ({ value: o.value, label: o.label }))}
+            />
+          </div>
+          {directSolutionId && directTargetOptions.length === 0 && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">{t("toolbox.compare.source.noTarget")}</p>
+          )}
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+/**
+ * Troisième source d'un côté du comparateur générique (Lot G) : exécuter en direct une
+ * capability OU une requête/séquence choisie directement dans le catalogue, sur un
+ * Environnement. Contrairement à `CapabilityDataSource.tsx` (Qualité de données), aucun
+ * filtre de `kind` n'est appliqué — le comparateur compare n'importe quel type de résultat —
+ * et toutes les méthodes HTTP sont admises (pas seulement les lectures).
+ */
+export function ApiCompareSource({
+  sideLabel,
+  target,
+  onLoaded,
+}: {
+  /** Cible imposée (mode « même objet ») : masque le choix de la cible, garde environnement et variables. */
+  target?: ApiCompareTarget | null;
+  /** Libellé du côté (« Gauche »/« Droite ») — utilisé dans la console d'activité. */
+  sideLabel: string;
+  onLoaded: (side: CompareSideState) => void;
+}) {
+  const { t } = useTranslation();
+  const tMessage = useI18nMessage();
+  const { push } = useConsole();
+
+  const { data: environments } = useEnvironnements();
+  const runApiRequest = useRunApiRequest();
+  const runSequence = useRunSequence();
+
+  // `target` fourni : cible commune choisie ailleurs (mode « même objet ») ; sinon choix local.
+  const [ownTarget, setOwnTarget] = useState<ApiCompareTarget | null>(null);
+  const resolved = target === undefined ? ownTarget : target;
+
   // --- Résolution des paramètres attendus (toujours via la requête source, directe ou via une séquence) --
   const requestForParamsId = resolved?.type === "request" ? resolved.id : undefined;
   const { data: requestDetail } = useApiRequest(requestForParamsId);
@@ -140,18 +245,6 @@ export function ApiCompareSource({
   const [confirmation, setConfirmation] = useState<RunConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadedSide, setLoadedSide] = useState<CompareSideState | null>(null);
-
-  useEffect(() => {
-    setImplementerId("");
-  }, [capabilityId]);
-
-  useEffect(() => {
-    if (!implementerId && implementers && implementers.length > 0) setImplementerId(implementers[0].id);
-  }, [implementers, implementerId]);
-
-  useEffect(() => {
-    setDirectTargetId("");
-  }, [directSolutionId]);
 
   useEffect(() => {
     setEnvironnementId(envDispo[0]?.id ?? "");
@@ -233,72 +326,7 @@ export function ApiCompareSource({
 
   return (
     <div className="space-y-3">
-      <Tabs value={mode} onValueChange={(v) => setMode(v as CompareMode)}>
-        <TabsList>
-          <TabsTrigger value="capability">{t("toolbox.compare.source.modeCapability")}</TabsTrigger>
-          <TabsTrigger value="direct">{t("toolbox.compare.source.modeDirect")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {mode === "capability" ? (
-        <div className={cn("grid gap-3", showImplementerPicker ? "sm:grid-cols-2" : "sm:grid-cols-1")}>
-          <div className="space-y-1">
-            <Label className="text-xs">{t("toolbox.compare.source.capabilityLabel")}</Label>
-            <SearchableSelect aria-label={t("toolbox.compare.source.capabilityLabel")}
-              className="w-full"
-              value={capabilityId}
-              onValueChange={setCapabilityId}
-              placeholder={t("toolbox.compare.source.capabilityPlaceholder")}
-              options={(capabilities ?? []).map((c) => ({ value: c.id, label: `${c.label} (${c.key})` }))}
-            />
-          </div>
-          {showImplementerPicker && (
-            <div className="space-y-1">
-              <Label className="text-xs">{t("toolbox.compare.source.implementerLabel")}</Label>
-              <SearchableSelect aria-label={t("toolbox.compare.source.implementerLabel")}
-                className="w-full"
-                value={implementerId}
-                onValueChange={setImplementerId}
-                disabled={!capabilityId || (implementers ?? []).length === 0}
-                options={(implementers ?? []).map((r) => ({
-                  value: r.id,
-                  label: r.type === "sequence" ? `${r.name} · ${r.solutionName} (séquence)` : `${r.name} · ${r.solutionName}`,
-                }))}
-              />
-            </div>
-          )}
-          {capabilityId && implementers && implementers.length === 0 && (
-            <p className="text-xs text-muted-foreground sm:col-span-2">{t("toolbox.compare.source.noImplementer")}</p>
-          )}
-        </div>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label className="text-xs">{t("toolbox.compare.source.solutionLabel")}</Label>
-            <SearchableSelect aria-label={t("toolbox.compare.source.solutionLabel")}
-              className="w-full"
-              value={directSolutionId}
-              onValueChange={setDirectSolutionId}
-              placeholder={t("toolbox.compare.source.solutionPlaceholder")}
-              options={(solutions ?? []).map((s) => ({ value: s.id, label: s.name }))}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">{t("toolbox.compare.source.targetLabel")}</Label>
-            <SearchableSelect aria-label={t("toolbox.compare.source.targetLabel")}
-              className="w-full"
-              value={directTargetId}
-              onValueChange={setDirectTargetId}
-              disabled={!directSolutionId}
-              placeholder={t("toolbox.compare.source.targetPlaceholder")}
-              options={directTargetOptions.map((o) => ({ value: o.value, label: o.label }))}
-            />
-          </div>
-          {directSolutionId && directTargetOptions.length === 0 && (
-            <p className="text-xs text-muted-foreground sm:col-span-2">{t("toolbox.compare.source.noTarget")}</p>
-          )}
-        </div>
-      )}
+      {target === undefined && <ApiTargetPicker onChange={setOwnTarget} />}
 
       <div className="space-y-1">
         <Label className="text-xs">{t("toolbox.compare.source.environmentLabel")}</Label>

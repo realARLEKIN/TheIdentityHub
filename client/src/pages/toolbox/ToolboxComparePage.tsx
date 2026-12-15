@@ -14,6 +14,9 @@ import { diffExtracted, summarizeDiff, type DiffRow, type DiffStatus } from "@/l
 import { compileIgnorePatterns, diffSideBySideIgnoring, ignoreInRows } from "@/lib/toolbox/ignorePatterns";
 import { summarizeSideBySide, toDiffText, type SideBySideRow } from "@/lib/toolbox/textDiff";
 import { isStructuredComparable, type CompareSideState } from "@/lib/toolbox/compareSource";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ApiTargetPicker, type ApiCompareTarget } from "@/pages/toolbox/components/ApiCompareSource";
 import { CompareSourcePanel } from "@/pages/toolbox/components/CompareSourcePanel";
 import { OutputPanel } from "@/pages/toolbox/components/OutputPanel";
 import { SideBySideDiff } from "@/pages/toolbox/components/SideBySideDiff";
@@ -66,10 +69,31 @@ export function ToolboxComparePage() {
   const [ignoreKeyOrder, setIgnoreKeyOrder] = useState(false);
   const [ignoreSource, setIgnoreSource] = useState("");
   const ignore = useMemo(() => compileIgnorePatterns(ignoreSource), [ignoreSource]);
+  const [sameObject, setSameObject] = useState(false);
+  const [sharedTarget, setSharedTarget] = useState<ApiCompareTarget | null>(null);
+  const [sourcesCollapsed, setSourcesCollapsed] = useState(false);
 
   const bothLoaded = !!leftSide && !!rightSide;
   const bothStructured = bothLoaded && isStructuredComparable(leftSide.comparable) && isStructuredComparable(rightSide.comparable);
   const engine: Engine = manualEngine ?? (bothStructured ? "structured" : "text");
+
+  /*
+   * Un chargement API ou un import de fichier qui complète la paire replie les sources pour laisser
+   * la place au diff — pas la saisie collée, qui replierait le champ dès la première frappe.
+   */
+  function loadSide(side: CompareSideState, setSide: (s: CompareSideState) => void, other: CompareSideState | null) {
+    setSide(side);
+    if (side.kind !== "paste" && other) setSourcesCollapsed(true);
+  }
+
+  function toggleSameObject(on: boolean) {
+    // Les panneaux sont remontés : les résultats déjà chargés ne correspondent plus à rien d'affiché.
+    setSameObject(on);
+    setSharedTarget(null);
+    setLeftSide(null);
+    setRightSide(null);
+    setSourcesCollapsed(false);
+  }
 
   // Une nouvelle donnée d'un côté rend l'override manuel obsolète : on repart de la détection auto.
   useEffect(() => {
@@ -115,9 +139,58 @@ export function ToolboxComparePage() {
     <div className="flex h-full flex-col gap-4">
       <PageHeader title={t("toolbox.compare.title")} description={t("toolbox.compare.description")} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CompareSourcePanel title={t("toolbox.compare.leftTitle")} sideLabel={t("toolbox.compare.leftTitle")} onChange={setLeftSide} />
-        <CompareSourcePanel title={t("toolbox.compare.rightTitle")} sideLabel={t("toolbox.compare.rightTitle")} onChange={setRightSide} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={!sourcesCollapsed}
+            onClick={() => setSourcesCollapsed((c) => !c)}
+          >
+            {sourcesCollapsed ? <ChevronRight /> : <ChevronDown />}
+            {sourcesCollapsed ? t("toolbox.compare.sources.show") : t("toolbox.compare.sources.hide")}
+          </Button>
+          {sourcesCollapsed && (
+            <span className="min-w-0 truncate text-sm text-muted-foreground">
+              {t("toolbox.compare.sources.summary", {
+                left: leftSide?.label || t("toolbox.compare.sources.notLoaded"),
+                right: rightSide?.label || t("toolbox.compare.sources.notLoaded"),
+              })}
+            </span>
+          )}
+        </div>
+        <label className="flex items-center gap-2 text-sm" title={t("toolbox.compare.sameObject.hint")}>
+          <Switch checked={sameObject} onCheckedChange={toggleSameObject} />
+          {t("toolbox.compare.sameObject.label")}
+        </label>
+      </div>
+
+      {/* Masqué plutôt que démonté : chaque côté garde sa saisie et son résultat. */}
+      <div className={cn("space-y-4", sourcesCollapsed && "hidden")}>
+        {sameObject && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("toolbox.compare.sameObject.title")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ApiTargetPicker onChange={setSharedTarget} />
+            </CardContent>
+          </Card>
+        )}
+        <div key={sameObject ? "same" : "free"} className="grid gap-4 lg:grid-cols-2">
+          <CompareSourcePanel
+            title={t("toolbox.compare.leftTitle")}
+            sideLabel={t("toolbox.compare.leftTitle")}
+            target={sameObject ? sharedTarget : undefined}
+            onChange={(s) => loadSide(s, setLeftSide, rightSide)}
+          />
+          <CompareSourcePanel
+            title={t("toolbox.compare.rightTitle")}
+            sideLabel={t("toolbox.compare.rightTitle")}
+            target={sameObject ? sharedTarget : undefined}
+            onChange={(s) => loadSide(s, setRightSide, leftSide)}
+          />
+        </div>
       </div>
 
       {bothLoaded && (

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataInputPanel } from "@/pages/toolbox/components/DataInputPanel";
-import { ApiCompareSource } from "@/pages/toolbox/components/ApiCompareSource";
+import { ApiCompareSource, type ApiCompareTarget } from "@/pages/toolbox/components/ApiCompareSource";
 import { buildPasteCompareSide, type CompareSideState } from "@/lib/toolbox/compareSource";
 
 type PanelMode = "data" | "api";
@@ -17,10 +17,13 @@ type PanelMode = "data" | "api";
 export function CompareSourcePanel({
   title,
   sideLabel,
+  target,
   onChange,
 }: {
   title: string;
   sideLabel: string;
+  /** Mode « même objet » : cible commune imposée, seule la source API est proposée. */
+  target?: ApiCompareTarget | null;
   onChange: (side: CompareSideState) => void;
 }) {
   const { t } = useTranslation();
@@ -36,6 +39,9 @@ export function CompareSourcePanel({
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 overflow-y-auto">
+        {target !== undefined ? (
+          <ApiCompareSource sideLabel={sideLabel} target={target} onLoaded={onChange} />
+        ) : (
         <Tabs value={mode} onValueChange={(v) => setMode(v as PanelMode)}>
           <TabsList>
             <TabsTrigger value="data">{t("toolbox.compare.tabs.data")}</TabsTrigger>
@@ -48,6 +54,7 @@ export function CompareSourcePanel({
             <ApiCompareSource sideLabel={sideLabel} onLoaded={onChange} />
           </TabsContent>
         </Tabs>
+        )}
       </CardContent>
     </Card>
   );

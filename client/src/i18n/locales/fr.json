@@ -1816,6 +1816,17 @@
         "removedLines_other": "{{count}} retirées",
         "addedLines_one": "{{count}} ajoutée",
         "addedLines_other": "{{count}} ajoutées"
+      },
+      "sources": {
+        "show": "Afficher les sources",
+        "hide": "Masquer les sources",
+        "summary": "Gauche : {{left}} · Droite : {{right}}",
+        "notLoaded": "non chargé"
+      },
+      "sameObject": {
+        "label": "Même objet",
+        "title": "Objet à comparer",
+        "hint": "Choisissez l'appel une fois, puis seulement l'environnement et les variables de chaque côté."
       }
     },
     "branding": {

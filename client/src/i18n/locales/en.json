@@ -1816,6 +1816,17 @@
         "removedLines_other": "{{count}} removed",
         "addedLines_one": "{{count}} added",
         "addedLines_other": "{{count}} added"
+      },
+      "sources": {
+        "show": "Show sources",
+        "hide": "Hide sources",
+        "summary": "Left: {{left}} · Right: {{right}}",
+        "notLoaded": "not loaded"
+      },
+      "sameObject": {
+        "label": "Same object",
+        "title": "Object to compare",
+        "hint": "Pick the call once, then set only the environment and variables of each side."
       }
     },
     "branding": {
