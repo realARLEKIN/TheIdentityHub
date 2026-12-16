@@ -1982,7 +1982,8 @@
     "greeting": {
       "morning": "Good morning",
       "afternoon": "Good afternoon",
-      "evening": "Good evening"
+      "evening": "Good evening",
+      "night": "Working late?"
     },
     "heroTitle": "Your identity platforms, in one place",
     "heroClient": "Working in {{name}}",

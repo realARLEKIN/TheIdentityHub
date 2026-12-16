@@ -18,6 +18,7 @@ import { useActiveClient } from "@/hooks/useActiveClient";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useVisualizerAvailability } from "@/hooks/useVisualizers";
 import { useGuide } from "@/hooks/useGuide";
+import { useDayPart } from "@/lib/greeting";
 import { SHORTCUT_GROUPS, useHomeShortcuts } from "@/hooks/useHomeShortcuts";
 import { getHomeSummary, listPlatformKits, type HomeSummary } from "@/lib/api";
 import { ALL_NAV, type NavEntry } from "@/lib/navigation";
@@ -35,8 +36,6 @@ type Chiffre = {
 const nav = (href: string) => ALL_NAV.find((e) => href === e.href)!;
 
 /** Moment de la journée pour la salutation du bandeau. */
-const momentDuJour = (h = new Date().getHours()) => (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
-
 /**
  * Accueil : ce qu'on vient faire, pas un second menu.
  *  1. Bandeau : salutation, client actif, deux actions (supervision, comparaison).
@@ -94,13 +93,14 @@ function Hero() {
   const { t } = useTranslation();
   const { start } = useTour();
   const { client } = useActiveClient();
+  const dayPart = useDayPart();
   return (
     <section className="relative overflow-hidden rounded-2xl border bg-hero px-6 py-7 sm:px-8">
       {/* Trame décorative, estompée vers la droite : texture « technique » sans gêner la lecture. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-dot-grid [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
       <div className="relative flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-sm font-medium text-primary">{t(`home.greeting.${momentDuJour()}`)}</p>
+          <p className="text-sm font-medium text-primary">{t(`home.greeting.${dayPart}`)}</p>
           <h1 className="text-3xl font-semibold tracking-tight">
             {client ? t("home.heroClient", { name: client.name }) : t("home.heroTitle")}
           </h1>

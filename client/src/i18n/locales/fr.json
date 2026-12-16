@@ -1981,8 +1981,9 @@
     "openClient": "Ouvrir le client",
     "greeting": {
       "morning": "Bonjour",
-      "afternoon": "Bon après-midi",
-      "evening": "Bonsoir"
+      "afternoon": "Bonjour",
+      "evening": "Bonsoir",
+      "night": "Encore là ?"
     },
     "heroTitle": "Vos plateformes d'identité, au même endroit",
     "heroClient": "Client actif : {{name}}",
