@@ -20,3 +20,4 @@
 - Code comments are in French; commit messages and README in English.
 - Data model names (Prisma models and fields, API routes and payloads, stored JSON keys, export formats) and the assistant prompt are in English. Do not add French names there.
 - Keep `README.md` up to date when a feature changes.
+- The repo is technical only. Communication material (LinkedIn posts, carousels, marketing images, their templates and scripts) is delivered in the session, never committed.
