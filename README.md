@@ -397,7 +397,7 @@ docs/       Mock-ups, README screenshots, delivered design documents (archive/) 
 
 ## License
 
-Proprietary. Copyright © 2026 __OWNER__. All rights reserved. No use, copy, modification or distribution without prior written permission: see [LICENSE](LICENSE).
+Proprietary. Copyright © 2026 Adrien COSSON. All rights reserved. No use, copy, modification or distribution without prior written permission: see [LICENSE](LICENSE).
 
 ## Security notes
 

@@ -5,7 +5,7 @@
   "private": true,
   "license": "UNLICENSED",
   "description": "Application portable de gouvernance des identités",
-  "author": "__OWNER__",
+  "author": "Adrien COSSON",
   "main": "electron/main.js",
   "scripts": {
     "setup": "node scripts/setup.js",
@@ -27,7 +27,7 @@
   "build": {
     "appId": "com.identityhub.desktop",
     "productName": "Identity Hub",
-    "copyright": "Copyright © 2026 __OWNER__. All rights reserved.",
+    "copyright": "Copyright © 2026 Adrien COSSON. All rights reserved.",
     "directories": {
       "output": "release"
     },
