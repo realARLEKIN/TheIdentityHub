@@ -177,12 +177,12 @@ export const diffObjects = (b: { leftId: string; rightId: string; typeId: string
   post<ObjectDiff>("/diff", b);
 export const previewAlign = (b: AlignInput) => post<AlignPlan>("/align/preview", b);
 export const applyAlign = (b: AlignInput & { confirmed: boolean }) => post<{ name: string; snapshotId: string; target: AlignPlan["target"]; missingSecrets: string[] }>("/align", b);
-export const listSnapshots = (envIds: string[]) => request<Snapshot[]>(`/snapshots?environnementIds=${encodeURIComponent(envIds.join(","))}`);
+export const listSnapshots = (envIds: string[]) => request<Snapshot[]>(`/snapshots?environmentIds=${encodeURIComponent(envIds.join(","))}`);
 export const undoSnapshot = (id: string, confirmed: boolean) => post<{ name: string; undone: boolean }>(`/snapshots/${id}/undo`, { confirmed });
 
 /** Valeurs propres à chaque environnement (nom → valeur), par id d'environnement. */
 export type EnvValues = Record<string, string>;
-export const getEnvValues = (envIds: string[]) => request<Record<string, EnvValues>>(`/values?environnementIds=${encodeURIComponent(envIds.join(","))}`);
+export const getEnvValues = (envIds: string[]) => request<Record<string, EnvValues>>(`/values?environmentIds=${encodeURIComponent(envIds.join(","))}`);
 export const saveEnvValues = (envId: string, values: EnvValues) => request<EnvValues>(`/values/${envId}`, { method: "PUT", body: JSON.stringify({ values }) });
 
 export const isProduction = (classification: string) => /^prod/i.test(classification);

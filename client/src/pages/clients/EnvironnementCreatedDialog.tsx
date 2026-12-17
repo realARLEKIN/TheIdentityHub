@@ -48,7 +48,7 @@ export function EnvironnementCreatedDialog({
     onOpenChange(false);
     // `autorun` déclenche l'exécution à l'arrivée : c'est la promesse faite par le bouton,
     // qui annonce une vérification, pas un simple écran pré-rempli.
-    navigate(`/supervision?clientId=${clientId}&environnementId=${environment.id}&autorun=1`);
+    navigate(`/supervision?clientId=${clientId}&environmentId=${environment.id}&autorun=1`);
   }
 
   return (

@@ -123,7 +123,7 @@ export const installIscPack = (solutionId: string) =>
 export const loadIscModel = (environmentId: string) =>
   request<IscLoadSummary>("/isc/load", { method: "POST", body: JSON.stringify({ environmentId }) });
 export const getLastIscLoad = (environmentId: string) =>
-  request<IscLoadSummary | null>(`/isc/load?environnementId=${encodeURIComponent(environmentId)}`);
+  request<IscLoadSummary | null>(`/isc/load?environmentId=${encodeURIComponent(environmentId)}`);
 
 /* ─── Onglet « Identités » : données réelles (jamais stockées) ─── */
 

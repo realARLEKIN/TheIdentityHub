@@ -113,5 +113,5 @@ export const getScheduleReadiness = (solutionId: string) => request<ScheduleRead
 export const installSchedulePack = (solutionId: string) =>
   request<{ calls: { key: string; outcome: string; message?: string }[]; readiness: ScheduleReadiness }>("/install", { method: "POST", body: JSON.stringify({ solutionId }) });
 export const loadSchedules = (environmentId: string) => request<ScheduleLoadSummary>("/load", { method: "POST", body: JSON.stringify({ environmentId }) });
-export const getLastScheduleLoad = (environmentId: string) => request<ScheduleLoadSummary | null>(`/load?environnementId=${q(environmentId)}`);
-export const getScheduleWeek = (environmentId: string, weekStart: string) => request<WeekPlan | null>(`/week?environnementId=${q(environmentId)}&weekStart=${q(weekStart)}`);
+export const getLastScheduleLoad = (environmentId: string) => request<ScheduleLoadSummary | null>(`/load?environmentId=${q(environmentId)}`);
+export const getScheduleWeek = (environmentId: string, weekStart: string) => request<WeekPlan | null>(`/week?environmentId=${q(environmentId)}&weekStart=${q(weekStart)}`);

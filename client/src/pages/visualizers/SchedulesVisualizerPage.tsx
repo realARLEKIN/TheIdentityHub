@@ -175,6 +175,12 @@ export function SchedulesVisualizerPage() {
       {last.data && <LoadStatus summary={last.data} />}
       {last.data && plan.data && <WeekView plan={plan.data} summary={last.data} week={week} setWeek={setWeek} />}
       {last.data && plan.isLoading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />}
+      {/* Semaine non calculée : le dire plutôt que laisser la page vide. */}
+      {last.data && plan.isError && (
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {apiError(plan.error, "visualizer.schedules.errors.loadFailed")}
+        </p>
+      )}
     </div>
   );
 }

@@ -158,7 +158,7 @@ export function SupervisionPage() {
   }, [environments, clientEnvironnements, environmentId]);
 
   /*
-   * Arrivée depuis un autre écran : `?clientId=&environnementId=&autorun=1`.
+   * Arrivée depuis un autre écran : `?clientId=&environmentId=&autorun=1`.
    *
    * Sert la continuité proposée après la création d'un environnement — on atterrit ici avec
    * les deux champs déjà remplis et l'exécution lancée, sans re-choisir ce qu'on vient de

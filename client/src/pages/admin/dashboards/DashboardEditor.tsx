@@ -267,7 +267,7 @@ export function DashboardEditor({
                 <Button
                   variant="outline"
                   size="sm"
-                  render={<Link to={`/supervision?clientId=${encodeURIComponent(previewEnv.clientId)}&environnementId=${encodeURIComponent(previewEnv.id)}&autorun=1`} />}
+                  render={<Link to={`/supervision?clientId=${encodeURIComponent(previewEnv.clientId)}&environmentId=${encodeURIComponent(previewEnv.id)}&autorun=1`} />}
                 >
                   <Activity /> {t("dashboards.openInSupervision")}
                 </Button>

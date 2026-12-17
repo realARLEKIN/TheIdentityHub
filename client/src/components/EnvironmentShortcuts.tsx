@@ -32,7 +32,7 @@ export function EnvironmentShortcuts({
   const { t } = useTranslation();
   if (!env.active) return null;
 
-  const supervision = `/supervision?clientId=${encodeURIComponent(env.clientId)}&environnementId=${encodeURIComponent(env.id)}&autorun=1`;
+  const supervision = `/supervision?clientId=${encodeURIComponent(env.clientId)}&environmentId=${encodeURIComponent(env.id)}&autorun=1`;
   const key = availability?.visualizer as VisualizerKey | undefined;
   const viz = key && VISUALIZERS[key];
   const vizLabel = viz && (availability!.ready ? t(viz.openKey) : t("shortcuts.callsMissing", { name: t(viz.labelKey) }));

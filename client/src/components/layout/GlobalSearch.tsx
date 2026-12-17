@@ -169,7 +169,7 @@ export function GlobalSearch() {
               {
                 label: t("search.runSupervision"),
                 icon: Play,
-                run: () => navigate(`/supervision?clientId=${env.clientId}&environnementId=${env.id}&autorun=1`),
+                run: () => navigate(`/supervision?clientId=${env.clientId}&environmentId=${env.id}&autorun=1`),
               },
               { label: t("search.check"), icon: Activity, run: () => void runEnvCheck(env.id) },
             ]
