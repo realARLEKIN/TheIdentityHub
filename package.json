@@ -3,8 +3,9 @@
   "productName": "Identity Hub",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Application portable de gouvernance des identités",
-  "author": "Identity Hub",
+  "author": "__OWNER__",
   "main": "electron/main.js",
   "scripts": {
     "setup": "node scripts/setup.js",
@@ -26,6 +27,7 @@
   "build": {
     "appId": "com.identityhub.desktop",
     "productName": "Identity Hub",
+    "copyright": "Copyright © 2026 __OWNER__. All rights reserved.",
     "directories": {
       "output": "release"
     },

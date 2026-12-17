@@ -198,6 +198,10 @@ export function AppShell() {
                 <DisplayMenu />
               </SidebarMenuItem>
             </SidebarMenu>
+            {/* Mention de propriété, visible sur chaque page ; masquée quand la barre est réduite aux icônes. */}
+            <p className="truncate px-2 pt-1 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden" title={t("nav.copyright")}>
+              {t("nav.copyright")}
+            </p>
           </SidebarFooter>
           </nav>
         </Sidebar>

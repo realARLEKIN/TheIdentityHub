@@ -395,6 +395,10 @@ scripts/    Build helpers (client copy, brand assets)
 docs/       Mock-ups, README screenshots, delivered design documents (archive/) and proposals (proposals/)
 ```
 
+## License
+
+Proprietary. Copyright © 2026 __OWNER__. All rights reserved. No use, copy, modification or distribution without prior written permission: see [LICENSE](LICENSE).
+
 ## Security notes
 
 - Credentials are encrypted with AES-256-GCM using `MASTER_KEY`; they are never exported in packages nor written to logs or the activity console.

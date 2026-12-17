@@ -2,6 +2,7 @@
   "name": "identity-hub-server",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "commonjs",
   "main": "dist/index.js",
   "scripts": {
