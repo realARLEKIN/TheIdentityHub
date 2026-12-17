@@ -87,7 +87,7 @@ const PER_SOURCE_KEYS = {
 export async function loadIscModel(environmentId: string): Promise<IscRawModel> {
   const started = Date.now();
   const env = await prisma.environment.findUnique({ where: { id: environmentId }, include: { client: true, solution: true } });
-  if (!env || !env.solution) throw badRequest("Environnement inconnu");
+  if (!env || !env.solution) throw badRequest("Unknown environment");
   const ctx = await loadEnvironnementExecutionContext(environmentId);
   const concurrency = await getSupervisionConcurrency();
 
@@ -213,7 +213,7 @@ export async function loadIscModel(environmentId: string): Promise<IscRawModel> 
     graph = buildIdentityModel(data);
   } catch (err) {
     // Un tenant inattendu ne doit pas faire perdre le chargement : les statuts restent lisibles.
-    console.error("Modèle d'identité ISC :", err);
+    console.error("ISC identity model:", err);
     modelError = err instanceof Error ? err.message : String(err);
   }
 

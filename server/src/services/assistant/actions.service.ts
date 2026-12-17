@@ -220,12 +220,12 @@ async function doublons(type: string, data: Record<string, unknown>): Promise<st
       if (!solutionId || !pathTemplate) return [];
       const method = str(data.method) ?? "GET";
       const r = await prisma.apiRequest.findMany({ where: { solutionId, method, pathTemplate } });
-      return r.map((o) => `une requête ${method} ${pathTemplate} existe déjà : ${deja(o)}`);
+      return r.map((o) => `a ${method} ${pathTemplate} request already exists: ${deja(o)}`);
     }
     case "capability": {
       const key = str(data.key);
       const c = key ? await prisma.apiCapability.findUnique({ where: { key } }) : null;
-      return c ? [`la capability \`${key}\` existe déjà : ${deja(c)}`] : [];
+      return c ? [`capability \`${key}\` already exists: ${deja(c)}`] : [];
     }
     case "dashboard":
     case "procedure":
@@ -234,7 +234,7 @@ async function doublons(type: string, data: Record<string, unknown>): Promise<st
       const where = { where: { solutionId } };
       const l: { id: string; name: string }[] =
         type === "dashboard" ? await prisma.dashboard.findMany(where) : type === "procedure" ? await prisma.procedure.findMany(where) : await prisma.apiSequence.findMany(where);
-      return l.filter((o) => memeNom(o.name)).map((o) => `un objet du même nom existe déjà : ${deja(o)}`);
+      return l.filter((o) => memeNom(o.name)).map((o) => `an object with the same name already exists: ${deja(o)}`);
     }
     case "widget": {
       const capabilityKey = str(data.capabilityKey);
@@ -244,7 +244,7 @@ async function doublons(type: string, data: Record<string, unknown>): Promise<st
       const canonique = (v: unknown): string =>
         JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
       const aggregation = canonique(data.aggregation ?? null);
-      return w.filter((o) => canonique(lisible(o.aggregation)) === aggregation).map((o) => `un widget identique sur \`${capabilityKey}\` existe déjà : ${deja(o)}`);
+      return w.filter((o) => canonique(lisible(o.aggregation)) === aggregation).map((o) => `an identical widget on \`${capabilityKey}\` already exists: ${deja(o)}`);
     }
     default:
       return [];
@@ -264,7 +264,7 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
       const plan = await planSuppression(action.type, action.id);
       errors.push(...plan.errors);
       if (!(await reglagesAssistant()).deletionsEnabled) {
-        errors.push("les suppressions sont désactivées : activez « Suppressions » dans Administration → Assistant");
+        errors.push("deletions are disabled: turn on \"Deletions\" in Administration → Assistant");
       }
       apercus.push({ index, op: action.op, type: action.type, typeLabel: def.label, name: plan.name, errors, dependencies: plan.dependencies });
       continue;
@@ -272,7 +272,7 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
 
     if (action.op === "discover") {
       const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, name: null, errors };
-      if (action.type !== "capability") errors.push("la découverte de champs ne s'applique qu'à une capability");
+      if (action.type !== "capability") errors.push("field discovery only applies to a capability");
       else {
         const { errors: e, cible } = await resoudreDecouverte(action.id, data);
         errors.push(...e);
@@ -293,14 +293,14 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     if (action.op === "duplicate") {
       const apercu: ApercuAction = { index, op: action.op, type: action.type, typeLabel: def.label, name: null, errors };
       if (!def.duplicable) errors.push(`${def.label} : duplication non disponible`);
-      else if (!action.id || REF.test(action.id)) errors.push("une duplication doit désigner un objet existant par son « id »");
+      else if (!action.id || REF.test(action.id)) errors.push("a duplication must name an existing object by its \"id\"");
       else {
         const actuel = await def.lire(action.id);
-        if (!actuel) errors.push(`aucun objet ${def.label} d'id ${action.id}`);
+        if (!actuel) errors.push(`no ${def.label} with id ${action.id}`);
         else apercu.name = nomAffiche(actuel);
       }
       if (action.ref) {
-        if (refsDeclarees.has(action.ref)) errors.push(`ref « ${action.ref} » déclarée deux fois`);
+        if (refsDeclarees.has(action.ref)) errors.push(`ref "${action.ref}" declared twice`);
         refsDeclarees.add(action.ref);
       }
       apercus.push(apercu);
@@ -309,19 +309,19 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
 
     // Une modification peut viser un objet créé ou dupliqué plus haut dans le lot (`"id": "$ref:copie"`).
     const refId = action.op === "update" ? action.id?.match(REF)?.[1] : undefined;
-    if (refId && !refsDeclarees.has(refId)) errors.push(`$ref:${refId} ne désigne aucun objet créé plus haut dans le lot`);
+    if (refId && !refsDeclarees.has(refId)) errors.push(`$ref:${refId} names no object created earlier in the batch`);
 
     for (const ref of refsUtilisees(data)) {
-      if (!refsDeclarees.has(ref)) errors.push(`$ref:${ref} ne désigne aucun objet créé plus haut dans le lot`);
+      if (!refsDeclarees.has(ref)) errors.push(`$ref:${ref} names no object created earlier in the batch`);
     }
     if (action.op === "create" && action.ref) {
-      if (refsDeclarees.has(action.ref)) errors.push(`ref « ${action.ref} » déclarée deux fois`);
+      if (refsDeclarees.has(action.ref)) errors.push(`ref "${action.ref}" declared twice`);
       refsDeclarees.add(action.ref);
     }
 
     const ecriture = action.op === "create" ? def.create : def.update;
     const inconnues = clesInconnues(ecriture.schema, data);
-    if (inconnues.length) errors.push(`propriété(s) inconnue(s) pour ${def.label} : ${inconnues.join(", ")}`);
+    if (inconnues.length) errors.push(`unknown propert${inconnues.length > 1 ? "ies" : "y"} for ${def.label}: ${inconnues.join(", ")}`);
     const corps = action.op === "update" && action.id && !REF.test(action.id) ? await corpsEcriture(def, action.op, action.id, data) : data;
     // Objet pas encore créé : un schéma complet (widget) ne se vérifie qu'une fois fusionné, à l'application.
     if (!(refId && def.complet)) {
@@ -339,10 +339,10 @@ export async function apercuLot(lot: Lot): Promise<ApercuAction[]> {
     };
 
     if (action.op === "update" && !refId) {
-      if (!action.id) errors.push("une modification doit désigner un objet existant par son « id »");
+      if (!action.id) errors.push("an update must name an existing object by its \"id\"");
       else {
         const actuel = await def.lire(action.id);
-        if (!actuel) errors.push(`aucun objet ${def.label} d'id ${action.id}`);
+        if (!actuel) errors.push(`no ${def.label} with id ${action.id}`);
         else {
           apercu.name = apercu.name ?? nomAffiche(actuel);
           apercu.changes = Object.entries(data).flatMap(([field, after]) => differences(field, lisible(actuel[field]), after));
@@ -415,7 +415,7 @@ export async function appliquerLot(
 
     if (action.op === "delete") {
       try {
-        if (!(await reglagesAssistant()).deletionsEnabled) throw new Error("les suppressions sont désactivées");
+        if (!(await reglagesAssistant()).deletionsEnabled) throw new Error("deletions are disabled");
         // Plan recalculé au moment du clic : il reflète l'état réel, pas celui de l'aperçu.
         const plan = await planSuppression(action.type, action.id);
         if (plan.errors.length) throw new Error(plan.errors.join(" ; "));
@@ -444,7 +444,7 @@ export async function appliquerLot(
     if (action.op === "discover") {
       try {
         const { errors, cible } = await resoudreDecouverte(action.id, data);
-        if (!cible || errors.length) throw new Error(errors.join(" ; ") || "découverte impossible");
+        if (!cible || errors.length) throw new Error(errors.join(" ; ") || "discovery failed");
         const discovery = await lancerDecouverte(base, cible, discoverDataSchema.parse(data).inputs);
         results.push({ index, status: "ok", id: cible.capability.id, name: cible.capability.label, link: def.link?.(cible.capability.id, {}) ?? null, discovery });
       } catch (err) {
@@ -481,7 +481,7 @@ export async function appliquerLot(
 
     const ecriture = action.op === "create" ? def.create : def.update;
     try {
-      if (action.op === "update" && !cibleId) throw new Error("« id » manquant");
+      if (action.op === "update" && !cibleId) throw new Error("missing \"id\"");
       const res = await fetch(`${base}${ecriture.chemin(cibleId)}`, {
         method: ecriture.method,
         headers: {

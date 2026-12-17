@@ -92,7 +92,7 @@ const filterConditionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["value"],
-        message: `Date ou expression de date invalide pour « ${condition.field} » : « ${condition.value} » (exemples : today - 30d, now - 12h, 2026-01-31)`,
+        message: `Invalid date or date expression for "${condition.field}": "${condition.value}" (examples: today - 30d, now - 12h, 2026-01-31)`,
       });
     }
   });
@@ -197,8 +197,8 @@ const COMPATIBLE: Record<WidgetType, Aggregation["mode"][]> = {
 /** Configuration d'affichage d'un widget, partagée par l'objet de catalogue et le runtime. */
 const widgetConfigShape = {
   type: z.enum(WIDGET_TYPES),
-  title: z.string().trim().min(1, "Le titre du widget est obligatoire"),
-  capabilityKey: z.string().trim().min(1, "La source du widget est obligatoire"),
+  title: z.string().trim().min(1, "Widget title is required"),
+  capabilityKey: z.string().trim().min(1, "Widget source is required"),
   aggregation: aggregationSchema,
   filter: filterSchema.nullable().optional(),
   valueMappings: z.array(valueMappingSchema).default([]),
@@ -220,7 +220,7 @@ function refineWidgetCompatibility(
     if (!supportsCompliance(widget.type)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `Un widget « ${widget.type} » montre une répartition : il n'a pas de valeur unique à évaluer`,
+        message: `A "${widget.type}" widget shows a breakdown: it has no single value to assess`,
         path: ["compliance"],
       });
     }
@@ -233,8 +233,8 @@ function refineWidgetCompatibility(
         code: z.ZodIssueCode.custom,
         message:
           direction === "lower_is_better"
-            ? "Le seuil « conforme » doit être inférieur ou égal au seuil « attention »"
-            : "Le seuil « conforme » doit être supérieur ou égal au seuil « attention »",
+            ? "The \"compliant\" threshold must be lower than or equal to the \"warning\" threshold"
+            : "The \"compliant\" threshold must be greater than or equal to the \"warning\" threshold",
         path: ["compliance", "warning"],
       });
     }
@@ -242,7 +242,7 @@ function refineWidgetCompatibility(
   if (!COMPATIBLE[widget.type].includes(widget.aggregation.mode)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `L'agrégation « ${widget.aggregation.mode} » n'est pas compatible avec un widget « ${widget.type} »`,
+      message: `Aggregation "${widget.aggregation.mode}" is not compatible with a "${widget.type}" widget`,
       path: ["aggregation", "mode"],
     });
   }
@@ -250,7 +250,7 @@ function refineWidgetCompatibility(
   if (needsGroup && widget.aggregation.mode === "sum" && !widget.aggregation.groupBy) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Une somme affichée en camembert ou en barres doit être groupée par un champ",
+      message: "A sum shown as a pie or bar chart must be grouped by a field",
       path: ["aggregation", "groupBy"],
     });
   }
@@ -278,7 +278,7 @@ export const reorderDashboardWidgetsSchema = z.object({
 
 export const createDashboardSchema = z.object({
   solutionId: z.string().trim().min(1),
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().nullable().optional(),
   // Références ORDONNÉES vers des widgets de catalogue (ids).
   widgetIds: z.array(z.string().trim().min(1)).default([]),

@@ -58,7 +58,7 @@ export function assertTemplatesAreSafe(definition: TemplateBearing): void {
   if (duplicates.length > 0) {
     const keys = [...new Set(duplicates)].join(", ");
     throw badRequest(
-      `Clés de paramètres en double : ${keys}`,
+      `Duplicate parameter keys: ${keys}`,
       msg("apiCatalog.errors.duplicateParamKeys", { keys })
     );
   }
@@ -72,16 +72,16 @@ export function assertTemplatesAreSafe(definition: TemplateBearing): void {
       if (allowed.has(key)) continue;
       const emplacement =
         location.kind === "path"
-          ? "chemin"
+          ? "path"
           : location.kind === "header"
-            ? `en-tête "${location.name}"`
+            ? `header "${location.name}"`
             : location.kind === "query"
-              ? `paramètre de requête "${location.name}"`
-              : "corps";
+              ? `query parameter "${location.name}"`
+              : "body";
       throw badRequest(
-        `Référence interdite {${key}} dans le ${emplacement} : un template ne peut utiliser que les paramètres déclarés ` +
-          `(${allowedParams}) ou le contexte d'environnement (${envKeys}). ` +
-          `Les valeurs de credentials ne sont jamais accessibles depuis une requête du catalogue.`,
+        `Forbidden reference {${key}} in the ${emplacement}: a template can only use the declared parameters ` +
+          `(${allowedParams}) or the environment context (${envKeys}). ` +
+          `Credential values are never reachable from a catalog request.`,
         msg(`apiCatalog.errors.forbiddenReference.${location.kind}`, {
           key,
           name: location.kind === "header" || location.kind === "query" ? location.name : "",
@@ -95,7 +95,7 @@ export function assertTemplatesAreSafe(definition: TemplateBearing): void {
   assertFileParamsPlacement(definition);
 
   if (definition.bodyType !== "none" && !definition.bodyTemplate?.trim()) {
-    throw badRequest("Le corps de la requête est requis pour ce type de body", msg("apiCatalog.errors.bodyRequired"));
+    throw badRequest("A request body is required for this body type", msg("apiCatalog.errors.bodyRequired"));
   }
 }
 
@@ -113,7 +113,7 @@ function assertFileParamsPlacement(definition: TemplateBearing): void {
       .find((key) => fileKeys.has(key));
   const misplaced = (key: string) =>
     badRequest(
-      `Le paramètre fichier {${key}} ne peut être que la valeur entière d'un champ de corps multipart`,
+      `File parameter {${key}} can only be the whole value of a multipart body field`,
       msg("apiCatalog.errors.fileParamMisplaced", { key })
     );
 
@@ -173,7 +173,7 @@ export function assertCapabilityCoverage(contractRaw: string, extraction: Extrac
   if (manquants.length > 0) {
     const fields = manquants.join(", ");
     throw badRequest(
-      `Le mapping d'extraction ne couvre pas les champs obligatoires de la capability "${capabilityCle}" : ${fields}`,
+      `The extraction mapping does not cover the required fields of capability "${capabilityCle}": ${fields}`,
       msg("apiCatalog.errors.missingExtractionMapping", { capability: capabilityCle, fields })
     );
   }

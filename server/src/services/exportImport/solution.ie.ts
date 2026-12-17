@@ -45,7 +45,7 @@ export async function applySolutions(
     const authMethodId = authMethodRefMap.get(item.authMethodRef);
     if (!authMethodId) {
       throw badRequest(
-        `Dépendance manquante : la méthode d'authentification de la solution "${item.name}" n'est pas incluse dans le package`
+        `Missing dependency: the auth method of solution "${item.name}" is not in the package`
       );
     }
 

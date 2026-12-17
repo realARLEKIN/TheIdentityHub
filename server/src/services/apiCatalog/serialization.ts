@@ -22,7 +22,7 @@ function parseOrThrow<S extends z.ZodTypeAny>(schema: S, raw: string, field: str
   try {
     return schema.parse(JSON.parse(raw));
   } catch {
-    throw new HttpError(500, `Champ "${field}" illisible en base pour cette requête API`);
+    throw new HttpError(500, `Field "${field}" of this API request cannot be read from the database`);
   }
 }
 

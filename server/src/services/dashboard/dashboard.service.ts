@@ -92,7 +92,7 @@ export function widgetRowToRuntime(row: DashboardWidgetRow): Widget {
       layout: JSON.parse(row.layout),
     });
   } catch {
-    throw new HttpError(500, `Configuration illisible pour le widget « ${row.title} »`);
+    throw new HttpError(500, `Unreadable configuration for widget "${row.title}"`);
   }
 }
 
@@ -155,7 +155,7 @@ export async function runDashboards(input: {
 }): Promise<DashboardRunOutcome> {
   const context = await loadEnvironnementExecutionContext(input.environmentId);
   if (context.solutionId !== input.solutionId) {
-    throw badRequest("Ce dashboard n'appartient pas à la solution de l'environnement ciblé");
+    throw badRequest("This dashboard does not belong to the solution of the target environment");
   }
 
   const allWidgets = input.dashboards.flatMap((d) => d.widgets);

@@ -12,7 +12,7 @@ import { nomDeCopie } from "../lib/copyName";
  */
 export async function dupliquerAuthMethod(db: Prisma.TransactionClient, sourceId: string, suffix: string) {
   const source = await db.authMethod.findUnique({ where: { id: sourceId } });
-  if (!source) throw notFound("Méthode d'authentification");
+  if (!source) throw notFound("Auth method");
   const name = await nomDeCopie(source.name, suffix, async (candidat) =>
     Boolean(await db.authMethod.findFirst({ where: { name: candidat } }))
   );

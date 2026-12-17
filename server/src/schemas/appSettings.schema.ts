@@ -11,7 +11,7 @@ export const updateAppSettingsSchema = z.object({
   primaryColor: z
     .string()
     .trim()
-    .regex(/^#[0-9a-fA-F]{6}$/, "Couleur invalide (format hexadécimal #rrggbb attendu)")
+    .regex(/^#[0-9a-fA-F]{6}$/, "Invalid color (hex #rrggbb expected)")
     .optional(),
   // Niveau de contraste global de l'interface, piloté depuis le Branding.
   uiContrast: z.enum(["flat", "soft", "strong"]).optional(),

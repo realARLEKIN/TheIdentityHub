@@ -93,17 +93,17 @@ function refuser(req: Request, res: Response, status: number, message: string) {
 
 export function requestGuard(req: Request, res: Response, next: NextFunction) {
   if (!hoteAutorise(req.headers.host)) {
-    return refuser(req, res, 403, "Hôte non autorisé");
+    return refuser(req, res, 403, "Host not allowed");
   }
 
   if (!METHODES_SURES.has(req.method)) {
     const origin = req.headers.origin;
     // Une requête sans Origin ne vient pas d'une page web tierce (client d'API, outil local).
     if (origin !== undefined && !origineAutorisee(origin, req.headers.host)) {
-      return refuser(req, res, 403, "Origine de la requête non autorisée");
+      return refuser(req, res, 403, "Request origin not allowed");
     }
     if (req.headers["sec-fetch-site"] === "cross-site") {
-      return refuser(req, res, 403, "Origine de la requête non autorisée");
+      return refuser(req, res, 403, "Request origin not allowed");
     }
   }
 
@@ -122,7 +122,7 @@ export function requestGuard(req: Request, res: Response, next: NextFunction) {
 
     const bearer = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!jetonValide(bearer) && !jetonValide(lireCookie(req, COOKIE_ACCES))) {
-      return refuser(req, res, 401, "Jeton d'accès requis (ouvrir l'application avec ?access_token=…)");
+      return refuser(req, res, 401, "Access token required (open the application with ?access_token=…)");
     }
   }
 

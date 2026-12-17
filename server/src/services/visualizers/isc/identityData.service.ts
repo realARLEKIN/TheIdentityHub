@@ -87,7 +87,7 @@ async function run(environmentId: string, key: string, inputs: Row, ctx: Environ
   if (!outcome.covered) {
     const m = msg("visualizer.isc.data.errors.missingCall", { key: key });
     record(key, { ok: false, status: "missing", durationMs, message: m });
-    throw new HttpError(409, `Capability ${key} non implémentée`, m);
+    throw new HttpError(409, `Capability ${key} is not implemented`, m);
   }
   if (outcome.confirmationRequired) {
     const m = msg("visualizer.isc.data.errors.confirmation", { key: key });
@@ -102,7 +102,7 @@ async function run(environmentId: string, key: string, inputs: Row, ctx: Environ
       ? msg("visualizer.isc.data.errors.callFailedReason", { key: key, status: r.httpStatus ?? "—", reason })
       : msg("visualizer.isc.data.errors.callFailed", { key: key, status: r.httpStatus ?? "—" });
     record(key, { ok: false, durationMs, implementedBy: outcome.request.name, message: m });
-    throw new HttpError(502, `Échec de ${key}`, m);
+    throw new HttpError(502, `${key} failed`, m);
   }
   record(key, { ok: true, count: Array.isArray(r.extracted) ? r.extracted.length : r.extracted ? 1 : 0, durationMs, implementedBy: outcome.request.name });
   return r.extracted;
@@ -242,9 +242,9 @@ async function loadReferences(environmentId: string, prep: PreparedProfile, docs
 
 function preparedFor(environmentId: string, profileId: string) {
   const loaded = lastLoad(environmentId);
-  if (!loaded) throw new HttpError(409, "Modèle non chargé", msg("visualizer.isc.data.errors.loadModelFirst"));
+  if (!loaded) throw new HttpError(409, "Model not loaded", msg("visualizer.isc.data.errors.loadModelFirst"));
   const prep = prepareProfile(loaded.data, profileId);
-  if (!prep.profile) throw new HttpError(404, "Profil inconnu", msg("visualizer.isc.data.errors.unknownProfile"));
+  if (!prep.profile) throw new HttpError(404, "Unknown profile", msg("visualizer.isc.data.errors.unknownProfile"));
   return prep;
 }
 
@@ -260,7 +260,7 @@ async function accountsOf(environmentId: string, ids: string[], ctx: Environneme
 export async function analyzeOne(environmentId: string, identityId: string, profileId?: string): Promise<IdentityAnalysis> {
   const ctx = await loadEnvironnementExecutionContext(environmentId);
   const hits = asRows(await run(environmentId, SEARCH_KEY, { query: `id:${quoted(identityId)}`, limit: 1, offset: 0 }, ctx));
-  if (!hits.length) throw new HttpError(404, "Identité introuvable", msg("visualizer.isc.data.errors.identityNotFound"));
+  if (!hits.length) throw new HttpError(404, "Identity not found", msg("visualizer.isc.data.errors.identityNotFound"));
   const identity = toIdentityDoc(hits[0]);
   const prep = preparedFor(environmentId, profileId ?? identity.profileId ?? "");
   const accounts = await accountsOf(environmentId, [identity.id], ctx);

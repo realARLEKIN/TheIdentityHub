@@ -367,13 +367,13 @@ export class AlignError extends Error {}
 export function buildJsonPatch(source: Json, target: Json, paths: string[], protectedPaths: string[]): JsonPatchOp[] {
   const ops: JsonPatchOp[] = [];
   for (const p of paths) {
-    if (protectedPaths.some((x) => p === x || p.startsWith(`${x}.`) || p.startsWith(`${x}[`))) throw new AlignError(`Champ protégé, non modifiable par l'API : ${p}`);
+    if (protectedPaths.some((x) => p === x || p.startsWith(`${x}.`) || p.startsWith(`${x}[`))) throw new AlignError(`Protected field, the API cannot change it: ${p}`);
     const ptr = pointerIn(target, p);
     // Élément de liste apparié par clé mais absent de la cible : on remplace la liste entière.
     if (ptr === null) {
       const listPath = p.slice(0, p.indexOf("["));
       const lp = pointerIn(target, listPath);
-      if (!lp) throw new AlignError(`Chemin introuvable sur la cible : ${p}`);
+      if (!lp) throw new AlignError(`Path not found on the target: ${p}`);
       if (!ops.some((o) => o.path === lp)) ops.push({ op: "replace", path: lp, value: getAt(source, listPath) });
       continue;
     }

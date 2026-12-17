@@ -112,10 +112,10 @@ async function readSheetOrThrow(buffer: Buffer, name: string): Promise<unknown[]
   } catch (err) {
     if (err instanceof SheetNotFoundError) {
       throw badRequest(
-        `Fichier invalide : feuilles "${SHEET_ZONES}", "${SHEET_SYSTEMES}" et "${SHEET_CONNEXIONS}" attendues`
+        `Invalid file: sheets "${SHEET_ZONES}", "${SHEET_SYSTEMES}" and "${SHEET_CONNEXIONS}" expected`
       );
     }
-    throw badRequest("Fichier Excel invalide ou corrompu");
+    throw badRequest("Invalid or corrupted Excel file");
   }
 }
 
@@ -133,11 +133,11 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
 
   const zoneNames = new Set<string>();
   for (const row of zoneRows) {
-    if (!row.name) throw badRequest(`Feuille "${SHEET_ZONES}" : une ligne n'a pas de nom`);
-    if (zoneNames.has(row.name)) throw badRequest(`Feuille "${SHEET_ZONES}" : nom en double "${row.name}"`);
+    if (!row.name) throw badRequest(`Sheet "${SHEET_ZONES}": a row has no name`);
+    if (zoneNames.has(row.name)) throw badRequest(`Sheet "${SHEET_ZONES}": duplicate name "${row.name}"`);
     zoneNames.add(row.name);
     if (row.color && !/^#[0-9a-fA-F]{6}$/.test(row.color)) {
-      throw badRequest(`Feuille "${SHEET_ZONES}" : couleur invalide pour "${row.name}" (format #rrggbb attendu)`);
+      throw badRequest(`Sheet "${SHEET_ZONES}": invalid color for "${row.name}" (#rrggbb expected)`);
     }
   }
 
@@ -147,12 +147,12 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
   for (const row of zoneRows) {
     if (!row.parent) continue;
     if (!zoneNames.has(row.parent)) {
-      throw badRequest(`Feuille "${SHEET_ZONES}" : la zone "${row.name}" référence une zone parente inconnue "${row.parent}"`);
+      throw badRequest(`Sheet "${SHEET_ZONES}": zone "${row.name}" references an unknown parent zone "${row.parent}"`);
     }
     let courant = row.parent;
     for (let pas = 0; courant && pas <= zoneRows.length; pas += 1) {
       if (courant === row.name) {
-        throw badRequest(`Feuille "${SHEET_ZONES}" : boucle de zones autour de "${row.name}"`);
+        throw badRequest(`Sheet "${SHEET_ZONES}": zone loop around "${row.name}"`);
       }
       courant = parentParNom.get(courant) || "";
     }
@@ -160,29 +160,29 @@ export async function contenuDepuisXlsx(buffer: Buffer): Promise<MatrixContenu> 
 
   const systemeNames = new Set<string>();
   for (const row of systemeRows) {
-    if (!row.name) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : une ligne n'a pas de nom`);
-    if (systemeNames.has(row.name)) throw badRequest(`Feuille "${SHEET_SYSTEMES}" : nom en double "${row.name}"`);
+    if (!row.name) throw badRequest(`Sheet "${SHEET_SYSTEMES}": a row has no name`);
+    if (systemeNames.has(row.name)) throw badRequest(`Sheet "${SHEET_SYSTEMES}": duplicate name "${row.name}"`);
     systemeNames.add(row.name);
     if (row.zone && !zoneNames.has(row.zone)) {
-      throw badRequest(`Feuille "${SHEET_SYSTEMES}" : le système "${row.name}" référence une zone inconnue "${row.zone}"`);
+      throw badRequest(`Sheet "${SHEET_SYSTEMES}": system "${row.name}" references an unknown zone "${row.zone}"`);
     }
   }
 
   for (const row of connexionRows) {
     if (!row.source || !row.destination) {
-      throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : une ligne n'a pas de source/destination`);
+      throw badRequest(`Sheet "${SHEET_CONNEXIONS}": a row has no source/destination`);
     }
     if (!systemeNames.has(row.source)) {
-      throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : système source inconnu "${row.source}"`);
+      throw badRequest(`Sheet "${SHEET_CONNEXIONS}": unknown source system "${row.source}"`);
     }
     if (!systemeNames.has(row.destination)) {
-      throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : système destination inconnu "${row.destination}"`);
+      throw badRequest(`Sheet "${SHEET_CONNEXIONS}": unknown destination system "${row.destination}"`);
     }
     if (row.source === row.destination) {
-      throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : source et destination identiques ("${row.source}")`);
+      throw badRequest(`Sheet "${SHEET_CONNEXIONS}": source and destination are the same ("${row.source}")`);
     }
-    if (!row.protocol) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : protocole manquant (${row.source} -> ${row.destination})`);
-    if (!row.port) throw badRequest(`Feuille "${SHEET_CONNEXIONS}" : port manquant (${row.source} -> ${row.destination})`);
+    if (!row.protocol) throw badRequest(`Sheet "${SHEET_CONNEXIONS}": missing protocol (${row.source} -> ${row.destination})`);
+    if (!row.port) throw badRequest(`Sheet "${SHEET_CONNEXIONS}": missing port (${row.source} -> ${row.destination})`);
   }
 
   // Les contrôles ci-dessus restent ici et non dans le schéma partagé : leurs messages nomment

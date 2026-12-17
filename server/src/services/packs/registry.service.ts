@@ -36,13 +36,13 @@ function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw badRequest("JSON invalide", msg("packs.errors.invalid"));
+    throw badRequest("Invalid JSON", msg("packs.errors.invalid"));
   }
 }
 
 async function readIndex(url: string): Promise<PackIndexEntry[]> {
   const index = packIndexSchema.safeParse(parseJson(await fetchText(url)));
-  if (!index.success) throw badRequest("Index de registre invalide", msg("packs.errors.invalid"));
+  if (!index.success) throw badRequest("Invalid registry index", msg("packs.errors.invalid"));
   return index.data.packs;
 }
 
@@ -62,11 +62,11 @@ export async function getRegistryPack(key: string): Promise<Pack> {
   if (!entry) throw notFound("Pack");
   // Chemin validé par le schéma (relatif, sans « .. ») : le pack reste sous le dossier de l'index.
   const text = await fetchText(new URL(entry.path, url).href);
-  if (sha256(text) !== entry.sha256) throw badRequest("Empreinte du pack différente de l'index", msg("packs.errors.checksum", { name: entry.name }));
+  if (sha256(text) !== entry.sha256) throw badRequest("Pack checksum differs from the index", msg("packs.errors.checksum", { name: entry.name }));
   const pack = packSchema.safeParse(parseJson(text));
-  if (!pack.success) throw badRequest("Pack invalide", msg("packs.errors.invalid"));
+  if (!pack.success) throw badRequest("Invalid pack", msg("packs.errors.invalid"));
   if (pack.data.manifest.key !== entry.key || pack.data.manifest.version !== entry.version) {
-    throw badRequest("Pack différent de l'index", msg("packs.errors.checksum", { name: entry.name }));
+    throw badRequest("Pack differs from the index", msg("packs.errors.checksum", { name: entry.name }));
   }
   return pack.data;
 }

@@ -39,7 +39,7 @@ function toApi(scenario: { steps: string; [k: string]: unknown }) {
 
 async function chargerScenario(id: string) {
   const scenario = await prisma.bulkScenario.findUnique({ where: { id } });
-  if (!scenario) throw notFound("Scénario");
+  if (!scenario) throw notFound("Scenario");
   return scenario;
 }
 
@@ -71,7 +71,7 @@ function refuserDoublonsDeSolution(environments: EnvironnementDuLot[]) {
     const precedent = vues.get(env.solutionId);
     if (precedent) {
       throw badRequest(
-        `Deux environnements de la solution « ${env.solutionName} » sont sélectionnés : n'en gardez qu'un par lot.`
+        `Two environments of solution "${env.solutionName}" are selected: keep only one per run.`
       );
     }
     vues.set(env.solutionId, env.id);
@@ -219,7 +219,7 @@ bulkScenarioRouter.post(
     const steps = parseSteps(scenario.steps);
 
     const environments = await environnementsDuLot(data.environmentIds);
-    if (environments.length !== data.environmentIds.length) throw badRequest("Environnement inconnu");
+    if (environments.length !== data.environmentIds.length) throw badRequest("Unknown environment");
     refuserDoublonsDeSolution(environments);
 
     /*
@@ -234,7 +234,7 @@ bulkScenarioRouter.post(
 
     // Une étape non résolue ou un paramètre obligatoire non alimenté : rien ne part.
     if (!plan.runnable) {
-      return res.status(400).json({ error: "Ce lot ne peut pas être lancé en l'état", plan });
+      return res.status(400).json({ error: "This run cannot start as it is", plan });
     }
 
     // Portillon de confirmation : UNE validation pour tout le lot, annonçant les méthodes
@@ -270,7 +270,7 @@ bulkScenarioRouter.get(
   "/runs/:runId",
   asyncHandler(async (req, res) => {
     const run = getRun(req.params.runId);
-    if (!run) throw notFound("Exécution");
+    if (!run) throw notFound("Run");
     res.json(run.progress);
   })
 );
@@ -285,7 +285,7 @@ bulkScenarioRouter.get(
 bulkScenarioRouter.get("/runs/:runId/events", (req, res) => {
   const run = getRun(req.params.runId);
   if (!run) {
-    res.status(404).json({ error: "Exécution introuvable" });
+    res.status(404).json({ error: "Run not found" });
     return;
   }
 
@@ -310,7 +310,7 @@ bulkScenarioRouter.get("/runs/:runId/events", (req, res) => {
 bulkScenarioRouter.post(
   "/runs/:runId/cancel",
   asyncHandler(async (req, res) => {
-    if (!cancelRun(req.params.runId)) throw badRequest("Exécution déjà terminée");
+    if (!cancelRun(req.params.runId)) throw badRequest("Run already finished");
     res.status(204).send();
   })
 );
@@ -327,7 +327,7 @@ bulkScenarioRouter.get(
   "/runs/:runId/rows",
   asyncHandler(async (req, res) => {
     const rows = runRows(req.params.runId, req.query.failuresOnly === "true");
-    if (!rows) throw notFound("Exécution");
+    if (!rows) throw notFound("Run");
     res.json({ total: rows.length, rows: rows.slice(0, MAX_LIGNES_JSON) });
   })
 );
@@ -338,7 +338,7 @@ bulkScenarioRouter.get(
   asyncHandler(async (req, res) => {
     const seulementEchecs = req.params.fichier === "failures";
     const rows = runRows(req.params.runId, seulementEchecs);
-    if (!rows) throw notFound("Exécution");
+    if (!rows) throw notFound("Run");
 
     const colonnesSource = [...new Set(rows.flatMap((r) => Object.keys(r.source)))];
     const colonnesSortie = seulementEchecs ? [] : [...new Set(rows.flatMap((r) => Object.keys(r.outputs)))];

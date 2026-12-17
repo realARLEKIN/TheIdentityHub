@@ -162,7 +162,7 @@ export function createApp() {
   // Une route d'API inconnue répond 404 en JSON, au lieu de tomber dans le repli SPA
   // ci-dessous qui renverrait `index.html` en 200 — trompeur pour un appelant d'API.
   app.use("/api", (_req, res) => {
-    res.status(404).json({ error: "Route d'API inconnue" });
+    res.status(404).json({ error: "Unknown API route" });
   });
 
   app.use(express.static(publicDir));
@@ -171,7 +171,7 @@ export function createApp() {
     if (fs.existsSync(indexHtml)) {
       res.sendFile(indexHtml);
     } else {
-      res.status(404).send("Frontend non construit (public/index.html introuvable)");
+      res.status(404).send("Frontend not built (public/index.html not found)");
     }
   });
 

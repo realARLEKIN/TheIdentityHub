@@ -111,7 +111,7 @@ export async function applyDashboards(
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
       throw badRequest(
-        `Dépendance manquante : la solution du tableau de bord "${item.name}" n'est pas incluse dans le package`
+        `Missing dependency: the solution of dashboard "${item.name}" is not in the package`
       );
     }
 
@@ -119,7 +119,7 @@ export async function applyDashboards(
     // configuration de widgets arbitraire en base. `widgets` est transporté en ligne (v6+).
     const widgets = z.array(widgetSchema).safeParse(item.widgets ?? []);
     if (!widgets.success) {
-      throw badRequest(`Configuration de widgets invalide pour le tableau de bord "${item.name}"`);
+      throw badRequest(`Invalid widget configuration for dashboard "${item.name}"`);
     }
 
     const existing = await db.dashboard.findFirst({ where: { solutionId, name: item.name } });

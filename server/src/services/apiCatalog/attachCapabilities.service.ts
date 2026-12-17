@@ -19,7 +19,7 @@ export async function attachCapabilities(body: unknown): Promise<{ created: numb
   const cles = data.items.flatMap((item) => (item.create ? [item.create.key] : []));
   const doublon = cles.find((key, index) => cles.indexOf(key) !== index);
   if (doublon) {
-    throw new HttpError(409, `Clé de capability en double : ${doublon}`, msg("apiCatalog.errors.capabilityKeyTaken", { key: doublon }));
+    throw new HttpError(409, `Duplicate capability key: ${doublon}`, msg("apiCatalog.errors.capabilityKeyTaken", { key: doublon }));
   }
 
   return prisma.$transaction(async (tx) => {
@@ -27,13 +27,13 @@ export async function attachCapabilities(body: unknown): Promise<{ created: numb
     for (const item of data.items) {
       const request = await tx.apiRequest.findUnique({ where: { id: item.requestId } });
       if (!request || request.solutionId !== data.solutionId) {
-        throw badRequest("Requête inconnue pour cette solution", msg("apiCatalog.errors.requestNotFound"));
+        throw badRequest("Unknown request for this solution", msg("apiCatalog.errors.requestNotFound"));
       }
 
       let capabilityId: string;
       if (item.create) {
         if (await tx.apiCapability.findUnique({ where: { key: item.create.key } })) {
-          throw new HttpError(409, `La clé de capability « ${item.create.key} » existe déjà`, msg("apiCatalog.errors.capabilityKeyTaken", { key: item.create.key }));
+          throw new HttpError(409, `Capability key "${item.create.key}" already exists`, msg("apiCatalog.errors.capabilityKeyTaken", { key: item.create.key }));
         }
         const contract = JSON.stringify(item.create.contract);
         assertCapabilityCoverage(contract, item.extraction, item.create.key);
@@ -45,7 +45,7 @@ export async function attachCapabilities(body: unknown): Promise<{ created: numb
         created++;
       } else {
         const capability = await tx.apiCapability.findUnique({ where: { id: item.capabilityId! } });
-        if (!capability) throw badRequest("Capability inconnue", msg("apiCatalog.errors.capabilityUnknown"));
+        if (!capability) throw badRequest("Unknown capability", msg("apiCatalog.errors.capabilityUnknown"));
         assertCapabilityCoverage(capability.contract, item.extraction, capability.key);
         capabilityId = capability.id;
       }

@@ -53,7 +53,7 @@ export const aliasSchema = z
   .string()
   .trim()
   .min(1)
-  .regex(/^[a-zA-Z0-9_]+$/, "Alias invalide (lettres, chiffres et _ uniquement)");
+  .regex(/^[a-zA-Z0-9_]+$/, "Invalid alias (letters, digits and _ only)");
 
 /** Étapes imbriquées : une condition porte deux branches, une boucle son corps. */
 const nestedSteps = () => z.array(z.lazy(() => bulkStepSchema)).default([]);
@@ -159,7 +159,7 @@ export const bulkStepSchema: z.ZodType<BulkStep> = z.object({
 
 const stepsSchema = z
   .array(bulkStepSchema)
-  .min(1, "Un scénario doit comporter au moins une étape")
+  .min(1, "A scenario must have at least one step")
   .superRefine((steps, ctx) => {
     // Un alias est unique dans TOUT l'arbre : une sortie de branche reste lisible après la jonction.
     const alias = new Set<string>();
@@ -184,7 +184,7 @@ const stepsSchema = z
         if (doublons.length > 0) {
           ctx.addIssue({
             code: "custom",
-            message: `Paramètre alimenté deux fois : ${[...new Set(doublons)].join(", ")}`,
+            message: `Parameter filled twice: ${[...new Set(doublons)].join(", ")}`,
             path: [...ici, "mappings"],
           });
         }
@@ -200,7 +200,7 @@ const stepsSchema = z
   });
 
 export const createBulkScenarioSchema = z.object({
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().nullable().optional(),
   steps: stepsSchema,
 });
@@ -249,7 +249,7 @@ export const runBulkScenarioSchema = z.object({
     .refine((files) => files.reduce((n, f) => n + Math.floor((f.base64.length * 3) / 4), 0) <= FILE_INPUTS_MAX_TOTAL_BYTES, {
       message: "Fichiers joints trop volumineux",
     })
-    .refine((files) => new Set(files.map((f) => f.name)).size === files.length, { message: "Deux fichiers joints portent le même nom" }),
+    .refine((files) => new Set(files.map((f) => f.name)).size === files.length, { message: "Two attached files have the same name" }),
 });
 
 /**

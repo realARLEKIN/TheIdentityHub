@@ -51,7 +51,7 @@ export async function appliquerAutomatiquement(messageId: string, content: strin
       try {
         r.discovery.addedFields = await ajouterChampsDecouverts(base, r.id, r.discovery, premierNiveau);
       } catch (err) {
-        console.error("Assistant (mode automatique) : ajout des champs découverts impossible :", err);
+        console.error("Assistant (automatic mode): could not add the discovered fields:", err);
       }
     }
     etat[String(index)] = { appliedAt: new Date().toISOString(), results, auto: true };

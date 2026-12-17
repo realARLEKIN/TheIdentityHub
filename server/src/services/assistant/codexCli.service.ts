@@ -116,7 +116,7 @@ export function lireEvenementCodex(
   }
   if (type === "turn.failed") {
     const e = evt.error as Record<string, unknown> | undefined;
-    return { error: typeof e?.message === "string" ? e.message : "Échec du tour Codex" };
+    return { error: typeof e?.message === "string" ? e.message : "Codex turn failed" };
   }
   if (type === "error") return { error: typeof evt.message === "string" ? evt.message : "Erreur Codex" };
 
@@ -191,11 +191,11 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
       };
       const surAbandon = () => {
         enfant.kill();
-        finir(() => reject(new ClaudeCliError("aborted", "Génération interrompue")));
+        finir(() => reject(new ClaudeCliError("aborted", "Generation stopped")));
       };
       const minuteur = setTimeout(() => {
         enfant.kill();
-        finir(() => reject(new ClaudeCliError("timeout", "Le CLI Codex n'a pas répondu à temps")));
+        finir(() => reject(new ClaudeCliError("timeout", "The Codex CLI did not answer in time")));
       }, DELAI_MAX_MS);
       if (opts.signal?.aborted) return surAbandon();
       opts.signal?.addEventListener("abort", surAbandon);
@@ -224,14 +224,14 @@ export async function streamCodex(opts: CodexStreamOptions): Promise<string> {
       });
       enfant.stderr?.on("data", (d) => (stderr += d));
       enfant.on("error", (err: NodeJS.ErrnoException) =>
-        finir(() => reject(new ClaudeCliError(err.code === "ENOENT" ? "cli_not_found" : "failed", err.code === "ENOENT" ? "CLI Codex introuvable" : err.message)))
+        finir(() => reject(new ClaudeCliError(err.code === "ENOENT" ? "cli_not_found" : "failed", err.code === "ENOENT" ? "Codex CLI not found" : err.message)))
       );
       enfant.on("close", (code) => {
         ligne(tampon);
         finir(() => {
           if (error && !etat.texte.trim()) return reject(new ClaudeCliError(classerErreurCodex(error), error));
           if (code === 0 || etat.texte.trim()) return resolve(etat.texte);
-          const message = stderr.trim() || error || `Le CLI Codex s'est arrêté (code ${code})`;
+          const message = stderr.trim() || error || `The Codex CLI stopped (code ${code})`;
           if (/not recognized|n'est pas reconnu|not found|introuvable/i.test(message)) return reject(new ClaudeCliError("cli_not_found", message));
           reject(new ClaudeCliError(classerErreurCodex(message), message));
         });

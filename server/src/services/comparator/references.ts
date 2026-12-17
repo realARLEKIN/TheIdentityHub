@@ -42,12 +42,12 @@ async function rows(envId: string, capability: string, inputs: Row): Promise<Hit
   // Chargé à la demande : les fonctions pures de ce module restent testables sans configuration serveur.
   const { runCapability } = await import("../apiCatalog/capabilityResolver.service");
   const outcome = await runCapability(envId, capability, inputs, undefined, { confirmed: true });
-  if (!outcome.covered) throw new AlignError(`Appel ${capability} absent du catalogue : il sert à retrouver les références par leur nom`);
-  if (outcome.confirmationRequired) throw new AlignError(`L'appel ${capability} demande une confirmation`);
+  if (!outcome.covered) throw new AlignError(`Call ${capability} is missing from the catalog: it is used to find references by name`);
+  if (outcome.confirmationRequired) throw new AlignError(`Call ${capability} requires a confirmation`);
   const r = outcome.result;
   if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     const { status, detail } = describeFailure(r);
-    throw new AlignError(`Échec de ${capability} (${status}${detail ? ` — ${detail}` : ""})`);
+    throw new AlignError(`${capability} failed (${status}${detail ? ` — ${detail}` : ""})`);
   }
   const list = Array.isArray(r.extracted) ? (r.extracted as Row[]) : isObj(r.extracted) ? [r.extracted] : [];
   return list.map((x) => ({ id: String(x.id ?? ""), name: String(x.name ?? ""), sourceName: x.sourceName === undefined || x.sourceName === null ? undefined : String(x.sourceName) })).filter((x) => x.id);

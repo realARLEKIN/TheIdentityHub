@@ -37,7 +37,7 @@ function toDto(row: { id: string; name: string; description: string | null; cont
 }
 
 function conflitNom(name: string) {
-  return badRequest(`Un modèle nommé « ${name} » existe déjà`);
+  return badRequest(`A template named "${name}" already exists`);
 }
 
 flowMatrixTemplatesRouter.get(
@@ -52,7 +52,7 @@ flowMatrixTemplatesRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const row = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!row) throw notFound("Modèle de matrice de flux");
+    if (!row) throw notFound("Flow matrix template");
     res.json(toDto(row));
   })
 );
@@ -90,7 +90,7 @@ flowMatrixTemplatesRouter.post(
   asyncHandler(async (req, res) => {
     const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!source) throw notFound("Modèle de matrice de flux");
+    if (!source) throw notFound("Flow matrix template");
 
     const name = await nomDeCopie(source.name, suffix, async (candidat) =>
       Boolean(await prisma.flowMatrixTemplate.findUnique({ where: { name: candidat } }))
@@ -108,7 +108,7 @@ flowMatrixTemplatesRouter.patch(
     const { name, description, content } = updateFlowMatrixTemplateSchema.parse(req.body);
 
     const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!existant) throw notFound("Modèle de matrice de flux");
+    if (!existant) throw notFound("Flow matrix template");
 
     if (name && name !== existant.name) {
       const collision = await prisma.flowMatrixTemplate.findUnique({ where: { name } });
@@ -137,7 +137,7 @@ flowMatrixTemplatesRouter.get(
   "/:id/export",
   asyncHandler(async (req, res) => {
     const row = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!row) throw notFound("Modèle de matrice de flux");
+    if (!row) throw notFound("Flow matrix template");
     const xlsx = await buildXlsxFromContenu(parseContenu(row.content));
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="flow-matrix-template-${encodeURIComponent(row.name)}.xlsx"`);
@@ -150,9 +150,9 @@ flowMatrixTemplatesRouter.post(
   "/:id/import",
   upload.single("file"),
   asyncHandler(async (req, res) => {
-    if (!req.file) throw badRequest("Fichier manquant");
+    if (!req.file) throw badRequest("Missing file");
     const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!existant) throw notFound("Modèle de matrice de flux");
+    if (!existant) throw notFound("Flow matrix template");
 
     const content = await contenuDepuisXlsx(req.file.buffer);
     const row = await prisma.flowMatrixTemplate.update({
@@ -167,7 +167,7 @@ flowMatrixTemplatesRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     const existant = await prisma.flowMatrixTemplate.findUnique({ where: { id: req.params.id } });
-    if (!existant) throw notFound("Modèle de matrice de flux");
+    if (!existant) throw notFound("Flow matrix template");
     // Suppression franche : un modèle n'est référencé par rien. Les matrices déjà créées à
     // partir de lui en sont des copies indépendantes, elles ne bougent pas.
     await prisma.flowMatrixTemplate.delete({ where: { id: req.params.id } });

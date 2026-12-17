@@ -80,7 +80,7 @@ export type InstallItem = {
  */
 export async function installStarterPack(solutionId: string): Promise<{ items: InstallItem[]; folderId: string }> {
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
-  if (!solution) throw badRequest("Solution inconnue");
+  if (!solution) throw badRequest("Unknown solution");
 
   let folder = await prisma.apiRequestFolder.findFirst({ where: { solutionId, parentId: null, name: ISC_PACK_FOLDER } });
   const before = await readiness(solutionId);

@@ -8,7 +8,7 @@ export const updateAssistantSettingsSchema = z.object({
     .string()
     .trim()
     .max(100)
-    .regex(/^[A-Za-z0-9._\-[\]]*$/, "Nom de modèle invalide")
+    .regex(/^[A-Za-z0-9._\-[\]]*$/, "Invalid model name")
     .optional(),
   cliPath: z.string().trim().max(1000).optional(),
   includeConfiguration: z.boolean().optional(),
@@ -25,20 +25,20 @@ export const updateAssistantSettingsSchema = z.object({
     .string()
     .trim()
     .max(100)
-    .regex(/^[A-Za-z0-9._:\-]*$/, "Nom de modèle invalide")
+    .regex(/^[A-Za-z0-9._:\-]*$/, "Invalid model name")
     .optional(),
   codexPath: z.string().trim().max(1000).optional(),
   openaiModel: z
     .string()
     .trim()
     .max(200)
-    .regex(/^[A-Za-z0-9._:/\-]*$/, "Nom de modèle invalide")
+    .regex(/^[A-Za-z0-9._:/\-]*$/, "Invalid model name")
     .optional(),
   openaiUrl: z
     .string()
     .trim()
     .max(500)
-    .refine((u) => u === "" || /^https?:\/\/[^\s]+$/i.test(u), "URL invalide")
+    .refine((u) => u === "" || /^https?:\/\/[^\s]+$/i.test(u), "Invalid URL")
     .optional(),
   openaiApi: z.enum(["responses", "chat"]).optional(),
   // Nouvelle clé (chiffrée avant enregistrement) ; null = l'effacer ; absente = inchangée.

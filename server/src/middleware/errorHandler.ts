@@ -6,7 +6,7 @@ import { HttpError } from "../lib/httpError";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
   if (err instanceof ZodError) {
-    return res.status(400).json({ error: "Validation invalide", details: err.flatten() });
+    return res.status(400).json({ error: "Invalid input", details: err.flatten() });
   }
 
   if (err instanceof HttpError) {
@@ -15,21 +15,21 @@ export function errorHandler(err: unknown, req: Request, res: Response, next: Ne
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2025") {
-      return res.status(404).json({ error: "Ressource introuvable" });
+      return res.status(404).json({ error: "Resource not found" });
     }
     if (err.code === "P2003") {
-      return res.status(409).json({ error: "Référence invalide (clé étrangère)" });
+      return res.status(409).json({ error: "Invalid reference (foreign key)" });
     }
     // Table ou colonne absente : base pas encore migrée (ex. serveur lancé avant un pull).
     if (err.code === "P2021" || err.code === "P2022") {
       console.error(err);
       return res.status(503).json({
-        error: "Base de données pas à jour : redémarrez le serveur pour appliquer les migrations",
+        error: "The database is not up to date: restart the server to apply the migrations",
         i18n: { key: "common.dbOutdated" },
       });
     }
     if (err.code === "P2002") {
-      return res.status(409).json({ error: "Un enregistrement identique existe déjà (contrainte d'unicité)" });
+      return res.status(409).json({ error: "An identical record already exists (unique constraint)" });
     }
   }
 

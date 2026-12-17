@@ -167,7 +167,7 @@ visualizersRouter.post(
         sources: z.array(z.string().trim().min(1)).max(500).nullable().default(null),
         cell: z.object({ attr: z.string().min(1), column: z.string().min(1) }).nullable().default(null),
       })
-      .refine((b) => b.identityId || b.profileId, { message: "profileId ou identityId requis" })
+      .refine((b) => b.identityId || b.profileId, { message: "profileId or identityId is required" })
       .parse(req.body);
     const filter = { scope: body.scope, includeValues: body.includeValues, includeIdentity: body.includeIdentity, sources: body.sources, cell: body.cell };
     const target = body.identityId ? { identityId: body.identityId, profileId: body.profileId } : { profileId: body.profileId!, sample: body.sample };

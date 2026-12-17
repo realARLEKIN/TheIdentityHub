@@ -29,7 +29,7 @@ authMethodsRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const authMethod = await prisma.authMethod.findUnique({ where: { id: req.params.id } });
-    if (!authMethod) throw notFound("Méthode d'authentification");
+    if (!authMethod) throw notFound("Auth method");
     res.json(toApi(authMethod));
   })
 );
@@ -81,14 +81,14 @@ authMethodsRouter.delete(
       where: { id: req.params.id },
       include: { solutions: { select: { id: true } } },
     });
-    if (!authMethod) throw notFound("Méthode d'authentification");
+    if (!authMethod) throw notFound("Auth method");
 
     const solutionIds = authMethod.solutions.map((s) => s.id);
     const dependents = { solutions: solutionIds.length, ...(await compterDependantsSolutions(solutionIds)) };
 
     if (aDesDependants(dependents) && req.query.cascade !== "true") {
       return res.status(409).json({
-        error: "Des solutions utilisent cette méthode d'authentification",
+        error: "Solutions use this auth method",
         dependents,
       });
     }

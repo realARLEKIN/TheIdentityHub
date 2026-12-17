@@ -220,13 +220,13 @@ const seedData = (s: TypeSeed) => ({
  */
 export async function installPack(solutionId: string, packKey: keyof typeof COMPARATOR_PACKS, refresh = false) {
   const pack = COMPARATOR_PACKS[packKey];
-  if (!pack) throw badRequest("Pack inconnu");
+  if (!pack) throw badRequest("Unknown pack");
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
-  if (!solution) throw badRequest("Solution inconnue");
+  if (!solution) throw badRequest("Unknown solution");
   // Le pack d'une autre plateforme n'a rien à faire ici (sources SailPoint sur une Solution Saviynt…).
   const platform = await detectPlatform(solutionId);
   if (platform && platform !== packKey) {
-    throw badRequest(`Ce pack ne correspond pas à la plateforme de la Solution (${platform})`, msg("comparator.errors.wrongPack", { pack: COMPARATOR_PACKS[packKey].label, platform: COMPARATOR_PACKS[platform].label }));
+    throw badRequest(`This pack does not match the platform of the Solution (${platform})`, msg("comparator.errors.wrongPack", { pack: COMPARATOR_PACKS[packKey].label, platform: COMPARATOR_PACKS[platform].label }));
   }
 
   const implemented = await implementedCapabilities(solutionId);
@@ -340,7 +340,7 @@ export function packOfType(t: { listCapability: string }): PackKey | null {
  */
 export async function uninstallPack(solutionId: string, packKey: PackKey) {
   const pack = COMPARATOR_PACKS[packKey];
-  if (!pack) throw badRequest("Pack inconnu");
+  if (!pack) throw badRequest("Unknown pack");
   const callKeys = [...pack.catalog.map((c) => c.capability.key), ...(RETIRED_PACK_ITEMS[packKey]?.calls ?? [])];
   const typeKeys = new Set([...pack.types.map((t) => t.key), ...(RETIRED_PACK_ITEMS[packKey]?.types ?? [])]);
 

@@ -171,7 +171,7 @@ apiCatalogRouter.delete(
     // OU séquence), et c'est un blocage informatif (même contrat que les autres suppressions).
     if (capability._count.requests > 0 || capability._count.sequences > 0) {
       return res.status(409).json({
-        error: "Des requêtes ou séquences implémentent cette capability",
+        error: "Requests or sequences implement this capability",
         dependents: { requests: capability._count.requests, sequences: capability._count.sequences },
       });
     }
@@ -240,9 +240,9 @@ apiCatalogRouter.put(
       // frères de même nom) avant d'écrire quoi que ce soit.
       const parents = new Map([...folders.values()].map((f) => [f.id, f.parentId]));
       for (const item of items) {
-        if (!folders.has(item.id)) throw badRequest("Dossier inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        if (!folders.has(item.id)) throw badRequest("Unknown folder for this solution", msg("apiCatalog.errors.folderUnknown"));
         if (item.parentId && !folders.has(item.parentId)) {
-          throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+          throw badRequest("Unknown parent folder for this solution", msg("apiCatalog.errors.folderUnknown"));
         }
         parents.set(item.id, item.parentId);
       }
@@ -262,13 +262,13 @@ apiCatalogRouter.post(
   asyncHandler(async (req, res) => {
     const data = createFolderSchema.parse(req.body);
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution inconnue", msg("apiCatalog.errors.solutionUnknown"));
+    if (!solution) throw badRequest("Unknown solution", msg("apiCatalog.errors.solutionUnknown"));
 
     const parentId = data.parentId ?? null;
     if (parentId) {
       const parent = await prisma.apiRequestFolder.findUnique({ where: { id: parentId } });
       if (!parent || parent.solutionId !== data.solutionId) {
-        throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        throw badRequest("Unknown parent folder for this solution", msg("apiCatalog.errors.folderUnknown"));
       }
     }
     await assertFolderNameFree(prisma, data.solutionId, parentId, data.name);
@@ -296,7 +296,7 @@ apiCatalogRouter.put(
     if (data.parentId !== undefined) {
       const folders = await loadSolutionFolders(prisma, existing.solutionId);
       if (parentId && !folders.has(parentId)) {
-        throw badRequest("Dossier parent inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        throw badRequest("Unknown parent folder for this solution", msg("apiCatalog.errors.folderUnknown"));
       }
       const parents = new Map([...folders.values()].map((f) => [f.id, f.parentId]));
       assertNoFolderCycle(parents, existing.id, parentId);
@@ -342,7 +342,7 @@ apiCatalogRouter.delete(
         const cible = folderPathLabel(folders, folder.parentId);
         throw new HttpError(
           409,
-          `Impossible de supprimer « ${folder.name} » : son sous-dossier « ${conflit.name} » remonterait à côté d'un dossier du même nom`,
+          `Cannot delete "${folder.name}": its subfolder "${conflit.name}" would move up next to a folder with the same name`,
           cible
             ? msg("apiCatalog.errors.folderDeleteConflictIn", { name: folder.name, child: conflit.name, parent: cible })
             : msg("apiCatalog.errors.folderDeleteConflictRoot", { name: folder.name, child: conflit.name })
@@ -414,7 +414,7 @@ async function validateRequestDefinition(
 
   if (capabilityId) {
     const capability = await prisma.apiCapability.findUnique({ where: { id: capabilityId } });
-    if (!capability) throw badRequest("Capability inconnue", msg("apiCatalog.errors.capabilityUnknown"));
+    if (!capability) throw badRequest("Unknown capability", msg("apiCatalog.errors.capabilityUnknown"));
     assertCapabilityCoverage(capability.contract, definition.extraction, capability.key);
   }
 }
@@ -461,7 +461,7 @@ apiCatalogRouter.get(
       where: { id: req.params.id },
       include: { capability: true },
     });
-    if (!request) throw notFound("Requête API", msg("apiCatalog.errors.requestNotFound"));
+    if (!request) throw notFound("API request", msg("apiCatalog.errors.requestNotFound"));
     res.json(requestToApi(request));
   })
 );
@@ -472,11 +472,11 @@ apiCatalogRouter.post(
     const data = createApiRequestSchema.parse(req.body);
 
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution inconnue", msg("apiCatalog.errors.solutionUnknown"));
+    if (!solution) throw badRequest("Unknown solution", msg("apiCatalog.errors.solutionUnknown"));
 
     if (data.folderId) {
       const folder = await prisma.apiRequestFolder.findUnique({ where: { id: data.folderId } });
-      if (!folder || folder.solutionId !== data.solutionId) throw badRequest("Dossier inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+      if (!folder || folder.solutionId !== data.solutionId) throw badRequest("Unknown folder for this solution", msg("apiCatalog.errors.folderUnknown"));
     }
 
     await validateRequestDefinition(data, data.capabilityId);
@@ -512,11 +512,11 @@ apiCatalogRouter.put(
   asyncHandler(async (req, res) => {
     const data = updateApiRequestSchema.parse(req.body);
     const existing = await prisma.apiRequest.findUnique({ where: { id: req.params.id } });
-    if (!existing) throw notFound("Requête API");
+    if (!existing) throw notFound("API request");
 
     if (data.folderId) {
       const folder = await prisma.apiRequestFolder.findUnique({ where: { id: data.folderId } });
-      if (!folder || folder.solutionId !== existing.solutionId) throw badRequest("Dossier inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+      if (!folder || folder.solutionId !== existing.solutionId) throw badRequest("Unknown folder for this solution", msg("apiCatalog.errors.folderUnknown"));
     }
 
     // La définition est validée dans son état APRÈS fusion : une mise à jour partielle
@@ -566,7 +566,7 @@ apiCatalogRouter.delete(
   "/requests/:id",
   asyncHandler(async (req, res) => {
     const request = await prisma.apiRequest.findUnique({ where: { id: req.params.id } });
-    if (!request) throw notFound("Requête API", msg("apiCatalog.errors.requestNotFound"));
+    if (!request) throw notFound("API request", msg("apiCatalog.errors.requestNotFound"));
 
     // Une requête référencée par une étape de séquence ne peut pas être supprimée : le lien
     // est porté dans le JSON `steps` (pas une FK relationnelle), on scanne donc les séquences
@@ -577,7 +577,7 @@ apiCatalogRouter.delete(
     );
     if (usedBy.length > 0) {
       return res.status(409).json({
-        error: "Cette requête est utilisée par une ou plusieurs séquences",
+        error: "This request is used by one or more sequences",
         dependents: { sequences: usedBy.map((s) => s.name) },
       });
     }
@@ -603,7 +603,7 @@ apiCatalogRouter.post(
   asyncHandler(async (req, res) => {
     const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.apiRequest.findUnique({ where: { id: req.params.id } });
-    if (!source) throw notFound("Requête API", msg("apiCatalog.errors.requestNotFound"));
+    if (!source) throw notFound("API request", msg("apiCatalog.errors.requestNotFound"));
     // Même garde-fou qu'à la création : une définition en base ne doit jamais s'en dispenser.
     assertTemplatesAreSafe(requestToDefinition(source));
 
@@ -642,12 +642,12 @@ async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOu
 
   if (data.requestId) {
     const stored = await prisma.apiRequest.findUnique({ where: { id: data.requestId } });
-    if (!stored) throw notFound("Requête API");
+    if (!stored) throw notFound("API request");
     // Une requête appartient à la Solution : elle ne peut s'exécuter que sur un
     // environnement de cette Solution.
     if (stored.solutionId !== context.solutionId) {
       throw badRequest(
-        "Cette requête n'appartient pas à la solution de l'environnement ciblé",
+        "This request does not belong to the solution of the target environment",
         msg("apiCatalog.errors.requestWrongSolution")
       );
     }
@@ -677,7 +677,7 @@ async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOu
     return {
       kind: "confirmation",
       body: {
-        error: "Confirmation requise avant d'exécuter cette requête sur l'environnement cible",
+        error: "Confirmation required before running this request on the target environment",
         confirmationRequired: true,
         method: prepared.method,
         url: prepared.url,
@@ -720,10 +720,10 @@ apiCatalogRouter.post(
     if (data.sequenceId) {
       const context = await loadEnvironnementExecutionContext(data.environmentId);
       const stored = await prisma.apiSequence.findUnique({ where: { id: data.sequenceId } });
-      if (!stored) throw notFound("Séquence", msg("apiCatalog.errors.sequenceNotFound"));
+      if (!stored) throw notFound("Sequence", msg("apiCatalog.errors.sequenceNotFound"));
       if (stored.solutionId !== context.solutionId) {
         throw badRequest(
-          "Cette séquence n'appartient pas à la solution de l'environnement ciblé",
+          "This sequence does not belong to the solution of the target environment",
           msg("apiCatalog.errors.sequenceWrongSolution")
         );
       }
@@ -738,7 +738,7 @@ apiCatalogRouter.post(
 
       if (outcome.confirmationRequired) {
         return res.status(428).json({
-          error: "Confirmation requise avant d'exécuter cette séquence sur l'environnement cible",
+          error: "Confirmation required before running this sequence on the target environment",
           confirmationRequired: true,
           method: outcome.method,
           url: outcome.url,
@@ -752,7 +752,7 @@ apiCatalogRouter.post(
       }
       if (outcome.result.status !== "ok") {
         return res.status(422).json({
-          error: "L'échantillonnage de la séquence a échoué",
+          error: "Sampling the sequence failed",
           message: outcome.result.message,
           i18n: msg("apiCatalog.errors.sequenceSamplingFailed"),
         });
@@ -778,7 +778,7 @@ apiCatalogRouter.post(
     const result = await executePreparedRequest(outcome.prepared);
     if (result.status !== "ok") {
       return res.status(422).json({
-        error: "L'appel d'échantillonnage a échoué",
+        error: "The sampling call failed",
         message: result.message,
         i18n: msg("apiCatalog.errors.requestSamplingFailed"),
       });
@@ -795,10 +795,10 @@ apiCatalogRouter.post(
 
 async function assertSequenceContext(solutionId: string, capabilityId: string | null | undefined) {
   const solution = await prisma.solution.findUnique({ where: { id: solutionId } });
-  if (!solution) throw badRequest("Solution inconnue", msg("apiCatalog.errors.solutionUnknown"));
+  if (!solution) throw badRequest("Unknown solution", msg("apiCatalog.errors.solutionUnknown"));
   if (capabilityId) {
     const capability = await prisma.apiCapability.findUnique({ where: { id: capabilityId } });
-    if (!capability) throw badRequest("Capability inconnue", msg("apiCatalog.errors.capabilityUnknown"));
+    if (!capability) throw badRequest("Unknown capability", msg("apiCatalog.errors.capabilityUnknown"));
   }
 }
 
@@ -836,7 +836,7 @@ apiCatalogRouter.get(
       where: { id: req.params.id },
       include: { capability: true },
     });
-    if (!sequence) throw notFound("Séquence");
+    if (!sequence) throw notFound("Sequence");
     res.json(sequenceToApi(sequence));
   })
 );
@@ -868,7 +868,7 @@ apiCatalogRouter.put(
   asyncHandler(async (req, res) => {
     const data = updateApiSequenceSchema.parse(req.body);
     const existing = await prisma.apiSequence.findUnique({ where: { id: req.params.id } });
-    if (!existing) throw notFound("Séquence");
+    if (!existing) throw notFound("Sequence");
     if (data.capabilityId) await assertSequenceContext(existing.solutionId, data.capabilityId);
     if (data.steps !== undefined) await resolveSequenceSteps(existing.solutionId, data.steps);
 
@@ -905,7 +905,7 @@ apiCatalogRouter.post(
   asyncHandler(async (req, res) => {
     const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.apiSequence.findUnique({ where: { id: req.params.id } });
-    if (!source) throw notFound("Séquence", msg("apiCatalog.errors.sequenceNotFound"));
+    if (!source) throw notFound("Sequence", msg("apiCatalog.errors.sequenceNotFound"));
     // Les requêtes citées doivent toujours exister dans la solution.
     await resolveSequenceSteps(source.solutionId, parseSequenceSteps(source.steps));
 
@@ -930,10 +930,10 @@ apiCatalogRouter.post(
     const rawSteps: SequenceStep[] = data.sequenceId
       ? await (async () => {
           const stored = await prisma.apiSequence.findUnique({ where: { id: data.sequenceId } });
-          if (!stored) throw notFound("Séquence", msg("apiCatalog.errors.sequenceNotFound"));
+          if (!stored) throw notFound("Sequence", msg("apiCatalog.errors.sequenceNotFound"));
           if (stored.solutionId !== context.solutionId) {
             throw badRequest(
-          "Cette séquence n'appartient pas à la solution de l'environnement ciblé",
+          "This sequence does not belong to the solution of the target environment",
           msg("apiCatalog.errors.sequenceWrongSolution")
         );
           }
@@ -954,7 +954,7 @@ apiCatalogRouter.post(
 
     if (outcome.confirmationRequired) {
       return res.status(428).json({
-        error: "Confirmation requise avant d'exécuter cette séquence sur l'environnement cible",
+        error: "Confirmation required before running this sequence on the target environment",
         confirmationRequired: true,
         method: outcome.method,
         url: outcome.url,

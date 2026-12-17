@@ -71,7 +71,7 @@ export async function applyEnvironnements(
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!clientId || !solutionId) {
       throw badRequest(
-        `Dépendance manquante : le client ou la solution de l'environnement "${item.tenantName}" n'est pas inclus dans le package`
+        `Missing dependency: the client or solution of environment "${item.tenantName}" is not in the package`
       );
     }
 

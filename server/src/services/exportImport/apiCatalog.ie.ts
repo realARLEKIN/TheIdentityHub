@@ -133,7 +133,7 @@ export async function applyApiRequestFolders(
 
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
-      throw badRequest(`Dépendance manquante : la solution du dossier "${item.name}" n'est pas incluse dans le package`);
+      throw badRequest(`Missing dependency: the solution of folder "${item.name}" is not in the package`);
     }
 
     resolving.add(item.ref);
@@ -240,7 +240,7 @@ export async function applyApiRequests(
   for (const item of items) {
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
-      throw badRequest(`Dépendance manquante : la solution de la requête "${item.name}" n'est pas incluse dans le package`);
+      throw badRequest(`Missing dependency: the solution of request "${item.name}" is not in the package`);
     }
 
     // Garde-fou de sécurité réappliqué à l'import, à l'identique de la création :
@@ -348,14 +348,14 @@ export async function applyApiSequences(
   for (const item of items) {
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
-      throw badRequest(`Dépendance manquante : la solution de la séquence "${item.name}" n'est pas incluse dans le package`);
+      throw badRequest(`Missing dependency: the solution of sequence "${item.name}" is not in the package`);
     }
 
     // Remappe les étapes vers les requêtes importées ; une requête absente est une dépendance manquante.
     const steps = item.steps.map((step) => {
       const requestId = requestRefMap.get(step.requestRef);
       if (!requestId) {
-        throw badRequest(`Dépendance manquante : une requête composée par la séquence "${item.name}" n'est pas incluse dans le package`);
+        throw badRequest(`Missing dependency: a request used by sequence "${item.name}" is not in the package`);
       }
       return { role: step.role, requestId, inputBindings: step.inputBindings };
     });

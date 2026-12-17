@@ -88,10 +88,10 @@ async function dependancesSolutions(solutionIds: string[]): Promise<Dependance[]
 
 export async function planSuppression(type: string, id: string | undefined): Promise<PlanSuppression> {
   const def = typeAction(type) as TypeAction | null;
-  if (!def) return { errors: [`type inconnu : ${type}`], name: null, dependencies: [], etapes: [] };
-  if (!id || id.startsWith("$ref:")) return { errors: ["une suppression doit désigner un objet existant par son « id »"], name: null, dependencies: [], etapes: [] };
+  if (!def) return { errors: [`unknown type: ${type}`], name: null, dependencies: [], etapes: [] };
+  if (!id || id.startsWith("$ref:")) return { errors: ["a deletion must name an existing object by its \"id\""], name: null, dependencies: [], etapes: [] };
   const actuel = await def.lire(id);
-  if (!actuel) return { errors: [`aucun objet ${def.label} d'id ${id}`], name: null, dependencies: [], etapes: [] };
+  if (!actuel) return { errors: [`no ${def.label} with id ${id}`], name: null, dependencies: [], etapes: [] };
 
   const name = ["name", "title", "label", "key", "tenantName"].map((k) => actuel[k]).find((v): v is string => typeof v === "string" && Boolean(v.trim())) ?? null;
   const chemin = def.update.chemin(id);

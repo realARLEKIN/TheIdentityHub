@@ -89,7 +89,7 @@ dashboardWidgetRouter.post(
   asyncHandler(async (req, res) => {
     const data = createDashboardWidgetSchema.parse(req.body);
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution inconnue");
+    if (!solution) throw badRequest("Unknown solution");
 
     const row = await prisma.dashboardWidget.create({
       data: { solutionId: data.solutionId, position: data.position ?? 0, ...serialize(data) },
@@ -175,7 +175,7 @@ dashboardWidgetRouter.post(
     if (outcome.confirmationRequired) {
       const context = await loadEnvironnementExecutionContext(data.environmentId);
       return res.status(428).json({
-        error: "Confirmation requise avant d'exécuter la source de ce widget",
+        error: "Confirmation required before running the source of this widget",
         confirmationRequired: true,
         method: "",
         url: outcome.capabilityKeys.join(", "),

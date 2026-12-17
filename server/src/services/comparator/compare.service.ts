@@ -35,13 +35,13 @@ const pairKey = (l: string, r: string) => `${l}|${r}`;
 export class CompareCallError extends HttpError {}
 
 async function envPair(leftId: string, rightId: string) {
-  if (leftId === rightId) throw badRequest("Choisissez deux environnements différents", msg("comparator.errors.sameEnvironment"));
+  if (leftId === rightId) throw badRequest("Pick two different environments", msg("comparator.errors.sameEnvironment"));
   const [l, r] = await Promise.all([
     prisma.environment.findUnique({ where: { id: leftId }, include: { client: true, solution: true } }),
     prisma.environment.findUnique({ where: { id: rightId }, include: { client: true, solution: true } }),
   ]);
-  if (!l || !r) throw badRequest("Environnement inconnu");
-  if (l.solutionId !== r.solutionId) throw badRequest("Les deux environnements doivent appartenir à la même solution", msg("comparator.errors.differentSolutions"));
+  if (!l || !r) throw badRequest("Unknown environment");
+  if (l.solutionId !== r.solutionId) throw badRequest("Both environments must belong to the same solution", msg("comparator.errors.differentSolutions"));
   const label = (e: typeof l) => `${e.client.name} · ${e.classification} (${e.tenantName})`;
   return { left: l, right: r, solutionId: l.solutionId, labels: { left: label(l), right: label(r) } };
 }
@@ -51,13 +51,13 @@ const rawOf = (r: Row): Json => (r.raw && typeof r.raw === "object" ? r.raw : r)
 
 async function runOrThrow(envId: string, key: string, inputs: Row, ctx: EnvironnementExecutionContext) {
   const outcome = await runCapability(envId, key, inputs, ctx);
-  if (!outcome.covered) throw new CompareCallError(409, `Capability ${key} non implémentée`, msg("comparator.errors.missingCall", { key: key }));
+  if (!outcome.covered) throw new CompareCallError(409, `Capability ${key} is not implemented`, msg("comparator.errors.missingCall", { key: key }));
   if (outcome.confirmationRequired) throw new CompareCallError(409, `Confirmation requise pour ${key}`, msg("comparator.errors.confirmation", { key: key }));
   const r = outcome.result;
   // Échec HTTP, ou erreur métier renvoyée en 200 (Saviynt : errorCode ≠ "0") : jamais lue comme une liste vide.
   if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     const { status, detail } = describeFailure(r);
-    throw new CompareCallError(502, `Échec de ${key} (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.callFailed", { key: key, status, detail: detail ? ` — ${detail}` : "" }));
+    throw new CompareCallError(502, `${key} failed (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.callFailed", { key: key, status, detail: detail ? ` — ${detail}` : "" }));
   }
   return { extracted: r.extracted, rawBody: r.rawBody };
 }
@@ -134,7 +134,7 @@ export async function saveEnvValues(envId: string, raw: Record<string, string>):
   const error = validateValues(values);
   if (error) throw badRequest(error, msg("comparator.errors.invalidValues", { reason: error }));
   const e = await prisma.environment.findUnique({ where: { id: envId }, select: { id: true } });
-  if (!e) throw badRequest("Environnement inconnu");
+  if (!e) throw badRequest("Unknown environment");
   await prisma.environment.update({ where: { id: envId }, data: { comparatorValues: JSON.stringify(values) } });
   // Les vues comparées de cet environnement ne valent plus : la prochaine lecture les refait.
   for (const k of [...cache.keys()]) if (k.split("|").includes(envId)) cache.delete(k);
@@ -245,7 +245,7 @@ export async function runInventory(
         counts: { same: 0, diff: 0, onlyLeft: 0, onlyRight: 0 },
         rows: [],
         error: {
-          message: `${t.label} : type du pack ${COMPARATOR_PACKS[t.pack!].label}, pas de cette plateforme`,
+          message: `${t.label}: type from the ${COMPARATOR_PACKS[t.pack!].label} pack, not from this platform`,
           i18n: msg("comparator.errors.foreignType", { type: t.label, pack: COMPARATOR_PACKS[t.pack!].label, platform: COMPARATOR_PACKS[platform!].label }),
         },
       });
@@ -343,8 +343,8 @@ export async function objectDiff(leftId: string, rightId: string, typeId: string
   const { left, right } = await typeObjects(leftId, rightId, t, refresh);
   const lo = leftRef ? find(comparedOf(left), t, leftRef) : undefined;
   const ro = rightRef ? find(comparedOf(right), t, rightRef) : undefined;
-  if (leftRef && !lo) throw badRequest("Objet introuvable à gauche", msg("comparator.errors.objectNotFound", { name: leftRef }));
-  if (rightRef && !ro) throw badRequest("Objet introuvable à droite", msg("comparator.errors.objectNotFound", { name: rightRef }));
+  if (leftRef && !lo) throw badRequest("Object not found on the left", msg("comparator.errors.objectNotFound", { name: leftRef }));
+  if (rightRef && !ro) throw badRequest("Object not found on the right", msg("comparator.errors.objectNotFound", { name: rightRef }));
   const cfg = compareConfig(t);
   // « Montrer les champs ignorés » : même comparaison, sans liste d'ignorés ni résolution (les secrets restent masqués).
   const loose = { ...cfg, ignore: [], resolve: [], idPath: "__none__" };

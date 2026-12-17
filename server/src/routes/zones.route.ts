@@ -17,15 +17,15 @@ export const zonesRouter = Router();
  */
 async function refuserCycle(zoneId: string, parentId: string | null | undefined) {
   if (!parentId) return;
-  if (parentId === zoneId) throw badRequest("Une zone ne peut pas être sa propre zone parente");
+  if (parentId === zoneId) throw badRequest("A zone cannot be its own parent zone");
 
   const parent = await prisma.zone.findUnique({ where: { id: parentId }, select: { matrixId: true } });
-  if (!parent) throw badRequest("Zone parente inconnue");
+  if (!parent) throw badRequest("Unknown parent zone");
 
   const total = await prisma.zone.count({ where: { matrixId: parent.matrixId } });
   let courant: string | null = parentId;
   for (let pas = 0; courant && pas <= total; pas += 1) {
-    if (courant === zoneId) throw badRequest("Ce rattachement créerait une boucle entre zones");
+    if (courant === zoneId) throw badRequest("This would create a loop between zones");
     const zone: { parentId: string | null } | null = await prisma.zone.findUnique({
       where: { id: courant },
       select: { parentId: true },
@@ -53,7 +53,7 @@ zonesRouter.post(
     // À la création, la zone n'existe pas encore : seule l'existence de la parente est à vérifier.
     if (data.parentId) {
       const parent = await prisma.zone.findUnique({ where: { id: data.parentId } });
-      if (!parent || parent.matrixId !== data.matrixId) throw badRequest("Zone parente inconnue pour cette matrice");
+      if (!parent || parent.matrixId !== data.matrixId) throw badRequest("Unknown parent zone for this matrix");
     }
     const zone = await prisma.zone.create({ data: { ...data, parentId: data.parentId ?? null } });
     res.status(201).json(zone);

@@ -33,7 +33,7 @@ export { HEALTH_PROBE_REQUEST_NAME } from "./healthProbe.util";
 export async function migrateHealthChecksToProbes(): Promise<{ created: number; skipped: number }> {
   const capability = await prisma.apiCapability.findUnique({ where: { key: HEALTH_PROBE_CAPABILITY_KEY } });
   if (!capability) {
-    console.warn("[health.probe] Capability introuvable : migration du health check ignorée.");
+    console.warn("[health.probe] Capability not found: health check migration skipped.");
     return { created: 0, skipped: 0 };
   }
 
@@ -76,7 +76,7 @@ export async function migrateHealthChecksToProbes(): Promise<{ created: number; 
       } catch (err) {
         // Ne jamais faire échouer le démarrage sur une migration de confort.
         console.warn(
-          `[health.probe] Migration ignorée pour la solution ${solution.id} :`,
+          `[health.probe] Migration skipped for solution ${solution.id}:`,
           (err as Error).message
         );
         skipped += 1;
@@ -85,7 +85,7 @@ export async function migrateHealthChecksToProbes(): Promise<{ created: number; 
   }
 
   if (created > 0) {
-    console.info(`[health.probe] Migration : ${created} requête(s) créée(s), ${skipped} ignorée(s).`);
+    console.info(`[health.probe] Migration: ${created} request(s) created, ${skipped} skipped.`);
   }
   return { created, skipped };
 }

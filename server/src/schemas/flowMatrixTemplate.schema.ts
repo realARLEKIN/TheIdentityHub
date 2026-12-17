@@ -13,14 +13,14 @@ import { z } from "zod";
 const COULEUR = /^#[0-9a-fA-F]{6}$/;
 
 export const templateZoneSchema = z.object({
-  name: z.string().trim().min(1, "Le nom de la zone est requis"),
-  color: z.string().regex(COULEUR, "Couleur invalide (format #rrggbb attendu)").default("#64748b"),
+  name: z.string().trim().min(1, "Zone name is required"),
+  color: z.string().regex(COULEUR, "Invalid color (#rrggbb expected)").default("#64748b"),
   /** Nom d'une autre zone du contenu, ou null pour une zone de premier niveau. */
   parent: z.string().trim().nullish().transform((v) => v || null),
 });
 
 export const templateSystemeSchema = z.object({
-  name: z.string().trim().min(1, "Le nom du système est requis"),
+  name: z.string().trim().min(1, "System name is required"),
   description: z.string().trim().nullish().transform((v) => v || null),
   ip: z.string().trim().nullish().transform((v) => v || null),
   domain: z.string().trim().nullish().transform((v) => v || null),
@@ -29,11 +29,11 @@ export const templateSystemeSchema = z.object({
 });
 
 export const templateConnexionSchema = z.object({
-  source: z.string().trim().min(1, "La source est requise"),
-  destination: z.string().trim().min(1, "La destination est requise"),
-  protocol: z.string().trim().min(1, "Le protocole est requis"),
+  source: z.string().trim().min(1, "Source is required"),
+  destination: z.string().trim().min(1, "Destination is required"),
+  protocol: z.string().trim().min(1, "Protocol is required"),
   // Chaîne et non nombre : on rencontre « 443 », mais aussi « 8080-8090 » ou « 443/tcp ».
-  port: z.string().trim().min(1, "Le port est requis"),
+  port: z.string().trim().min(1, "Port is required"),
 });
 
 export const templateContenuSchema = z
@@ -60,7 +60,7 @@ export const templateContenuSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["zones", index, "parent"],
-          message: `La zone "${zone.name}" référence une zone parente inconnue : "${zone.parent}"`,
+          message: `Zone "${zone.name}" references an unknown parent zone: "${zone.parent}"`,
         });
         return;
       }
@@ -70,7 +70,7 @@ export const templateContenuSchema = z
           ctx.addIssue({
             code: "custom",
             path: ["zones", index, "parent"],
-            message: `Boucle de zones : "${zone.name}" se contient elle-même`,
+            message: `Zone loop: "${zone.name}" contains itself`,
           });
           return;
         }
@@ -84,7 +84,7 @@ export const templateContenuSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["systems", index, "name"],
-          message: `Système en double : "${system.name}"`,
+          message: `Duplicate system: "${system.name}"`,
         });
       }
       systemeNames.add(system.name);
@@ -92,7 +92,7 @@ export const templateContenuSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["systems", index, "zone"],
-          message: `Le système "${system.name}" référence une zone inconnue : "${system.zone}"`,
+          message: `System "${system.name}" references an unknown zone: "${system.zone}"`,
         });
       }
     });
@@ -102,14 +102,14 @@ export const templateContenuSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["connections", index, "source"],
-          message: `Système source inconnu : "${connection.source}"`,
+          message: `Unknown source system: "${connection.source}"`,
         });
       }
       if (!systemeNames.has(connection.destination)) {
         ctx.addIssue({
           code: "custom",
           path: ["connections", index, "destination"],
-          message: `Système destination inconnu : "${connection.destination}"`,
+          message: `Unknown destination system: "${connection.destination}"`,
         });
       }
       if (connection.source === connection.destination) {
@@ -125,7 +125,7 @@ export const templateContenuSchema = z
 export type TemplateContenu = z.infer<typeof templateContenuSchema>;
 
 export const createFlowMatrixTemplateSchema = z.object({
-  name: z.string().trim().min(1, "Le nom est requis"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().nullish().transform((v) => v || null),
   /**
    * Deux façons de créer un modèle, exclusives :
@@ -138,7 +138,7 @@ export const createFlowMatrixTemplateSchema = z.object({
 });
 
 export const updateFlowMatrixTemplateSchema = z.object({
-  name: z.string().trim().min(1, "Le nom est requis").optional(),
+  name: z.string().trim().min(1, "Name is required").optional(),
   // Absente : inchangée (la route ne l'écrit pas). Vide : effacée.
   description: z
     .string()

@@ -39,5 +39,5 @@ test("index : empreinte du texte exact, contenu décompté, chemins sans remont�
   const entry = { ...index.packs[0] };
   assert.equal(packIndexEntrySchema.safeParse({ ...entry, path: "../evil.json" }).success, false);
   assert.equal(packIndexEntrySchema.safeParse({ ...entry, path: "packs/../../evil.json" }).success, false);
-  assert.throws(() => buildPackIndex([{ path: "a.json", text }, { path: "b.json", text }]), /double/);
+  assert.throws(() => buildPackIndex([{ path: "a.json", text }, { path: "b.json", text }]), /Duplicate pack key/);
 });

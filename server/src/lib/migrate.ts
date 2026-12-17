@@ -116,7 +116,7 @@ export async function runMigrations(): Promise<string[]> {
   const migrationsDir = resolveMigrationsDir();
 
   if (!fs.existsSync(migrationsDir)) {
-    throw new Error(`Dossier de migrations introuvable : ${migrationsDir}`);
+    throw new Error(`Migrations folder not found: ${migrationsDir}`);
   }
 
   /*

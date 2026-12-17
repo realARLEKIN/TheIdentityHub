@@ -74,7 +74,7 @@ export async function applyProcedures(
   for (const item of items) {
     const solutionId = solutionRefMap.get(item.solutionRef);
     if (!solutionId) {
-      throw badRequest(`Dépendance manquante : la solution de la procédure "${item.name}" n'est pas incluse dans le package`);
+      throw badRequest(`Missing dependency: the solution of procedure "${item.name}" is not in the package`);
     }
 
     const data = { solutionId, content: item.content, tags: JSON.stringify(item.tags) };

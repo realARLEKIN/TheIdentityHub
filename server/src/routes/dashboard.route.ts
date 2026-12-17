@@ -86,7 +86,7 @@ dashboardRouter.post(
   asyncHandler(async (req, res) => {
     const data = createDashboardSchema.parse(req.body);
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution inconnue");
+    if (!solution) throw badRequest("Unknown solution");
 
     const dashboard = await prisma.dashboard.create({
       data: {
@@ -158,7 +158,7 @@ dashboardRouter.post(
 async function confirmationPayload(environmentId: string, capabilityKeys: string[]) {
   const context = await loadEnvironnementExecutionContext(environmentId);
   return {
-    error: "Confirmation requise avant d'exécuter les sources de ce dashboard",
+    error: "Confirmation required before running the sources of this dashboard",
     confirmationRequired: true,
     method: "",
     url: capabilityKeys.join(", "),
@@ -237,7 +237,7 @@ dashboardRouter.post(
     // Une clé qui ne nourrit plus aucun widget (configuration modifiée entre-temps) : l'écran
     // doit le savoir, plutôt que de recevoir un succès vide et d'afficher l'ancienne valeur.
     if (data.capabilityKey && cibles.length === 0) {
-      throw notFound("Widget alimenté par cette source");
+      throw notFound("Widget fed by this source");
     }
 
     const outcome = await runDashboards({

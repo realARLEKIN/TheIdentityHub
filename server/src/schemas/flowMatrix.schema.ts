@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const createFlowMatrixSchema = z.object({
   clientId: z.string().trim().min(1),
-  classification: z.string().trim().min(1, "La classification est obligatoire"),
+  classification: z.string().trim().min(1, "Classification is required"),
 });
 
 export const updateFlowMatrixSchema = z.object({

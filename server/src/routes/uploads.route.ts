@@ -25,7 +25,7 @@ const upload = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!ALLOWED_EXTENSIONS.has(ext)) {
-      cb(badRequest(`Extension non autorisée : ${ext}`, msg("uploads.errors.extension", { ext: ext || "—" })));
+      cb(badRequest(`Extension not allowed: ${ext}`, msg("uploads.errors.extension", { ext: ext || "—" })));
       return;
     }
     cb(null, true);
@@ -43,6 +43,6 @@ const recevoirLogo: RequestHandler = (req, res, next) =>
   });
 
 uploadsRouter.post("/logo", recevoirLogo, (req, res) => {
-  if (!req.file) throw badRequest("Fichier manquant", msg("uploads.errors.missing"));
+  if (!req.file) throw badRequest("Missing file", msg("uploads.errors.missing"));
   res.status(201).json({ path: `/uploads/${req.file.filename}` });
 });

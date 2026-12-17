@@ -12,5 +12,5 @@ export class HttpError extends Error {
   }
 }
 
-export const notFound = (resource: string, i18n?: I18nMessage) => new HttpError(404, `${resource} introuvable`, i18n);
+export const notFound = (resource: string, i18n?: I18nMessage) => new HttpError(404, `${resource} not found`, i18n);
 export const badRequest = (message: string, i18n?: I18nMessage) => new HttpError(400, message, i18n);

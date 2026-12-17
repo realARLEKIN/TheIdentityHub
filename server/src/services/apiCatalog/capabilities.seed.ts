@@ -23,37 +23,37 @@ type DefaultCapability = {
 export const DEFAULT_CAPABILITIES: DefaultCapability[] = [
   {
     key: "health.probe",
-    label: "Sonde de santé",
-    description: "Appel de test confirmant qu'un appel API réel aboutit après authentification.",
+    label: "Health probe",
+    description: "Test call confirming that a real API call succeeds after authentication.",
     kind: "scalar",
-    contract: { fields: [{ key: "ok", label: "Disponible", type: "boolean", required: true }] },
+    contract: { fields: [{ key: "ok", label: "Available", type: "boolean", required: true }] },
   },
   {
     key: "sources.list",
-    label: "Liste des sources",
-    description: "Énumère les sources / connecteurs configurés sur le tenant.",
+    label: "Source list",
+    description: "Lists the sources / connectors configured on the tenant.",
     kind: "collection",
     contract: {
       fields: [
-        { key: "id", label: "Identifiant", type: "string", required: true },
-        { key: "name", label: "Nom", type: "string", required: true },
-        { key: "status", label: "Statut", type: "string", required: false },
+        { key: "id", label: "Identifier", type: "string", required: true },
+        { key: "name", label: "Name", type: "string", required: true },
+        { key: "status", label: "Status", type: "string", required: false },
         { key: "type", label: "Type", type: "string", required: false },
       ],
     },
   },
   {
     key: "sources.get",
-    label: "Détail d'une source",
-    description: "Retourne le détail d'une source identifiée par son id.",
+    label: "Source details",
+    description: "Returns the details of a source identified by its id.",
     kind: "item",
     contract: {
       fields: [
-        { key: "id", label: "Identifiant", type: "string", required: true },
-        { key: "name", label: "Nom", type: "string", required: true },
-        { key: "status", label: "Statut", type: "string", required: false },
+        { key: "id", label: "Identifier", type: "string", required: true },
+        { key: "name", label: "Name", type: "string", required: true },
+        { key: "status", label: "Status", type: "string", required: false },
         { key: "type", label: "Type", type: "string", required: false },
-        { key: "raw", label: "Objet brut", type: "object", required: false },
+        { key: "raw", label: "Raw object", type: "object", required: false },
       ],
     },
   },
@@ -85,6 +85,6 @@ export async function seedDefaultCapabilities(): Promise<void> {
 /** Enveloppe non bloquante utilisée au démarrage de l'application. */
 export function seedDefaultCapabilitiesSafe(): void {
   seedDefaultCapabilities().catch((err) => {
-    console.error("Seed des capabilities par défaut impossible :", err);
+    console.error("Could not seed the default capabilities:", err);
   });
 }

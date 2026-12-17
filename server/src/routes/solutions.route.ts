@@ -43,7 +43,7 @@ solutionsRouter.post(
     const data = createSolutionSchema.parse(req.body);
 
     const authMethod = await prisma.authMethod.findUnique({ where: { id: data.authMethodId } });
-    if (!authMethod) throw badRequest("Méthode d'authentification inconnue");
+    if (!authMethod) throw badRequest("Unknown auth method");
 
     const solution = await prisma.solution.create({ data, include: { authMethod: true } });
     res.status(201).json(toApi(solution));
@@ -68,7 +68,7 @@ solutionsRouter.patch(
 
     if (data.authMethodId !== undefined) {
       const authMethod = await prisma.authMethod.findUnique({ where: { id: data.authMethodId } });
-      if (!authMethod) throw badRequest("Méthode d'authentification inconnue");
+      if (!authMethod) throw badRequest("Unknown auth method");
     }
 
     const solution = await prisma.solution.update({
@@ -94,7 +94,7 @@ solutionsRouter.delete(
 
     if (aDesDependants(dependents) && req.query.cascade !== "true") {
       return res.status(409).json({
-        error: "Des environnements ou un catalogue dépendent de cette solution",
+        error: "Environments or a catalog depend on this solution",
         dependents,
       });
     }

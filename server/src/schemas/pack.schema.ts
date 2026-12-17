@@ -12,7 +12,7 @@ export const PACK_FORMAT = "identityhub-pack" as const;
 export const PACK_INDEX_FORMAT = "identityhub-pack-index" as const;
 
 export const packManifestSchema = z.object({
-  key: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, "Clé : minuscules, chiffres et tirets"),
+  key: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, "Key: lowercase letters, digits and hyphens"),
   name: z.string().trim().min(1).max(80),
   version: z.string().regex(/^\d+\.\d+\.\d+$/, "Version x.y.z"),
   publisher: z.string().trim().min(1).max(80),
@@ -45,7 +45,7 @@ export const packIndexEntrySchema = packManifestSchema.extend({
   path: z
     .string()
     .regex(/^[\w-]+(\/[\w.-]+)*\.json$/)
-    .refine((p) => !p.split("/").includes(".."), "Chemin relatif sans « .. »"),
+    .refine((p) => !p.split("/").includes(".."), "Relative path without \"..\""),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   contents: contentsSchema,
 });
@@ -86,6 +86,6 @@ export function buildPackIndex(files: { path: string; text: string }[]) {
   });
   const keys = packs.map((p) => p.key);
   const dup = keys.find((k, i) => keys.indexOf(k) !== i);
-  if (dup) throw new Error(`Clé de pack en double : ${dup}`);
+  if (dup) throw new Error(`Duplicate pack key: ${dup}`);
   return { format: PACK_INDEX_FORMAT, packs: packs.sort((a, b) => a.name.localeCompare(b.name)) };
 }

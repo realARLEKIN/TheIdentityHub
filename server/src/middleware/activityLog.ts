@@ -74,7 +74,7 @@ export function activityLog(req: Request, res: Response, next: NextFunction) {
         const seuil = await prisma.activityLog.findMany({ orderBy: { createdAt: "desc" }, skip: LIGNES_MAX, take: 1, select: { createdAt: true } });
         if (seuil[0]) await prisma.activityLog.deleteMany({ where: { createdAt: { lte: seuil[0].createdAt } } });
       }
-    })().catch((err) => console.error("Journal d'activité :", err));
+    })().catch((err) => console.error("Activity log:", err));
   });
 
   next();

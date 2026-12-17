@@ -22,6 +22,6 @@ export async function bootstrapApiCatalog(): Promise<void> {
  */
 export function bootstrapApiCatalogSafe(): void {
   bootstrapApiCatalog().catch((err) => {
-    console.error("Amorçage du catalogue d'appels API impossible :", err);
+    console.error("Could not bootstrap the API call catalog:", err);
   });
 }

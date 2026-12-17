@@ -67,7 +67,7 @@ clientsRouter.delete(
 
     if (hasDependents && req.query.cascade !== "true") {
       return res.status(409).json({
-        error: "Des objets dépendent de ce client",
+        error: "Objects depend on this client",
         dependents,
       });
     }

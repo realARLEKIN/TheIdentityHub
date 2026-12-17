@@ -114,8 +114,8 @@ export function requestBody(o: Pick<OpenAIStreamOptions, "api" | "model" | "syst
  * Résout avec le texte complet de la réponse.
  */
 export async function streamOpenAI(o: OpenAIStreamOptions): Promise<string> {
-  if (!o.key) throw new OpenAIError("not_logged_in", "Aucune clé d'API OpenAI n'est enregistrée");
-  if (!o.model) throw new OpenAIError("failed", "Aucun modèle OpenAI n'est choisi");
+  if (!o.key) throw new OpenAIError("not_logged_in", "No OpenAI API key is saved");
+  if (!o.model) throw new OpenAIError("failed", "No OpenAI model is selected");
   const fetchImpl = o.fetchImpl ?? fetch;
   const timeout = AbortSignal.timeout(DELAI_MAX_MS);
   const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
@@ -194,8 +194,8 @@ export async function streamOpenAI(o: OpenAIStreamOptions): Promise<string> {
 }
 
 function abortOr(err: unknown, user: AbortSignal | undefined, timeout: AbortSignal): OpenAIError {
-  if (user?.aborted) return new OpenAIError("aborted", "Réponse interrompue");
-  if (timeout.aborted) return new OpenAIError("timeout", "Délai de réponse dépassé");
+  if (user?.aborted) return new OpenAIError("aborted", "Response stopped");
+  if (timeout.aborted) return new OpenAIError("timeout", "Response timed out");
   return new OpenAIError("failed", err instanceof Error ? `${err.message}${err.cause instanceof Error ? ` (${err.cause.message})` : ""}` : String(err));
 }
 

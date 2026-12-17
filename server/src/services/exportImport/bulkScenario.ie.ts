@@ -150,7 +150,7 @@ function cibleImportee(
 
   if (!id) {
     throw badRequest(
-      `Dépendance manquante : une étape du scénario "${nomScenario}" cible un appel absent du package`
+      `Missing dependency: a step of scenario "${nomScenario}" targets a call that is not in the package`
     );
   }
   return t.kind === "request" ? { kind: "request", id } : { kind: "sequence", id };

@@ -5,7 +5,7 @@ import { VISUALIZER_KEYS } from "../services/visualizers/keys";
 const visualizerSchema = z.enum(VISUALIZER_KEYS).nullable();
 
 export const createSolutionSchema = z.object({
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   logo: z.string().trim().min(1).optional(),
   formatUrlTenant: z.string().trim().min(1),
   formatUrlApi: z.string().trim().min(1),

@@ -56,7 +56,7 @@ export function maskedCredentialContext(
   resolvedApiUrl: string
 ): Record<string, string> {
   const masked: Record<string, string> = { format_url_api: resolvedApiUrl, access_token: "«token»" };
-  for (const key of Object.keys(credentials)) masked[key] = "«masqué»";
+  for (const key of Object.keys(credentials)) masked[key] = "«masked»";
   return masked;
 }
 
@@ -89,8 +89,8 @@ export async function loadEnvironnementExecutionContext(
   });
 
   if (!environment || !environment.solution) throw notFound("Environnement");
-  if (!environment.active) throw badRequest("Environnement désactivé");
-  if (!environment.credential) throw badRequest("Aucun credential configuré pour cet environnement");
+  if (!environment.active) throw badRequest("Environment disabled");
+  if (!environment.credential) throw badRequest("No credentials configured for this environment");
 
   const authDefinition = authDefinitionSchema.parse(JSON.parse(environment.solution.authMethod.definition));
   const credentials = decryptCredentials(environment.credential.values);
@@ -180,7 +180,7 @@ export function isFileValue(value: unknown): value is FileValue {
 function decodeFileInput(key: string, raw: unknown, budget: { total: number }): FileValue {
   const parsed = fileInputSchema.safeParse(raw);
   if (!parsed.success) {
-    throw badRequest(`Le paramètre ${key} attend un fichier`, msg("apiCatalog.errors.fileInputInvalid", { param: key }));
+    throw badRequest(`Parameter ${key} expects a file`, msg("apiCatalog.errors.fileInputInvalid", { param: key }));
   }
   const data = Buffer.from(parsed.data.base64, "base64");
   if (data.length > FILE_INPUT_MAX_BYTES) {
@@ -204,7 +204,7 @@ function prepareInputs(
     const raw = inputs[param.key] ?? (param.type !== "file" && param.defaultValue !== undefined && param.defaultValue !== "" ? param.defaultValue : undefined);
 
     if (raw === undefined || raw === null || raw === "") {
-      if (param.required) throw badRequest(`Paramètre obligatoire manquant : ${param.key}`);
+      if (param.required) throw badRequest(`Missing required parameter: ${param.key}`);
       prepared[param.key] = "";
       continue;
     }
@@ -220,7 +220,7 @@ function prepareInputs(
       try {
         text = typeof raw === "string" ? JSON.stringify(JSON.parse(raw)) : JSON.stringify(raw);
       } catch {
-        throw badRequest(`Le paramètre ${param.key} doit être du JSON valide`);
+        throw badRequest(`Parameter ${param.key} must be valid JSON`);
       }
       prepared[param.key] = new RawJson(text);
       continue;
@@ -228,7 +228,7 @@ function prepareInputs(
 
     if (param.type === "number") {
       const numeric = Number(raw);
-      if (Number.isNaN(numeric)) throw badRequest(`Le paramètre ${param.key} doit être un nombre`);
+      if (Number.isNaN(numeric)) throw badRequest(`Parameter ${param.key} must be a number`);
       prepared[param.key] = numeric;
     } else if (param.type === "boolean") {
       prepared[param.key] = raw === true || raw === "true";

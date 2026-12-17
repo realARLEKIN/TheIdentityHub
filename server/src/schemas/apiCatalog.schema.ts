@@ -54,11 +54,11 @@ const capabilityCleSchema = z
   .string()
   .trim()
   .min(1)
-  .regex(/^[a-z0-9]+([._-][a-z0-9]+)*$/, "Clé invalide (minuscules, chiffres, séparés par . _ ou -)");
+  .regex(/^[a-z0-9]+([._-][a-z0-9]+)*$/, "Invalid key (lowercase letters and digits, separated by . _ or -)");
 
 export const createCapabilitySchema = z.object({
   key: capabilityCleSchema,
-  label: z.string().trim().min(1, "Le label est obligatoire"),
+  label: z.string().trim().min(1, "Label is required"),
   description: z.string().trim().optional(),
   kind: z.enum(CAPABILITY_KINDS),
   contract: capabilityContractSchema,
@@ -79,7 +79,7 @@ export const updateCapabilitySchema = z.object({
 // `parentId` null ou absent = racine du catalogue de la Solution.
 export const createFolderSchema = z.object({
   solutionId: z.string().trim().min(1),
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   parentId: z.string().trim().min(1).nullable().optional(),
   position: z.number().int().optional(),
 });
@@ -144,7 +144,7 @@ export const requestParamSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .regex(/^[a-zA-Z0-9_]+$/, "Clé de paramètre invalide (lettres, chiffres et _ uniquement)"),
+    .regex(/^[a-zA-Z0-9_]+$/, "Invalid parameter key (letters, digits and _ only)"),
   label: z.string().trim().min(1),
   type: z.enum(PARAM_TYPES).default("string"),
   required: z.boolean().default(false),
@@ -187,7 +187,7 @@ export type Extraction = z.infer<typeof extractionSchema>;
 /** Corps commun d'une requête : partagé par la persistance et le mode brouillon du runner. */
 const requestCoreShape = {
   method: z.enum(API_METHODS),
-  pathTemplate: z.string().trim().min(1, "Le chemin est obligatoire"),
+  pathTemplate: z.string().trim().min(1, "Path is required"),
   headers: z.array(requestHeaderSchema).default([]),
   queryParams: z.array(requestQueryParamSchema).default([]),
   bodyType: z.enum(BODY_TYPES).default("none"),
@@ -208,7 +208,7 @@ export const requestDraftSchema = z.object(requestCoreShape);
 export const createApiRequestSchema = z.object({
   solutionId: z.string().trim().min(1),
   folderId: z.string().trim().min(1).nullable().optional(),
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().nullable().optional(),
   ...requestCoreShape,
 });
@@ -243,7 +243,7 @@ export const runRequestSchema = z
     if (!val.requestId === !val.requestDraft) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Fournir exactement l'un de requestId ou requestDraft",
+        message: "Provide exactly one of requestId or requestDraft",
       });
     }
   });
@@ -266,7 +266,7 @@ export const detectFieldsSchema = z
     if (sources !== 1) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Fournir exactement l'un de requestId, requestDraft ou sequenceId",
+        message: "Provide exactly one of requestId, requestDraft or sequenceId",
       });
     }
   });
@@ -296,7 +296,7 @@ export const sequenceInputBindingSchema = z.object({
  */
 export const sequenceStepSchema = z.object({
   role: z.enum(SEQUENCE_STEP_ROLES),
-  requestId: z.string().trim().min(1, "La requête de l'étape est obligatoire"),
+  requestId: z.string().trim().min(1, "The step request is required"),
   inputBindings: z.array(sequenceInputBindingSchema).default([]),
 });
 
@@ -306,19 +306,19 @@ export type SequenceStep = z.infer<typeof sequenceStepSchema>;
 // puis des étapes d'itération.
 const sequenceStepsSchema = z
   .array(sequenceStepSchema)
-  .min(1, "Une séquence doit comporter au moins une étape")
+  .min(1, "A sequence must have at least one step")
   .superRefine((steps, ctx) => {
     if (steps[0]?.role !== "source") {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La première étape doit être de rôle « source »", path: [0] });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "The first step must have the \"source\" role", path: [0] });
     }
     if (steps[0] && steps[0].inputBindings.length > 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "L'étape source ne peut pas avoir de liaison d'entrée", path: [0, "inputBindings"] });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "The source step cannot have an input binding", path: [0, "inputBindings"] });
     }
     steps.slice(1).forEach((step, i) => {
       if (step.role !== "iterate") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Les étapes suivant la source doivent être de rôle « itération »",
+          message: "The steps after the source must have the \"iteration\" role",
           path: [i + 1],
         });
       }
@@ -327,7 +327,7 @@ const sequenceStepsSchema = z
 
 export const createApiSequenceSchema = z.object({
   solutionId: z.string().trim().min(1),
-  name: z.string().trim().min(1, "Le nom est obligatoire"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().nullable().optional(),
   capabilityId: z.string().trim().min(1).nullable().optional(),
   steps: sequenceStepsSchema,
@@ -355,7 +355,7 @@ export const runSequenceSchema = z
   })
   .superRefine((val, ctx) => {
     if (!val.sequenceId === !val.sequenceDraft) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Fournir exactement l'un de sequenceId ou sequenceDraft" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Provide exactly one of sequenceId or sequenceDraft" });
     }
   });
 
@@ -407,7 +407,7 @@ export const postmanImportSchema = z.object({
 export const importedRequestDefinitionSchema = requestDraftSchema
   .omit({ capabilityId: true, requiresConfirmation: true, expectedStatus: true })
   .extend({
-    name: z.string().trim().min(1, "Le nom est obligatoire"),
+    name: z.string().trim().min(1, "Name is required"),
     description: z.string().trim().nullable().optional(),
   });
 
@@ -427,7 +427,7 @@ export const attachCapabilitiesSchema = z.object({
           create: createCapabilitySchema.optional(),
           extraction: extractionSchema,
         })
-        .refine((item) => !item.capabilityId !== !item.create, "Fournir exactement l'un de capabilityId ou create")
+        .refine((item) => !item.capabilityId !== !item.create, "Provide exactly one of capabilityId or create")
     )
     .min(1)
     .max(POSTMAN_IMPORT_MAX_REQUESTS),

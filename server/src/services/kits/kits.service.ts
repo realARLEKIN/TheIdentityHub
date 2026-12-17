@@ -170,7 +170,7 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
   if (solution) {
     const platform = await detectPlatform(solution.id);
     if (platform && platform !== kit.key) {
-      if (opts.solutionId) throw badRequest("Plateforme différente", msg("comparator.errors.wrongPack", { pack: kit.label, platform: KITS[platform].label }));
+      if (opts.solutionId) throw badRequest("Different platform", msg("comparator.errors.wrongPack", { pack: kit.label, platform: KITS[platform].label }));
       solution = null; // homonyme d'une autre plateforme : une Solution du kit est créée à côté
     }
   }

@@ -29,7 +29,7 @@ export type HealthCheckConfig = {
 export function buildHealthProbeRequestData(health: HealthCheckConfig) {
   return {
     name: HEALTH_PROBE_REQUEST_NAME,
-    description: "Sonde de santé migrée depuis le health_check de la méthode d'authentification.",
+    description: "Health probe migrated from the health_check of the auth method.",
     method: health.method,
     pathTemplate: health.path,
     headers: JSON.stringify([]),

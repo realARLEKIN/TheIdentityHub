@@ -189,7 +189,7 @@ function construireEntrees(
     if (value === undefined || value === "") continue;
     if (param.type === "file") {
       const fichier = files.get(value.trim());
-      if (!fichier) throw new Error(`Fichier « ${value} » non joint au lot (paramètre ${param.key})`);
+      if (!fichier) throw new Error(`File "${value}" is not attached to the run (parameter ${param.key})`);
       entrees[param.key] = fichier;
     } else {
       entrees[param.key] = value;
@@ -439,7 +439,7 @@ async function jouerEtape(args: {
   }
 
   if (!plan.resolved || !plan.request || !plan.environmentId || !context) {
-    return { ok: false, message: `Étape non résolue sur ce lot : ${plan.label}` };
+    return { ok: false, message: `Step not resolved for this run: ${plan.label}` };
   }
 
   // --- Simulation : tout est résolu, rien n'est envoyé -----------------------------------
@@ -545,7 +545,7 @@ async function executerCible(args: {
 
   if (plan.sequence) {
     const sequence = await prisma.apiSequence.findUnique({ where: { id: plan.sequence.id } });
-    if (!sequence) throw new Error("Séquence introuvable");
+    if (!sequence) throw new Error("Sequence not found");
     const steps = await resolveSequenceSteps(sequence.solutionId, parseSequenceSteps(sequence.steps));
     const outcome = await executeSequence({ environmentId, steps, inputs: entrees, confirmed: true, context });
     if (outcome.confirmationRequired) throw new Error("Confirmation requise");

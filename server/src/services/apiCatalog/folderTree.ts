@@ -54,11 +54,11 @@ function reachesThroughParents(parents: Map<string, string | null>, startId: str
 export function assertNoFolderCycle(parents: Map<string, string | null>, folderId: string, parentId: string | null): void {
   if (!parentId) return;
   if (parentId === folderId) {
-    throw badRequest("Un dossier ne peut pas être son propre dossier parent", msg("apiCatalog.errors.folderOwnParent"));
+    throw badRequest("A folder cannot be its own parent", msg("apiCatalog.errors.folderOwnParent"));
   }
   if (reachesThroughParents(parents, parentId, folderId)) {
     throw badRequest(
-      "Ce déplacement placerait un dossier dans l'un de ses sous-dossiers",
+      "This move would put a folder inside one of its own subfolders",
       msg("apiCatalog.errors.folderCycle")
     );
   }
@@ -86,8 +86,8 @@ export async function assertFolderNameFree(
 
 export function folderDuplicateError(name: string, parentPath: string): HttpError {
   return parentPath
-    ? new HttpError(409, `Un dossier « ${name} » existe déjà dans « ${parentPath} »`, msg("apiCatalog.errors.folderDuplicateIn", { name: name, parent: parentPath }))
-    : new HttpError(409, `Un dossier « ${name} » existe déjà à la racine`, msg("apiCatalog.errors.folderDuplicateRoot", { name: name }));
+    ? new HttpError(409, `A folder "${name}" already exists in "${parentPath}"`, msg("apiCatalog.errors.folderDuplicateIn", { name: name, parent: parentPath }))
+    : new HttpError(409, `A folder "${name}" already exists at the root`, msg("apiCatalog.errors.folderDuplicateRoot", { name: name }));
 }
 
 /**

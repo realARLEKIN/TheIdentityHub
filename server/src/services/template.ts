@@ -107,14 +107,14 @@ function lookup(key: string, context: ResolutionContext): string | RawJson {
   if (key.startsWith("env.")) {
     const envKey = key.slice(4) as (typeof ENV_CONTEXT_KEYS)[number];
     if ((ENV_CONTEXT_KEYS as readonly string[]).includes(envKey)) return context.env[envKey] ?? "";
-    throw new TemplateResolutionError(key, `Clé de contexte inconnue : {${key}}`);
+    throw new TemplateResolutionError(key, `Unknown context key: {${key}}`);
   }
 
   const inputKey = key.startsWith("inputs.") ? key.slice(7) : key;
   if (!(inputKey in context.inputs)) {
     throw new TemplateResolutionError(
       key,
-      `Clé inconnue dans le contexte de résolution : {${key}} — seuls les paramètres déclarés et env.* sont accessibles`
+      `Unknown key in the resolution context: {${key}}; only the declared parameters and env.* are reachable`
     );
   }
 

@@ -56,7 +56,7 @@ const healthCheckSchema = z.object({
 function checkUniqueChamps(fields: { key: string }[], ctx: z.RefinementCtx) {
   const cles = fields.map((c) => c.key);
   if (new Set(cles).size !== cles.length) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Les clés de champs doivent être uniques" });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Field keys must be unique" });
   }
 }
 
@@ -74,7 +74,7 @@ const tokenRequestModeSchema = z
     if (val.token_request.body_type !== "none" && !val.token_request.body_template?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Le corps de la requête est requis pour ce type de body",
+        message: "A request body is required for this body type",
         path: ["token_request", "body_template"],
       });
     }

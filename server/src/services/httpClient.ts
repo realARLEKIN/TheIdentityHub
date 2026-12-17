@@ -70,7 +70,7 @@ export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs
     }
   } catch (err) {
     clearTimeout(timer);
-    if (isAbortError(err)) throw new ProxyTimeoutError(`Timeout après ${timeoutMs}ms`);
+    if (isAbortError(err)) throw new ProxyTimeoutError(`Timed out after ${timeoutMs}ms`);
     throw err;
   }
 }

@@ -152,8 +152,8 @@ export function composerMessage(tours: ClaudeTurn[]): string {
     .map((t) => `<${t.role === "user" ? "utilisateur" : "assistant"}>\n${t.content}\n</${t.role === "user" ? "utilisateur" : "assistant"}>`)
     .join("\n");
   return (
-    `Historique de la conversation en cours (pour contexte) :\n<historique>\n${historique}\n</historique>\n\n` +
-    `Nouveau message de l'utilisateur, auquel répondre :\n${dernier.content}`
+    `Conversation history so far (for context):\n<history>\n${historique}\n</history>\n\n` +
+    `New message from the user, to answer:\n${dernier.content}`
   );
 }
 
@@ -244,11 +244,11 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
       };
       const surAbandon = () => {
         enfant.kill();
-        finir(() => reject(new ClaudeCliError("aborted", "Génération interrompue")));
+        finir(() => reject(new ClaudeCliError("aborted", "Generation stopped")));
       };
       const minuteur = setTimeout(() => {
         enfant.kill();
-        finir(() => reject(new ClaudeCliError("timeout", "Le CLI Claude n'a pas répondu à temps")));
+        finir(() => reject(new ClaudeCliError("timeout", "The Claude CLI did not answer in time")));
       }, DELAI_MAX_MS);
       if (opts.signal?.aborted) return surAbandon();
       opts.signal?.addEventListener("abort", surAbandon);
@@ -308,7 +308,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
           reject(
             new ClaudeCliError(
               err.code === "ENOENT" ? "cli_not_found" : "failed",
-              err.code === "ENOENT" ? "CLI Claude introuvable" : err.message
+              err.code === "ENOENT" ? "Claude CLI not found" : err.message
             )
           )
         );
@@ -322,7 +322,7 @@ export async function streamClaude(opts: StreamOptions): Promise<string> {
           // résultat final n'en garde que le dernier.
           const texte = texteStream.trim() ? texteStream : (texteFinal ?? "");
           if (code === 0 || texte) return resolve(texte);
-          const message = stderr.trim() || `Le CLI Claude s'est arrêté (code ${code})`;
+          const message = stderr.trim() || `The Claude CLI stopped (code ${code})`;
           // `cmd.exe` : « 'claude' n'est pas reconnu… » plutôt qu'un ENOENT.
           if (/not recognized|n'est pas reconnu|not found|introuvable/i.test(message)) return reject(new ClaudeCliError("cli_not_found", message));
           reject(new ClaudeCliError(classerErreur(message), message));

@@ -96,13 +96,13 @@ environnementsRouter.post(
     const data = createEnvironnementSchema.parse(req.body);
 
     const client = await prisma.client.findUnique({ where: { id: data.clientId } });
-    if (!client) throw badRequest("Client inconnu");
+    if (!client) throw badRequest("Unknown client");
 
     const solution = await prisma.solution.findUnique({
       where: { id: data.solutionId },
       include: { authMethod: true },
     });
-    if (!solution) throw badRequest("Solution inconnue");
+    if (!solution) throw badRequest("Unknown solution");
 
     const authDefinition = parseAuthDefinition(solution.authMethod.definition);
     const encrypted = validateAndEncryptCredentials(authDefinition, data.credentials);
@@ -150,7 +150,7 @@ environnementsRouter.post(
       where: { id: data.solutionId },
       include: { authMethod: true },
     });
-    if (!solution) throw badRequest("Solution inconnue");
+    if (!solution) throw badRequest("Unknown solution");
 
     // Mêmes contrôles de complétude qu'à la création : un champ obligatoire manquant doit se
     // dire comme tel, pas se traduire en échec d'authentification obscur.

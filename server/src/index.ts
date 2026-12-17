@@ -8,8 +8,8 @@ const BOUCLE_LOCALE = new Set(["127.0.0.1", "localhost", "::1"]);
 // le port exécuterait des appels d'API avec les credentials enregistrés. On refuse de démarrer.
 if (!BOUCLE_LOCALE.has(env.HOST) && !env.ACCESS_TOKEN) {
   console.error(
-    `Refus de démarrer : HOST=${env.HOST} expose le serveur au réseau sans ACCESS_TOKEN.\n` +
-      `Définissez ACCESS_TOKEN (32 caractères min.), ou laissez HOST=127.0.0.1.`
+    `Refusing to start: HOST=${env.HOST} exposes the server to the network without ACCESS_TOKEN.\n` +
+      `Set ACCESS_TOKEN (at least 32 characters), or keep HOST=127.0.0.1.`
   );
   process.exit(1);
 }
@@ -20,16 +20,16 @@ async function start() {
   // est déjà à jour (même table `_prisma_migrations` que le CLI Prisma).
   try {
     const applied = await runMigrations();
-    if (applied.length) console.log(`Migrations appliquées : ${applied.join(", ")}`);
+    if (applied.length) console.log(`Migrations applied: ${applied.join(", ")}`);
   } catch (err) {
-    console.error("Échec des migrations de la base :", err);
+    console.error("Database migrations failed:", err);
     process.exit(1);
   }
 
   const app = createApp();
   app.listen(env.PORT, env.HOST, () => {
     console.log(`Identity Hub server listening on http://${env.HOST}:${env.PORT}`);
-    if (env.ACCESS_TOKEN) console.log("Accès protégé par jeton : ouvrir l'application avec ?access_token=<jeton>");
+    if (env.ACCESS_TOKEN) console.log("Access protected by a token: open the application with ?access_token=<token>");
   });
 }
 

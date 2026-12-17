@@ -58,17 +58,17 @@ export async function resoudreDecouverte(
   const parse = discoverDataSchema.safeParse(brut);
   if (!parse.success) return { errors: parse.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`) };
   const data = parse.data;
-  if (!capabilityId) return { errors: ["une découverte doit désigner une capability existante par son « id »"] };
+  if (!capabilityId) return { errors: ["a discovery must name an existing capability by its \"id\""] };
 
   const capability = await prisma.apiCapability.findUnique({
     where: { id: capabilityId },
     include: { requests: { orderBy: [{ position: "asc" }, { name: "asc" }] }, sequences: { orderBy: [{ position: "asc" }, { name: "asc" }] } },
   });
-  if (!capability) return { errors: [`aucune capability d'id ${capabilityId}`] };
+  if (!capability) return { errors: [`no capability with id ${capabilityId}`] };
 
   const environment = await prisma.environment.findUnique({ where: { id: data.environmentId }, include: { client: true } });
-  if (!environment) return { errors: [`aucun environnement d'id ${data.environmentId}`] };
-  if (!environment.active) errors.push("l'environnement est désactivé");
+  if (!environment) return { errors: [`no environment with id ${data.environmentId}`] };
+  if (!environment.active) errors.push("the environment is disabled");
 
   const confirmMethods = await getConfirmMethods();
   const depuisRequete = (r: { id: string; name: string; method: string; pathTemplate: string; requiresConfirmation: boolean | null }): Implementeur => ({
@@ -91,17 +91,17 @@ export async function resoudreDecouverte(
     } else if (s) {
       implementer = { id: s.id, name: s.name, type: "sequence", call: null, confirmation: false };
       solutionId = s.solutionId;
-    } else errors.push(`aucune requête ni séquence d'id ${data.implementerId}`);
+    } else errors.push(`no request or sequence with id ${data.implementerId}`);
   } else {
     const r = capability.requests.find((x) => x.solutionId === environment.solutionId);
     const s = r ? undefined : capability.sequences.find((x) => x.solutionId === environment.solutionId);
     if (r) implementer = depuisRequete(r);
     else if (s) implementer = { id: s.id, name: s.name, type: "sequence", call: null, confirmation: false };
-    else errors.push(`aucune requête ni séquence n'implémente « ${capability.key} » pour la solution de cet environnement`);
+    else errors.push(`no request or sequence implements "${capability.key}" for the solution of this environment`);
     solutionId = environment.solutionId;
   }
   if (implementer && solutionId !== environment.solutionId) {
-    errors.push(`« ${implementer.name} » n'appartient pas à la solution de l'environnement ciblé`);
+    errors.push(`"${implementer.name}" does not belong to the solution of the target environment`);
   }
   if (!implementer) return { errors };
 
@@ -177,7 +177,7 @@ export async function ajouterChampsDecouverts(
   cles: string[]
 ): Promise<string[]> {
   const capability = await prisma.apiCapability.findUnique({ where: { id: capabilityId } });
-  if (!capability) throw new Error(`aucune capability d'id ${capabilityId}`);
+  if (!capability) throw new Error(`no capability with id ${capabilityId}`);
   const fields = lireContrat(capability.contract);
   const auContrat = new Set(fields.map((f) => f.key.toLowerCase()));
   const choisis = discovery.newFields.filter((f) => cles.includes(f.key) && !auContrat.has(f.key.toLowerCase()));

@@ -42,7 +42,7 @@ const TOURS_MAX = 40;
 
 async function exigerActif() {
   const reglages = await lireReglagesAssistant();
-  if (!reglages.active) throw new HttpError(409, "L'assistant est désactivé (Administration → Assistant)");
+  if (!reglages.active) throw new HttpError(409, "The assistant is disabled (Administration → Assistant)");
   return reglages;
 }
 
@@ -172,7 +172,7 @@ assistantRouter.post(
           })
         : await prisma.assistantConversation.findUnique({ where: { id: req.params.id } });
     if (!conversation) throw notFound("Conversation");
-    if (enCours.has(conversation.id)) throw new HttpError(409, "Une réponse est déjà en cours pour cette conversation");
+    if (enCours.has(conversation.id)) throw new HttpError(409, "A response is already in progress for this conversation");
 
     enCours.add(conversation.id);
     try {
@@ -232,7 +232,7 @@ assistantRouter.post(
           texte = await appeler([...tours, { role: "assistant", content: texte }, { role: "user", content: await lireDefinitions(lectures) }]);
         }
         let message = await prisma.assistantMessage.create({
-          data: { conversationId: conversation.id, role: "assistant", content: texte || "(réponse vide)" },
+          data: { conversationId: conversation.id, role: "assistant", content: texte || "(empty response)" },
         });
         if (reglages.actionsEnabled && reglages.autoApply && !abandon.signal.aborted) {
           ecrire({ type: "tool", name: "auto-apply", detail: "" });
@@ -319,26 +319,26 @@ assistantRouter.post(
   "/messages/:id/actions/:bloc/apply",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    if (!reglages.actionsEnabled) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    if (!reglages.actionsEnabled) throw new HttpError(409, "Assistant actions are disabled");
     const { credentials } = applySchema.parse(req.body ?? {});
     const m = await messageAssistant(req.params.id);
     const index = Number(req.params.bloc);
     const bloc = extraireLots(m.content)[index];
     if (!bloc) throw notFound("Bloc d'actions");
-    if (!bloc.lot) throw new HttpError(400, `Bloc d'actions invalide : ${bloc.error}`);
+    if (!bloc.lot) throw new HttpError(400, `Invalid action block: ${bloc.error}`);
 
     const key = `${m.id}:${index}`;
-    if (applicationsEnCours.has(key)) throw new HttpError(409, "Application déjà en cours");
+    if (applicationsEnCours.has(key)) throw new HttpError(409, "Already being applied");
     const etat = lireEtat(m.actionsState);
     const precedent = etat[String(index)]?.results ?? [];
-    if (precedent.length && precedent.every((r) => r.status === "ok")) throw new HttpError(409, "Ce bloc a déjà été appliqué");
+    if (precedent.length && precedent.every((r) => r.status === "ok")) throw new HttpError(409, "This block has already been applied");
 
     applicationsEnCours.add(key);
     try {
       const apercu = await apercuLot(bloc.lot);
       // Les actions déjà appliquées ne comptent pas : leur aperçu peut avoir changé (objet créé).
       const bloquantes = apercu.filter((a) => a.errors.length && !precedent.some((r) => r.index === a.index && r.status === "ok"));
-      if (bloquantes.length) throw new HttpError(400, "Le bloc contient des erreurs : corrigez-le avant de l'appliquer");
+      if (bloquantes.length) throw new HttpError(400, "The block contains errors: fix it before applying it");
 
       const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
       const results = await appliquerLot(bloc.lot, base, credentials, precedent);
@@ -363,13 +363,13 @@ assistantRouter.post(
   "/messages/:id/actions/:bloc/discoveries/:action/add",
   asyncHandler(async (req, res) => {
     const reglages = await exigerActif();
-    if (!reglages.actionsEnabled) throw new HttpError(409, "Les actions de l'assistant sont désactivées");
+    if (!reglages.actionsEnabled) throw new HttpError(409, "Assistant actions are disabled");
     const { fields } = ajoutChampsSchema.parse(req.body);
     const m = await messageAssistant(req.params.id);
     const etat = lireEtat(m.actionsState);
     const bloc = etat[req.params.bloc];
     const resultat = bloc?.results.find((r) => r.index === Number(req.params.action));
-    if (!resultat?.discovery || !resultat.id) throw notFound("Découverte");
+    if (!resultat?.discovery || !resultat.id) throw notFound("Discovery");
 
     const base = adresseLocale(req.socket.localAddress, req.socket.localPort);
     const addedFields = await ajouterChampsDecouverts(base, resultat.id, resultat.discovery, fields).catch((err: unknown) => {

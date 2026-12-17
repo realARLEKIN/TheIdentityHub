@@ -65,16 +65,16 @@ export async function resolveSequenceSteps(solutionId: string, steps: SequenceSt
 
   return steps.map((step) => {
     const stored = byId.get(step.requestId);
-    if (!stored) throw badRequest("Une étape référence une requête inexistante");
+    if (!stored) throw badRequest("A step references a request that does not exist");
     if (stored.solutionId !== solutionId) {
-      throw badRequest("Une étape référence une requête d'une autre solution");
+      throw badRequest("A step references a request of another solution");
     }
     const definition = requestToDefinition(stored);
     const declared = new Set(definition.params.map((p) => p.key));
     for (const binding of step.inputBindings) {
       if (!declared.has(binding.param)) {
         throw badRequest(
-          `La liaison vise le paramètre « ${binding.param} », non déclaré par la requête « ${stored.name} »`
+          `The binding targets parameter "${binding.param}", which request "${stored.name}" does not declare`
         );
       }
     }

@@ -260,9 +260,9 @@ async function loadSaviynt(envId: string, ctx: EnvironnementExecutionContext) {
 
 async function environment(envId: string) {
   const env = await prisma.environment.findUnique({ where: { id: envId }, include: { client: true, solution: true } });
-  if (!env || !env.solution) throw badRequest("Environnement inconnu");
+  if (!env || !env.solution) throw badRequest("Unknown environment");
   const platform = await detectPlatform(env.solutionId);
-  if (!platform) throw badRequest("Plateforme inconnue", msg("visualizer.schedules.errors.platform"));
+  if (!platform) throw badRequest("Unknown platform", msg("visualizer.schedules.errors.platform"));
   return { env, platform };
 }
 
@@ -307,7 +307,7 @@ export async function scheduleReadiness(solutionId: string) {
 
 export async function installSchedulePack(solutionId: string) {
   const platform = await detectPlatform(solutionId);
-  if (!platform) throw badRequest("Plateforme inconnue", msg("visualizer.schedules.errors.platform"));
+  if (!platform) throw badRequest("Unknown platform", msg("visualizer.schedules.errors.platform"));
   const implemented = await implementedCapabilities(solutionId);
   // Comme les packs des kits : un appel qu'une autre fonctionnalité utilise aussi (liste des sources,
   // des workflows) va dans « Shared calls », pour que le kit le reconnaisse et ne le double pas.

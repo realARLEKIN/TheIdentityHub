@@ -89,13 +89,13 @@ async function requestToken(
     case "ok":
       return r.token;
     case "network":
-      throw new HttpError(502, `Échec de connexion au serveur d'authentification : ${(r.error as Error).message}`);
+      throw new HttpError(502, `Could not connect to the authentication server: ${(r.error as Error).message}`);
     case "http":
-      throw new HttpError(502, `Échec de la requête d'authentification (HTTP ${r.status})`);
+      throw new HttpError(502, `Authentication request failed (HTTP ${r.status})`);
     case "invalidJson":
-      throw new HttpError(502, "Réponse d'authentification invalide (JSON attendu)");
+      throw new HttpError(502, "Invalid authentication response (JSON expected)");
     case "missingToken":
-      throw new HttpError(502, `Champ "${authDefinition.token_extraction.token_path}" introuvable dans la réponse d'authentification`);
+      throw new HttpError(502, `Field "${authDefinition.token_extraction.token_path}" not found in the authentication response`);
   }
 }
 

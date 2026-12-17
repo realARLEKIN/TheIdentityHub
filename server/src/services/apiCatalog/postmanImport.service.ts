@@ -43,7 +43,7 @@ function rejectRequest(name: string, err: unknown): never {
   if (err instanceof HttpError) {
     throw new HttpError(
       err.status,
-      `Requête « ${name} » : ${err.message}`,
+      `Request "${name}": ${err.message}`,
       err.i18n ? { key: err.i18n.key, params: { ...(err.i18n.params ?? {}), requestName: name } } : msg("apiCatalog.errors.postmanRequestInvalid", { requestName: name })
     );
   }
@@ -61,7 +61,7 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
     if (!parsed.success) {
       throw new HttpError(
         400,
-        `Requête « ${name} » : définition invalide`,
+        `Request "${name}": invalid definition`,
         msg("apiCatalog.errors.postmanRequestInvalid", { requestName: name })
       );
     }
@@ -78,23 +78,23 @@ export async function importPostmanCollection(body: unknown): Promise<PostmanImp
     if (tempIds.has(folder.tempId)) throw badRequest("Identifiant de dossier en double", msg("apiCatalog.errors.postmanInvalidTree"));
     // Un parent doit être déclaré AVANT son enfant : aucun cycle possible par construction.
     if (folder.parentTempId && !tempIds.has(folder.parentTempId)) {
-      throw badRequest("Dossier parent inconnu ou déclaré après son enfant", msg("apiCatalog.errors.postmanInvalidTree"));
+      throw badRequest("Parent folder unknown or declared after its child", msg("apiCatalog.errors.postmanInvalidTree"));
     }
     tempIds.add(folder.tempId);
   }
   for (const item of definitions) {
     if (item.folderTempId && !tempIds.has(item.folderTempId)) {
-      throw badRequest("Dossier de requête inconnu", msg("apiCatalog.errors.postmanInvalidTree"));
+      throw badRequest("Unknown request folder", msg("apiCatalog.errors.postmanInvalidTree"));
     }
   }
 
   return prisma.$transaction(async (tx) => {
     const solution = await tx.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution inconnue", msg("apiCatalog.errors.solutionUnknown"));
+    if (!solution) throw badRequest("Unknown solution", msg("apiCatalog.errors.solutionUnknown"));
     if (data.destinationFolderId) {
       const destination = await tx.apiRequestFolder.findUnique({ where: { id: data.destinationFolderId } });
       if (!destination || destination.solutionId !== data.solutionId) {
-        throw badRequest("Dossier inconnu pour cette solution", msg("apiCatalog.errors.folderUnknown"));
+        throw badRequest("Unknown folder for this solution", msg("apiCatalog.errors.folderUnknown"));
       }
     }
 

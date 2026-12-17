@@ -11,9 +11,9 @@ async function assertSameMatrix(sourceId: string, destinationId: string) {
     prisma.system.findUnique({ where: { id: sourceId } }),
     prisma.system.findUnique({ where: { id: destinationId } }),
   ]);
-  if (!source || !destination) throw badRequest("Système source ou destination inconnu");
+  if (!source || !destination) throw badRequest("Unknown source or destination system");
   if (source.matrixId !== destination.matrixId) {
-    throw badRequest("La source et la destination doivent appartenir à la même matrice");
+    throw badRequest("Source and destination must belong to the same matrix");
   }
 }
 
@@ -49,7 +49,7 @@ connexionsRouter.patch(
 
     const sourceId = data.sourceId ?? existing.sourceId;
     const destinationId = data.destinationId ?? existing.destinationId;
-    if (sourceId === destinationId) throw badRequest("La source et la destination doivent être différentes");
+    if (sourceId === destinationId) throw badRequest("Source and destination must be different");
     if (data.sourceId !== undefined || data.destinationId !== undefined) {
       await assertSameMatrix(sourceId, destinationId);
     }

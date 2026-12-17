@@ -82,7 +82,7 @@ flowMatricesRouter.post(
     const matrix = await prisma.flowMatrix.findUnique({ where: { id: req.params.id } });
     if (!matrix) throw notFound("Matrice de flux");
     const template = await prisma.flowMatrixTemplate.findUnique({ where: { id: templateId } });
-    if (!template) throw notFound("Modèle de matrice de flux");
+    if (!template) throw notFound("Flow matrix template");
 
     const result = await appliquerContenu(matrix.id, parseContenu(template.content));
     res.json(result);
@@ -108,7 +108,7 @@ flowMatricesRouter.post(
   "/:id/import",
   upload.single("file"),
   asyncHandler(async (req, res) => {
-    if (!req.file) throw badRequest("Fichier manquant");
+    if (!req.file) throw badRequest("Missing file");
     const matrix = await prisma.flowMatrix.findUnique({ where: { id: req.params.id } });
     if (!matrix) throw notFound("Matrice de flux");
     const result = await importFlowMatrixFromBuffer(matrix.id, req.file.buffer);

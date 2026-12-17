@@ -77,12 +77,12 @@ function assertCopyable(paths: string[], t: ComparatorTypeDto, source: Json) {
   const secrets = new Set(secretPaths(source, compareConfig(t)));
   for (const p of paths) {
     if (secrets.has(p) || getAt(normalizeObject(source, compareConfig(t)), p) === MASK) {
-      throw new AlignError(`Un secret n'est jamais copié : ${p}`);
+      throw new AlignError(`A secret is never copied: ${p}`);
     }
     // Une référence que le type sait retrouver par son nom sur la cible se copie (rebranchée ensuite).
     if (t.referenceLookup && isReference(getAt(source, referencePath(source, p, t.referenceLookup)), t.referenceLookup)) continue;
     const ref = t.resolve.find((r) => !r.name.startsWith("**.") && (p === r.name || p.startsWith(`${r.name.split(".")[0]}.`)));
-    if (ref) throw new AlignError(`${p} désigne un autre objet par son nom : alignez cet objet d'abord, puis sa référence à la main.`);
+    if (ref) throw new AlignError(`${p} names another object: align that object first, then this reference by hand.`);
   }
 }
 
@@ -109,7 +109,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   const pair = await envPair(input.leftId, input.rightId);
   let t = await getType(input.typeId);
   if (t.writeStatus === "unsupported" || !t.writeEnabled) {
-    throw new HttpError(409, "Alignement désactivé pour ce type", msg("comparator.errors.alignDisabled", { type: t.label }));
+    throw new HttpError(409, "Alignment is disabled for this type", msg("comparator.errors.alignDisabled", { type: t.label }));
   }
   const toRight = input.direction === "toRight";
   const targetEnv = toRight ? pair.right : pair.left;
@@ -118,7 +118,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   const { lo, ro } = await rawPair(input.leftId, input.rightId, t, input.left, input.right);
   const source = toRight ? lo : ro;
   const target = toRight ? ro : lo;
-  if (input.action !== "delete" && source === undefined) throw badRequest("Objet source introuvable", msg("comparator.errors.sourceMissing"));
+  if (input.action !== "delete" && source === undefined) throw badRequest("Source object not found", msg("comparator.errors.sourceMissing"));
   const cfg = compareConfig(t);
   // Un champ d'une référence (`owner.name`) : la référence entière part, puis est rebranchée sur la cible.
   if (t.referenceLookup && source !== undefined) {
@@ -136,7 +136,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     if (!parent && input.action === "create") {
       const wanted = parentOf(source)?.name ?? "";
       parent = (await listParents(targetEnv.id, t.parent)).find((p) => p.name === wanted) ?? null;
-      if (!parent) throw badRequest(`${t.parent.label} absent de la cible : ${wanted}`, msg("comparator.errors.alignRefused", { reason: `${t.parent.label} “${wanted}” does not exist on the target: create it first` }));
+      if (!parent) throw badRequest(`${t.parent.label} missing on the target: ${wanted}`, msg("comparator.errors.alignRefused", { reason: `${t.parent.label} “${wanted}” does not exist on the target: create it first` }));
     }
   }
   const parentInputs: Row = t.parent && parent ? { [t.parent.param]: parent.id } : {};
@@ -153,14 +153,14 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
     if (input.action === "delete") {
       // Objet présent sur la cible seulement : on le retire pour que la cible ressemble à la source.
       if (!t.deleteCapability) throw new AlignError(`Pas d'appel de suppression pour ${t.label}`);
-      if (target === undefined) throw new AlignError(`Objet introuvable sur la cible`);
-      if (source !== undefined) throw new AlignError(`${name} existe des deux côtés : utilisez une mise à jour`);
+      if (target === undefined) throw new AlignError(`Object not found on the target`);
+      if (source !== undefined) throw new AlignError(`${name} exists on both sides: use an update`);
       body = null;
       capability = t.deleteCapability;
       inputs = { ...extraInputs(t), id: String(getAt(target, t.idPath) ?? ""), name: ownName, ...parentInputs };
     } else if (input.action === "create") {
-      if (!t.createCapability) throw new AlignError(`Pas d'appel de création pour ${t.label}`);
-      if (target !== undefined) throw new AlignError(`${name} existe déjà sur la cible : utilisez une mise à jour`);
+      if (!t.createCapability) throw new AlignError(`No create call for ${t.label}`);
+      if (target !== undefined) throw new AlignError(`${name} already exists on the target: use an update`);
       const c = buildCreateBody(source, cfg);
       // Champs lus mais refusés à l'écriture (dates, compteurs, libellés calculés) : seuls les champs
       // déclarés modifiables partent, quand le type les déclare (Saviynt : spécification officielle).
@@ -170,9 +170,9 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
       capability = t.createCapability;
       inputs = { body, name: ownName, ...parentInputs };
     } else {
-      if (!t.updateCapability) throw new AlignError(`Pas d'appel de mise à jour pour ${t.label}`);
-      if (target === undefined) throw new AlignError(`${name} n'existe pas sur la cible : utilisez une création`);
-      if (!input.paths.length) throw new AlignError("Choisissez au moins un champ à copier");
+      if (!t.updateCapability) throw new AlignError(`No update call for ${t.label}`);
+      if (target === undefined) throw new AlignError(`${name} does not exist on the target: use a create`);
+      if (!input.paths.length) throw new AlignError("Pick at least one field to copy");
       assertCopyable(input.paths, t, source);
       if (t.updateMode === "jsonPatch") body = buildJsonPatch(source, target, input.paths, t.protectedPaths);
       else if (t.updateMode === "fullObject") {
@@ -241,7 +241,7 @@ async function plan(input: AlignInput): Promise<{ plan: AlignPlan; t: Comparator
   if (body && typeof body === "object" && !Array.isArray(body)) for (const k of [PARENT_KEY, MATCH_KEY]) delete (body as Row)[k];
 
   const request = await resolveCapability(pair.solutionId, capability);
-  if (!request) throw new HttpError(409, `Capability ${capability} non implémentée`, msg("comparator.errors.missingCall", { key: capability }));
+  if (!request) throw new HttpError(409, `Capability ${capability} is not implemented`, msg("comparator.errors.missingCall", { key: capability }));
   const confirmMethods = await getConfirmMethods();
   const prepared = await prepareApiRequest({
     environmentId: targetEnv.id,
@@ -294,20 +294,20 @@ export async function applyAlign(input: AlignInput & { confirmed: boolean }) {
     },
   });
   const outcome = await runCapability(p.target.environmentId, capability, inputs, undefined, { confirmed: true });
-  if (!outcome.covered) throw new HttpError(409, `Capability ${capability} non implémentée`, msg("comparator.errors.missingCall", { key: capability }));
+  if (!outcome.covered) throw new HttpError(409, `Capability ${capability} is not implemented`, msg("comparator.errors.missingCall", { key: capability }));
   if (outcome.confirmationRequired) throw new HttpError(428, "Confirmation requise");
   const r = outcome.result;
   invalidate(input.leftId, input.rightId, t.id);
   // Pas de réponse (délai dépassé, coupure) : le tenant a pu appliquer l'écriture. L'instantané
   // est GARDÉ, pour que la modification reste dans l'historique et puisse être annulée.
   if (r.status === "unreachable") {
-    throw new HttpError(504, "Pas de réponse du tenant : l'écriture a peut-être été appliquée", msg("comparator.errors.writeUnknown", { target: p.target.label }));
+    throw new HttpError(504, "No answer from the tenant: the write may have been applied", msg("comparator.errors.writeUnknown", { target: p.target.label }));
   }
   // Erreur HTTP, ou refus métier renvoyé en 200 (Saviynt errorCode ≠ "0") : rien n'a été écrit.
   if (r.status !== "ok" || apiLevelError(r.rawBody)) {
     await prisma.comparatorSnapshot.delete({ where: { id: snapshot.id } });
     const { status, detail } = describeFailure(r);
-    throw new HttpError(502, `L'écriture a échoué (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.writeFailed", { status, detail: detail ? ` — ${detail}` : "" }));
+    throw new HttpError(502, `The write failed (${status}${detail ? ` — ${detail}` : ""})`, msg("comparator.errors.writeFailed", { status, detail: detail ? ` — ${detail}` : "" }));
   }
   return { name: p.objectName, snapshotId: snapshot.id, target: p.target, httpStatus: r.httpStatus ?? null, missingSecrets: p.missingSecrets };
 }
@@ -342,9 +342,9 @@ function undoable(s: { action: string; before: string | null; undoneAt: Date | n
 export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const s = await prisma.comparatorSnapshot.findUnique({ where: { id: snapshotId } });
   if (!s) throw notFound("Sauvegarde");
-  if (s.undoneAt) throw new HttpError(409, "Déjà annulé", msg("comparator.errors.alreadyUndone"));
+  if (s.undoneAt) throw new HttpError(409, "Already undone", msg("comparator.errors.alreadyUndone"));
   let t = await getType(s.typeId);
-  if (!undoable(s, t)) throw new HttpError(409, "Cette écriture ne s'annule pas ici", msg("comparator.errors.cannotUndoCreate"));
+  if (!undoable(s, t)) throw new HttpError(409, "This write cannot be undone here", msg("comparator.errors.cannotUndoCreate"));
   const env = await prisma.environment.findUnique({ where: { id: s.environmentId } });
   if (!env) throw notFound("Environnement");
   // Défaire une création supprime un objet : confirmation exigée partout, comme une suppression.
@@ -360,7 +360,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   let inputs: Row;
   // Sous un parent : celui de l'objet écrit, gardé avec l'écriture.
   const parent = (JSON.parse(s.applied) as { parent?: ParentRef }).parent ?? null;
-  if (t.parent && !parent) throw new HttpError(409, "Parent inconnu", msg("comparator.errors.cannotUndoCreate"));
+  if (t.parent && !parent) throw new HttpError(409, "Unknown parent", msg("comparator.errors.cannotUndoCreate"));
   const parentInputs: Row = t.parent && parent ? { [t.parent.param]: parent.id } : {};
   const ownName = (o: Json | undefined) => String((o !== undefined ? getAt(o, t.matchPath) : undefined) ?? s.objectName);
 
@@ -374,7 +374,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   } else if (s.action === "create") {
     // L'objet créé n'a pas d'id connu au moment de l'écriture : on le retrouve par son nom.
     const current = await currentObject(env.id, t, null, s.objectName, parent);
-    if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
+    if (current === undefined) throw new HttpError(409, "Object not found on the target", msg("comparator.errors.objectNotFound", { name: s.objectName }));
     capability = t.deleteCapability!;
     inputs = { ...extraInputs(t), id: String(getAt(current, t.idPath) ?? ""), name: ownName(current), ...parentInputs };
   } else {
@@ -382,7 +382,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
     const before = JSON.parse(s.before!) as Json;
     // L'objet tel qu'il est maintenant sur la cible, relu pour construire l'écriture inverse.
     const current = await currentObject(env.id, t, s.objectId, s.objectName, parent);
-    if (current === undefined) throw new HttpError(409, "Objet introuvable sur la cible", msg("comparator.errors.objectNotFound", { name: s.objectName }));
+    if (current === undefined) throw new HttpError(409, "Object not found on the target", msg("comparator.errors.objectNotFound", { name: s.objectName }));
     let body: Json;
     if (t.updateMode === "jsonPatch") body = buildJsonPatch(before, current, applied.paths, []);
     else if (t.updateMode === "fullObject") body = { ...buildFullObject(before, current, applied.paths, t.writableFields, cfg), ...t.writeExtras };
@@ -399,7 +399,7 @@ export async function undoAlign(snapshotId: string, confirmed: boolean) {
   const outcome = await runCapability(env.id, capability, inputs, undefined, { confirmed: true });
   if (!outcome.covered || outcome.confirmationRequired || outcome.result.status !== "ok" || apiLevelError(outcome.result.rawBody)) {
     const f = outcome.covered && !outcome.confirmationRequired ? describeFailure(outcome.result) : { status: "—", detail: "" };
-    throw new HttpError(502, `L'annulation a échoué (${f.status}${f.detail ? ` — ${f.detail}` : ""})`, msg("comparator.errors.writeFailed", { status: f.status, detail: f.detail ? ` — ${f.detail}` : "" }));
+    throw new HttpError(502, `The undo failed (${f.status}${f.detail ? ` — ${f.detail}` : ""})`, msg("comparator.errors.writeFailed", { status: f.status, detail: f.detail ? ` — ${f.detail}` : "" }));
   }
   await prisma.comparatorSnapshot.update({ where: { id: s.id }, data: { undoneAt: new Date() } });
   return { name: s.objectName, undone: true, action: s.action };

@@ -38,7 +38,7 @@ function toApi(row: ProcedureRow & { solution?: { name: string } | null }) {
 /** Le couple (solution, nom) est unique : le signaler explicitement plutôt qu'en 500. */
 function conflitNom(err: unknown): never {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-    throw badRequest("Une procédure porte déjà ce nom pour cette solution");
+    throw badRequest("A procedure with this name already exists for this solution");
   }
   throw err;
 }
@@ -87,7 +87,7 @@ procedureRouter.get(
       where: { id: req.params.id },
       include: { solution: { select: { name: true } } },
     });
-    if (!row) throw notFound("Procédure");
+    if (!row) throw notFound("Procedure");
     res.json(toApi(row));
   })
 );
@@ -97,7 +97,7 @@ procedureRouter.post(
   asyncHandler(async (req, res) => {
     const data = createProcedureSchema.parse(req.body);
     const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-    if (!solution) throw badRequest("Solution introuvable");
+    if (!solution) throw badRequest("Solution not found");
 
     try {
       const row = await prisma.procedure.create({
@@ -116,11 +116,11 @@ procedureRouter.put(
   asyncHandler(async (req, res) => {
     const data = updateProcedureSchema.parse(req.body);
     const existant = await prisma.procedure.findUnique({ where: { id: req.params.id } });
-    if (!existant) throw notFound("Procédure");
+    if (!existant) throw notFound("Procedure");
 
     if (data.solutionId) {
       const solution = await prisma.solution.findUnique({ where: { id: data.solutionId } });
-      if (!solution) throw badRequest("Solution introuvable");
+      if (!solution) throw badRequest("Solution not found");
     }
 
     try {
@@ -145,7 +145,7 @@ procedureRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
     const existant = await prisma.procedure.findUnique({ where: { id: req.params.id } });
-    if (!existant) throw notFound("Procédure");
+    if (!existant) throw notFound("Procedure");
     await prisma.procedure.delete({ where: { id: req.params.id } });
     res.status(204).send();
   })
@@ -157,7 +157,7 @@ procedureRouter.post(
   asyncHandler(async (req, res) => {
     const { suffix } = duplicateSchema.parse(req.body ?? {});
     const source = await prisma.procedure.findUnique({ where: { id: req.params.id } });
-    if (!source) throw notFound("Procédure");
+    if (!source) throw notFound("Procedure");
 
     const name = await nomDeCopie(source.name, suffix, async (candidat) =>
       Boolean(await prisma.procedure.findFirst({ where: { solutionId: source.solutionId, name: candidat } }))

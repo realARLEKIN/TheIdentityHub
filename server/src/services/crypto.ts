@@ -21,7 +21,7 @@ export function encryptValues(values: Record<string, string>): string {
 export function decryptValues(payload: string): Record<string, string> {
   const [ivB64, authTagB64, ciphertextB64] = payload.split(".");
   if (!ivB64 || !authTagB64 || !ciphertextB64) {
-    throw new Error("Format de credential chiffré invalide");
+    throw new Error("Invalid encrypted credential format");
   }
 
   const decipher = crypto.createDecipheriv(ALGORITHM, masterKey, Buffer.from(ivB64, "base64"));

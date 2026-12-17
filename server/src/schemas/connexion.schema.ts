@@ -4,11 +4,11 @@ export const createConnexionSchema = z
   .object({
     sourceId: z.string().trim().min(1),
     destinationId: z.string().trim().min(1),
-    protocol: z.string().trim().min(1, "Le protocole est obligatoire"),
-    port: z.string().trim().min(1, "Le port est obligatoire"),
+    protocol: z.string().trim().min(1, "Protocol is required"),
+    port: z.string().trim().min(1, "Port is required"),
   })
   .refine((val) => val.sourceId !== val.destinationId, {
-    message: "La source et la destination doivent être différentes",
+    message: "Source and destination must be different",
     path: ["destinationId"],
   });
 
