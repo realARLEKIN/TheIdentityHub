@@ -31,5 +31,19 @@ Wording: name the product, not the platforms. SailPoint ISC and Saviynt are toda
 - Size **1080 × 1350** (4:5 portrait, LinkedIn's tallest feed format); same background, texture, font and margins.
 - **Cover**: logo + name top left, a 2-line headline with the gradient on the payoff words, one screenshot below.
 - **Feature slide** (one per feature): glyph chip as a kicker, a short headline (≤ 8 words), one line of benefit in secondary text, one large screenshot cropped to the part that matters.
-- **Closing**: logo centred, one call to action ("DM me for a demo"), no screenshot.
-- A small slide counter (`2 / 6`) bottom right in secondary text; nothing else in the footer.
+- **Call to action**: on the last feature slide, bottom left in the gradient ("Curious? DM me for a demo →"); the cover footer says "Swipe to see them in action".
+- A small slide counter (`2 / 5`) bottom right in secondary text; nothing else in the footer.
+
+### Building the carousel
+
+`carousel/build.py` writes the slide pages from one list (copy, screenshot, crop of the useful area); `carousel/slides.css` holds the shared look. Edit the list, never the generated `*.html`.
+
+```bash
+python3 docs/marketing/linkedin/carousel/build.py
+```
+
+```bash
+for f in docs/marketing/linkedin/carousel/*.html; do node docs/marketing/linkedin/render.cjs carousel/$(basename "$f"); done
+```
+
+The screenshots are read from `shots/` (not committed): `08a-identity-model-map.png`, `08b-identity-model-lineage.png`, `02-comparator-side-by-side.png`, `04-flow-designer.png` (1440 × 1800), `09-ai-assistant.png`, all 1440 wide at 2×.
