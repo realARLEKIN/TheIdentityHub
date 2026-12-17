@@ -2236,7 +2236,7 @@
       "forEachSub": "in {{items}}, split on {{separator}}",
       "forEachItems": "List of items",
       "forEachSeparator": "Separator",
-      "forEachHint": "The steps inside run once per item; there, {{{as}}} holds the current item.",
+      "forEachHint": "The steps inside run once per item; there, {{as}} holds the current item.",
       "aliasLabel": "Alias",
       "setValue": "Value",
       "setHint": "Builds a value with no API call. Later steps read it like an output.",

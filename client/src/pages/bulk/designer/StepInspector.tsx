@@ -177,7 +177,7 @@ export function StepInspector({
                   <Input id={id("as")} value={f.as} onChange={(e) => patch({ target: { ...f, as: e.target.value } })} />
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">{t("bulk.flow.forEachHint", { as: f.as || "item" })}</p>
+              <p className="text-xs text-muted-foreground">{t("bulk.flow.forEachHint", { as: `{{${f.as || "item"}}}` })}</p>
             </div>
           );
         })()}

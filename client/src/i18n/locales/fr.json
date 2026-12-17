@@ -2236,7 +2236,7 @@
       "forEachSub": "dans {{items}}, découpé sur {{separator}}",
       "forEachItems": "Liste d'éléments",
       "forEachSeparator": "Séparateur",
-      "forEachHint": "Les étapes à l'intérieur tournent une fois par élément ; {{{as}}} y contient l'élément courant.",
+      "forEachHint": "Les étapes à l'intérieur tournent une fois par élément ; {{as}} y contient l'élément courant.",
       "aliasLabel": "Alias",
       "setValue": "Valeur",
       "setHint": "Calcule une valeur sans appel d'API. Les étapes suivantes la lisent comme une sortie.",
