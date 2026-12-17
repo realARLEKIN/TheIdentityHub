@@ -46,4 +46,12 @@ python3 docs/marketing/linkedin/carousel/build.py
 for f in docs/marketing/linkedin/carousel/*.html; do node docs/marketing/linkedin/render.cjs carousel/$(basename "$f"); done
 ```
 
+LinkedIn posts a carousel as a PDF document. Assemble the rendered PNGs (in file-name order) into one PDF, one slide per page:
+
+```bash
+node docs/marketing/linkedin/pdf.cjs carousel
+```
+
+It writes `carousel/carousel.pdf` (not committed); upload it with "Add a document" and give it a title.
+
 The screenshots are read from `shots/` (not committed): `08a-identity-model-map.png`, `08b-identity-model-lineage.png`, `02-comparator-side-by-side.png`, `04-flow-designer.png` (1440 × 1800), `09-ai-assistant.png`, all 1440 wide at 2×.
