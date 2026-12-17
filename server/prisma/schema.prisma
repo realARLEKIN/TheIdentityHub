@@ -158,8 +158,8 @@ model FlowMatrixTemplate {
   name         String   @unique
   description String?
   // JSON : { zones: [{ name, color }],
-  //          systemes: [{ name, description, ip, domain, zone }],
-  //          connexions: [{ source, destination, protocol, port }] }
+  //          systems: [{ name, description, ip, domain, zone }],
+  //          connections: [{ source, destination, protocol, port }] }
   content     String
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
