@@ -181,7 +181,7 @@ dashboardWidgetRouter.post(
         url: outcome.capabilityKeys.join(", "),
         environment: {
           id: context.environmentId,
-          name: context.environnementNom,
+          name: context.environmentName,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },

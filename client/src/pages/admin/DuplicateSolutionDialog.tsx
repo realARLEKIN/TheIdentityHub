@@ -40,7 +40,7 @@ export function DuplicateSolutionDialog({ solution }: { solution: Solution }) {
     try {
       const issue = await dupliquer.mutateAsync({ id: solution.id, suffix: t("common.copySuffix"), authMethod: choix });
       toast.success(
-        issue.authMethodDupliquee
+        issue.authMethodDuplicated
           ? t("admin.solutions.duplicate.successWithMethod", {
               name: issue.solution.name,
               method: issue.solution.authMethod?.name ?? "",

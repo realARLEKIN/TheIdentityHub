@@ -71,7 +71,7 @@ export type EnvironnementExecutionContext = {
   credentials: Record<string, string>;
   resolvedApiUrl: string;
   envContext: EnvContext;
-  environnementNom: string;
+  environmentName: string;
   classification: string;
 };
 
@@ -110,7 +110,7 @@ export async function loadEnvironnementExecutionContext(
       clientNom: environment.client?.name ?? "",
       solutionNom: environment.solution.name,
     },
-    environnementNom: `${environment.client?.name ?? ""} — ${environment.solution.name} (${environment.classification})`,
+    environmentName: `${environment.client?.name ?? ""} — ${environment.solution.name} (${environment.classification})`,
     classification: environment.classification,
   };
 }

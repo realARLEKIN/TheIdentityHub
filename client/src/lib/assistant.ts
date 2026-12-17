@@ -182,10 +182,10 @@ export type ActionResult = {
 
 export type ActionBloc = {
   index: number;
-  lot?: ActionLot;
+  batch?: ActionLot;
   error?: string;
-  apercu?: ActionPreview[];
-  etat: {
+  preview?: ActionPreview[];
+  state: {
     appliedAt: string;
     results: ActionResult[];
     /** Appliqué par le mode automatique. */
@@ -195,7 +195,7 @@ export type ActionBloc = {
   } | null;
 };
 
-export const getMessageActions = (messageId: string) => request<{ blocs: ActionBloc[] }>(`/messages/${messageId}/actions`);
+export const getMessageActions = (messageId: string) => request<{ blocks: ActionBloc[] }>(`/messages/${messageId}/actions`);
 export const applyMessageActions = (messageId: string, bloc: number, credentials: Record<string, Record<string, string>>) =>
   request<{ results: ActionResult[] }>(`/messages/${messageId}/actions/${bloc}/apply`, {
     method: "POST",

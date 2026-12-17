@@ -17,7 +17,7 @@ homeRouter.get(
     const [
       clients,
       environments,
-      environnementsActifs,
+      activeEnvironments,
       solutions,
       authMethods,
       apiRequests,
@@ -49,7 +49,7 @@ homeRouter.get(
     res.json({
       clients,
       environments,
-      environnementsActifs,
+      activeEnvironments,
       solutions,
       authMethods,
       apiRequests,

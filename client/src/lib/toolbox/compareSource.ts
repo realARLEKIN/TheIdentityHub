@@ -8,7 +8,7 @@ import type { ApiExecutionResult, ApiMethod, SequenceRunResult } from "@/lib/typ
 export type CompareSourceKind = "paste" | "upload" | "api";
 
 export type CompareSideMeta = {
-  environnementNom: string;
+  environmentName: string;
   classification: string;
   clientName: string | null;
   solutionName: string;

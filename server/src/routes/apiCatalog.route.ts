@@ -683,7 +683,7 @@ async function prepareRun(data: z.infer<typeof runRequestSchema>): Promise<RunOu
         url: prepared.url,
         environment: {
           id: context.environmentId,
-          name: context.environnementNom,
+          name: context.environmentName,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },
@@ -744,7 +744,7 @@ apiCatalogRouter.post(
           url: outcome.url,
           environment: {
             id: context.environmentId,
-            name: context.environnementNom,
+            name: context.environmentName,
             classification: context.classification,
             tenant: context.envContext.tenant,
           },
@@ -960,7 +960,7 @@ apiCatalogRouter.post(
         url: outcome.url,
         environment: {
           id: context.environmentId,
-          name: context.environnementNom,
+          name: context.environmentName,
           classification: context.classification,
           tenant: context.envContext.tenant,
         },

@@ -276,7 +276,7 @@ function WorkspaceStats() {
   const { data: resume, isLoading } = useQuery({ queryKey: ["home-summary"], queryFn: getHomeSummary });
   const resumeGuide = useMemo(() => new Map(guide.sections.map((s) => [s.id, s.summary])), [guide]);
   const chiffres: Chiffre[] = [
-    { guideId: "clients", entree: nav("/clients"), value: (s) => s.clients, detail: (s) => t("home.details.environments", { count: s.environments, active: s.environnementsActifs }) },
+    { guideId: "clients", entree: nav("/clients"), value: (s) => s.clients, detail: (s) => t("home.details.environments", { count: s.environments, active: s.activeEnvironments }) },
     { guideId: "solutions", entree: nav("/admin/solutions"), value: (s) => s.solutions, detail: (s) => t("home.details.authMethods", { count: s.authMethods }) },
     { guideId: "apiCatalog", entree: nav("/admin/api-catalog"), value: (s) => s.apiRequests, detail: (s) => t("home.details.sequences", { count: s.apiSequences }) },
     { guideId: "capabilities", entree: nav("/admin/api-capabilities"), value: (s) => s.capabilities },

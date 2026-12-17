@@ -41,10 +41,10 @@ export function ActionCard({
   if (isLoading) return <Cadre><p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t("assistant.actions.loading")}</p></Cadre>;
   if (error) return <Cadre><p className="text-destructive">{error instanceof Error ? error.message : String(error)}</p></Cadre>;
 
-  const b = data?.blocs[bloc];
+  const b = data?.blocks[bloc];
   if (!b) return null;
 
-  if (!b.lot) {
+  if (!b.batch) {
     return (
       <Cadre>
         <p className="flex items-center gap-2 font-medium text-destructive">
@@ -60,18 +60,18 @@ export function ActionCard({
     );
   }
 
-  const lot = b.lot;
-  const results = b.etat?.results ?? [];
+  const lot = b.batch;
+  const results = b.state?.results ?? [];
   const resultat = (i: number): ActionResult | undefined => results.find((r) => r.index === i);
   const toutApplique = results.length > 0 && results.every((r) => r.status === "ok");
   const echec = results.some((r) => r.status === "error");
   // Une action déjà appliquée ne bloque plus, même si son aperçu a changé depuis.
-  const errors = (b.apercu ?? []).filter((a) => a.errors.length && resultat(a.index)?.status !== "ok");
+  const errors = (b.preview ?? []).filter((a) => a.errors.length && resultat(a.index)?.status !== "ok");
   // Un lot fait uniquement de découvertes n'écrit rien : « Lancer » plutôt qu'« Appliquer ».
   const queDecouvertes = lot.actions.every((a) => a.op === "discover");
   // Un lot qui supprime : bouton rouge « Supprimer », jamais un simple « Appliquer ».
   const supprime = lot.actions.some((a) => a.op === "delete");
-  const credentialsManquants = (b.apercu ?? []).some(
+  const credentialsManquants = (b.preview ?? []).some(
     (a) => resultat(a.index)?.status !== "ok" && a.credentials?.some((c) => !credentials[String(a.index)]?.[c.key]?.trim())
   );
 
@@ -108,20 +108,20 @@ export function ActionCard({
           <p className="text-xs text-muted-foreground">{t("assistant.actions.count", { count: lot.actions.length })}</p>
         </div>
         {toutApplique ? (
-          <Badge variant="secondary" className={cn("shrink-0 gap-1", b.etat?.auto && "bg-warning/15 text-warning")}>
-            {b.etat?.auto ? <Zap className="size-3" /> : <Check className="size-3" />} {t(b.etat?.auto ? "assistant.actions.autoDone" : "assistant.actions.done")}
+          <Badge variant="secondary" className={cn("shrink-0 gap-1", b.state?.auto && "bg-warning/15 text-warning")}>
+            {b.state?.auto ? <Zap className="size-3" /> : <Check className="size-3" />} {t(b.state?.auto ? "assistant.actions.autoDone" : "assistant.actions.done")}
           </Badge>
         ) : null}
       </div>
-      {b.etat?.autoIgnore && !results.length && (
+      {b.state?.autoIgnore && !results.length && (
         <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          {t("assistant.actions.autoSkipped", { reason: t(`assistant.actions.autoSkip_${b.etat.autoIgnore}`) })}
+          {t("assistant.actions.autoSkipped", { reason: t(`assistant.actions.autoSkip_${b.state.autoIgnore}`) })}
         </p>
       )}
 
       <ul className="space-y-1.5">
-        {(b.apercu ?? []).map((a) => (
+        {(b.preview ?? []).map((a) => (
           <LigneAction
             key={a.index}
             messageId={messageId}

@@ -264,7 +264,7 @@ export function ApiCompareSource({
     if (!resolved || !environmentId) return;
     const env = envDispo.find((e) => e.id === environmentId);
     const meta: CompareSideMeta = {
-      environnementNom: env ? envLabel(env) : environmentId,
+      environmentName: env ? envLabel(env) : environmentId,
       classification: env?.classification ?? "",
       clientName: env?.client?.name ?? null,
       solutionName: resolved.solutionName,
@@ -277,7 +277,7 @@ export function ApiCompareSource({
       push({
         level: "info",
         source,
-        message: t("apiCatalog.console.start", { name: resolved.name, environment: meta.environnementNom }),
+        message: t("apiCatalog.console.start", { name: resolved.name, environment: meta.environmentName }),
       });
     }
 
@@ -308,7 +308,7 @@ export function ApiCompareSource({
         detail: `${res.status} · ${res.durationMs} ms`,
       });
 
-      const side = buildApiCompareSide(res, meta, `${resolved.name} · ${meta.environnementNom}`);
+      const side = buildApiCompareSide(res, meta, `${resolved.name} · ${meta.environmentName}`);
       setLoadedSide(side);
       onLoaded(side);
     } catch (err) {
@@ -380,7 +380,7 @@ export function ApiCompareSource({
           <div className="flex gap-2">
             <dt className="w-24 shrink-0 text-muted-foreground">{t("toolbox.compare.source.metaEnvironment")}</dt>
             <dd className="min-w-0 break-words">
-              {[loadedSide.meta.clientName, loadedSide.meta.environnementNom].filter(Boolean).join(" · ")}
+              {[loadedSide.meta.clientName, loadedSide.meta.environmentName].filter(Boolean).join(" · ")}
             </dd>
           </div>
           <div className="flex gap-2">

@@ -164,7 +164,7 @@ async function confirmationPayload(environmentId: string, capabilityKeys: string
     url: capabilityKeys.join(", "),
     environment: {
       id: context.environmentId,
-      name: context.environnementNom,
+      name: context.environmentName,
       classification: context.classification,
       tenant: context.envContext.tenant,
     },

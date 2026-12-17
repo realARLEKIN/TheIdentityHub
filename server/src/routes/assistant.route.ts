@@ -299,11 +299,11 @@ assistantRouter.get(
     const blocs = await Promise.all(
       extraireLots(m.content).map(async (b, index) =>
         b.lot
-          ? { index, lot: b.lot, apercu: await apercuLot(b.lot), etat: etat[String(index)] ?? null }
-          : { index, error: b.error, etat: null }
+          ? { index, batch: b.lot, preview: await apercuLot(b.lot), state: etat[String(index)] ?? null }
+          : { index, error: b.error, state: null }
       )
     );
-    res.json({ blocs });
+    res.json({ blocks: blocs });
   })
 );
 

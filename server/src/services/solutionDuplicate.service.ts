@@ -47,8 +47,8 @@ export async function dupliquerSolution(input: {
 }): Promise<{
   solutionId: string;
   authMethodId: string;
-  authMethodDupliquee: boolean;
-  copie: { dossiers: number; requetes: number; sequences: number; widgets: number; dashboards: number; procedures: number };
+  authMethodDuplicated: boolean;
+  copied: { folders: number; requests: number; sequences: number; widgets: number; dashboards: number; procedures: number };
 }> {
   return prisma.$transaction(
     async (tx) => {
@@ -145,10 +145,10 @@ export async function dupliquerSolution(input: {
       return {
         solutionId,
         authMethodId,
-        authMethodDupliquee: input.methodeAuth === "duplicate",
-        copie: {
-          dossiers: dossiers.length,
-          requetes: requetes.length,
+        authMethodDuplicated: input.methodeAuth === "duplicate",
+        copied: {
+          folders: dossiers.length,
+          requests: requetes.length,
           sequences: sequences.length,
           widgets: widgets.length,
           dashboards: dashboards.length,

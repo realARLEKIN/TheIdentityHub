@@ -57,7 +57,7 @@ solutionsRouter.post(
     const { suffix, authMethod } = duplicateSolutionSchema.parse(req.body ?? {});
     const issue = await dupliquerSolution({ sourceId: req.params.id, suffix, methodeAuth: authMethod });
     const solution = await prisma.solution.findUnique({ where: { id: issue.solutionId }, include: { authMethod: true } });
-    res.status(201).json({ solution: toApi(solution!), authMethodDupliquee: issue.authMethodDupliquee, copie: issue.copie });
+    res.status(201).json({ solution: toApi(solution!), authMethodDuplicated: issue.authMethodDuplicated, copied: issue.copied });
   })
 );
 

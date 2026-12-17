@@ -145,8 +145,8 @@ export const updateSolution = (
 export const duplicateSolution = (id: string, data: { suffix: string; authMethod: "reuse" | "duplicate" }) =>
   request<{
     solution: Solution;
-    authMethodDupliquee: boolean;
-    copie: { dossiers: number; requetes: number; sequences: number; widgets: number; dashboards: number; procedures: number };
+    authMethodDuplicated: boolean;
+    copied: { folders: number; requests: number; sequences: number; widgets: number; dashboards: number; procedures: number };
   }>(`/solutions/${id}/duplicate`, { method: "POST", body: JSON.stringify(data) });
 export const deleteSolution = (id: string, cascade = false) =>
   request<void>(`/solutions/${id}${cascade ? "?cascade=true" : ""}`, { method: "DELETE" });
@@ -586,7 +586,7 @@ export const duplicateProcedure = (id: string, suffix: string) =>
 export type HomeSummary = {
   clients: number;
   environments: number;
-  environnementsActifs: number;
+  activeEnvironments: number;
   solutions: number;
   authMethods: number;
   apiRequests: number;

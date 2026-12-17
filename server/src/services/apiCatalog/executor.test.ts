@@ -60,7 +60,7 @@ function context(): import("./executor.service").EnvironnementExecutionContext {
     credentials: { user: "u", pass: "p" },
     resolvedApiUrl: base,
     envContext: { tenant: "acme", classification: "test", clientName: "Acme", solutionName: "ISC", clientNom: "Acme", solutionNom: "ISC" },
-    environnementNom: "Acme — ISC (test)",
+    environmentName: "Acme — ISC (test)",
     classification: "test",
   };
 }

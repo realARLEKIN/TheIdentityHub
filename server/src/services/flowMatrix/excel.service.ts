@@ -20,8 +20,10 @@ import { appliquerContenu, contenuDepuisMatrice, type MatrixContenu } from "./co
  */
 
 const SHEET_ZONES = "Zones";
-const SHEET_SYSTEMES = "Systèmes";
-const SHEET_CONNEXIONS = "Connexions";
+const SHEET_SYSTEMES = "Systems";
+const SHEET_CONNEXIONS = "Connections";
+// Noms des feuilles des classeurs exportés avant le passage à l'anglais : toujours acceptés à l'import.
+const LEGACY_SHEETS: Record<string, string> = { [SHEET_SYSTEMES]: "Systèmes", [SHEET_CONNEXIONS]: "Connexions" };
 
 /** Cellule d'en-tête : `write-excel-file` porte le style sur la cellule, pas sur la ligne. */
 function header(label: string) {
@@ -35,12 +37,12 @@ function cell(value: string) {
 /** Classeur à partir du document par noms — le contenu y est déjà sous sa forme portable. */
 export async function buildXlsxFromContenu(content: MatrixContenu): Promise<Buffer> {
   const zonesData = [
-    [header("Nom"), header("Couleur"), header("Parent")],
+    [header("Name"), header("Color"), header("Parent")],
     ...content.zones.map((z) => [cell(z.name), cell(z.color), cell(z.parent ?? "")]),
   ];
 
   const systemesData = [
-    [header("Nom"), header("Description"), header("IP"), header("Domaine"), header("Zone")],
+    [header("Name"), header("Description"), header("IP"), header("Domain"), header("Zone")],
     ...content.systems.map((s) => [
       cell(s.name),
       cell(s.description ?? ""),
@@ -51,7 +53,7 @@ export async function buildXlsxFromContenu(content: MatrixContenu): Promise<Buff
   ];
 
   const connexionsData = [
-    [header("Source"), header("Destination"), header("Protocole"), header("Port")],
+    [header("Source"), header("Destination"), header("Protocol"), header("Port")],
     ...content.connections.map((c) => [
       cell(c.source),
       cell(c.destination),
@@ -101,7 +103,12 @@ function readRows(rows: unknown[][], columns: string[]): Record<string, string>[
 
 async function readSheetOrThrow(buffer: Buffer, name: string): Promise<unknown[][]> {
   try {
-    return (await readSheet(buffer, name)) as unknown[][];
+    try {
+      return (await readSheet(buffer, name)) as unknown[][];
+    } catch (err) {
+      if (!(err instanceof SheetNotFoundError) || !LEGACY_SHEETS[name]) throw err;
+      return (await readSheet(buffer, LEGACY_SHEETS[name])) as unknown[][];
+    }
   } catch (err) {
     if (err instanceof SheetNotFoundError) {
       throw badRequest(
