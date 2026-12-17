@@ -1,10 +1,16 @@
 # TheIdentityHub — working conventions
 
 ## Branches and merges
-- `main` is the only long-lived branch (and the GitHub default). There is no `master` any more.
-- Every new topic gets its own feature branch, created from `main` (e.g. `claude/schedule-excel-export`). Do not pile unrelated subjects on one branch.
-- Merge into `main` only when asked; never merge into any other branch.
+- `main` is the only branch. Commit and push directly on `main`.
 - Do not open pull requests unless asked.
+
+## Releases
+- The public repo `realARLEKIN/identityhub` holds feedback and releases only. Never push, copy or mirror source code, config, secrets or code snippets there; only the release Action publishes to it.
+- Versions are semantic (`vMAJOR.MINOR.PATCH`). Propose the next version and wait for confirmation before tagging.
+- To release: write `CHANGELOG-latest.md` (user-facing notes only: no code, file names or internal details), commit it, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+- The tag runs `.github/workflows/release.yml`: it builds the portable exe on Windows and runs `gh release create --repo realARLEKIN/identityhub --notes-file CHANGELOG-latest.md` (never `--generate-notes`).
+- The token exists only as the Actions secret `PUBLIC_REPO_TOKEN`: never read, print, store or ask for it, and never put tokens in files, `.env`, commits or logs.
+- After pushing a tag, run `gh run watch` and report whether the release succeeded; on failure show the error and do not retry blindly.
 
 ## Project
 - `server/`: Express + Prisma (SQLite) + zod. `npm test` (node test runner via `tsx --test`; new test files must be added to the `test` script), `npx tsc --noEmit -p .`.

@@ -1,0 +1,47 @@
+# Publication d'une version : un tag vX.Y.Z construit l'exe portable Windows et crée la Release
+# sur le dépôt public (retours et versions seulement : seul l'exe y est envoyé, jamais le code).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix client
+          npm ci --prefix server
+
+      # Le nom de l'exe reprend la version du package : on l'aligne sur le tag.
+      - name: Set version from tag
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
+      - name: Build portable exe
+        run: |
+          npm --prefix server run prisma:generate
+          npm run dist -- --publish never
+
+      # Seul l'exe part dans dist/ : release/ contient aussi la config d'electron-builder.
+      - name: Collect build files
+        shell: bash
+        run: mkdir dist && cp release/*.exe dist/
+
+      - name: Publish release to the public repo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo realARLEKIN/identityhub --title "$GITHUB_REF_NAME" --notes-file CHANGELOG-latest.md

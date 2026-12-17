@@ -373,6 +373,10 @@ npm run build:exe -- --smoke
 `npm run dist` remains the raw electron-builder command the script wraps. Either produces
 `release/IdentityHub-Portable-<version>.exe` — no installation and no admin rights required. The database, encryption key and uploads are stored in a `data/` folder **next to the executable**, so the app can travel on a USB stick. Place the exe in a writable folder (Desktop, Documents…), not in *Program Files*.
 
+### Releases
+
+Pushing a `vX.Y.Z` tag runs the *Release* GitHub Action: it builds the portable executable on Windows and publishes it, with the notes from `CHANGELOG-latest.md`, as a Release of the public repository `realARLEKIN/identityhub`. Only the executable is published there, never the source code.
+
 ## Documentation
 
 | Document | What it holds |
