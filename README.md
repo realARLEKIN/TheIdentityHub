@@ -46,7 +46,7 @@ Supporting several clients on several identity platforms usually means juggling 
 |---|---|
 | **Try it on Windows** | Download `IdentityHub-Portable-<version>.exe`, put it in a writable folder and double-click it — see the [beta guide](GUIDE-BETA.md). |
 | **Run it on a server** | `docker build -t identity-hub .` then run it as shown in [Docker](#docker). |
-| **Develop** | `npm run setup` then `npm run dev` — see [Getting started](#getting-started-development). |
+| **Develop** | `npm run setup` (installs everything and creates the encryption key) then `npm run dev` — see [Getting started](#getting-started-development). |
 
 On first launch, a welcome screen lets you pick your language and theme, and a **platform kit** sets up SailPoint ISC or Saviynt in one click.
 
@@ -286,31 +286,29 @@ Share configurations without secrets, pick your active client, search everything
 
 ## Getting started (development)
 
-Prerequisites: **Node.js 20+** and npm.
+You need **Node.js 20+** (22.15+ recommended behind a corporate proxy). Then, from the project folder:
 
 ```bash
-# 1. Configure the server: copy the example and fill MASTER_KEY
-cp .env.example server/.env
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # → MASTER_KEY
-
-# 2. Install every dependency and create / migrate the database (re-run after a pull)
 npm run setup
+```
 
-# 3. Run the API (port 3000) and the web client (port 5173) together — Ctrl+C stops both
+```bash
 npm run dev
 ```
 
-Then open http://localhost:5173 (hot reload on both sides).
+Open http://localhost:5173. That's it.
 
-To run the app as it ships — the client built and served by the API, **one process on one port** — use:
+`npm run setup` does the whole first installation, and is safe to run again (after a `git pull`, for example):
 
-```bash
-npm start
-```
+1. creates `server/.env` from `.env.example`, with a new encryption key (`MASTER_KEY`), unless the file already exists; an existing key is never replaced;
+2. installs the dependencies of the root, the server and the client;
+3. creates the database, or applies pending migrations.
 
-It builds client and server, applies pending migrations and serves everything on http://localhost:3000.
+`npm run dev` runs the API (port 3000) and the web client (port 5173) with hot reload; Ctrl+C stops both. To run the app as it ships instead, built and served by the API on a single port (http://localhost:3000), use `npm start`.
 
-> Keep `MASTER_KEY` safe: it encrypts the stored credentials. If it is lost, those credentials can no longer be read.
+> **Back up `server/.env`.** Its `MASTER_KEY` encrypts the saved credentials: without it they can no longer be read.
+
+Every other setting in `server/.env` is optional, with a working default: port, listening address, access token (needed only to expose the app to a network), allowed host names, upload folder and API timeout. Each one is described in [`.env.example`](.env.example).
 
 ### Behind a corporate proxy
 
