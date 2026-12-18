@@ -823,7 +823,8 @@ export function previewBody(prep: PreparedProfile, identityId: string) {
 
 /** Réponse de l'aperçu confrontée à notre recalcul et à la valeur de l'identité, attribut par attribut. */
 export function readPreview(prep: PreparedProfile, analysis: IdentityAnalysis, response: unknown): AttributePreview[] {
-  const list = obj(response)?.previewAttributes;
+  // Le catalogue rend la réponse sous `raw` (mapping { raw: "." }) : on lit dedans s'il y est.
+  const list = rawOf(obj(response) ?? {}).previewAttributes;
   const byName = new Map<string, Row>();
   for (const p of Array.isArray(list) ? list : []) {
     const o = obj(p);

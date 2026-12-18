@@ -182,6 +182,8 @@ test("previewBody / readPreview : vérification par l'aperçu d'identité d'ISC"
   assert.equal(v.city.verdict, "notPreviewable");
   assert.deepEqual(v.title.errors, ["Source not found"]);
   assert.equal(readPreview(prep, an, { previewAttributes: [{ name: "email", value: "other@acme.com" }] }).find((r) => r.attr === "email")!.verdict, "disagree");
+  // Réponse telle que le catalogue la rend (mapping { raw: "." })
+  assert.equal(readPreview(prep, an, { raw: { previewAttributes: [{ name: "email", value: "john@acme.com" }] } }).find((r) => r.attr === "email")!.verdict, "agree");
 });
 
 test("evaluateTransform : e164phone (exemples de la documentation SailPoint)", () => {
