@@ -5,6 +5,7 @@ import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
 import { appliancesFromText, applianceUpdates, groupFlows } from "./clusters";
 import { contractsFromTenant, mergeContracts } from "./contracts";
+import { describeStandard, emptyNotifications, mergeNotifications, messageWords, notificationsFromTenant, removeNotification } from "./notifications";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
@@ -34,8 +35,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -52,6 +53,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
       { name: "Contractors", type: "DelimitedFile", cluster: null, file: true, endpoints: [], creates: true, sync: [] },
     ],
     contracts: [],
+    notifications: { sender: "id@acme.com", emails: [], templates: [], standard: [] },
     profiles: [{ id: "p1", name: "Employees", source: "HR" }],
     attributes: [
       { key: "firstname", name: "First name", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.FIRST" } }], nested: false, inputs: ["HR: FIRST"] } } },
@@ -98,6 +100,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.lifecycle = emptyLifecycle();
   spec.content.schedules = [];
   spec.content.contracts = [];
+  spec.content.notifications = emptyNotifications();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
   assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
@@ -166,7 +169,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("6. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("5.1 Welcome") && text.includes("7. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5);
@@ -192,6 +195,7 @@ const TENANT: TenantFacts = {
     { name: "SNOW", type: "SNOW", cluster: null, file: false, endpoints: [], creates: false, sync: ["mail"] },
   ],
   contracts: [],
+  notifications: { sender: "id@acme.com", emails: [], templates: [], standard: [] },
   profiles: [{ id: "p1", name: "Employees", source: "HR" }, { id: "p2", name: "Contractors", source: "HR" }, { id: "p3", name: "Interns", source: "HR" }],
   attributes: [{ key: "email", name: "Email", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.MAIL" } }], nested: false, inputs: ["HR: MAIL"] } } }],
   states: {
@@ -370,4 +374,49 @@ test("contracts read again: an unchanged part stays confirmed, an unread one kee
   assert.deepEqual([parts.schema.status, parts.base.status, parts.settings.status, next[0].requests[0].url], ["confirmed", "read", "toConfirm", "/new"]);
   assert.deepEqual(parts.access, before.parts.access);
   assert.equal(mergeContracts([gone], [], true).length, 1);
+});
+
+test("message variables and conditions read as words", () => {
+  assert.equal(messageWords("Hi ${requester.name}, $!{endDate} ({{$.getIdentity1.attributes.displayName}}) costs $5. $name.", t, { "$.getIdentity1.attributes.displayName": "$.trigger.identity.managerRef.displayName" }), "Hi [requester name], [end date] ([manager display name]) costs $5. [name].");
+  assert.equal(messageWords("#if($count > (1))many#elseif(!$x)none#{else}one#end #foreach($i in $requestedItems)$i.name #end", t), "[if count > (1)]many[otherwise, if !x]none[otherwise]one[end] [for each of: requested items][i name] [end]");
+  assert.equal(messageWords("On $date.format('d MMM', $startDate) and ${__global.productName}, @hidden", t), "On [start date] and [product name], [hidden]");
+});
+
+const MESSAGE = { medium: "EMAIL", locale: "", subject: "Welcome ${name}", body: "Hello", cards: false };
+const EMAIL: TenantFacts["notifications"]["emails"][number] = { id: "isc:workflow:w:Mail", workflow: 0, step: "Mail", gated: false, to: [{ kind: "manager", value: "$.trigger.identity.managerRef" }], from: "", replyTo: "", message: MESSAGE, variables: [{ name: "name", path: "$.getIdentity.name", means: "$.trigger.identity.name" }], unread: [] };
+const TEMPLATE: TenantFacts["notifications"]["templates"][number] = { key: "review", name: "Reviewer", description: "Sent to each reviewer when a request waits.", mediums: ["EMAIL", "TEAMS"], cc: [{ kind: "address", value: "audit@acme.com" }], bcc: [], from: "", messages: [{ ...MESSAGE, locale: "fr", subject: "Bonjour" }, { ...MESSAGE, locale: "en", subject: "To review" }] };
+const workflowFact = (over: Partial<TenantFacts["workflows"][number]> = {}): TenantFacts["workflows"][number] => ({ name: "Joiner email", enabled: true, trigger: "idn:identity-created", events: ["joiner"], sure: true, attributes: [], states: [], steps: [], ...over });
+const NOTIFIED: TenantFacts = { ...TENANT, workflows: [workflowFact(), workflowFact({ name: "Old", enabled: false, trigger: "SCHEDULED" })], notifications: { sender: "id@acme.com", emails: [EMAIL, { ...EMAIL, id: "isc:workflow:o:Mail", workflow: 1, gated: true, to: [{ kind: "path", value: "$.form.formData.to" }] }], templates: [TEMPLATE, { ...TEMPLATE, key: "digest", name: "Digest", description: "Daily digest", mediums: [], cc: [], messages: [] }], standard: [{ key: "pw", name: "Password changed" }] } };
+
+test("notifications: what the tenant says is read, the rest is asked, the untouched ones are one sentence", () => {
+  const n = notificationsFromTenant(NOTIFIED, t);
+  assert.deepEqual(n.items.map((x) => [x.name, x.when, x.to, x.cc, x.channels, x.enabled, x.status]), [
+    ["Joiner email", "When an identity is created", "Manager", "", "Email", true, "read"],
+    ["Old", "On a schedule: see the background schedules", "to", "", "Email", false, "toConfirm"],
+    ["Reviewer", "When a request waits.", "Reviewer", "audit@acme.com", "Email, Teams", true, "read"],
+    ["Digest", "Daily digest", "", "", "Not sent", false, "toConfirm"],
+  ]);
+  assert.equal(n.items[1].question.split("\n").length, 3);
+  assert.ok(n.items[0].messages[0].subject === "Welcome [name]" && n.items[0].messages[0].platform.includes("name = $.getIdentity.name"));
+
+  const { spec, matrix } = saved(draftFromTenant(NOTIFIED, t, "en"));
+  const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
+  assert.ok(!text.includes("specifications."), "missing translation");
+  assert.ok(text.includes(". Notifications") && text.includes(".3 Reviewer") && text.includes("To review") && !text.includes("Bonjour") && text.includes("1 notification not listed here"));
+  // Le chemin exact d'une variable ne sert qu'à la configuration.
+  assert.ok(!text.includes("$.getIdentity") && openPoints(spec, matrix, t).filter((p) => p.section === "notifications").length === 2);
+});
+
+test("notifications: describing a standard one and reading again lose nothing written by hand", () => {
+  const read = notificationsFromTenant(NOTIFIED, t);
+  const described = describeStandard(read, "pw", t);
+  assert.deepEqual([described.standard.length, described.items.at(-1)!.name], [0, "Password changed"]);
+  assert.deepEqual(removeNotification(described, "mine:pw"), read);
+  const current = { ...described, items: described.items.map((x) => ({ ...x, ...point("confirmed") })) };
+  const changed = { ...read, items: read.items.slice(0, 3).map((x, i) => (i === 1 ? { ...x, to: "HR" } : x)) };
+  const next = mergeNotifications(current, changed, false);
+  assert.deepEqual(next.items.map((x) => [x.name, x.status]), [["Joiner email", "confirmed"], ["Old", "toConfirm"], ["Reviewer", "confirmed"], ["Password changed", "confirmed"]]);
+  assert.equal(next.standard.length, 0);
+  // Une lecture incomplète ne retire rien.
+  assert.equal(mergeNotifications(current, { ...emptyNotifications() }, true).items.length, 5);
 });

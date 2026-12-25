@@ -61,6 +61,26 @@ const store: Record<string, Obj[]> = {
   workflows: [{ id: v("wf-0"), name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
   launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: v("wf-0") }, config: "{}" })),
 };
+// Notifications : un texte changé en deux langues, un inchangé, une notification coupée, une copie.
+const template = (key: string, name: string, description: string, subject: string, body: string, locale = "en") => ({ id: `${key}-${locale}`, key, name, description, medium: "EMAIL", locale, subject, body, from: "$__global.emailFromAddress", replyTo: "$__global.emailFromAddress", slackTemplate: null, teamsTemplate: null, inboxTemplate: null });
+const REVIEWER = "Sent to each access reviewer who needs to review an access request.";
+const notificationDefaults = [
+  template("access_request_reviewer", "Access Request Reviewer", REVIEWER, "Access Request Review", "<p>Hello $__recipient.name</p>"),
+  template("access_request_reviewer", "Access Request Reviewer", REVIEWER, "Revue", "<p>Bonjour</p>", "fr"),
+  template("cloud_manual_work_item_summary", "Task Manager Subscription", "Daily digest - sent if number of outstanding tasks for task owner > 0", "You have $numberOfPendingTasks tasks", "Please go to the task manager"),
+  template("password_changed", "Password Changed", "Sent when a password has been updated.", "Password changed", "<p>Done</p>"),
+  template("certification_due", "Certification Due", "Sent to certification reviewers every seven days.", "Due", "<p>Due</p>"),
+];
+const notificationTemplates = B ? [] : [
+  template("access_request_reviewer", "Access Request Reviewer", REVIEWER, "$requester.name asks for access", "<style>p{color:red}</style><p>Hello $__recipient.name,</p><p>$requester.name asks for:</p><ul>#foreach($item in $requestedItems)<li>$item.name</li>#end</ul><p>Please answer within 5 days: <a href=\"${approvalUrl}\">open the request</a></p>"),
+  template("access_request_reviewer", "Access Request Reviewer", REVIEWER, "$requester.name demande un accès", "<p>Bonjour $__recipient.name,</p><p>Merci de r&eacute;pondre sous 5 jours&nbsp;: <a href='${approvalUrl}'>ouvrir la demande</a></p>", "fr"),
+  template("password_changed", "Password Changed", "Sent when a password has been updated.", "Password changed", "<p>Done</p>"),
+];
+const notificationPreferences = [
+  { key: "access_request_reviewer", mediums: ["EMAIL", "TEAMS"], ccList: null, bccList: null },
+  { key: "cloud_manual_work_item_summary", mediums: B ? ["EMAIL"] : [], ccList: null, bccList: null },
+  { key: "certification_due", mediums: ["EMAIL"], ccList: [{ type: "STATIC_EMAIL", email: "audit@acme.example" }], bccList: [] },
+];
 const lifecycle: Record<string, Obj[]> = {
   "ip-emp": [
     { id: "ls-1", name: "Active", technicalName: "active", enabled: true, identityCount: 10, accessProfileIds: [] },
@@ -201,6 +221,10 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/managed-clients/v1") return page(appliances);
   const va = appliances.findIndex((x) => u.pathname === `/managed-clients/v1/${x.id}/status`);
   if (va >= 0) return send(200, { type: "VA", status: "NORMAL", timestamp: "2026-01-01T00:00:00Z", body: { hostname: `va-0${va + 1}`, internal_ip: `10.20.4.1${va + 1}` } });
+  if (u.pathname === "/notification-templates/v1") return page(notificationTemplates);
+  if (u.pathname === "/notification-template-defaults/v1") return page(notificationDefaults);
+  if (u.pathname === "/notification-preferences/v1") return page(notificationPreferences);
+  if (u.pathname === "/brandings/v1") return send(200, [{ name: "default", emailFromAddress: "identity@acme.example" }]);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));
   if (u.pathname === "/v3/transforms") return page(raw(ACME.transforms));

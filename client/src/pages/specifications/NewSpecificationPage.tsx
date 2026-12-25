@@ -13,7 +13,9 @@ import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
-import { contractsFinding, lifecycleFindings, names } from "@/lib/specifications/lifecycle";
+import { contractsFinding, lifecycleFindings } from "@/lib/specifications/lifecycle";
+import { names } from "@/lib/specifications/names";
+import { notificationsFinding } from "@/lib/specifications/notifications";
 import { schedulesFinding } from "@/lib/specifications/schedules";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
@@ -83,6 +85,7 @@ export function NewSpecificationPage() {
       ...lifecycleFindings(facts, t),
       schedulesFinding(facts, t),
       contractsFinding(facts, t),
+      notificationsFinding(facts, t),
     ];
     return (
       <div className="space-y-4">
@@ -220,8 +223,10 @@ export function NewSpecificationPage() {
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Badge>{t("specifications.sections.architecture")}</Badge>
+        <Badge>{t("specifications.sections.contracts")}</Badge>
         <Badge>{t("specifications.sections.identityModel")}</Badge>
         <Badge>{t("specifications.sections.lifecycle")}</Badge>
+        <Badge>{t("specifications.sections.notifications")}</Badge>
         <Badge>{t("specifications.sections.schedules")}</Badge>
         <span>{t("specifications.sections.later")}:</span>
         {LATER_SECTIONS.map((s) => (
@@ -234,4 +239,4 @@ export function NewSpecificationPage() {
   );
 }
 
-const LATER_SECTIONS = ["access", "processes", "reporting", "certifications", "notifications", "branding"];
+const LATER_SECTIONS = ["access", "processes", "reporting", "certifications", "branding"];

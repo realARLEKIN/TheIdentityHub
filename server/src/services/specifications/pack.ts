@@ -6,6 +6,13 @@ export const MANAGED_CLIENTS_KEY = "isc.managedClients.list";
 export const MANAGED_CLIENT_STATUS_KEY = "isc.managedClients.status";
 /** Lus source par source pour les contrats d'interface, avec les access profiles. */
 export const CONTRACT_KEYS = { correlation: "isc.sources.correlation", nativeChange: "isc.sources.nativeChangeDetection", accessProfiles: "isc.accessProfiles.search" } as const;
+/** Notifications : ce que le client a changé, ce que SailPoint envoie sinon, les canaux et l'expéditeur. */
+export const NOTIFICATION_KEYS = { templates: "isc.notificationTemplates.list", defaults: "isc.notificationTemplateDefaults.list", preferences: "isc.notificationPreferences.list", brandings: "isc.brandings.list" } as const;
+const TEMPLATE_FIELDS = ["key", "name", "description", "medium", "locale", "subject", "body", "from", "replyTo", "slackTemplate", "teamsTemplate", "inboxTemplate"];
+const templates = (key: string, label: string, description: string, path: string, scope: string): CatalogEntry => ({
+  capability: { key, label: `ISC — ${label}`, description, kind: "collection", contract: { fields: TEMPLATE_FIELDS.map((k) => f(k, k.endsWith("Template") ? "object" : "string")) } },
+  request: req(`ISC - List ${label.toLowerCase()}`, `${description} Needs the ${scope} scope and an ORG_ADMIN owner.`, "GET", path, { pagination: paged, mapping: Object.fromEntries(TEMPLATE_FIELDS.map((k) => [k, k])) }),
+});
 const sourceId = [{ key: "sourceId", label: "Source ID", type: "string" as const, required: true }];
 
 /** Lus pour les événements de cycle de vie, avec la même définition que le comparateur. */
@@ -13,7 +20,7 @@ export const LIFECYCLE_KEYS = { states: "isc.lifecycleStates.list", roles: "isc.
 
 /**
  * Appels propres aux spécifications : les appliances virtuelles et leur état, et ce que les contrats
- * d'interface ajoutent (corrélation, changements natifs, access profiles). Les autres sont partagés avec
+ * d'interface ajoutent (corrélation, changements natifs, access profiles), et les notifications. Les autres sont partagés avec
  * le comparateur ; le reste (sources, profils, transforms) vient du chargement du modèle d'identité.
  *
  * Jamais de champ `raw` ici : chaque appliance porte un `secret` dans la réponse d'ISC. Les noms
@@ -93,6 +100,31 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
       requiresConfirmation: false,
       mapping: { id: "id", name: "name", enabled: "enabled", source: "source", entitlements: "entitlements", apps: "apps" },
     }),
+  },
+  templates(NOTIFICATION_KEYS.templates, "Changed notification templates", "Notification templates whose text was changed on the tenant.", "/notification-templates/v1", "idn:notification-templates:read"),
+  templates(NOTIFICATION_KEYS.defaults, "Standard notification templates", "Notification templates as SailPoint delivers them.", "/notification-template-defaults/v1", "idn:notification-template-defaults:read"),
+  {
+    capability: {
+      key: NOTIFICATION_KEYS.preferences,
+      label: "ISC — Notification channels",
+      description: "Channels of each notification (none: turned off), and who receives a copy.",
+      kind: "collection",
+      contract: { fields: [f("key"), f("mediums", "array"), f("ccList", "array"), f("bccList", "array")] },
+    },
+    request: req("ISC - List notification preferences", "Channels and copies of each notification (paginated). Needs the idn:notification-preferences:read scope and an ORG_ADMIN owner.", "GET", "/notification-preferences/v1", {
+      pagination: paged,
+      mapping: { key: "key", mediums: "mediums", ccList: "ccList", bccList: "bccList" },
+    }),
+  },
+  {
+    capability: {
+      key: NOTIFICATION_KEYS.brandings,
+      label: "ISC — Brandings",
+      description: "Brandings of the tenant, with the address its emails are sent from.",
+      kind: "collection",
+      contract: { fields: [f("name"), f("emailFromAddress")] },
+    },
+    request: req("ISC - List brandings", "Brandings of the tenant. Needs the idn:branding:read scope and an ORG_ADMIN owner.", "GET", "/brandings/v1", { mapping: { name: "name", emailFromAddress: "emailFromAddress" } }),
   },
   ...ISC_COMPARATOR_PACK.catalog.filter((e) => (Object.values(LIFECYCLE_KEYS) as string[]).includes(e.capability.key)),
 ];

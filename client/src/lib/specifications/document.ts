@@ -3,6 +3,7 @@ import type { Connection, System, Zone } from "@/lib/types";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
+import { localeName, messageName, messagesIn } from "./notifications";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
 import { CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
@@ -20,7 +21,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "notifications" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -70,6 +71,9 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
       ask(own.filter((s) => !event.flow.steps.some((x) => x.id === s.id && x.status === "toConfirm" && x.question === s.question)), `${name}, ${type.name}`);
     }
   }
+  const { sender, items } = spec.content.notifications;
+  if (sender) add("notifications", sender, t("specifications.standard.notifications.sender"));
+  for (const n of items) add("notifications", { ...n, question: `${n.name}: ${n.question || t("specifications.points.notification")}` }, "");
   const schedules = sortSchedules(spec.content.schedules);
   for (const s of schedules) add("schedules", s, t("specifications.points.schedule", { type: categoryName(s.category, t), name: s.name }));
   // Un fuseau inconnu l'est pour toutes : une seule question, pas une par ligne.
@@ -81,7 +85,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { contracts, schedules } = spec.content;
+  const { contracts, notifications, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -235,6 +239,36 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       }
     }
   });
+
+  if (notifications.items.length || notifications.standard.length) {
+    const w = (key: string, params?: Record<string, string>) => t(`specifications.notifications.${key}`, params);
+    title1(t("specifications.sections.notifications"));
+    const words = notifications.items.some((x) => messagesIn(x, spec.language).some((m) => /\[[^\]]+\]/.test(m.subject + m.body)));
+    blocks.push({ kind: "text", text: [notifications.sender?.address && d("notificationsSender", { address: notifications.sender.address }), words && d("notificationsWords"), notifications.standard.length > 0 && d("notificationsStandard", { count: notifications.standard.length })].filter(Boolean).join(" ") });
+    notifications.items.forEach((x, i) => {
+      const locales = [...new Set(x.messages.map((m) => m.locale).filter(Boolean))];
+      const rows: [string, Cell][] = [
+        [w("when"), [x.when || "?", !x.enabled && w("offToday")].filter(Boolean).join("\n")],
+        ...(x.to || x.status === "toConfirm" ? [[w("to"), x.to || "?"] as [string, Cell]] : []),
+        [w("cc"), x.cc],
+        [w("channels"), x.channels || "?"],
+        [w("from"), x.from],
+        [w("sentBy"), x.sentBy],
+        [w("languages"), locales.length > 1 ? locales.map((l) => localeName(l, spec.language)).join(", ") : ""],
+        [d("status.toConfirm"), { text: x.status === "toConfirm" ? [x.question || t("specifications.points.notification"), x.owner].filter(Boolean).join("\n") : "", warning: true }],
+      ];
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${x.name}` });
+      blocks.push({ kind: "table", columns: [{ label: t("specifications.contracts.columns.item"), width: 24 }, { label: t("specifications.contracts.columns.value"), width: 76 }], rows: rows.filter(([, v]) => (typeof v === "string" ? v : v.text)) });
+      const messages = messagesIn(x, spec.language);
+      for (const m of messages) {
+        // Le canal, et une langue qui n'est pas celle du document, se disent.
+        const other = m.locale && m.locale.split(/[-_]/)[0] !== spec.language;
+        const label = messages.length > 1 || other ? `${messageName(m, t, spec.language)}: ` : "";
+        blocks.push({ kind: "text", text: "" });
+        blocks.push({ kind: "table", columns: [{ label: `${label}${m.subject}` || w("message"), width: 100 }], rows: [[m.body]] });
+      }
+    });
+  }
 
   if (schedules.length) {
     const zone = commonZone(schedules);

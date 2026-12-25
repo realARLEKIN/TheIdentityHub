@@ -49,6 +49,23 @@ export function safeValue(value: string, name = ""): string {
   return SECRET_NAME.test(name) || LOOKS_SECRET.test(rest) || SECRET_TYPED.test(rest) ? HIDDEN : value;
 }
 
+const PROSE_SECRET = "(?:pass(?:word|wd|phrase|code)|pwd|secret|token|credentials?|(?:api|access|private|shared)[-_ ]?key|mots? de passe|mdp|jeton|pin)";
+/** Une variable, un lien ou une balise n'est pas une valeur écrite en dur. */
+const NOT_TYPED = "(?!\\$|\\{\\{|\\[|<|https?:|@hidden)";
+const TYPED_IN_PROSE = new RegExp(`(\\b${PROSE_SECRET}\\b[)"'»]*\\s*[:=]\\s*["'«]?\\s*)${NOT_TYPED}[^\\s"'»<]+`, "gi");
+const STATED_IN_PROSE = new RegExp(`(\\b${PROSE_SECRET}\\b[^.:=\\n]{0,40}?\\b(?:is|est|sera|will be)\\s+["'«]?\\s*)${NOT_TYPED}(?=[^\\s"'»<]*\\d)[^\\s"'»<]+`, "gi");
+
+/** Comme LOOKS_SECRET, sans prendre « basic information » pour une clé. */
+const KEY_IN_PROSE = /\b(?:bearer|basic)\s+(?=[\w+/.~-]*[\d=])[\w+/=.~-]{6,}|\beyJ[\w-]{8,}|(?=[\w+=-]*\d)[\w+=-]{32,}/gi;
+
+/** Un texte rédigé, dont seules les valeurs qui ressemblent à un secret sont tues. */
+export const safeText = (value: string): string =>
+  value
+    .replace(/([?&]([\w.-]+)=)([^&\s"'<>)]+)/g, (all, head: string, name: string, v: string) => (safeValue(v, name) === HIDDEN && !/^(\$|\{\{)/.test(v) ? head + HIDDEN : all))
+    .replace(TYPED_IN_PROSE, `$1${HIDDEN}`)
+    .replace(STATED_IN_PROSE, `$1${HIDDEN}`)
+    .replace(KEY_IN_PROSE, HIDDEN);
+
 /** Adresse sans identifiants ni paramètres ; tue si elle peut encore en contenir. */
 export function safeAddress(value: string): string {
   const bare = value.replace(/\/\/[^/?#;@]*@/, "//").replace(/^(jdbc:\w+:(?:thin|oci8?):)[^@]*@/i, "$1@");

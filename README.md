@@ -225,7 +225,7 @@ Keep runbooks and network flow diagrams next to the environments they describe.
 
 ### Specifications
 
-Write the specification of an identity governance integration from its key data, and get the document to send to the client. Five sections are covered, for SailPoint ISC: **Architecture**, **Interface contracts**, **Identity model**, **Lifecycle events** and **Background schedules**.
+Write the specification of an identity governance integration from its key data, and get the document to send to the client. Six sections are covered, for SailPoint ISC: **Architecture**, **Interface contracts**, **Identity model**, **Lifecycle events**, **Notifications** and **Background schedules**.
 
 <details>
 <summary>Details</summary>
@@ -240,13 +240,16 @@ Write the specification of an identity governance integration from its key data,
 - **Lifecycle events**: joiner, mover, attribute sync and leaver, each drawn in a built-in flow editor with four columns (HR source, identity platform, target applications, people). Add steps from the palette by click or drag and drop, edit them in the side panel, undo; the layout and the arrows arrange themselves. Identity types share one flow per event, or get their own.
 - The table of what happens in each application, and the document, are generated from the flows: the shared flow is drawn once, then only what differs per identity type.
 - An existing specification can **read its lifecycle events from the tenant** later: a review shows what was found, and nothing is replaced unless ticked. A tenant reading contains no standard step: only states, account actions, roles, attribute sync and workflows that exist. Arrival or departure comes from a state's dates relative to the active state, and is a question otherwise. Workflows are placed by their trigger, with the names and actions of their steps as a note (never their settings), and disabled ones are marked. What the tenant ties to no event is listed in the review.
+- **Notifications**: one sub-section per notification, with when it is sent, who receives it, how, by what, and its text. Read from a tenant, they are the emails sent by **workflows** (disabled ones marked) and the SailPoint **templates** that were changed, turned off or copied to someone. The others keep the standard text: they are counted in one sentence, and any of them can be described. Variables and `#if` conditions read as words in brackets; the exact text is kept for the build, outside the document. When a template's own SailPoint description says who receives it and when, it is used as is, in English.
+- The recipient of a workflow email is followed back through its *Get Identity* steps to the person concerned or their manager. Anything else is a question, and so is an email sent after a condition, a wait or a loop. A value in a message that looks like a password or a key is hidden and asked about.
+- Notifications need `idn:notification-templates:read`, `idn:notification-template-defaults:read`, `idn:notification-preferences:read` and `idn:branding:read` (sender address), with an API client that belongs to an administrator (ORG_ADMIN).
 - **Background schedules** lists what runs without anyone starting it, and when: aggregations, scheduled workflows and searches, certification campaigns. It uses the same reading as the *Background schedules* page. Disabled ones are marked, the exact cron is kept for the build outside the document, and a time zone the tenant does not give is asked, never assumed. Reading again replaces the schedules read before, keeps those added by hand, and leaves an unchanged one as confirmed.
 - Every item is **To confirm**, **Read from tenant** or **Confirmed**. What is left open, with its question and who can answer, is listed at the end of the document.
 - **Document** in English or French, previewed on screen and downloaded as a **Word file** with its diagram.
 - The architecture keeps only host names, addresses, ports and protocols from a source's connection settings: passwords and tokens never leave the server, and the code of custom rules is not copied, only their name.
 - The **internal address of an appliance** comes from its status (`GET /managed-clients/v1/{id}/status`, scope `idn:managed-client-status:read`). **Read from the tenant** also fills in the missing ones of an existing matrix, without touching those already written.
 - An appliance is **named by its description** in ISC, then its name, or its host name when ISC only gave it a default `VA-<id>`. Reading the tenant again renames the appliances that still have their ISC name.
-- Reading the contracts' correlation and access profiles, virtual appliances and their addresses, lifecycle states, roles and workflows needs calls that an ISC kit installed earlier gets with **Update**. Without them, the rest is still read.
+- Reading notifications, the contracts' correlation and access profiles, virtual appliances and their addresses, lifecycle states, roles and workflows needs calls that an ISC kit installed earlier gets with **Update**. Without them, the rest is still read.
 - One specification per client. Specifications and flow matrices are not part of export packages.
 
 </details>

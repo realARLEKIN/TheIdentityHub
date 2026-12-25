@@ -11,6 +11,10 @@ export type SpecState = Point & { id: string; name: string; from: string; access
 /** Planification de fond. `platform` : expression exacte, pour la configuration, hors document. */
 export type SpecSchedule = Point & { id: string; category: string; name: string; when: string; timeZone: string; enabled: boolean; platform: string };
 
+/** Texte d'une notification, pour un canal et une langue. `platform` : le texte exact, avec ses variables. */
+export type SpecMessage = { id: string; medium: string; locale: string; subject: string; body: string; platform: string };
+export type SpecNotification = Point & { id: string; name: string; when: string; to: string; cc: string; channels: string; from: string; sentBy: string; enabled: boolean; messages: SpecMessage[]; platform: string };
+
 /** Contrat d'interface : huit parties, toujours les mêmes et dans le même ordre. */
 export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "access", "rules"] as const;
 export type ContractPartKey = (typeof CONTRACT_PARTS)[number];
@@ -36,6 +40,8 @@ export type SpecificationContent = {
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
   contracts: SpecContract[];
   schedules: SpecSchedule[];
+  /** `standard` : celles qui gardent le texte de la plateforme. */
+  notifications: { sender: (Point & { address: string }) | null; items: SpecNotification[]; standard: { key: string; name: string }[] };
   lifecycle: Lifecycle;
 };
 export type SpecLanguage = "en" | "fr";
@@ -101,6 +107,14 @@ export type TenantFacts = {
   schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; ended: boolean; platform: string }[];
   autoRoles: string[];
   workflows: { name: string; enabled: boolean; trigger: string; events: EventKey[]; sure: boolean; attributes: string[]; states: string[]; steps: { name: string; action: string }[] }[];
+  notifications: {
+    sender: string;
+    emails: { id: string; workflow: number; step: string; gated: boolean; to: TenantRecipient[]; from: string; replyTo: string; message: TenantMessage; variables: { name: string; path: string; means: string }[]; unread: string[] }[];
+    templates: { key: string; name: string; description: string; mediums: string[] | null; cc: TenantRecipient[]; bcc: TenantRecipient[]; from: string; messages: TenantMessage[] }[];
+    standard: { key: string; name: string }[] | null;
+  };
 };
+type TenantRecipient = { kind: "address" | "person" | "manager" | "path" | "identity" | "group" | "managerOf" | "admins"; value: string };
+type TenantMessage = { medium: string; locale: string; subject: string; body: string; cards: boolean };
 
 export const point = (status: PointStatus, question = ""): Point => ({ status, question, owner: "" });

@@ -18,27 +18,33 @@ const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const LIFECYCLE = /lifecycle/i;
 
-/**
- * Étapes dans l'ordre où elles s'enchaînent, boucles comprises. On n'en sort que le nom et l'action :
- * leurs attributs peuvent porter des jetons et des adresses.
- */
-function stepsOf(definition: Row): WorkflowFact["steps"] {
+/** Parcourt les étapes dans l'ordre où elles s'enchaînent, boucles comprises. `gated` : une condition, une attente ou une boucle les précède. */
+export function walkSteps(definition: Row, on: (key: string, step: Row, gated: boolean) => void, inside = false) {
   const steps = obj(definition.steps);
-  const out: WorkflowFact["steps"] = [];
   const seen = new Set<string>();
-  const visit = (key: string) => {
+  const visit = (key: string, gated: boolean) => {
     if (!key || seen.has(key) || !(key in steps)) return;
     seen.add(key);
     const s = obj(steps[key]);
     const attributes = obj(s.attributes);
-    if (!/^(success|failure)$/i.test(str(s.type))) out.push({ name: str(s.displayName) || key, action: str(s.actionId) || str(s.type) });
-    if (attributes.steps) out.push(...stepsOf(attributes));
-    for (const c of Array.isArray(s.choiceList) ? s.choiceList : []) visit(str(obj(c).nextStep));
-    visit(str(s.nextStep));
-    visit(str(s.defaultStep));
+    on(key, s, gated);
+    if (attributes.steps) walkSteps(attributes, on, true);
+    const after = gated || Array.isArray(s.choiceList) || /sleep|wait/i.test(str(s.actionId));
+    for (const c of Array.isArray(s.choiceList) ? s.choiceList : []) visit(str(obj(c).nextStep), true);
+    visit(str(s.nextStep), after);
+    visit(str(s.defaultStep), after);
   };
-  visit(str(definition.start));
-  Object.keys(steps).forEach(visit);
+  visit(str(definition.start), inside);
+  // Une étape que rien n'atteint : on ne sait pas quand elle s'exécute.
+  Object.keys(steps).forEach((key) => visit(key, true));
+}
+
+/** On ne sort que le nom et l'action d'une étape : ses attributs peuvent porter des jetons et des adresses. */
+function stepsOf(definition: Row): WorkflowFact["steps"] {
+  const out: WorkflowFact["steps"] = [];
+  walkSteps(definition, (key, s) => {
+    if (!/^(success|failure)$/i.test(str(s.type))) out.push({ name: str(s.displayName) || key, action: str(s.actionId) || str(s.type) });
+  });
   return out;
 }
 

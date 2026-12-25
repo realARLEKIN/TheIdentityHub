@@ -4070,7 +4070,8 @@
         "workflows": "Workflows of these events",
         "unplaced": "Not tied to an event",
         "schedules": "Background schedules",
-        "contracts": "Interface contracts"
+        "contracts": "Interface contracts",
+        "notifications": "Notifications"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4087,7 +4088,8 @@
         "workflows": "One step each, with their own steps as a note. Disabled ones are marked.",
         "unplaced": "Left out of the events: the tenant does not tie them to one.",
         "schedules": "Background schedules: one line each. Disabled ones are marked.",
-        "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read."
+        "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read.",
+        "notifications": "Notifications: emails sent by workflows, and templates changed, turned off or copied to someone. The others are only counted."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4122,7 +4124,11 @@
         "isc_sources_schemas": "Account attributes, for at least one source",
         "isc_sources_correlation": "Correlation, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sources:read).",
         "isc_sources_nativeChangeDetection": "Detection of direct changes, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sources:read).",
-        "isc_accessProfiles_search": "Access profiles and their applications. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope sp:search:read)."
+        "isc_accessProfiles_search": "Access profiles and their applications. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope sp:search:read).",
+        "isc_notificationTemplates_list": "Changed notification texts. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-templates:read.",
+        "isc_notificationTemplateDefaults_list": "Standard notification texts, so nothing says which ones were left as they are. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-template-defaults:read.",
+        "isc_notificationPreferences_list": "Notification channels. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-preferences:read.",
+        "isc_brandings_list": "Address the emails are sent from. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:branding:read."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4135,7 +4141,8 @@
       "step": "step “{{step}}”",
       "schedule": "When does this run: {{type}}, {{name}}?",
       "scheduleZone": "In which time zone are the schedules set?",
-      "contract": "What is configured?"
+      "contract": "What is configured?",
+      "notification": "Is this notification right?"
     },
     "editor": {
       "status": "Status",
@@ -4362,7 +4369,11 @@
       "scheduleName": "Source or name",
       "system": "System",
       "contractsIntro": "One contract per connected system, always with the same eight parts. Secrets are never printed.",
-      "undefined": "Still to be defined."
+      "undefined": "Still to be defined.",
+      "notificationsSender": "Messages are sent from {{address}}.",
+      "notificationsWords": "Words in brackets are filled in for each message.",
+      "notificationsStandard_one": "{{count}} notification not listed here keeps the platform's standard text.",
+      "notificationsStandard_other": "The {{count}} notifications not listed here keep the platform's standard text."
     },
     "standard": {
       "zones": {
@@ -4658,6 +4669,35 @@
             "when": "90 days after the end date"
           }
         }
+      },
+      "notifications": {
+        "question": "What should the message say?",
+        "sender": "From which address are the messages sent?",
+        "welcome": {
+          "name": "Welcome",
+          "when": "Before the first day, once the accounts are ready",
+          "to": "Manager"
+        },
+        "approval": {
+          "name": "Access request to approve",
+          "when": "When a request waits for a decision",
+          "to": "Approver"
+        },
+        "decision": {
+          "name": "Access request decided",
+          "when": "When a request is approved or refused",
+          "to": "Requester"
+        },
+        "review": {
+          "name": "Access review to complete",
+          "when": "When an access review starts",
+          "to": "Reviewer"
+        },
+        "leaver": {
+          "name": "Departure",
+          "when": "When a person leaves",
+          "to": "Manager"
+        }
       }
     },
     "events": {
@@ -4753,7 +4793,7 @@
     "reading": {
       "title": "Read from the tenant",
       "description": "Read only: nothing is changed on the tenant.",
-      "intro": "Interface contracts, virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows and background schedules are read, then you choose what goes into the specification.",
+      "intro": "Interface contracts, virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows, notifications and background schedules are read, then you choose what goes into the specification.",
       "choose": "What to bring into the specification",
       "states": "Lifecycle states",
       "sources": "Source attributes",
@@ -4965,6 +5005,93 @@
         "access": "Which access can be given in this system?",
         "rules": "Is there a specific behaviour that settings do not cover?"
       }
+    },
+    "notifications": {
+      "description": "Who is told what, and when. Only what differs from the platform's standard is described.",
+      "empty": "No notification yet",
+      "emptyHint": "Read an existing tenant, start from the usual ones, or add them one by one.",
+      "useStandard": "Start from the usual notifications",
+      "add": "Add a notification",
+      "new": "New notification",
+      "remove": "Remove this notification?",
+      "count_one": "{{count}} notification described",
+      "count_other": "{{count}} notifications described",
+      "others_one": "{{count}} other keeps the standard text",
+      "others_other": "{{count}} others keep the standard text",
+      "othersHint": "One sentence in the document covers them all.",
+      "describe": "Describe it",
+      "describeOne": "Describe {{name}}",
+      "sender": "Sender",
+      "editSender": "Edit the sender",
+      "languages": "Languages",
+      "name": "Notification",
+      "when": "When it is sent",
+      "to": "Who receives it",
+      "cc": "Copy to",
+      "copy": "Copy: {{names}}",
+      "channels": "How",
+      "from": "Sent from",
+      "fromHint": "Only if it differs from the sender above.",
+      "sentBy": "Sent by",
+      "off": "Disabled",
+      "offToday": "Disabled today",
+      "message": "Message",
+      "view": "View",
+      "modes": {
+        "preview": "Preview",
+        "edit": "Edit",
+        "exact": "In {{platform}}"
+      },
+      "subject": "Subject",
+      "text": "Text",
+      "addText": "Add the text in {{language}}",
+      "removeText": "Remove this text?",
+      "noText": "No text here: the standard text applies, or it is still to be written.",
+      "wordsHint": "Words in brackets are filled in for each message.",
+      "previewHint": "The highlighted words are filled in for each message.",
+      "exactHint": "Exact text and variables, kept for the build. Not printed in the document.",
+      "mediums": {
+        "EMAIL": "Email",
+        "SLACK": "Slack",
+        "TEAMS": "Teams",
+        "INBOX": "In-app inbox"
+      },
+      "none": "Not sent",
+      "recipients": {
+        "person": "The person concerned",
+        "manager": "Manager",
+        "managerOf": "Manager of the recipient",
+        "admins": "Administrators",
+        "identity": "A named person",
+        "group": "A governance group"
+      },
+      "triggers": {
+        "idn_identity_created": "When an identity is created",
+        "idn_identity_deleted": "When an identity is deleted",
+        "SCHEDULED": "On a schedule: see the background schedules",
+        "EXTERNAL": "When another system calls the workflow"
+      },
+      "byWorkflow": "Workflow “{{name}}”",
+      "step": "Step “{{name}}”",
+      "recipientPath": "Recipient: {{path}}",
+      "replyTo": "Reply to: {{address}}",
+      "template": "Template {{key}}",
+      "copyId": "Copy to the identifier {{id}}",
+      "cards": "The layout of this message (cards, buttons) is not read.",
+      "if": "if {{condition}}",
+      "otherwiseIf": "otherwise, if {{condition}}",
+      "otherwise": "otherwise",
+      "each": "for each of: {{names}}",
+      "end": "end",
+      "askDisabled": "This workflow is disabled. Is the message still wanted?",
+      "askGated": "The workflow has conditions, a wait or a loop before this message. In which case is it sent?",
+      "askRecipient": "Who receives it? The tenant does not say it clearly.",
+      "askText": "The text could not be read. What does it say?",
+      "askHidden": "A value is hidden in the text because it looks like a password or a key. Is one typed directly in it?",
+      "askOff": "This notification is turned off on the tenant. Is that on purpose?",
+      "askChannel": "How is it sent? The tenant does not say.",
+      "askCopy": "Who receives the copy? The tenant only gives an identifier.",
+      "askDescribe": "What should it say instead of the standard text?"
     }
   }
 }

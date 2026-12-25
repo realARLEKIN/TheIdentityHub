@@ -3,6 +3,7 @@ import type { TemplateConnexion, TemplateContenu } from "@/lib/types";
 import { contractsFromTenant, standardContracts } from "./contracts";
 import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
 import { ruleText } from "./ruleText";
+import { notificationsFromTenant, standardNotifications } from "./notifications";
 import { schedulesFromTenant, standardSchedules } from "./schedules";
 import { point, type Point, type SpecificationDraft, type SpecLanguage, type TenantFacts } from "./types";
 
@@ -61,6 +62,7 @@ export function standardDraft(t: TFunction): SpecificationDraft {
       },
       contracts: standardContracts(t),
       schedules: standardSchedules(t),
+      notifications: standardNotifications(t),
       lifecycle: standardLifecycle(t),
     },
   };
@@ -155,6 +157,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction, lang: SpecLang
       },
       contracts: contractsFromTenant(facts, t),
       schedules: schedulesFromTenant(facts, t, lang),
+      notifications: notificationsFromTenant(facts, t),
       lifecycle: lifecycleFromTenant(facts, t),
     },
   };

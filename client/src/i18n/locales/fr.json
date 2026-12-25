@@ -4070,7 +4070,8 @@
         "workflows": "Workflows de ces événements",
         "unplaced": "Rattachés à aucun événement",
         "schedules": "Planifications de fond",
-        "contracts": "Contrats d’interface"
+        "contracts": "Contrats d’interface",
+        "notifications": "Notifications"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4087,7 +4088,8 @@
         "workflows": "Une étape chacun, avec leurs propres étapes en note. Les inactifs sont signalés.",
         "unplaced": "Laissés hors des événements : le tenant ne les rattache à aucun.",
         "schedules": "Planifications de fond : une ligne chacune. Celles désactivées sont signalées.",
-        "contracts": "Contrats d’interface : un par source, en huit parties. Les secrets sont comptés, jamais lus."
+        "contracts": "Contrats d’interface : un par source, en huit parties. Les secrets sont comptés, jamais lus.",
+        "notifications": "Notifications : emails envoyés par les workflows, et modèles changés, coupés ou mis en copie. Les autres sont seulement comptées."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4122,7 +4124,11 @@
         "isc_sources_schemas": "Les attributs de compte, pour au moins une source",
         "isc_sources_correlation": "La corrélation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sources:read).",
         "isc_sources_nativeChangeDetection": "La détection des changements directs, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sources:read).",
-        "isc_accessProfiles_search": "Les profils d’accès et leurs applications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope sp:search:read)."
+        "isc_accessProfiles_search": "Les profils d’accès et leurs applications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope sp:search:read).",
+        "isc_notificationTemplates_list": "Les textes de notification modifiés. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-templates:read.",
+        "isc_notificationTemplateDefaults_list": "Les textes standard des notifications : rien ne dit lesquels sont restés tels quels. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-template-defaults:read.",
+        "isc_notificationPreferences_list": "Les canaux des notifications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-preferences:read.",
+        "isc_brandings_list": "L’adresse d’envoi des emails. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:branding:read."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4135,7 +4141,8 @@
       "step": "étape « {{step}} »",
       "schedule": "Quand s’exécute : {{type}}, {{name}} ?",
       "scheduleZone": "Dans quel fuseau horaire les planifications sont-elles réglées ?",
-      "contract": "Qu’est-ce qui est configuré ?"
+      "contract": "Qu’est-ce qui est configuré ?",
+      "notification": "Cette notification est-elle correcte ?"
     },
     "editor": {
       "status": "État",
@@ -4362,7 +4369,11 @@
       "scheduleName": "Source ou nom",
       "system": "Système",
       "contractsIntro": "Un contrat par système connecté, toujours avec les mêmes huit parties. Les secrets ne sont jamais imprimés.",
-      "undefined": "Reste à définir."
+      "undefined": "Reste à définir.",
+      "notificationsSender": "Les messages sont envoyés depuis {{address}}.",
+      "notificationsWords": "Les mots entre crochets sont remplis à chaque envoi.",
+      "notificationsStandard_one": "{{count}} notification non listée ici garde le texte standard de la plateforme.",
+      "notificationsStandard_other": "Les {{count}} notifications non listées ici gardent le texte standard de la plateforme."
     },
     "standard": {
       "zones": {
@@ -4658,6 +4669,35 @@
             "when": "90 jours après la date de fin"
           }
         }
+      },
+      "notifications": {
+        "question": "Que doit dire le message ?",
+        "sender": "Depuis quelle adresse les messages sont-ils envoyés ?",
+        "welcome": {
+          "name": "Bienvenue",
+          "when": "Avant le premier jour, une fois les comptes prêts",
+          "to": "Manager"
+        },
+        "approval": {
+          "name": "Demande d’accès à approuver",
+          "when": "Quand une demande attend une décision",
+          "to": "Approbateur"
+        },
+        "decision": {
+          "name": "Décision sur une demande d’accès",
+          "when": "Quand une demande est acceptée ou refusée",
+          "to": "Demandeur"
+        },
+        "review": {
+          "name": "Revue des accès à terminer",
+          "when": "Quand une revue des accès commence",
+          "to": "Réviseur"
+        },
+        "leaver": {
+          "name": "Départ",
+          "when": "Quand une personne part",
+          "to": "Manager"
+        }
       }
     },
     "events": {
@@ -4753,7 +4793,7 @@
     "reading": {
       "title": "Lire depuis le tenant",
       "description": "Lecture seule : rien n’est modifié sur le tenant.",
-      "intro": "Les contrats d’interface, appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "intro": "Les contrats d’interface, appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows, notifications et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
       "choose": "Ce qu’il faut reprendre dans la spécification",
       "states": "États de cycle de vie",
       "sources": "Attributs source",
@@ -4965,6 +5005,93 @@
         "access": "Quels accès peut-on donner dans ce système ?",
         "rules": "Y a-t-il un comportement particulier que les réglages ne couvrent pas ?"
       }
+    },
+    "notifications": {
+      "description": "Qui est prévenu, de quoi et quand. Seul ce qui diffère du standard de la plateforme est décrit.",
+      "empty": "Aucune notification",
+      "emptyHint": "Lisez un tenant existant, partez des notifications habituelles, ou ajoutez-les une par une.",
+      "useStandard": "Partir des notifications habituelles",
+      "add": "Ajouter une notification",
+      "new": "Nouvelle notification",
+      "remove": "Retirer cette notification ?",
+      "count_one": "{{count}} notification décrite",
+      "count_other": "{{count}} notifications décrites",
+      "others_one": "{{count}} autre garde le texte standard",
+      "others_other": "{{count}} autres gardent le texte standard",
+      "othersHint": "Une phrase du document les couvre toutes.",
+      "describe": "La décrire",
+      "describeOne": "Décrire {{name}}",
+      "sender": "Expéditeur",
+      "editSender": "Modifier l’expéditeur",
+      "languages": "Langues",
+      "name": "Notification",
+      "when": "Quand elle est envoyée",
+      "to": "Qui la reçoit",
+      "cc": "Copie à",
+      "copy": "Copie : {{names}}",
+      "channels": "Comment",
+      "from": "Envoyée depuis",
+      "fromHint": "Seulement si elle diffère de l’expéditeur ci-dessus.",
+      "sentBy": "Envoyée par",
+      "off": "Désactivée",
+      "offToday": "Désactivée aujourd’hui",
+      "message": "Message",
+      "view": "Affichage",
+      "modes": {
+        "preview": "Aperçu",
+        "edit": "Modifier",
+        "exact": "Dans {{platform}}"
+      },
+      "subject": "Objet",
+      "text": "Texte",
+      "addText": "Ajouter le texte en {{language}}",
+      "removeText": "Retirer ce texte ?",
+      "noText": "Aucun texte ici : le texte standard s’applique, ou il reste à écrire.",
+      "wordsHint": "Les mots entre crochets sont remplis à chaque envoi.",
+      "previewHint": "Les mots surlignés sont remplis à chaque envoi.",
+      "exactHint": "Texte et variables exacts, gardés pour la configuration. Absents du document.",
+      "mediums": {
+        "EMAIL": "Email",
+        "SLACK": "Slack",
+        "TEAMS": "Teams",
+        "INBOX": "Boîte de réception de l’application"
+      },
+      "none": "Non envoyée",
+      "recipients": {
+        "person": "La personne concernée",
+        "manager": "Manager",
+        "managerOf": "Manager du destinataire",
+        "admins": "Administrateurs",
+        "identity": "Une personne désignée",
+        "group": "Un groupe de gouvernance"
+      },
+      "triggers": {
+        "idn_identity_created": "Quand une identité est créée",
+        "idn_identity_deleted": "Quand une identité est supprimée",
+        "SCHEDULED": "Selon une planification : voir les planifications de fond",
+        "EXTERNAL": "Quand un autre système appelle le workflow"
+      },
+      "byWorkflow": "Workflow « {{name}} »",
+      "step": "Étape « {{name}} »",
+      "recipientPath": "Destinataire : {{path}}",
+      "replyTo": "Répondre à : {{address}}",
+      "template": "Modèle {{key}}",
+      "copyId": "Copie à l’identifiant {{id}}",
+      "cards": "La mise en page de ce message (cartes, boutons) n’est pas lue.",
+      "if": "si {{condition}}",
+      "otherwiseIf": "sinon, si {{condition}}",
+      "otherwise": "sinon",
+      "each": "pour chacun : {{names}}",
+      "end": "fin",
+      "askDisabled": "Ce workflow est désactivé. Le message est-il toujours voulu ?",
+      "askGated": "Le workflow comporte des conditions, une attente ou une boucle avant ce message. Dans quel cas est-il envoyé ?",
+      "askRecipient": "Qui la reçoit ? Le tenant ne le dit pas clairement.",
+      "askText": "Le texte n’a pas pu être lu. Que dit-il ?",
+      "askHidden": "Une valeur du texte est masquée car elle ressemble à un mot de passe ou à une clé. Est-elle écrite directement dedans ?",
+      "askOff": "Cette notification est coupée sur le tenant. Est-ce voulu ?",
+      "askChannel": "Comment est-elle envoyée ? Le tenant ne le dit pas.",
+      "askCopy": "Qui reçoit la copie ? Le tenant ne donne qu’un identifiant.",
+      "askDescribe": "Que doit-elle dire à la place du texte standard ?"
     }
   }
 }

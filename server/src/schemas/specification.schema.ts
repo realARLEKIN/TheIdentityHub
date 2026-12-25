@@ -83,6 +83,21 @@ const contractSchema = z.object({
   requests: z.array(z.object({ id, name: text, method: z.string().trim().max(20).default(""), url: cell, headers: cell, body: cell, response: cell, root: text, paging: text, success: text })).max(500).default([]),
 });
 
+/** Une notification. `messages` : son texte par canal et par langue ; `platform` : variables et réglages exacts, hors document. */
+const notificationSchema = pointSchema.extend({
+  id,
+  name: z.string().trim().min(1).max(300),
+  when: text,
+  to: text,
+  cc: text,
+  channels: text,
+  from: text,
+  sentBy: text,
+  enabled: z.boolean().default(true),
+  messages: z.array(z.object({ id, medium: text, locale: z.string().trim().max(35).default(""), subject: cell, body: cell, platform: cell })).max(200).default([]),
+  platform: cell,
+});
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -104,6 +119,14 @@ export const specificationContentSchema = z.object({
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */
   schedules: z.array(pointSchema.extend({ id, category: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(500), when: text, timeZone: text, enabled: z.boolean().default(true), platform: text })).max(2_000).default([]),
+  notifications: z
+    .object({
+      sender: pointSchema.extend({ address: text }).nullable().default(null),
+      items: z.array(notificationSchema).max(2_000).default([]),
+      /** Celles qui gardent le texte de la plateforme : une phrase du document les couvre toutes. */
+      standard: z.array(z.object({ key: z.string().trim().min(1).max(200), name: text })).max(2_000).default([]),
+    })
+    .default({ sender: null, items: [], standard: [] }),
   lifecycle: z.object({ joiner: lifecycleEventSchema, mover: lifecycleEventSchema, sync: lifecycleEventSchema, leaver: lifecycleEventSchema }).default(() => ({ joiner: emptyEvent(), mover: emptyEvent(), sync: emptyEvent(), leaver: emptyEvent() })),
 });
 export type SpecificationContent = z.infer<typeof specificationContentSchema>;
