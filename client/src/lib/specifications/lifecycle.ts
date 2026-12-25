@@ -50,16 +50,35 @@ export const standardStates = (t: TFunction): SpecState[] =>
 /* ─── Lecture d'un tenant ISC ─── */
 
 type State = TenantFacts["states"][string][number];
-const PREHIRE = /pre.?(hire|start|board)|future|onboard/i;
-const ABSENCE = /\bloa\b|leave.?of|on.?leave|absence|suspend|sabbat/i;
-const GONE = /inactiv|terminat|leaver|depart|archiv|delet|disabled/i;
+/**
+ * Étapes de la vie d'une identité, dans l'ordre. ISC ne dit pas cet ordre (il rend ses états dans le
+ * sien) : on le déduit du nom, en anglais ou en français. Testées de haut en bas : « inactivePrehire »
+ * est une préarrivée, et « inactive » n'est pas « active ».
+ */
+const STAGES: [stage: number, name: RegExp][] = [
+  [7, /anonym|delet|purg|erase|supprim|efface/],
+  [6, /archiv/],
+  [1, /pre.?(hire|start|board|embauche|arriv)|onboard/],
+  [0, /anticip|future?\b|upcoming|planned|expected|prevu/],
+  [5, /revok|revoq/],
+  [3, /\bloa\b|leave.?of|on.?leave|absen|suspend|sabbat|conge/],
+  [4, /inacti[vf]|terminat|leaver|depart|disabled|deactivat|desactiv|sorti|offboard/],
+  [2, /acti[vf]/],
+];
+/** Étape d'un état ; un nom inconnu se place d'après ce qu'il fait des comptes, ou entre « absent » et « parti ». */
+export function stageOf(s: State): number {
+  // « LicenseRevoked » et « license_revoked » se lisent comme des mots séparés, sans accents.
+  const label = `${s.technicalName} ${s.name}`.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const named = STAGES.find(([, name]) => name.test(label));
+  if (named) return named[0];
+  const does = (action: string) => s.actions.some((a) => a.action === action);
+  return s.removesAccess || does("DELETE") ? 6 : does("DISABLE") ? 4 : does("ENABLE") ? 2 : 3.5;
+}
+const byStage = (a: State, b: State) => stageOf(a) - stageOf(b);
 /** Événement qui mène à cet état ; une absence n'est ni une arrivée ni un départ. */
 export function eventOfState(s: State): "joiner" | "leaver" | null {
-  const label = `${s.technicalName} ${s.name}`;
-  if (PREHIRE.test(label)) return "joiner";
-  if (ABSENCE.test(label)) return null;
-  if (GONE.test(label) || s.removesAccess || s.actions.some((a) => a.action === "DISABLE" || a.action === "DELETE")) return "leaver";
-  return /activ/i.test(label) || s.actions.some((a) => a.action === "ENABLE") ? "joiner" : null;
+  const stage = stageOf(s);
+  return stage <= 2 ? "joiner" : stage >= 4 ? "leaver" : null;
 }
 /** Un changement d'attribut peut servir plusieurs événements : le workflow est rangé, et reste une question. */
 const eventOfWorkflow = (trigger: string): EventKey | null =>
@@ -156,7 +175,7 @@ export function lifecycleFromTenant(facts: TenantFacts, t: TFunction): Lifecycle
   };
 
   // Le flux commun est celui du profil le plus renseigné ; un profil qui s'en écarte garde le sien.
-  const statesOf = (id: string) => (facts.states[id] ?? []).filter((s) => s.enabled);
+  const statesOf = (id: string) => (facts.states[id] ?? []).filter((s) => s.enabled).sort(byStage);
   const profiles = facts.profiles.filter((p) => statesOf(p.id).length).sort((a, b) => statesOf(b.id).length - statesOf(a.id).length);
   const perProfile = (event: "joiner" | "leaver", build: (states: State[]) => SpecFlow): LifecycleEvent => {
     const withEvent = profiles.filter((p) => statesOf(p.id).some((s) => eventOfState(s) === event));
@@ -211,7 +230,7 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
       found.set(s.technicalName, row);
     }
   }
-  return [...found].map(([id, { state, access: by }]) => ({
+  return [...found].sort(([, a], [, b]) => byStage(a.state, b.state)).map(([id, { state, access: by }]) => ({
     id,
     name: state.name,
     from: "",

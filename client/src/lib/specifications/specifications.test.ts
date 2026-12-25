@@ -8,7 +8,7 @@ import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
 import { flowSvg, wrap } from "./flowSvg";
-import { applyReading, standardLifecycle, unmatchedTypes } from "./lifecycle";
+import { applyReading, stageOf, standardLifecycle, standardStates, unmatchedTypes } from "./lifecycle";
 import { EVENTS, LANES, point, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type TenantFacts } from "./types";
 
 await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
@@ -236,4 +236,23 @@ test("appliances written as text become one system each, up to the announced num
   assert.deepEqual(read(3, "VA-01: 10.0.0.1\n10.0.0.2"), [{ name: "VA-01", ip: "10.0.0.1" }, { name: "VA 2", ip: "10.0.0.2" }, { name: "VA 3", ip: "" }]);
   assert.deepEqual(read(0, ""), [{ name: "VA 1", ip: "" }]);
   assert.deepEqual(read(1, "sydney-va"), [{ name: "sydney-va", ip: "" }]);
+});
+
+test("lifecycle states follow the life of an identity, whatever order the tenant returns", () => {
+  const order = (names: string[]) => names.map((n) => state(n)).sort((a, b) => stageOf(a) - stageOf(b)).map((s) => s.name);
+  const expected = ["Anticipated", "Pre Hire", "Active", "Terminated", "License Revoked", "Archived", "Anonymized"];
+  assert.deepEqual(order(["Pre Hire", "Anticipated", "Archived", "License Revoked", "Terminated", "Active", "Anonymized"]), expected);
+  assert.deepEqual(order([...expected].reverse().map((n) => n.replace(" ", ""))), expected.map((n) => n.replace(" ", "")));
+  const french = ["Anticipé", "Pré-embauche", "Actif", "En congé", "Désactivé", "Licence révoquée", "Archivé", "Anonymisé"];
+  assert.deepEqual(order([...french].reverse()), french);
+  const standard = standardStates(t).map((s) => s.name);
+  assert.deepEqual(order([...standard].reverse()), standard);
+  // Un nom inconnu se place d'après ce qu'il fait des comptes.
+  assert.deepEqual([state("phase1", [["ENABLE", []]]), state("phase2", [["DISABLE", []]]), state("phase3", [["DELETE", []]]), state("phase4")].map(stageOf), [2, 4, 6, 3.5]);
+
+  const states = { p1: ["Pre Hire", "Anticipated", "Archived", "License Revoked", "Terminated", "Active", "Anonymized"].map((n) => state(n, [["DISABLE", ["AD"]]])) };
+  const { lifecycle, identityModel } = draftFromTenant({ ...TENANT, states }, t).content;
+  assert.deepEqual(identityModel.states.map((s) => s.name), expected);
+  const set = (f: SpecFlow) => f.steps.filter((s) => s.id.startsWith("state-") && s.lane === "platform").sort((a, b) => a.row - b.row).map((s) => s.name.replace("Set to ", ""));
+  assert.deepEqual([set(lifecycle.joiner.flow), set(lifecycle.leaver.flow)], [expected.slice(0, 3), expected.slice(3)]);
 });

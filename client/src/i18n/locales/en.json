@@ -4678,7 +4678,9 @@
       "access": "Accounts and access",
       "platform": "Name in {{platform}}",
       "edit": "Edit the state {{name}}",
-      "remove": "Remove this state?"
+      "remove": "Remove this state?",
+      "earlier": "Move {{name}} earlier",
+      "later": "Move {{name}} later"
     },
     "reading": {
       "title": "Read the events from the tenant",

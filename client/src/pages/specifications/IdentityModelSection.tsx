@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { standardStates } from "@/lib/specifications/lifecycle";
-import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
 import { point, type SpecAttribute, type Specification, type SpecState } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,12 @@ export function IdentityModelSection({ spec, update }: { spec: Specification; up
   }
 
   const patchState = (id: string, value: Partial<SpecState>) => change((m) => ({ ...m, states: m.states.map((s) => (s.id === id ? { ...s, ...value } : s)) }));
+  const moveState = (i: number, by: 1 | -1) =>
+    change((m) => {
+      const list = [...m.states];
+      [list[i], list[i + by]] = [list[i + by], list[i]];
+      return { ...m, states: list };
+    });
   const platform = t(`specifications.platforms.${spec.platform}`);
   /** Une règle existe pour ce type, son attribut manque, alors qu'un autre type a le sien. */
   const sourceMissing = (a: SpecAttribute, typeId: string) => Boolean(a.values[typeId] && !a.sources[typeId] && a.status === "toConfirm" && types.some((x) => a.sources[x.id]));
@@ -171,7 +177,7 @@ export function IdentityModelSection({ spec, update }: { spec: Specification; up
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {states.map((s) => (
+                {states.map((s, i) => (
                   <TableRow key={s.id} className="align-top [&>td]:whitespace-pre-line">
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell>{s.from || "–"}</TableCell>
@@ -180,7 +186,13 @@ export function IdentityModelSection({ spec, update }: { spec: Specification; up
                     <TableCell>
                       <StatusChip status={s.status} />
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap!">
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("specifications.states.earlier", { name: s.name })} title={t("specifications.states.earlier", { name: s.name })} disabled={i === 0} onClick={() => moveState(i, -1)}>
+                        <ArrowUp />
+                      </Button>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("specifications.states.later", { name: s.name })} title={t("specifications.states.later", { name: s.name })} disabled={i === states.length - 1} onClick={() => moveState(i, 1)}>
+                        <ArrowDown />
+                      </Button>
                       <Popover>
                         <PopoverTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={t("specifications.states.edit", { name: s.name })} />}>
                           <Pencil />

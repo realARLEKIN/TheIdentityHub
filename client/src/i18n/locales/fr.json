@@ -4678,7 +4678,9 @@
       "access": "Comptes et accès",
       "platform": "Nom dans {{platform}}",
       "edit": "Modifier l’état {{name}}",
-      "remove": "Retirer cet état ?"
+      "remove": "Retirer cet état ?",
+      "earlier": "Placer {{name}} plus tôt",
+      "later": "Placer {{name}} plus tard"
     },
     "reading": {
       "title": "Lire les événements depuis le tenant",
