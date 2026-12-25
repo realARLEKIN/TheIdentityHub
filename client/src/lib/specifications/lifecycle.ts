@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { newStep } from "./flow";
-import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle, type LifecycleEvent, type SpecFlow, type SpecificationContent, type SpecState, type TenantFacts } from "./types";
+import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle, type LifecycleEvent, type SpecFlow, type SpecificationContent, type SpecState, type StateCondition, type TenantFacts } from "./types";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
 
@@ -50,41 +50,39 @@ export const standardStates = (t: TFunction): SpecState[] =>
 /* ─── Lecture d'un tenant ISC ─── */
 
 type State = TenantFacts["states"][string][number];
-/**
- * Étapes de la vie d'une identité, dans l'ordre. ISC ne dit pas cet ordre (il rend ses états dans le
- * sien) : on le déduit du nom, en anglais ou en français. Testées de haut en bas : « inactivePrehire »
- * est une préarrivée, et « inactive » n'est pas « active ».
- */
-const STAGES: [stage: number, name: RegExp][] = [
-  [7, /anonym|delet|purg|erase|supprim|efface/],
-  [6, /archiv/],
-  [1, /pre.?(hire|start|board|embauche|arriv)|onboard/],
-  [0, /anticip|future?\b|upcoming|planned|expected|prevu/],
-  [5, /revok|revoq/],
-  [3, /\bloa\b|leave.?of|on.?leave|absen|suspend|sabbat|conge/],
-  [4, /inacti[vf]|terminat|leaver|depart|disabled|deactivat|desactiv|sorti|offboard/],
-  [2, /acti[vf]/],
-];
-/** Étape d'un état ; un nom inconnu se place d'après ce qu'il fait des comptes, ou entre « absent » et « parti ». */
-export function stageOf(s: State): number {
-  // « LicenseRevoked » et « license_revoked » se lisent comme des mots séparés, sans accents.
-  const label = `${s.technicalName} ${s.name}`.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const named = STAGES.find(([, name]) => name.test(label));
-  if (named) return named[0];
-  const does = (action: string) => s.actions.some((a) => a.action === action);
-  return s.removesAccess || does("DELETE") ? 6 : does("DISABLE") ? 4 : does("ENABLE") ? 2 : 3.5;
-}
-const byStage = (a: State, b: State) => stageOf(a) - stageOf(b);
-/** Événement qui mène à cet état ; une absence n'est ni une arrivée ni un départ. */
-export function eventOfState(s: State): "joiner" | "leaver" | null {
-  const stage = stageOf(s);
-  return stage <= 2 ? "joiner" : stage >= 4 ? "leaver" : null;
-}
-/** Un changement d'attribut peut servir plusieurs événements : le workflow est rangé, et reste une question. */
-const eventOfWorkflow = (trigger: string): EventKey | null =>
-  trigger === "idn:identity-created" ? "joiner" : trigger === "idn:identity-deleted" || /lifecycle/.test(trigger) ? "leaver" : trigger === "idn:identity-attributes-changed" ? "mover" : null;
 
-const placedWorkflows = (facts: TenantFacts) => facts.workflows.filter((w) => eventOfWorkflow(w.trigger));
+/** Les conditions qui mènent à un état, en une phrase par façon d'y arriver ; vide si le tenant ne le dit pas. */
+export function whenText(when: State["when"], t: TFunction): string {
+  const c = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.lifecycle.when.${key}`, params);
+  const path = (list: StateCondition[]) => {
+    // La dernière date atteinte situe l'état : elle et sa fin se lisent d'abord.
+    const latest = list.filter((x) => x.kind === "date" && x.op === "from").at(-1)?.base;
+    const dates = [true, false].flatMap((first) => ["from", "before"].flatMap((op) =>
+      list.flatMap((x) => {
+        if (x.kind !== "date" || x.op !== op || (x.base === latest) !== first) return [];
+        const date = x.n ? c(x.n < 0 ? "earlier" : "later", { delay: c(`units.${x.unit}`, { count: Math.abs(x.n) }), base: x.base }) : x.base;
+        return c(op === "before" && x.n ? "until" : op, { date });
+      })
+    ));
+    const values = [...new Set(list.map((x) => x.base))].flatMap((base) => {
+      const mine = list.filter((x) => x.base === base);
+      return mine.flatMap((x, i) => {
+        if (x.kind !== "value") return [];
+        if (x.op === "is") return x.value ? c("is", { base, value: x.value }) : c("empty", { base });
+        // « renseigné » va de soi quand une autre condition s'appuie déjà sur l'attribut.
+        if (!x.value) return mine.length > 1 ? [] : c("filled", { base });
+        const others = mine.flatMap((y) => (y.kind === "value" && y.value ? [y.value] : []));
+        return mine.findIndex((y) => y.kind === "value" && y.value) === i ? c("isNot", { base, value: others.map((value) => c("quote", { value })).join(", ") }) : [];
+      });
+    });
+    return [...dates, ...values].join(", ") || c("always");
+  };
+  const all = (when ?? []).map(path).join(`\n${c("or")} `);
+  return all && all[0].toUpperCase() + all.slice(1);
+}
+const enabled = (facts: TenantFacts, profile: string) => (facts.states[profile] ?? []).filter((s) => s.enabled);
+/** Un workflow inactif se voit partout où il est cité. */
+const workflowName = (w: TenantFacts["workflows"][number], t: TFunction) => (w.enabled ? w.name : t("specifications.draft.lifecycle.disabled", { name: w.name }));
 
 /** Pose les étapes l'une après l'autre : une case déjà prise ouvre le rang suivant. */
 class Builder {
@@ -106,138 +104,123 @@ class Builder {
   flow = (): SpecFlow => ({ steps: this.steps, links: this.links });
 }
 
+/**
+ * Rien que ce que le tenant contient : pas d'étape type, pas de tâche supposée. Un événement dont il
+ * ne dit rien reste vide ; ce qu'il contient sans dire à quel événement le rattacher est une question.
+ */
 export function lifecycleFromTenant(facts: TenantFacts, t: TFunction): Lifecycle {
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.lifecycle.${key}`, params);
   const everywhere = t("specifications.lifecycle.everyApplication");
   const read = point("read");
-  const authoritative = new Set(facts.profiles.map((p) => p.source));
-  const targets = facts.sources.filter((s) => !s.file && !authoritative.has(s.name));
+  const authoritative = [...new Set(facts.profiles.map((p) => p.source))].filter(Boolean);
+  const sources = authoritative.join(", ");
+  const targets = facts.sources.filter((s) => !s.file && !authoritative.includes(s.name));
   const created = targets.filter((s) => s.creates).map((s) => s.name);
-  const step = (event: EventKey, id: string, lane: Lane, extra: Partial<FlowStep> = {}) => standardStep(event, [id, lane, 0], t, extra);
+  const stateNames = new Map(Object.values(facts.states).flat().map((s) => [s.technicalName, s.name]));
+  const start = (b: Builder, event: "joiner" | "mover" | "sync") => b.add(newStep("source", "source", 0, { ...read, name: w(`start.${event}`, { sources }) }));
 
-  const addWorkflows = (b: Builder, event: EventKey, from: string) =>
+  const addRoles = (b: Builder, from: string) =>
+    facts.autoRoles.length && b.next(newStep("roles", "platform", 0, { ...read, name: w("rolesStep"), platform: w("autoRoles", { count: facts.autoRoles.length, names: facts.autoRoles.join(", ") }) }), from);
+  const addWorkflows = (b: Builder, event: EventKey, from: string | undefined) =>
     facts.workflows.forEach((f, i) => {
-      if (eventOfWorkflow(f.trigger) === event) b.next(newStep(`workflow-${i}`, "platform", 0, { name: f.name, when: w("workflowWhen"), platform: w("workflowNote", { name: f.name, trigger: f.trigger }), question: w("workflowQuestion", { name: f.name }) }), from);
+      if (!f.events.includes(event)) return;
+      // Lancé par un état : il suit cet état, et ne concerne pas un flux qui ne le contient pas.
+      const states = f.states.filter((s) => b.steps.some((x) => x.id === `state-${s}`));
+      if (f.states.length && !states.length) return;
+      const when = states.length ? w("whenState", { state: states.map((s) => stateNames.get(s) ?? s).join(", ") }) : f.attributes.length ? w("whenAttribute", { names: f.attributes.join(", ") }) : w("workflowWhen", { trigger: f.trigger });
+      const platform = [w("workflowNote", { name: f.name, trigger: f.trigger }), ...f.steps.map((s, n) => `${n + 1}. ${s.name}${s.action ? ` (${s.action})` : ""}`)].join("\n");
+      b.next(newStep(`workflow-${i}`, "platform", 0, { ...(f.sure ? read : point("toConfirm", w("belongs", { name: f.name }))), name: workflowName(f, t), when, platform }), states.length ? `state-${states[0]}` : from);
     });
-  /** L'état et ce qu'il fait sur les applications ; rend l'étape de l'état et la première cible. */
+  /** L'état, ce qui y mène et ce qu'il fait sur les applications. */
   const addState = (b: Builder, s: State, from: string | undefined) => {
     const id = `state-${s.technicalName}`;
     const platform = [w("stateNote", { name: s.technicalName }), s.accessProfiles && w("accessProfiles", { count: s.accessProfiles })].filter(Boolean).join("\n");
-    b.next(newStep(id, "platform", 0, { ...read, name: w("setState", { state: s.name }), when: w("whenState", { state: s.name }), platform }), from);
+    const status = !s.sure ? point("toConfirm", w("belongs", { name: s.name })) : s.when?.length ? read : point("toConfirm", w(s.when ? "neverSet" : "stateFrom", { state: s.name }));
+    b.next(newStep(id, "platform", 0, { ...status, name: w("setState", { state: s.name }), when: whenText(s.when, t), platform }), from);
     const row = b.row;
     const cells = s.actions.map((a) => ({ id: `${id}-${a.action.toLowerCase()}`, action: w(`actions.${a.action}`), applications: a.all ? [everywhere] : a.sources }));
     if (s.removesAccess) cells.push({ id: `${id}-access`, action: w("removeAccess"), applications: [everywhere] });
     for (const c of cells) b.add(newStep(c.id, "application", 0, { ...read, action: c.action, applications: c.applications, when: w("whenState", { state: s.name }) }), id, row);
-    return { id, target: cells[0]?.id, row };
+    return id;
   };
 
   const joiner = (states: State[]) => {
     const b = new Builder();
-    const hire = b.add(step("joiner", "hire", "source", { ...read, when: w("nextRead") }));
-    const create = b.add(step("joiner", "create", "platform", { ...read, when: w("afterRead") }), hire);
-    let last = create;
-    if (created.length) {
-      last = b.next(step("joiner", "accounts", "platform", { ...read, when: w("accountsWhen"), question: "" }), last);
-      b.add(step("joiner", "accountsTarget", "application", { ...read, applications: created, action: w("actions.CREATE"), when: w("accountsWhen"), question: "" }), last);
-      b.add(step("joiner", "login", "people"), "accountsTarget");
-    }
-    let failure = false;
-    for (const s of states.filter((x) => eventOfState(x) === "joiner")) {
-      const placed = addState(b, s, last);
-      if (placed.target && !failure) failure = Boolean(b.add(step("joiner", "failure", "people"), placed.target, placed.row));
-      last = placed.id;
-    }
-    if (facts.autoRoles.length) b.next(step("joiner", "basic", "platform", { platform: w("autoRoles", { count: facts.autoRoles.length, names: `${facts.autoRoles.slice(0, 10).join(", ")}${facts.autoRoles.length > 10 ? "…" : ""}` }) }), last);
-    addWorkflows(b, "joiner", create);
+    const from = start(b, "joiner");
+    states.filter((s) => s.event === "joiner").reduce((last, s) => addState(b, s, last), from);
+    if (created.length) b.add(newStep("accounts", "application", 0, { ...point("toConfirm", w("accountsQuestion")), applications: created, action: w("actions.CREATE"), when: w("accountsWhen") }), b.next(newStep("policies", "platform", 0, { ...read, name: w("policiesStep") }), from), b.row);
+    addRoles(b, from);
+    addWorkflows(b, "joiner", from);
     return b.flow();
   };
-
   const leaver = (states: State[]) => {
     const b = new Builder();
-    const end = b.add(step("leaver", "end", "source", { ...read, when: w("nextRead") }));
-    let last: string | undefined;
-    for (const s of states.filter((x) => eventOfState(x) === "leaver")) {
-      if (last) last = addState(b, s, last).id;
-      else {
-        // Le premier état se lit en face de la date de fin.
-        const before = new Builder();
-        const placed = addState(before, s, undefined);
-        b.steps.push(...before.steps);
-        b.links.push({ from: end, to: placed.id }, ...before.links);
-        b.row = before.row;
-        last = placed.id;
-        if (placed.target) b.add(step("leaver", "files", "people"), placed.target, 0);
-        b.links.push({ from: b.add(step("leaver", "urgent", "source"), undefined, 1), to: placed.id });
-      }
-    }
-    if (last) addWorkflows(b, "leaver", last);
+    const last = states.filter((s) => s.event === "leaver").reduce<string | undefined>((from, s) => addState(b, s, from), undefined);
+    addWorkflows(b, "leaver", last);
     return b.flow();
   };
-
-  // Le flux commun est celui du profil le plus renseigné ; un profil qui s'en écarte garde le sien.
-  const statesOf = (id: string) => (facts.states[id] ?? []).filter((s) => s.enabled).sort(byStage);
-  const profiles = facts.profiles.filter((p) => statesOf(p.id).length).sort((a, b) => statesOf(b.id).length - statesOf(a.id).length);
-  const perProfile = (event: "joiner" | "leaver", build: (states: State[]) => SpecFlow): LifecycleEvent => {
-    const withEvent = profiles.filter((p) => statesOf(p.id).some((s) => eventOfState(s) === event));
-    const trigger = w(`trigger.${event}`, { sources: [...authoritative].filter(Boolean).join(", ") });
-    if (!withEvent.length) return { ...standardEvent(event, t), trigger };
-    const flow = build(statesOf(withEvent[0].id));
-    const own = withEvent.slice(1).map((p) => [p.id, build(statesOf(p.id))] as const).filter(([, f]) => JSON.stringify(f) !== JSON.stringify(flow));
-    return { trigger, flow, typeFlows: Object.fromEntries(own) };
+  const mover = () => {
+    const b = new Builder();
+    const from = start(b, "mover");
+    addRoles(b, from);
+    addWorkflows(b, "mover", from);
+    return b.flow();
+  };
+  const sync = () => {
+    const b = new Builder();
+    const push = b.add(newStep("push", "platform", 0, { ...read, name: w("syncStep") }), start(b, "sync"));
+    targets.filter((s) => s.sync.length).forEach((s, i) => b.add(newStep(`sync-${i}`, "application", 0, { ...read, applications: [s.name], action: w("syncAction", { names: s.sync.join(", ") }), when: "" }), push, 0));
+    return targets.some((s) => s.sync.length) ? b.flow() : { steps: [], links: [] };
   };
 
-  const mover = standardEvent("mover", t);
-  const m = new Builder();
-  m.steps = mover.flow.steps.map((s) => {
-    if (s.id === "change") return { ...s, ...read, when: w("nextRead") };
-    if (s.id === "recalculate") return { ...s, ...read, when: w("afterRead") };
-    if (s.id === "adjustTarget" && created.length) return { ...s, applications: created };
-    if (s.id === "adjust" && facts.autoRoles.length) return { ...s, ...read, when: w("afterRead"), platform: w("autoRoles", { count: facts.autoRoles.length, names: facts.autoRoles.slice(0, 10).join(", ") }) };
-    return s;
-  });
-  m.links = mover.flow.links;
-  m.row = 2;
-  addWorkflows(m, "mover", "recalculate");
-
-  const synced = targets.filter((s) => s.sync.length);
-  const sync = standardEvent("sync", t);
-  if (synced.length) {
-    const b = new Builder();
-    const edit = b.add(step("sync", "edit", "source", { ...read, when: w("nextRead") }));
-    const recalculate = b.add(step("sync", "recalculate", "platform", { ...read, when: w("afterRead") }), edit);
-    const push = b.next(step("sync", "push", "platform", { ...read, question: "" }), recalculate);
-    const row = b.row;
-    synced.forEach((s, i) => b.add(newStep(`sync-${i}`, "application", 0, { ...read, applications: [s.name], action: w("syncAction", { names: s.sync.join(", ") }), when: w("afterRead") }), push, row));
-    b.add(step("sync", "refused", "people"), "sync-0", row);
-    sync.flow = b.flow();
-  } else if (!facts.failed.includes("isc.attributeSync.get")) {
-    sync.flow.steps = sync.flow.steps.map((s) => (s.id === "push" ? { ...s, question: w("noSync") } : s));
-  }
-  const sources = [...authoritative].filter(Boolean).join(", ");
-  return { joiner: perProfile("joiner", joiner), mover: { ...mover, trigger: w("trigger.mover", { sources }), flow: m.flow() }, sync: { ...sync, trigger: w("trigger.sync", { sources }) }, leaver: perProfile("leaver", leaver) };
+  /** Un point de départ seul ne décrit rien. */
+  const event = (key: EventKey, flow: SpecFlow, typeFlows: LifecycleEvent["typeFlows"] = {}, trigger = w(`trigger.${key}`, { sources })): LifecycleEvent =>
+    flow.steps.some((s) => s.lane !== "source") ? { trigger, flow, typeFlows } : { trigger: "", flow: { steps: [], links: [] }, typeFlows };
+  // Le flux commun est celui du profil le plus renseigné ; un profil qui s'en écarte garde le sien.
+  const perProfile = (key: "joiner" | "leaver", build: (states: State[]) => SpecFlow): LifecycleEvent => {
+    const count = (id: string) => enabled(facts, id).filter((s) => s.event === key).length;
+    const [first, ...others] = facts.profiles.filter((p) => count(p.id)).sort((a, b) => count(b.id) - count(a.id));
+    const states = first ? enabled(facts, first.id) : [];
+    const flow = build(states);
+    const own = others.map((p) => [p.id, build(enabled(facts, p.id))] as const).filter(([, f]) => JSON.stringify(f) !== JSON.stringify(flow));
+    return event(key, flow, Object.fromEntries(own), key === "leaver" ? whenText(states.find((s) => s.event === "leaver")?.when ?? null, t) : undefined);
+  };
+  return { joiner: perProfile("joiner", joiner), mover: event("mover", mover()), sync: event("sync", sync()), leaver: perProfile("leaver", leaver) };
 }
 
-/** Un état par nom technique ; ce qu'il fait est lu, la date qui y mène reste une question. */
+/** Un état par nom technique : ce qui y mène et ce qu'il fait, par profil quand ils diffèrent. */
 export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] {
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.lifecycle.${key}`, params);
   const access = (s: State) =>
     [...s.actions.map((a) => `${w(`actions.${a.action}`)}: ${a.all ? t("specifications.lifecycle.everyApplication") : a.sources.join(", ")}`), s.accessProfiles ? w("accessProfiles", { count: s.accessProfiles }) : "", s.removesAccess ? w("removeAccess") : ""].filter(Boolean).join("\n") || w("noAction");
-  const found = new Map<string, { state: State; access: Map<string, string[]> }>();
+  const found = new Map<string, { profile: string; state: State }[]>();
+  const order: string[] = [];
   for (const p of facts.profiles) {
-    for (const s of (facts.states[p.id] ?? []).filter((x) => x.enabled)) {
-      const row = found.get(s.technicalName) ?? { state: s, access: new Map() };
-      row.access.set(access(s), [...(row.access.get(access(s)) ?? []), p.name]);
-      found.set(s.technicalName, row);
-    }
+    enabled(facts, p.id).forEach((state, i, list) => {
+      const id = state.technicalName;
+      // Un état propre à un profil se range après celui qui le précède chez lui.
+      if (!found.has(id)) order.splice(i ? order.indexOf(list[i - 1].technicalName) + 1 : 0, 0, id);
+      found.set(id, [...(found.get(id) ?? []), { profile: p.name, state }]);
+    });
   }
-  return [...found].sort(([, a], [, b]) => byStage(a.state, b.state)).map(([id, { state, access: by }]) => ({
-    id,
-    name: state.name,
-    from: "",
-    access: by.size === 1 ? [...by.keys()][0] : [...by].map(([text, names]) => `${names.join(", ")}: ${text}`).join("\n"),
-    platform: state.technicalName,
-    ...point("toConfirm", w("stateFrom", { state: state.name })),
-  }));
+  return order.map((id) => {
+    const rows = found.get(id)!;
+    const perProfile = (text: (s: State) => string) => {
+      const by = new Map<string, string[]>();
+      for (const { profile, state } of rows) by.set(text(state), [...(by.get(text(state)) ?? []), profile]);
+      return by.size === 1 ? [...by.keys()][0] : [...by].flatMap(([value, names]) => (value ? [`${names.join(", ")}: ${value}`] : [])).join("\n");
+    };
+    const { name } = rows[0].state;
+    const unread = rows.some((r) => !r.state.when);
+    return {
+      id,
+      name,
+      from: perProfile((s) => whenText(s.when, t)),
+      access: perProfile(access),
+      platform: id,
+      ...(unread ? point("toConfirm", w("stateFrom", { state: name })) : rows.some((r) => !r.state.when!.length) ? point("toConfirm", w("neverSet", { state: name })) : point("read")),
+    };
+  });
 }
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
@@ -279,13 +262,16 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
 export const names = (list: string[]) => (list.length ? `${list.length}: ${list.slice(0, 6).join(", ")}${list.length > 6 ? "…" : ""}` : "0");
 
 /** Ce qui a été trouvé pour les événements de cycle de vie, commun à la création et à la relecture. */
-export function lifecycleFindings(facts: TenantFacts): [string, string][] {
-  const states = new Set(Object.values(facts.states).flatMap((list) => list.filter((s) => s.enabled).map((s) => s.name)));
+export function lifecycleFindings(facts: TenantFacts, t: TFunction): [string, string][] {
+  const states = facts.profiles.flatMap((p) => enabled(facts, p.id));
+  // Ce qui n'entre dans aucun événement est nommé en entier : rien ne disparaît sans être dit.
+  const left = [...new Set([...states.filter((s) => !s.event).map((s) => s.name), ...facts.workflows.filter((w) => !w.events.length).map((w) => `${workflowName(w, t)} [${w.trigger}]`)])];
   return [
-    ["states", names([...states])],
+    ["states", names([...new Set(states.map((s) => s.name))])],
     ["policies", names(facts.sources.filter((s) => s.creates).map((s) => s.name))],
     ["sync", names(facts.sources.filter((s) => s.sync.length).map((s) => s.name))],
     ["roles", names(facts.autoRoles)],
-    ["workflows", names(placedWorkflows(facts).map((w) => w.name))],
+    ["workflows", names(facts.workflows.filter((w) => w.events.length).map((w) => workflowName(w, t)))],
+    ...(left.length ? [["unplaced", `${left.length}: ${left.join(", ")}`] as [string, string]] : []),
   ];
 }

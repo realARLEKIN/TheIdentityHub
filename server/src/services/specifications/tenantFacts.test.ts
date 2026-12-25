@@ -62,7 +62,7 @@ test("a SaaS connector's cluster is SailPoint's own: no appliance, the source ha
   assert.equal(facts.sources[0].cluster, null);
 });
 
-test("lifecycle facts: actions by source name, criteria roles, event workflows only", () => {
+test("lifecycle facts: actions by source name, criteria roles, every workflow", () => {
   const facts = tenantFacts(ACME as unknown as IscRawModel["data"], { classification: "production", tenantName: "acme", host: "h", failed: [] }, [], {
     states: {
       "ip-emp": [
@@ -77,10 +77,17 @@ test("lifecycle facts: actions by source name, criteria roles, event workflows o
       { raw: { name: "Old", enabled: false, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } } },
     ],
   });
-  assert.deepEqual(facts.states["ip-emp"][0], { name: "Inactive", technicalName: "inactive", enabled: true, actions: [{ action: "DISABLE", sources: ["Active Directory", "gone"], all: false }], accessProfiles: 1, removesAccess: true });
+  assert.deepEqual(facts.states["ip-emp"][0], { name: "Inactive", technicalName: "inactive", enabled: true, actions: [{ action: "DISABLE", sources: ["Active Directory", "gone"], all: false }], accessProfiles: 1, removesAccess: true, when: null, event: null, sure: false });
   assert.deepEqual(facts.states["ip-emp"][1].actions, [{ action: "DELETE", sources: [], all: true }, { action: "DISABLE", sources: ["Microsoft Entra ID", "ServiceNow"], all: false }]);
   assert.deepEqual(facts.autoRoles, ["Everyone"]);
-  assert.deepEqual(facts.workflows, [{ name: "Welcome", trigger: "idn:identity-created" }]);
+  assert.deepEqual(facts.workflows.map((w) => [w.name, w.enabled, w.trigger, w.events]), [["Welcome", true, "idn:identity-created", ["joiner"]], ["Nightly", true, "SCHEDULED", []], ["Old", false, "idn:identity-created", ["joiner"]]]);
+  // Le calcul des salariés est une règle, celui des prestataires une comparaison de dates.
+  const contractors = tenantFacts(ACME as unknown as IscRawModel["data"], { classification: "production", tenantName: "acme", host: "h", failed: [] }, [], { states: { "ip-ctr": [{ raw: { technicalName: "inactive", enabled: true } }, { raw: { technicalName: "active", enabled: true, identityState: "ACTIVE" } }] }, roles: [], workflows: [] });
+  assert.deepEqual([contractors.unknownStates, facts.unknownStates], [{ "ip-ctr": [] }, {}]);
+  assert.deepEqual(contractors.states["ip-ctr"].map((s) => [s.technicalName, s.event, s.sure, s.when]), [
+    ["active", "joiner", true, [[{ kind: "date", op: "before", base: "Contractors: endDate", n: 0, unit: "d" }]]],
+    ["inactive", "leaver", true, [[{ kind: "date", op: "from", base: "Contractors: endDate", n: 0, unit: "d" }]]],
+  ]);
   assert.equal(facts.sources.find((s) => s.name === "Active Directory")!.creates, true);
   assert.deepEqual(facts.sources.find((s) => s.name === "Active Directory")!.sync, ["firstname", "lastname", "displayName", "department", "title"]);
   assert.ok(!JSON.stringify(facts).includes("boss@"));

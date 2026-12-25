@@ -120,12 +120,14 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
     );
   }
 
+  /** Rien lu pour cette partie : la choisir effacerait ce qui est écrit. */
+  const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
   const unmatched = unmatchedTypes(spec.content, draft);
   return (
     <div className="space-y-4">
       <FailedReads failed={read.data.failed} />
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <FindingsTable rows={lifecycleFindings(read.data)} />
+        <FindingsTable rows={lifecycleFindings(read.data, t)} />
         <CannotSay keys={["people", "delays", "urgent", "workflows"]} />
       </div>
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
@@ -133,10 +135,10 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
         <p className="text-base font-medium" aria-hidden="true">{t("specifications.reading.choose")}</p>
         {PARTS.map((p) => (
           <div key={p} className="flex items-start gap-2 text-sm">
-            <Checkbox id={`reading-${p}`} checked={chosen.includes(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
+            <Checkbox id={`reading-${p}`} disabled={missing(p)} checked={chosen.includes(p) && !missing(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
             <Label htmlFor={`reading-${p}`} className="flex-wrap font-normal">
               <span className="font-medium">{t(p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
-              <span className={size[p] && p !== "sources" ? "text-warning" : "text-muted-foreground"}>{p === "sources" ? t("specifications.reading.fillsBlanks") : size[p] ? t("specifications.reading.replaces", { count: size[p] }) : t("specifications.reading.empty")}</span>
+              <span className={size[p] && p !== "sources" && !missing(p) ? "text-warning" : "text-muted-foreground"}>{missing(p) ? t("specifications.reading.nothing") : p === "sources" ? t("specifications.reading.fillsBlanks") : size[p] ? t("specifications.reading.replaces", { count: size[p] }) : t("specifications.reading.empty")}</span>
             </Label>
           </div>
         ))}
@@ -147,9 +149,9 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
           </Button>
           <Button
             type="button"
-            disabled={!chosen.length}
+            disabled={!chosen.some((p) => !missing(p))}
             onClick={() => {
-              update((c) => applyReading(c, draft, chosen));
+              update((c) => applyReading(c, draft, chosen.filter((p) => !missing(p))));
               onClose();
             }}
           >

@@ -79,7 +79,7 @@ export function NewSpecificationPage() {
       ["attributes", String(facts.attributes.length)],
       ["transforms", String(facts.transforms)],
       ["rules", names(facts.customRules)],
-      ...lifecycleFindings(facts),
+      ...lifecycleFindings(facts, t),
     ];
     return (
       <div className="space-y-4">

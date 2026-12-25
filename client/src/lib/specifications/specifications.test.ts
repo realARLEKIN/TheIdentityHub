@@ -8,8 +8,8 @@ import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
 import { flowSvg, wrap } from "./flowSvg";
-import { applyReading, stageOf, standardLifecycle, standardStates, unmatchedTypes } from "./lifecycle";
-import { EVENTS, LANES, point, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type TenantFacts } from "./types";
+import { applyReading, lifecycleFindings, standardLifecycle, unmatchedTypes, whenText } from "./lifecycle";
+import { EVENTS, LANES, point, type EventKey, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type StateCondition, type TenantFacts } from "./types";
 
 await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
 const t = i18next.t;
@@ -56,6 +56,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     transforms: 0,
     customRules: ["LCS"],
     states: {},
+    unknownStates: {},
     autoRoles: [],
     workflows: [],
   };
@@ -165,7 +166,11 @@ test("a flow drawing escapes what is typed and cuts long text", () => {
   assert.deepEqual(wrap("", 9, 2), []);
 });
 
-const state = (technicalName: string, actions: [string, string[]][] = [], extra = {}) => ({ name: technicalName, technicalName, enabled: true, actions: actions.map(([action, sources]) => ({ action, sources, all: !sources.length })), accessProfiles: 0, removesAccess: false, ...extra });
+type State = TenantFacts["states"][string][number];
+const date = (op: "before" | "from", base: string, n = 0): StateCondition => ({ kind: "date", op, base, n, unit: "d" });
+const value = (op: "is" | "isNot", base: string, value: string): StateCondition => ({ kind: "value", op, base, value });
+const state = (technicalName: string, event: State["event"], when: State["when"], actions: [string, string[]][] = [], extra: Partial<State> = {}): State => ({ name: technicalName, technicalName, enabled: true, actions: actions.map(([action, sources]) => ({ action, sources, all: !sources.length })), accessProfiles: 0, removesAccess: false, when, event, sure: true, ...extra });
+const workflow = (name: string, events: EventKey[], extra: Partial<TenantFacts["workflows"][number]> = {}) => ({ name, enabled: true, trigger: "idn:identity-created", events, sure: true, attributes: [], states: [], steps: [], ...extra });
 const TENANT: TenantFacts = {
   classification: "production", tenantName: "acme", host: "h", failed: [], clusters: [], transforms: 0, customRules: [],
   sources: [
@@ -176,30 +181,67 @@ const TENANT: TenantFacts = {
   profiles: [{ id: "p1", name: "Employees", source: "HR" }, { id: "p2", name: "Contractors", source: "HR" }, { id: "p3", name: "Interns", source: "HR" }],
   attributes: [{ key: "email", name: "Email", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.MAIL" } }], nested: false, inputs: ["HR: MAIL"] } } }],
   states: {
-    p1: [state("prehire", [["DISABLE", ["AD"]]]), state("active", [["ENABLE", ["AD", "SNOW"]]]), state("leaveOfAbsence", [["DISABLE", ["AD"]]]), state("inactive", [["DISABLE", ["AD"]], ["DELETE", ["SNOW"]]]), state("archived", [["DELETE", []]], { removesAccess: true }), state("old", [["DELETE", []]], { enabled: false })],
-    p2: [state("active", [["ENABLE", ["AD"]]]), state("inactive", [["DISABLE", ["AD"]]])],
+    p1: [
+      state("prehire", "joiner", [[date("from", "HR: start", -14), date("before", "HR: start")]], [["DISABLE", ["AD"]]]),
+      state("active", "joiner", [[date("from", "HR: start"), date("before", "HR: end")]], [["ENABLE", ["AD", "SNOW"]]]),
+      state("leaveOfAbsence", null, [[value("is", "HR: STATUS", "L")]], [["DISABLE", ["AD"]]]),
+      state("inactive", "leaver", [[date("from", "HR: end")]], [["DISABLE", ["AD"]], ["DELETE", ["SNOW"]]]),
+      state("archived", "leaver", [], [["DELETE", []]], { removesAccess: true }),
+      state("old", "leaver", null, [["DELETE", []]], { enabled: false }),
+    ],
+    p2: [state("active", "joiner", null, [["ENABLE", ["AD"]]]), state("inactive", "leaver", null, [["DISABLE", ["AD"]]], { sure: false })],
     p3: [],
   },
+  unknownStates: { p1: [] },
   autoRoles: ["Everyone"],
-  workflows: [{ name: "Welcome", trigger: "idn:identity-created" }, { name: "Request", trigger: "idn:access-request-post-approval" }],
+  workflows: [
+    workflow("Welcome", ["joiner"], { enabled: false, steps: [{ name: "Send Email", action: "sp:send-email" }] }),
+    workflow("Cut badge", ["leaver"], { trigger: "idn:identity-attributes-changed", attributes: ["cloudLifecycleState"], states: ["inactive"] }),
+    workflow("Tell manager", ["mover"], { trigger: "idn:identity-attributes-changed", attributes: ["manager"], sure: false }),
+    workflow("Nightly", [], { trigger: "SCHEDULED", enabled: false }),
+  ],
 };
 
-test("tenant lifecycle: states go to the right event, a profile that differs keeps its own flow", () => {
+test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
   const { lifecycle, identityModel } = draftFromTenant(TENANT, t).content;
   for (const e of EVENTS) for (const f of [lifecycle[e].flow, ...Object.values(lifecycle[e].typeFlows)]) checkFlow(f, `tenant ${e}`);
   const at = (f: SpecFlow, lane: FlowStep["lane"]) => f.steps.filter((s) => s.lane === lane);
-  assert.deepEqual(at(lifecycle.joiner.flow, "platform").map((s) => [s.name, s.status]), [["Create the identity", "read"], ["Create accounts", "read"], ["Set to prehire", "read"], ["Set to active", "read"], ["Give basic access", "toConfirm"], ["Welcome", "toConfirm"]]);
+  assert.deepEqual(at(lifecycle.joiner.flow, "platform").map((s) => [s.name, s.status, s.when]), [
+    ["Set to prehire", "read", "From 14 days before HR: start, before HR: start"],
+    ["Set to active", "read", "From HR: start, before HR: end"],
+    ["Create profiles of the sources", "read", ""],
+    ["Roles given by criteria", "read", ""],
+    ["Welcome (disabled)", "read", "On the event idn:identity-created"],
+  ]);
+  assert.ok(at(lifecycle.joiner.flow, "platform").at(-1)!.platform.endsWith("1. Send Email (sp:send-email)"));
   // Une source faisant autorité ne reçoit pas de compte.
-  assert.deepEqual(lifecycle.joiner.flow.steps.find((s) => s.id === "accountsTarget")!.applications, ["AD"]);
-  assert.deepEqual(at(lifecycle.leaver.flow, "platform").map((s) => s.name), ["Set to inactive", "Set to archived"]);
+  assert.deepEqual(lifecycle.joiner.flow.steps.find((s) => s.id === "accounts")!.applications, ["AD"]);
+  assert.deepEqual(at(lifecycle.leaver.flow, "platform").map((s) => [s.name, s.status]), [["Set to inactive", "read"], ["Set to archived", "toConfirm"], ["Cut badge", "read"]]);
+  assert.ok(lifecycle.leaver.flow.links.some((l) => l.from === "state-inactive" && l.to === "workflow-1"));
+  assert.equal(lifecycle.leaver.trigger, "From HR: end");
   assert.deepEqual(at(lifecycle.leaver.flow, "application").map((s) => [s.action, s.applications]), [["Disable the account", ["AD"]], ["Delete the account", ["SNOW"]], ["Delete the account", ["Every application"]], ["Remove all access", ["Every application"]]]);
-  assert.ok(lifecycle.leaver.flow.links.some((l) => l.from === "urgent" && l.to === "state-inactive"));
+  assert.deepEqual(at(lifecycle.mover.flow, "platform").map((s) => [s.name, s.status, s.when]), [["Roles given by criteria", "read", ""], ["Tell manager", "toConfirm", "When manager changes"]]);
+  // Aucune tâche humaine, aucun départ urgent : le tenant n'en dit rien.
+  for (const e of EVENTS) assert.deepEqual(at(lifecycle[e].flow, "people"), []);
   assert.deepEqual(Object.keys(lifecycle.joiner.typeFlows), ["p2"]);
   assert.deepEqual(at(lifecycle.sync.flow, "application").map((s) => s.action), ["Update: mail, title", "Update: mail"]);
-  assert.ok(!JSON.stringify(lifecycle).includes("Request"));
-  assert.deepEqual(identityModel.states.map((s) => s.name), ["prehire", "active", "leaveOfAbsence", "inactive", "archived"]);
+  assert.deepEqual(lifecycleFindings(TENANT, t).at(-1), ["unplaced", "2: leaveOfAbsence, Nightly (disabled) [SCHEDULED]"]);
+  assert.deepEqual(identityModel.states.map((s) => [s.name, s.status]), [["prehire", "read"], ["active", "toConfirm"], ["leaveOfAbsence", "read"], ["inactive", "toConfirm"], ["archived", "toConfirm"]]);
+  assert.equal(identityModel.states[1].from, "Employees: From HR: start, before HR: end");
   assert.equal(identityModel.states[1].access, "Employees: Enable the account: AD, SNOW\nContractors: Enable the account: AD");
   assert.ok(!JSON.stringify([lifecycle, identityModel]).includes("specifications."), "missing translation");
+});
+
+test("a tenant with nothing configured gives empty events, never the standard ones", () => {
+  const { lifecycle } = draftFromTenant({ ...TENANT, sources: [], states: {}, autoRoles: [], workflows: [] }, t).content;
+  for (const e of EVENTS) assert.deepEqual([lifecycle[e].trigger, lifecycle[e].flow.steps], ["", []]);
+});
+
+test("conditions read as sentences", () => {
+  assert.equal(whenText([[value("isNot", "S", ""), value("isNot", "S", "T"), value("isNot", "S", "L"), date("from", "E", 30)], [value("is", "E", "")]], t), "From 30 days after E, S is not “T”, “L”\nor E is empty");
+  assert.equal(whenText([[value("isNot", "E", ""), date("before", "E", -1)]], t), "Until 1 day before E");
+  assert.equal(whenText([[date("from", "S"), date("from", "E", 30), date("before", "E", 90)]], t), "From 30 days after E, until 90 days after E, from S");
+  assert.deepEqual([whenText([[]], t), whenText([], t), whenText(null, t)], ["In every case", "", ""]);
 });
 
 test("reading again only touches what was chosen, and matches types by name", () => {
@@ -236,23 +278,4 @@ test("appliances written as text become one system each, up to the announced num
   assert.deepEqual(read(3, "VA-01: 10.0.0.1\n10.0.0.2"), [{ name: "VA-01", ip: "10.0.0.1" }, { name: "VA 2", ip: "10.0.0.2" }, { name: "VA 3", ip: "" }]);
   assert.deepEqual(read(0, ""), [{ name: "VA 1", ip: "" }]);
   assert.deepEqual(read(1, "sydney-va"), [{ name: "sydney-va", ip: "" }]);
-});
-
-test("lifecycle states follow the life of an identity, whatever order the tenant returns", () => {
-  const order = (names: string[]) => names.map((n) => state(n)).sort((a, b) => stageOf(a) - stageOf(b)).map((s) => s.name);
-  const expected = ["Anticipated", "Pre Hire", "Active", "Terminated", "License Revoked", "Archived", "Anonymized"];
-  assert.deepEqual(order(["Pre Hire", "Anticipated", "Archived", "License Revoked", "Terminated", "Active", "Anonymized"]), expected);
-  assert.deepEqual(order([...expected].reverse().map((n) => n.replace(" ", ""))), expected.map((n) => n.replace(" ", "")));
-  const french = ["Anticipé", "Pré-embauche", "Actif", "En congé", "Désactivé", "Licence révoquée", "Archivé", "Anonymisé"];
-  assert.deepEqual(order([...french].reverse()), french);
-  const standard = standardStates(t).map((s) => s.name);
-  assert.deepEqual(order([...standard].reverse()), standard);
-  // Un nom inconnu se place d'après ce qu'il fait des comptes.
-  assert.deepEqual([state("phase1", [["ENABLE", []]]), state("phase2", [["DISABLE", []]]), state("phase3", [["DELETE", []]]), state("phase4")].map(stageOf), [2, 4, 6, 3.5]);
-
-  const states = { p1: ["Pre Hire", "Anticipated", "Archived", "License Revoked", "Terminated", "Active", "Anonymized"].map((n) => state(n, [["DISABLE", ["AD"]]])) };
-  const { lifecycle, identityModel } = draftFromTenant({ ...TENANT, states }, t).content;
-  assert.deepEqual(identityModel.states.map((s) => s.name), expected);
-  const set = (f: SpecFlow) => f.steps.filter((s) => s.id.startsWith("state-") && s.lane === "platform").sort((a, b) => a.row - b.row).map((s) => s.name.replace("Set to ", ""));
-  assert.deepEqual([set(lifecycle.joiner.flow), set(lifecycle.leaver.flow)], [expected.slice(0, 3), expected.slice(3)]);
 });

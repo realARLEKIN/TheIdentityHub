@@ -1,3 +1,5 @@
+import { placeStates, readLifecycleTransform, type Condition, type Placement } from "./lifecycleRules";
+import { workflowFact, type WorkflowFact } from "./workflowFacts";
 import { explainTransform, type Explain } from "../visualizers/isc/model";
 import type { IscRawModel } from "../visualizers/isc/load.service";
 
@@ -12,7 +14,7 @@ type Row = Record<string, unknown>;
 export type Endpoint = { host: string; port: string; protocol: string; iqService?: boolean };
 /** Étapes dans l'ordre du calcul ; `nested` : un calcul imbriqué n'a pas pu être mis en phrase. */
 export type AttributeRule = { steps: Explain[]; nested: boolean; transform?: string; rule?: string; /** Attributs de compte lus, « Source: attribut ». */ inputs: string[] };
-export type LifecycleState = { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean };
+export type LifecycleState = { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean; /** Façons d'arriver à cet état ; `null` si le calcul ne se lit pas, vide s'il ne le rend jamais. */ when: Condition[][] | null } & Placement;
 /** Tient la place de « le résultat de l'étape précédente », que le client traduit. */
 export const PREVIOUS = "@previous";
 export type TenantFacts = {
@@ -27,12 +29,14 @@ export type TenantFacts = {
   attributes: { key: string; name: string; rules: Record<string, AttributeRule> }[];
   transforms: number;
   customRules: string[];
-  /** États de cycle de vie, par profil d'identité. */
+  /** États de cycle de vie, par profil d'identité, dans l'ordre. */
   states: Record<string, LifecycleState[]>;
+  /** Valeurs que le calcul de l'état rend sans qu'un état porte ce nom, par profil ; absent si le calcul ne se lit pas. */
+  unknownStates: Record<string, string[]>;
   /** Rôles actifs donnés d'office par un critère. */
   autoRoles: string[];
-  /** Workflows actifs lancés par un événement, avec l'identifiant de leur déclencheur. */
-  workflows: { name: string; trigger: string }[];
+  /** Tous les workflows, actifs ou non : ce qui les lance, et leurs étapes. */
+  workflows: WorkflowFact[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -163,10 +167,19 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
 
   const sourceNames = new Map(data.sources.map(rawOf).map((s) => [str(s.id), str(s.name)]));
   const named = (ids: unknown) => (Array.isArray(ids) ? ids.map((i) => sourceNames.get(str(i)) ?? str(i)).filter(Boolean) : []);
+  const unknownStates: Record<string, string[]> = {};
+  const lifecycleOf = (profile: string, technicalNames: string[]) => {
+    const list = obj(data.identityProfiles.map(rawOf).find((p) => str(p.id) === profile)?.identityAttributeConfig).attributeTransforms;
+    const mapping = (Array.isArray(list) ? list.map(obj) : []).find((x) => x.identityAttributeName === "cloudLifecycleState");
+    const reading = mapping ? readLifecycleTransform(mapping.transformDefinition, technicalNames, { transforms, sourceNames, labels }) : null;
+    if (reading) unknownStates[profile] = reading.unknown;
+    return reading;
+  };
   const states = Object.fromEntries(
-    Object.entries(lifecycle.states).map(([profile, rows]) => [
-      profile,
-      rows.map(rawOf).map((s) => ({
+    Object.entries(lifecycle.states).map(([profile, stored]) => {
+      const rows = stored.map(rawOf);
+      const reading = lifecycleOf(profile, rows.map((s) => str(s.technicalName) || str(s.name)));
+      const read = rows.map((s) => ({
         name: str(s.name) || str(s.technicalName),
         technicalName: str(s.technicalName) || str(s.name),
         enabled: s.enabled !== false,
@@ -178,19 +191,26 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
         }),
         accessProfiles: Array.isArray(s.accessProfileIds) ? s.accessProfileIds.length : 0,
         removesAccess: obj(s.accessActionConfiguration).removeAllAccessEnabled === true,
-      })),
-    ])
+        when: reading && (reading.when.get(str(s.technicalName) || str(s.name)) ?? []),
+        identityState: str(s.identityState),
+        priority: typeof s.priority === "number" ? s.priority : null,
+      }));
+      return [profile, placeStates(read).map(({ identityState: _i, priority: _p, ...s }) => s)];
+    })
   );
+  const allStates = Object.values(states).flat();
+  const eventOf = (name: string) => {
+    const found = allStates.filter((s) => s.technicalName.toLowerCase() === name.toLowerCase());
+    return found.length ? { technicalName: found[0].technicalName, events: [...new Set(found.flatMap((s) => s.event ?? []))] } : undefined;
+  };
   const active = (r: Row) => r.enabled !== false;
 
   return {
     ...env,
     states,
+    unknownStates,
     autoRoles: lifecycle.roles.map(rawOf).filter((r) => active(r) && obj(r.membership).type === "STANDARD").map((r) => str(r.name)),
-    workflows: lifecycle.workflows
-      .map(rawOf)
-      .filter((w) => active(w) && str(obj(w.trigger).type) === "EVENT")
-      .map((w) => ({ name: str(w.name), trigger: str(obj(obj(w.trigger).attributes).id) })),
+    workflows: lifecycle.workflows.map(rawOf).map((w) => workflowFact(w, eventOf)),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,
       appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: str(v.name), address: str(v.ipAddress) })),

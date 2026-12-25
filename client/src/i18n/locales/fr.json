@@ -4065,7 +4065,8 @@
         "policies": "Sources qui créent des comptes",
         "sync": "Sources avec synchronisation d’attributs",
         "roles": "Rôles donnés automatiquement",
-        "workflows": "Workflows sur des événements d’identité"
+        "workflows": "Workflows de ces événements",
+        "unplaced": "Rattachés à aucun événement"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4075,11 +4076,12 @@
         "attributes": "Modèle d’identité : attributs",
         "transforms": "Modèle d’identité : calculs, écrits en toutes lettres",
         "rules": "Modèle d’identité : nommées et laissées à confirmer. Leur code n’est pas copié.",
-        "states": "Modèle d’identité : états. Arrivée et départ : ce qui se passe dans chaque application.",
-        "policies": "Arrivée : comptes créés",
+        "states": "Modèle d’identité : états, dans l’ordre, avec ce qui mène à chacun. Arrivée et départ : ce qui se passe dans chaque application.",
+        "policies": "Arrivée : comptes, à confirmer",
         "sync": "Synchronisation : attributs par application",
-        "roles": "Arrivée : accès de base, à confirmer",
-        "workflows": "Une étape chacun, à confirmer. Leur contenu n’est pas lu."
+        "roles": "Arrivée et mobilité : une étape",
+        "workflows": "Une étape chacun, avec leurs propres étapes en note. Les inactifs sont signalés.",
+        "unplaced": "Laissés hors des événements : le tenant ne les rattache à aucun."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4088,9 +4090,9 @@
         "why": "Pourquoi une règle existe et qui l’a demandée",
         "planned": "Ce qui est prévu mais pas encore configuré",
         "people": "Les tâches faites par des personnes, hors de la plateforme",
-        "delays": "Quand commence chaque état de cycle de vie, et pourquoi",
+        "delays": "Quand commence un état de cycle de vie, si une règle spécifique ou un script inhabituel le calcule",
         "urgent": "Comment un départ urgent est traité",
-        "workflows": "À quoi sert un workflow : il est nommé, pas expliqué"
+        "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4208,14 +4210,10 @@
       "lifecycle": {
         "trigger": {
           "joiner": "Une nouvelle personne apparaît dans : {{sources}}.",
-          "mover": "Le service, le poste ou le responsable change dans : {{sources}}.",
-          "sync": "Un nom, un titre ou un autre attribut change dans : {{sources}}, sans changement de poste.",
-          "leaver": "La date de fin est atteinte, ou la personne est marquée comme partie, dans : {{sources}}."
+          "mover": "Un attribut change dans : {{sources}}.",
+          "sync": "Un attribut change dans : {{sources}}."
         },
-        "nextRead": "Vu à la prochaine lecture de la source",
-        "afterRead": "Juste après la lecture de la source",
         "accountsWhen": "Quand l’accès à l’application est donné",
-        "setState": "Passer à {{state}}",
         "whenState": "Quand l’état devient {{state}}",
         "stateNote": "État de cycle de vie « {{name}} »",
         "accessProfiles_one": "{{count}} profil d’accès donné",
@@ -4230,12 +4228,52 @@
         },
         "autoRoles_one": "{{count}} rôle donné par critère : {{names}}",
         "autoRoles_other": "{{count}} rôles donnés par critère : {{names}}",
-        "workflowWhen": "À son déclenchement",
+        "workflowWhen": "Sur l’événement {{trigger}}",
         "workflowNote": "Workflow « {{name}} », déclencheur {{trigger}}",
-        "workflowQuestion": "Que fait le workflow « {{name}} », et relève-t-il de cet événement ?",
         "syncAction": "Mettre à jour : {{names}}",
-        "noSync": "Aucun attribut n’est synchronisé aujourd’hui. Est-ce voulu ?",
-        "stateFrom": "À partir de quand une identité est-elle « {{state}} » ?"
+        "stateFrom": "À partir de quand une identité est-elle « {{state}} » ?",
+        "start": {
+          "joiner": "Nouvelle personne dans {{sources}}",
+          "mover": "Changement dans {{sources}}",
+          "sync": "Changement dans {{sources}}"
+        },
+        "rolesStep": "Rôles donnés par critère",
+        "policiesStep": "Profils de création des sources",
+        "syncStep": "Synchronisation des attributs",
+        "accountsQuestion": "Lesquels de ces comptes sont créés à l’arrivée, et lesquels seulement sur demande ?",
+        "whenAttribute": "Quand {{names}} change",
+        "belongs": "« {{name}} » relève-t-il de cet événement ? Le tenant ne le dit pas.",
+        "disabled": "{{name}} (désactivé)",
+        "neverSet": "Le calcul du cycle de vie ne donne jamais « {{state}} ». Est-il fixé autrement, ou inutilisé ?",
+        "unknownStates": "Le calcul donne des valeurs qui ne sont pas des états de cycle de vie : {{names}}. À quoi servent-elles ?",
+        "calculated": "Calculé : voir les états de cycle de vie.",
+        "when": {
+          "from": "à partir de {{date}}",
+          "before": "avant {{date}}",
+          "earlier": "{{delay}} avant {{base}}",
+          "later": "{{delay}} après {{base}}",
+          "is": "{{base}} vaut « {{value}} »",
+          "isNot": "{{base}} ne vaut pas {{value}}",
+          "empty": "{{base}} est vide",
+          "filled": "{{base}} est renseigné",
+          "always": "dans tous les cas",
+          "or": "ou",
+          "units": {
+            "h_one": "{{count}} heure",
+            "h_other": "{{count}} heures",
+            "d_one": "{{count}} jour",
+            "d_other": "{{count}} jours",
+            "w_one": "{{count}} semaine",
+            "w_other": "{{count}} semaines",
+            "M_one": "{{count}} mois",
+            "M_other": "{{count}} mois",
+            "y_one": "{{count}} an",
+            "y_other": "{{count}} ans"
+          },
+          "quote": "« {{value}} »",
+          "until": "jusqu’à {{date}}"
+        },
+        "setState": "Passer à {{state}}"
       },
       "unknownAddresses": "Quelle adresse utilise chaque appliance de {{cluster}} ?"
     },
@@ -4694,7 +4732,8 @@
       "replaces_one": "Remplace {{count}} élément, confirmé ou non.",
       "replaces_other": "Remplace {{count}} éléments, confirmés ou non.",
       "apply": "Mettre à jour la spécification",
-      "unmatched": "Ces profils d’identité ont leur propre flux, mais aucun type d’identité de ce nom n’existe ici ; il est donc laissé de côté : {{names}}."
+      "unmatched": "Ces profils d’identité ont leur propre flux, mais aucun type d’identité de ce nom n’existe ici ; il est donc laissé de côté : {{names}}.",
+      "nothing": "Rien trouvé dans le tenant : laissé tel quel."
     }
   }
 }

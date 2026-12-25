@@ -41,6 +41,9 @@ export type Specification = SpecificationSummary & { content: SpecificationConte
 /** Proposition à la création : contenu, matrice de flux et état de chaque flux (même ordre que `matrix.connections`). */
 export type SpecificationDraft = { content: SpecificationContent; matrix: TemplateContenu; flowPoints: Point[] };
 
+/** Ce qui mène à un état : une date (base décalée de n unités) ou la valeur d'un attribut (vide : non renseigné). */
+export type StateCondition = { kind: "date"; op: "before" | "from"; base: string; n: number; unit: string } | { kind: "value"; op: "is" | "isNot"; base: string; value: string };
+
 /** Miroir de TenantFacts (server/src/services/specifications/tenantFacts.ts). */
 export type TenantFacts = {
   classification: string;
@@ -53,9 +56,10 @@ export type TenantFacts = {
   attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string; inputs: string[] }> }[];
   transforms: number;
   customRules: string[];
-  states: Record<string, { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean }[]>;
+  states: Record<string, { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean; when: StateCondition[][] | null; event: "joiner" | "leaver" | null; sure: boolean }[]>;
+  unknownStates: Record<string, string[]>;
   autoRoles: string[];
-  workflows: { name: string; trigger: string }[];
+  workflows: { name: string; enabled: boolean; trigger: string; events: EventKey[]; sure: boolean; attributes: string[]; states: string[]; steps: { name: string; action: string }[] }[];
 };
 
 export const point = (status: PointStatus, question = ""): Point => ({ status, question, owner: "" });

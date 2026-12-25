@@ -4065,7 +4065,8 @@
         "policies": "Sources that create accounts",
         "sync": "Sources with attribute sync",
         "roles": "Roles given automatically",
-        "workflows": "Workflows on identity events"
+        "workflows": "Workflows of these events",
+        "unplaced": "Not tied to an event"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4075,11 +4076,12 @@
         "attributes": "Identity model: attributes",
         "transforms": "Identity model: calculations, written in words",
         "rules": "Identity model: named and left to confirm. Their code is not copied.",
-        "states": "Identity model: states. Joiner and leaver: what happens in each application.",
-        "policies": "Joiner: accounts created",
+        "states": "Identity model: states, in order, with what leads to each. Joiner and leaver: what happens in each application.",
+        "policies": "Joiner: accounts, to confirm",
         "sync": "Attribute sync: attributes per application",
-        "roles": "Joiner: basic access, left to confirm",
-        "workflows": "One step each, left to confirm. Their content is not read."
+        "roles": "Joiner and mover: one step",
+        "workflows": "One step each, with their own steps as a note. Disabled ones are marked.",
+        "unplaced": "Left out of the events: the tenant does not tie them to one."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4088,9 +4090,9 @@
         "why": "Why a rule exists and who asked for it",
         "planned": "What is planned but not configured yet",
         "people": "Tasks done by people, outside the platform",
-        "delays": "When each lifecycle state starts, and why",
+        "delays": "When a lifecycle state starts, if a custom rule or an unusual script calculates it",
         "urgent": "How an urgent departure is handled",
-        "workflows": "What a workflow is for: it is named, not explained"
+        "workflows": "Why a workflow exists: its steps are listed, not explained"
       },
       "failedTitle": "Some reads failed",
       "failedIntro": "The draft will be missing:",
@@ -4208,14 +4210,10 @@
       "lifecycle": {
         "trigger": {
           "joiner": "A new person appears in: {{sources}}.",
-          "mover": "The department, job or manager changes in: {{sources}}.",
-          "sync": "A name, title or other attribute changes in: {{sources}}, with no change of job.",
-          "leaver": "The end date is reached, or the person is marked as gone, in: {{sources}}."
+          "mover": "An attribute changes in: {{sources}}.",
+          "sync": "An attribute changes in: {{sources}}."
         },
-        "nextRead": "Seen at the next read of the source",
-        "afterRead": "Right after the source is read",
         "accountsWhen": "When access to the application is given",
-        "setState": "Set to {{state}}",
         "whenState": "When the state becomes {{state}}",
         "stateNote": "Lifecycle state “{{name}}”",
         "accessProfiles_one": "{{count}} access profile given",
@@ -4230,12 +4228,52 @@
         },
         "autoRoles_one": "{{count}} role given by criteria: {{names}}",
         "autoRoles_other": "{{count}} roles given by criteria: {{names}}",
-        "workflowWhen": "On its trigger",
+        "workflowWhen": "On the event {{trigger}}",
         "workflowNote": "Workflow “{{name}}”, trigger {{trigger}}",
-        "workflowQuestion": "What does the workflow “{{name}}” do, and does it belong to this event?",
         "syncAction": "Update: {{names}}",
-        "noSync": "No attribute is synchronized today. Is that intended?",
-        "stateFrom": "From when is an identity “{{state}}”?"
+        "stateFrom": "From when is an identity “{{state}}”?",
+        "start": {
+          "joiner": "New person in {{sources}}",
+          "mover": "Change in {{sources}}",
+          "sync": "Change in {{sources}}"
+        },
+        "rolesStep": "Roles given by criteria",
+        "policiesStep": "Create profiles of the sources",
+        "syncStep": "Attribute sync",
+        "accountsQuestion": "Which of these accounts are created on arrival, and which only on request?",
+        "whenAttribute": "When {{names}} changes",
+        "belongs": "Does “{{name}}” belong to this event? The tenant does not say.",
+        "disabled": "{{name}} (disabled)",
+        "neverSet": "The lifecycle calculation never gives “{{state}}”. Is it set another way, or unused?",
+        "unknownStates": "The calculation gives values that are not lifecycle states: {{names}}. What are they for?",
+        "calculated": "Calculated: see the lifecycle states.",
+        "when": {
+          "from": "from {{date}}",
+          "before": "before {{date}}",
+          "earlier": "{{delay}} before {{base}}",
+          "later": "{{delay}} after {{base}}",
+          "is": "{{base}} is “{{value}}”",
+          "isNot": "{{base}} is not {{value}}",
+          "empty": "{{base}} is empty",
+          "filled": "{{base}} is filled in",
+          "always": "in every case",
+          "or": "or",
+          "units": {
+            "h_one": "{{count}} hour",
+            "h_other": "{{count}} hours",
+            "d_one": "{{count}} day",
+            "d_other": "{{count}} days",
+            "w_one": "{{count}} week",
+            "w_other": "{{count}} weeks",
+            "M_one": "{{count}} month",
+            "M_other": "{{count}} months",
+            "y_one": "{{count}} year",
+            "y_other": "{{count}} years"
+          },
+          "quote": "“{{value}}”",
+          "until": "until {{date}}"
+        },
+        "setState": "Set to {{state}}"
       },
       "unknownAddresses": "Which address does each appliance of {{cluster}} use?"
     },
@@ -4694,7 +4732,8 @@
       "replaces_one": "Replaces {{count}} item, confirmed or not.",
       "replaces_other": "Replaces {{count}} items, confirmed or not.",
       "apply": "Update the specification",
-      "unmatched": "These identity profiles have their own flow, but no identity type of that name exists here, so it is left out: {{names}}."
+      "unmatched": "These identity profiles have their own flow, but no identity type of that name exists here, so it is left out: {{names}}.",
+      "nothing": "Nothing found in the tenant: left as it is."
     }
   }
 }

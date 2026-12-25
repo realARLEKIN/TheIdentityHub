@@ -135,16 +135,19 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
         types: facts.profiles.map((p) => ({ id: p.id, name: p.name })),
         attributes: facts.attributes.map((a) => {
           const rules = facts.profiles.filter((p) => a.rules[p.id]).map((p) => ({ profile: p.name, ...a.rules[p.id] }));
+          // Le calcul de l'état se lit mieux état par état que dans le texte d'un transform.
+          const calculated = (id: string) => a.key === "cloudLifecycleState" && facts.unknownStates[id] !== undefined && !a.rules[id].steps[0]?.key.endsWith(".accountAttribute");
+          const unknown = a.key === "cloudLifecycleState" ? [...new Set(Object.values(facts.unknownStates).flat())] : [];
           const custom = [...new Set(rules.map((r) => r.rule).filter(Boolean))];
           return {
             id: a.key,
             name: a.name,
-            values: Object.fromEntries(Object.entries(a.rules).map(([id, r]) => [id, ruleText(r, t)])),
+            values: Object.fromEntries(Object.entries(a.rules).map(([id, r]) => [id, calculated(id) ? d("lifecycle.calculated") : ruleText(r, t)])),
             sources: Object.fromEntries(Object.entries(a.rules).map(([id, r]) => [id, r.inputs.join("\n")])),
             rule: "",
             example: "",
             platform: rules.flatMap((r) => (r.transform || r.rule ? [d(r.rule ? "usesRule" : "usesTransform", { profile: r.profile, name: (r.rule || r.transform)! })] : [])).join("\n"),
-            ...(custom.length ? point("toConfirm", d("customRule", { name: custom.join(", ") })) : rules.some((r) => r.nested) ? point("toConfirm", d("nested")) : point("read")),
+            ...(custom.length ? point("toConfirm", d("customRule", { name: custom.join(", ") })) : unknown.length ? point("toConfirm", d("lifecycle.unknownStates", { names: unknown.join(", ") })) : facts.profiles.some((p) => a.rules[p.id]?.nested && !calculated(p.id)) ? point("toConfirm", d("nested")) : point("read")),
           };
         }),
         states: statesFromTenant(facts, t),
