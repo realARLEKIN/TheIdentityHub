@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
-import { appliancesFromText, groupFlows } from "./clusters";
+import { appliancesFromText, groupFlows, missingAddresses } from "./clusters";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
@@ -75,7 +75,9 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
   assert.ok(!text.includes("custom code") && text.includes("HR: FIRST"));
   // Une adresse manquante se demande ; les flux du cluster tiennent en une ligne, avec les adresses connues.
   assert.ok(text.includes("Which address does each appliance of acme-prod use?") && text.includes("VA-01: 10.0.0.1\\nVA-02: ?"));
-  assert.ok(text.includes('["VA cluster acme-prod\\n10.0.0.1","AD\\ndc01.acme.com\\n10.0.1.2"'));
+  assert.ok(text.includes('["VA-01\\n10.0.0.1\\nVA-02","AD\\ndc01.acme.com\\n10.0.1.2","VA cluster acme-prod to Company\'s IS"'));
+  const reading = { clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.9.9.9" }, { name: "VA-02", address: "10.0.0.2" }] }] };
+  assert.deepEqual(missingAddresses(matrix, spec.content.architecture.clusters, reading).map((x) => [x.system.name, x.address]), [["VA-02", "10.0.0.2"]]);
   assert.ok(text.includes("2 virtual appliances"));
   // « Custom » n'a pas de cluster : le document dit que le cloud s'y connecte directement.
   assert.ok(text.includes("connects directly to 1 system,"));

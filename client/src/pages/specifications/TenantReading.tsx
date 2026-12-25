@@ -8,9 +8,12 @@ import type { SpecificationUpdate } from "@/hooks/useSpecifications";
 import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
-import { draftFromTenant } from "@/lib/specifications/draft";
+import { useUpdateSysteme } from "@/hooks/useFlowMatrix";
+import { missingAddresses } from "@/lib/specifications/clusters";
+import type { SpecMatrix } from "@/lib/specifications/document";
+import { draftFromTenant, isIp } from "@/lib/specifications/draft";
 import { applyReading, lifecycleFindings, unmatchedTypes, type ReadingPart } from "@/lib/specifications/lifecycle";
-import { EVENTS, type Specification } from "@/lib/specifications/types";
+import { EVENTS, point, type Specification } from "@/lib/specifications/types";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -77,7 +80,7 @@ export function CannotSay({ keys }: { keys: string[] }) {
 }
 
 /** Relit un tenant pour une spécification existante : rien n'est remplacé sans avoir été coché. */
-export function TenantReading({ spec, update, onClose }: { spec: Specification; update: SpecificationUpdate; onClose: () => void }) {
+export function TenantReading({ spec, matrix, update, onClose }: { spec: Specification; matrix: SpecMatrix; update: SpecificationUpdate; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const apiError = useApiErrorMessage();
   const { data: environments } = useEnvironnements();
@@ -96,6 +99,8 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
   // Coché d'office : ce qui est vide, et les attributs de source, qui ne remplissent que les vides.
   const [chosen, setChosen] = useState<ReadingPart[]>(() => PARTS.filter((p) => p === "sources" || !size[p]));
   const read = useMutation({ mutationFn: readSpecificationTenant, onError: (err) => toast.error(apiError(err, "specifications.start.readFailed")) });
+  const updateSystem = useUpdateSysteme(spec.matrixId ?? "");
+  const [addresses, setAddresses] = useState(true);
   const draft = useMemo(() => read.data && draftFromTenant(read.data, i18n.getFixedT(spec.language)).content, [read.data, i18n, spec.language]);
 
   if (!read.data || !draft) {
@@ -122,6 +127,21 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
 
   /** Rien lu pour cette partie : la choisir effacerait ce qui est écrit. */
   const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
+  const without = missingAddresses(matrix, spec.content.architecture.clusters, read.data);
+  const found = without.filter((x) => x.address);
+  const parts = chosen.filter((p) => !missing(p));
+  const apply = async () => {
+    if (parts.length) update((c) => applyReading(c, draft, parts));
+    try {
+      if (addresses) for (const { system, address } of found) await updateSystem.mutateAsync({ id: system.id, data: isIp(address) ? { ip: address } : { domain: address } });
+      // La question posée faute d'adresse n'a plus lieu d'être ; une question réécrite reste.
+      const asked = new Set(read.data.clusters.map((c) => i18n.getFixedT(spec.language)("specifications.draft.unknownAddresses", { cluster: c.name })));
+      if (addresses && found.length && found.length === without.length) update((c) => ({ ...c, architecture: { ...c.architecture, clusters: c.architecture.clusters.map((x) => (x.status === "toConfirm" && asked.has(x.question) ? { ...x, ...point("read") } : x)) } }));
+      onClose();
+    } catch (err) {
+      toast.error(apiError(err, "specifications.errors.saveFailed"));
+    }
+  };
   const unmatched = unmatchedTypes(spec.content, draft);
   return (
     <div className="space-y-4">
@@ -133,6 +153,15 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
         <legend className="sr-only">{t("specifications.reading.choose")}</legend>
         <p className="text-base font-medium" aria-hidden="true">{t("specifications.reading.choose")}</p>
+        {without.length > 0 && (
+          <div className="flex items-start gap-2 text-sm">
+            <Checkbox id="reading-addresses" disabled={!found.length} checked={addresses && found.length > 0} onCheckedChange={(on) => setAddresses(on === true)} />
+            <Label htmlFor="reading-addresses" className="flex-wrap font-normal">
+              <span className="font-medium">{t("specifications.reading.addresses")}</span>
+              <span className="text-muted-foreground">{found.length ? found.map((x) => `${x.system.name}: ${x.address}`).join(", ") : t("specifications.reading.noAddress")}</span>
+            </Label>
+          </div>
+        )}
         {PARTS.map((p) => (
           <div key={p} className="flex items-start gap-2 text-sm">
             <Checkbox id={`reading-${p}`} disabled={missing(p)} checked={chosen.includes(p) && !missing(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
@@ -149,11 +178,8 @@ export function TenantReading({ spec, update, onClose }: { spec: Specification; 
           </Button>
           <Button
             type="button"
-            disabled={!chosen.some((p) => !missing(p))}
-            onClick={() => {
-              update((c) => applyReading(c, draft, chosen.filter((p) => !missing(p))));
-              onClose();
-            }}
+            disabled={(!parts.length && !(addresses && found.length)) || updateSystem.isPending}
+            onClick={() => void apply()}
           >
             {t("specifications.reading.apply")}
           </Button>

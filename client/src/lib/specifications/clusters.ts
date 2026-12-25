@@ -1,6 +1,6 @@
 import type { Connection, System, Zone } from "@/lib/types";
 import type { SpecMatrix } from "./document";
-import type { SpecCluster } from "./types";
+import type { SpecCluster, TenantFacts } from "./types";
 
 /*
  * Un cluster d'appliances est une ZONE de la matrice, reliée par son nom : ses appliances sont les
@@ -12,6 +12,12 @@ export const appliancesOf = (m: SpecMatrix, c: SpecCluster): System[] => {
   const zone = clusterZone(m, c);
   return zone ? m.systems.filter((s) => s.zoneId === zone.id) : [];
 };
+
+/** Appliances de la matrice encore sans adresse, avec celle que le tenant donne à l'appliance du même nom. */
+export function missingAddresses(m: SpecMatrix, clusters: SpecCluster[], facts: Pick<TenantFacts, "clusters">): { system: System; address: string }[] {
+  const known = new Map(facts.clusters.flatMap((c) => c.appliances.map((a) => [a.name, a.address] as const)));
+  return clusters.flatMap((c) => appliancesOf(m, c)).filter((s) => !s.ip && !s.domain).map((system) => ({ system, address: known.get(system.name) ?? "" }));
+}
 
 /** Zone réseau d'un cluster : celle qui contient sa zone. */
 export const parentZone = (m: SpecMatrix, z: Zone) => m.zones.find((x) => x.id === z.parentId);

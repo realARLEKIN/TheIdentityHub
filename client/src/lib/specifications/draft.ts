@@ -17,7 +17,7 @@ function ruleText({ steps, inputs }: Rule, t: TFunction): string {
   const previous = t("specifications.draft.previous");
   return steps.map((s) => t(s.key, Object.fromEntries(Object.entries(s.params).map(([k, v]) => [k, v === "@previous" ? previous : v])))).join(" ");
 }
-const isIp = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
+export const isIp = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
 
 export const STANDARD_ATTRIBUTES = ["employeeNumber", "firstName", "lastName", "displayName", "login", "email", "department", "manager", "startDate", "endDate", "lifecycleState"] as const;
 

@@ -29,7 +29,8 @@ test("only hosts and ports leave the connector attributes, never a credential", 
   ]);
   assert.ok(!JSON.stringify(found).includes("P4ss"));
   // Une appliance porte un secret : la requête du pack ne doit jamais lire l'objet entier.
-  assert.deepEqual(Object.keys(SPECIFICATIONS_PACK[0].request.extraction!.mapping!), ["name", "clusterId", "ipAddress", "type"]);
+  assert.deepEqual(Object.keys(SPECIFICATIONS_PACK[0].request.extraction!.mapping!), ["id", "name", "clusterId", "ipAddress", "type"]);
+  assert.deepEqual(SPECIFICATIONS_PACK[1].request.extraction!.mapping, { internalIp: "body.internal_ip", hostname: "body.hostname" });
 });
 
 test("identity profiles become types; a named transform is explained by what it does", () => {
@@ -52,6 +53,17 @@ test("identity profiles become types; a named transform is explained by what it 
   assert.deepEqual(facts.clusters, [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }]);
   assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }], creates: false, sync: [] });
   assert.equal(facts.sources.find((s) => s.name === "Contractors")!.file, true);
+});
+
+test("an appliance is known by its internal address, then the listed one, then its host name", () => {
+  const va = (name: string, extra: object) => ({ name, clusterId: "c1", ...extra });
+  const facts = tenantFacts(ACME as unknown as IscRawModel["data"], { classification: "production", tenantName: "acme", host: "h", failed: [] }, [
+    va("a", { internalIp: "10.0.0.5", ipAddress: "52.1.2.3", hostname: "va-a" }),
+    va("b", { internalIp: "127.0.0.1", ipAddress: "52.1.2.3" }),
+    va("c", { internalIp: null, ipAddress: null, hostname: "va-c" }),
+    va("d", {}),
+  ]);
+  assert.deepEqual(facts.clusters[0].appliances.map((x) => x.address), ["10.0.0.5", "52.1.2.3", "va-c", ""]);
 });
 
 test("a SaaS connector's cluster is SailPoint's own: no appliance, the source has no cluster", () => {

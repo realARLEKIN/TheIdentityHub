@@ -209,22 +209,28 @@ export function ArchitectureSection({ spec, matrix, update, addAppliances, onMat
                 const ids = g.connections.map((x) => x.id);
                 const [from, to] = [system.get(c.sourceId), system.get(c.destinationId)];
                 const p = groupPoint(spec, g);
-                const name = `${g.cluster?.zone.name ?? from?.name} → ${to?.name}`;
+                const name = `${g.cluster?.appliances.map((s) => s.name).join(", ") ?? from?.name} → ${to?.name}`;
                 return (
                   <TableRow key={c.id} className="align-top [&>td]:whitespace-normal">
                     {g.cluster && (
                       <>
-                        <TableCell className="font-medium">{g.cluster.zone.name}</TableCell>
-                        <TableCell className="text-xs [overflow-wrap:anywhere]">
-                          <ul className="space-y-0.5">
+                        {/* Les appliances ouvrent le flux ; leur cluster est la zone où elles se trouvent. */}
+                        <TableCell colSpan={2} className="[overflow-wrap:anywhere]">
+                          <ul className="space-y-1">
                             {g.cluster.appliances.map((s) => (
-                              <li key={s.id}>
-                                <SystemCell system={s} /> <span className={addressOf(s) ? undefined : "text-warning"}>{addressOf(s).replace("\n", ", ") || t("specifications.architecture.noAddress")}</span>
+                              <li key={s.id} className="grid grid-cols-2 gap-4">
+                                <span className="font-medium">
+                                  <SystemCell system={s} />
+                                </span>
+                                <span className={cn("text-xs/5 whitespace-pre-line", !addressOf(s) && "text-warning")}>{addressOf(s) || t("specifications.architecture.noAddress")}</span>
                               </li>
                             ))}
                           </ul>
                         </TableCell>
-                        <TableCell>{parentZone(matrix, g.cluster.zone)?.name ?? "–"}</TableCell>
+                        <TableCell>
+                          {g.cluster.zone.name}
+                          {parentZone(matrix, g.cluster.zone) && <span className="block text-xs text-muted-foreground">{parentZone(matrix, g.cluster.zone)!.name}</span>}
+                        </TableCell>
                       </>
                     )}
                     {(g.cluster ? [to] : [from, to]).map((s, i) => [

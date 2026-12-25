@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
-import { appliancesOf, clusterZone, groupFlows, parentZone, type FlowGroup } from "./clusters";
+import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
 import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
@@ -105,8 +105,8 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       rows: groupFlows(matrix, clusters).map((g) => {
         const c = g.connections[0];
         const [from, to] = [system.get(c.sourceId), system.get(c.destinationId)];
-        const source = g.cluster ? [g.cluster.zone.name, ...g.cluster.appliances.map(addressOf).filter(Boolean)].join("\n") : nameAndAddress(from);
-        return [source, nameAndAddress(to), d("fromTo", { from: g.cluster ? (parentZone(matrix, g.cluster.zone)?.name ?? "?") : zoneName(from), to: zoneName(to) }), portOf(c), state(groupPoint(spec, g))];
+        const source = g.cluster ? g.cluster.appliances.map(nameAndAddress).join("\n") : nameAndAddress(from);
+        return [source, nameAndAddress(to), d("fromTo", { from: g.cluster?.zone.name ?? zoneName(from), to: zoneName(to) }), portOf(c), state(groupPoint(spec, g))];
       }),
     });
   }

@@ -90,6 +90,9 @@ export function endpointsOf(connectorAttributes: unknown): Endpoint[] {
   return [...new Map(out.map((e) => [`${e.host.toLowerCase()}:${e.port}`, e])).values()];
 }
 
+/** Adresse interne, sinon celle de la liste, sinon le nom d'hôte ; une adresse de bouclage ne dit rien. */
+const applianceAddress = (v: Row) => [str(v.internalIp), str(v.ipAddress), str(v.hostname)].find((x) => x && !/^(127\.|0\.0\.0\.0|::1$|localhost)/i.test(x)) ?? "";
+
 export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
   const customRules = new Set<string>();
@@ -213,7 +216,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
     workflows: lifecycle.workflows.map(rawOf).map((w) => workflowFact(w, eventOf)),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,
-      appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: str(v.name), address: str(v.ipAddress) })),
+      appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: str(v.name), address: applianceAddress(v) })),
     })),
     sources,
     profiles,

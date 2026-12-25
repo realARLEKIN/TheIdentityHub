@@ -10,7 +10,7 @@ import { appliquerContenu } from "../flowMatrix/content.service";
 import { envUrlContext, resolveTemplate } from "../template";
 import { loadIscModel } from "../visualizers/isc/load.service";
 import { sharedFlows } from "./appliances";
-import { LIFECYCLE_KEYS, MANAGED_CLIENTS_KEY } from "./pack";
+import { LIFECYCLE_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
 const include = { client: { select: { id: true, name: true, logo: true } }, matrix: { select: { id: true, classification: true } } } as const;
@@ -124,6 +124,12 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     return [];
   };
   const [raw, appliances, roles, workflows] = await Promise.all([loadIscModel(environmentId), list(MANAGED_CLIENTS_KEY), list(LIFECYCLE_KEYS.roles), list(LIFECYCLE_KEYS.workflows)]);
+  // L'adresse interne d'une appliance n'est que dans son état ; à défaut, celle de la liste reste.
+  await mapBounded(appliances, await getSupervisionConcurrency(), async (a) => {
+    const o = a.id ? await runCapability(environmentId, MANAGED_CLIENT_STATUS_KEY, { id: String(a.id), type: String(a.type || "VA") }).catch(() => null) : null;
+    if (o?.covered && !o.confirmationRequired && o.result.status === "ok" && o.result.extracted && !Array.isArray(o.result.extracted)) Object.assign(a, o.result.extracted);
+    else if (!a.ipAddress) failed.add(MANAGED_CLIENT_STATUS_KEY);
+  });
   const states: Record<string, Record<string, unknown>[]> = {};
   await mapBounded(raw.data.identityProfiles, await getSupervisionConcurrency(), async (p) => {
     const id = String(p.id ?? "");

@@ -4102,6 +4102,7 @@
         "isc_identityAttributes_list": "Les noms des attributs d’identité",
         "isc_transforms_list": "Les transforms",
         "isc_managedClients_list": "Les appliances virtuelles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:remote-client:read).",
+        "isc_managedClients_status": "Les adresses internes des appliances virtuelles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:managed-client-status:read).",
         "isc_provisioningPolicies_list": "Comptes créés, pour au moins une source",
         "isc_attributeSync_get": "Synchronisation des attributs, pour au moins une source",
         "isc_lifecycleStates_list": "États de cycle de vie. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
@@ -4722,9 +4723,9 @@
       "later": "Placer {{name}} plus tard"
     },
     "reading": {
-      "title": "Lire les événements depuis le tenant",
+      "title": "Lire depuis le tenant",
       "description": "Lecture seule : rien n’est modifié sur le tenant.",
-      "intro": "Les états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles et workflows sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "intro": "Les appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles et workflows sont lus, puis vous choisissez ce qui entre dans la spécification.",
       "choose": "Ce qu’il faut reprendre dans la spécification",
       "states": "États de cycle de vie",
       "sources": "Attributs source",
@@ -4734,7 +4735,9 @@
       "replaces_other": "Remplace {{count}} éléments, confirmés ou non.",
       "apply": "Mettre à jour la spécification",
       "unmatched": "Ces profils d’identité ont leur propre flux, mais aucun type d’identité de ce nom n’existe ici ; il est donc laissé de côté : {{names}}.",
-      "nothing": "Rien trouvé dans le tenant : laissé tel quel."
+      "nothing": "Rien trouvé dans le tenant : laissé tel quel.",
+      "addresses": "Adresses manquantes des appliances virtuelles",
+      "noAddress": "Le tenant n’en donne aucune pour ces appliances."
     }
   }
 }

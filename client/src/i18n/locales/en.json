@@ -4102,6 +4102,7 @@
         "isc_identityAttributes_list": "Names of the identity attributes",
         "isc_transforms_list": "Transforms",
         "isc_managedClients_list": "Virtual appliances. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:remote-client:read).",
+        "isc_managedClients_status": "Internal addresses of the virtual appliances. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:managed-client-status:read).",
         "isc_provisioningPolicies_list": "Accounts created, for at least one source",
         "isc_attributeSync_get": "Attribute sync, for at least one source",
         "isc_lifecycleStates_list": "Lifecycle states. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
@@ -4722,9 +4723,9 @@
       "later": "Move {{name}} later"
     },
     "reading": {
-      "title": "Read the events from the tenant",
+      "title": "Read from the tenant",
       "description": "Read only: nothing is changed on the tenant.",
-      "intro": "Lifecycle states, provisioning policies, attribute sync, roles and workflows are read, then you choose what goes into the specification.",
+      "intro": "Virtual appliances, lifecycle states, provisioning policies, attribute sync, roles and workflows are read, then you choose what goes into the specification.",
       "choose": "What to bring into the specification",
       "states": "Lifecycle states",
       "sources": "Source attributes",
@@ -4734,7 +4735,9 @@
       "replaces_other": "Replaces {{count}} items, confirmed or not.",
       "apply": "Update the specification",
       "unmatched": "These identity profiles have their own flow, but no identity type of that name exists here, so it is left out: {{names}}.",
-      "nothing": "Nothing found in the tenant: left as it is."
+      "nothing": "Nothing found in the tenant: left as it is.",
+      "addresses": "Missing addresses of the virtual appliances",
+      "noAddress": "The tenant gives none for these appliances."
     }
   }
 }

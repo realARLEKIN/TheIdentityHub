@@ -156,7 +156,7 @@ const CONNECTIONS: Record<string, Obj> = {
   snow: { url: "https://acme.service-now.example", client_secret: "Hunter2" },
 };
 const CLUSTER = { type: "CLUSTER", id: "cl-1", name: "acme-prod" };
-const appliances = ["VA-01", "VA-02"].map((name, i) => ({ id: `va-${i}`, name, clusterId: CLUSTER.id, ipAddress: `10.20.4.1${i + 1}`, type: "VA", secret: "Hunter2" }));
+const appliances = ["VA-01", "VA-02"].map((name, i) => ({ id: `va-${i}`, name, clusterId: CLUSTER.id, ipAddress: null, type: "VA", secret: "Hunter2" }));
 const sources = raw(ACME.sources).map((s) => {
   const src = { ...(s as Obj), cluster: CLUSTER, connectorAttributes: CONNECTIONS[String((s as Obj).id)] ?? {} };
   return B ? { ...src, id: `${(s as Obj).id}-b` } : src;
@@ -175,6 +175,8 @@ http.createServer(async (req, res) => {
   const page = (all: unknown[]) => { const off = +(u.searchParams.get("offset") || 0), lim = +(u.searchParams.get("limit") || 1000); return send(200, all.slice(off, off + lim)); };
   if (u.pathname === "/v3/sources") return page(sources);
   if (u.pathname === "/managed-clients/v1") return page(appliances);
+  const va = appliances.findIndex((x) => u.pathname === `/managed-clients/v1/${x.id}/status`);
+  if (va >= 0) return send(200, { type: "VA", status: "NORMAL", timestamp: "2026-01-01T00:00:00Z", body: { hostname: `va-0${va + 1}`, internal_ip: `10.20.4.1${va + 1}` } });
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));
   if (u.pathname === "/v3/transforms") return page(raw(ACME.transforms));
