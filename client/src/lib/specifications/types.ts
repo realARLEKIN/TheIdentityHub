@@ -50,7 +50,7 @@ export type TenantFacts = {
   tenantName: string;
   host: string;
   failed: string[];
-  clusters: { name: string; appliances: { name: string; address: string }[] }[];
+  clusters: { name: string; appliances: { name: string; listedName: string; address: string }[] }[];
   sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: { host: string; port: string; protocol: string; iqService?: boolean }[]; creates: boolean; sync: string[] }[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string; inputs: string[] }> }[];

@@ -9,8 +9,8 @@ import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { useUpdateSysteme } from "@/hooks/useFlowMatrix";
-import { missingAddresses } from "@/lib/specifications/clusters";
-import type { SpecMatrix } from "@/lib/specifications/document";
+import { applianceUpdates, appliancesOf } from "@/lib/specifications/clusters";
+import { addressOf, type SpecMatrix } from "@/lib/specifications/document";
 import { draftFromTenant, isIp } from "@/lib/specifications/draft";
 import { applyReading, lifecycleFindings, unmatchedTypes, type ReadingPart } from "@/lib/specifications/lifecycle";
 import { EVENTS, point, type Specification } from "@/lib/specifications/types";
@@ -127,16 +127,17 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
 
   /** Rien lu pour cette partie : la choisir effacerait ce qui est écrit. */
   const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
-  const without = missingAddresses(matrix, spec.content.architecture.clusters, read.data);
-  const found = without.filter((x) => x.address);
+  const { clusters } = spec.content.architecture;
+  const without = clusters.flatMap((c) => appliancesOf(matrix, c)).filter((s) => !addressOf(s));
+  const found = applianceUpdates(matrix, clusters, read.data);
   const parts = chosen.filter((p) => !missing(p));
   const apply = async () => {
     if (parts.length) update((c) => applyReading(c, draft, parts));
     try {
-      if (addresses) for (const { system, address } of found) await updateSystem.mutateAsync({ id: system.id, data: isIp(address) ? { ip: address } : { domain: address } });
+      if (addresses) for (const { system, name, address } of found) await updateSystem.mutateAsync({ id: system.id, data: { ...(name && { name }), ...(address && (isIp(address) ? { ip: address } : { domain: address })) } });
       // La question posée faute d'adresse n'a plus lieu d'être ; une question réécrite reste.
       const asked = new Set(read.data.clusters.map((c) => i18n.getFixedT(spec.language)("specifications.draft.unknownAddresses", { cluster: c.name })));
-      if (addresses && found.length && found.length === without.length) update((c) => ({ ...c, architecture: { ...c.architecture, clusters: c.architecture.clusters.map((x) => (x.status === "toConfirm" && asked.has(x.question) ? { ...x, ...point("read") } : x)) } }));
+      if (addresses && without.length && without.every((s) => found.some((x) => x.system.id === s.id && x.address))) update((c) => ({ ...c, architecture: { ...c.architecture, clusters: c.architecture.clusters.map((x) => (x.status === "toConfirm" && asked.has(x.question) ? { ...x, ...point("read") } : x)) } }));
       onClose();
     } catch (err) {
       toast.error(apiError(err, "specifications.errors.saveFailed"));
@@ -153,12 +154,12 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
         <legend className="sr-only">{t("specifications.reading.choose")}</legend>
         <p className="text-base font-medium" aria-hidden="true">{t("specifications.reading.choose")}</p>
-        {without.length > 0 && (
+        {(without.length > 0 || found.length > 0) && (
           <div className="flex items-start gap-2 text-sm">
             <Checkbox id="reading-addresses" disabled={!found.length} checked={addresses && found.length > 0} onCheckedChange={(on) => setAddresses(on === true)} />
-            <Label htmlFor="reading-addresses" className="flex-wrap font-normal">
+            <Label htmlFor="reading-addresses" className="flex-wrap font-normal [overflow-wrap:anywhere]">
               <span className="font-medium">{t("specifications.reading.addresses")}</span>
-              <span className="text-muted-foreground">{found.length ? found.map((x) => `${x.system.name}: ${x.address}`).join(", ") : t("specifications.reading.noAddress")}</span>
+              <span className="text-muted-foreground">{found.length ? found.map((x) => [x.name ? `${x.system.name} → ${x.name}` : x.system.name, x.address].filter(Boolean).join(": ")).join(", ") : t("specifications.reading.noAddress")}</span>
             </Label>
           </div>
         )}

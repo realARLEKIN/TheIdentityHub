@@ -13,10 +13,24 @@ export const appliancesOf = (m: SpecMatrix, c: SpecCluster): System[] => {
   return zone ? m.systems.filter((s) => s.zoneId === zone.id) : [];
 };
 
-/** Appliances de la matrice encore sans adresse, avec celle que le tenant donne à l'appliance du même nom. */
-export function missingAddresses(m: SpecMatrix, clusters: SpecCluster[], facts: Pick<TenantFacts, "clusters">): { system: System; address: string }[] {
-  const known = new Map(facts.clusters.flatMap((c) => c.appliances.map((a) => [a.name, a.address] as const)));
-  return clusters.flatMap((c) => appliancesOf(m, c)).filter((s) => !s.ip && !s.domain).map((system) => ({ system, address: known.get(system.name) ?? "" }));
+/**
+ * Ce qu'une relecture apporte aux appliances de la matrice : un nom à celles qui portent encore celui
+ * d'ISC, une adresse à celles qui n'en ont pas. Ce qui a été saisi à la main reste.
+ */
+export function applianceUpdates(m: SpecMatrix, clusters: SpecCluster[], facts: Pick<TenantFacts, "clusters">): { system: System; name: string; address: string }[] {
+  const known = facts.clusters.flatMap((c) => c.appliances);
+  const taken = new Set(m.systems.map((s) => s.name));
+  return clusters.flatMap((c) => appliancesOf(m, c)).flatMap((system) => {
+    const read = known.find((a) => a.listedName === system.name) ?? known.find((a) => a.name === system.name);
+    let name = "";
+    if (read?.name && read.name !== system.name) {
+      name = read.name;
+      for (let n = 2; taken.has(name); n++) name = `${read.name} (${n})`;
+      taken.add(name);
+    }
+    const address = system.ip || system.domain ? "" : (read?.address ?? "");
+    return name || address ? [{ system, name, address }] : [];
+  });
 }
 
 /** Zone réseau d'un cluster : celle qui contient sa zone. */

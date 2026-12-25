@@ -4736,7 +4736,7 @@
       "apply": "Mettre à jour la spécification",
       "unmatched": "Ces profils d’identité ont leur propre flux, mais aucun type d’identité de ce nom n’existe ici ; il est donc laissé de côté : {{names}}.",
       "nothing": "Rien trouvé dans le tenant : laissé tel quel.",
-      "addresses": "Adresses manquantes des appliances virtuelles",
+      "addresses": "Noms et adresses manquantes des appliances virtuelles",
       "noAddress": "Le tenant n’en donne aucune pour ces appliances."
     }
   }

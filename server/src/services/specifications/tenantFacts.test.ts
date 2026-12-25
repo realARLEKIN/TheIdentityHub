@@ -29,7 +29,7 @@ test("only hosts and ports leave the connector attributes, never a credential", 
   ]);
   assert.ok(!JSON.stringify(found).includes("P4ss"));
   // Une appliance porte un secret : la requête du pack ne doit jamais lire l'objet entier.
-  assert.deepEqual(Object.keys(SPECIFICATIONS_PACK[0].request.extraction!.mapping!), ["id", "name", "clusterId", "ipAddress", "type"]);
+  assert.deepEqual(Object.keys(SPECIFICATIONS_PACK[0].request.extraction!.mapping!), ["id", "name", "description", "clusterId", "ipAddress", "type"]);
   assert.deepEqual(SPECIFICATIONS_PACK[1].request.extraction!.mapping, { internalIp: "body.internal_ip", hostname: "body.hostname" });
 });
 
@@ -50,7 +50,7 @@ test("identity profiles become types; a named transform is explained by what it 
   assert.equal(of("cloudLifecycleState")["ip-emp"].rule, "LCS Calculation");
   assert.equal(of("employeeType")["ip-emp"].nested, true);
   assert.deepEqual(facts.customRules, ["LCS Calculation"]);
-  assert.deepEqual(facts.clusters, [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }]);
+  assert.deepEqual(facts.clusters, [{ name: "acme-prod", appliances: [{ name: "VA-01", listedName: "VA-01", address: "10.0.0.1" }] }]);
   assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }], creates: false, sync: [] });
   assert.equal(facts.sources.find((s) => s.name === "Contractors")!.file, true);
 });
@@ -64,6 +64,9 @@ test("an appliance is known by its internal address, then the listed one, then i
     va("d", {}),
   ]);
   assert.deepEqual(facts.clusters[0].appliances.map((x) => x.address), ["10.0.0.5", "52.1.2.3", "va-c", ""]);
+  const auto = "VA-2c909649a251064b01a251149d8e0000";
+  const named = tenantFacts(ACME as unknown as IscRawModel["data"], { classification: "production", tenantName: "acme", host: "h", failed: [] }, [va(auto, { description: " Paris\n 1 ", hostname: "va-a" }), va(auto, { description: "", hostname: "va-b" }), va(auto, {}), va("VA Lyon", { hostname: "va-d" })]);
+  assert.deepEqual(named.clusters[0].appliances.map((x) => x.name), ["Paris 1", "va-b", auto, "VA Lyon"]);
 });
 
 test("a SaaS connector's cluster is SailPoint's own: no appliance, the source has no cluster", () => {

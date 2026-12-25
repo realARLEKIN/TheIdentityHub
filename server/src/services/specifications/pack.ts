@@ -20,13 +20,13 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
     capability: {
       key: MANAGED_CLIENTS_KEY,
       label: "ISC — Virtual appliances",
-      description: "Virtual appliances of the tenant: name, address and cluster. Never their secret.",
+      description: "Virtual appliances of the tenant: name, description, address and cluster. Never their secret.",
       kind: "collection",
-      contract: { fields: [f("id"), f("name"), f("clusterId"), f("ipAddress"), f("type")] },
+      contract: { fields: [f("id"), f("name"), f("description"), f("clusterId"), f("ipAddress"), f("type")] },
     },
     request: req("ISC - List virtual appliances", "Virtual appliances of the tenant (paginated). Needs the idn:remote-client:read scope and an ORG_ADMIN owner.", "GET", "/managed-clients/v1", {
       pagination: paged,
-      mapping: { id: "id", name: "name", clusterId: "clusterId", ipAddress: "ipAddress", type: "type" },
+      mapping: { id: "id", name: "name", description: "description", clusterId: "clusterId", ipAddress: "ipAddress", type: "type" },
     }),
   },
   {

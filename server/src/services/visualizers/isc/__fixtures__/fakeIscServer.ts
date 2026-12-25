@@ -156,7 +156,7 @@ const CONNECTIONS: Record<string, Obj> = {
   snow: { url: "https://acme.service-now.example", client_secret: "Hunter2" },
 };
 const CLUSTER = { type: "CLUSTER", id: "cl-1", name: "acme-prod" };
-const appliances = ["VA-01", "VA-02"].map((name, i) => ({ id: `va-${i}`, name, clusterId: CLUSTER.id, ipAddress: null, type: "VA", secret: "Hunter2" }));
+const appliances = ["VA-2c909649a251064b01a251149d8e0000", "VA-2c909649a251064b01a251149d8e0001"].map((name, i) => ({ id: `va-${i}`, name, description: i ? "" : "Paris appliance", clusterId: CLUSTER.id, ipAddress: null, type: "VA", secret: "Hunter2" }));
 const sources = raw(ACME.sources).map((s) => {
   const src = { ...(s as Obj), cluster: CLUSTER, connectorAttributes: CONNECTIONS[String((s as Obj).id)] ?? {} };
   return B ? { ...src, id: `${(s as Obj).id}-b` } : src;

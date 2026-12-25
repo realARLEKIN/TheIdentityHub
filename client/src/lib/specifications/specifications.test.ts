@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
-import { appliancesFromText, groupFlows, missingAddresses } from "./clusters";
+import { appliancesFromText, applianceUpdates, groupFlows } from "./clusters";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
@@ -43,7 +43,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     tenantName: "acme",
     host: "acme.identitynow.com",
     failed: [],
-    clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }, { name: "VA-02", address: "" }] }],
+    clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", listedName: "VA-01", address: "10.0.0.1" }, { name: "VA-02", listedName: "VA-02", address: "" }] }],
     sources: [
       { name: "AD", type: "Active Directory - Direct", cluster: "acme-prod", file: false, endpoints: [{ host: "dc01.acme.com", port: "636", protocol: "LDAPS" }, { host: "10.0.1.2", port: "636", protocol: "LDAPS" }, { host: "iqs.acme.com", port: "5051", protocol: "TLS", iqService: true }], creates: true, sync: ["mail"] },
       { name: "Custom", type: "Web Services", cluster: null, file: false, endpoints: [], creates: true, sync: [] },
@@ -76,8 +76,11 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
   // Une adresse manquante se demande ; les flux du cluster tiennent en une ligne, avec les adresses connues.
   assert.ok(text.includes("Which address does each appliance of acme-prod use?") && text.includes("VA-01: 10.0.0.1\\nVA-02: ?"));
   assert.ok(text.includes('["VA-01\\n10.0.0.1\\nVA-02","AD\\ndc01.acme.com\\n10.0.1.2","VA cluster acme-prod to Company\'s IS"'));
-  const reading = { clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.9.9.9" }, { name: "VA-02", address: "10.0.0.2" }] }] };
-  assert.deepEqual(missingAddresses(matrix, spec.content.architecture.clusters, reading).map((x) => [x.system.name, x.address]), [["VA-02", "10.0.0.2"]]);
+  const reading = { clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", listedName: "VA-01", address: "10.9.9.9" }, { name: "VA-02", listedName: "VA-02", address: "10.0.0.2" }] }] };
+  const updates = (r: typeof reading) => applianceUpdates(matrix, spec.content.architecture.clusters, r).map((x) => [x.system.name, x.name, x.address]);
+  assert.deepEqual(updates(reading), [["VA-02", "", "10.0.0.2"]]);
+  // Le nom d'ISC est remplacé, sans créer d'homonyme.
+  assert.deepEqual(updates({ clusters: [{ name: "acme-prod", appliances: ["VA-01", "VA-02"].map((listedName) => ({ name: "Paris", listedName, address: "" })) }] }), [["VA-01", "Paris", ""], ["VA-02", "Paris (2)", ""]]);
   assert.ok(text.includes("2 virtual appliances"));
   // « Custom » n'a pas de cluster : le document dit que le cloud s'y connecte directement.
   assert.ok(text.includes("connects directly to 1 system,"));

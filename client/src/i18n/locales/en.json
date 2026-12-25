@@ -4736,7 +4736,7 @@
       "apply": "Update the specification",
       "unmatched": "These identity profiles have their own flow, but no identity type of that name exists here, so it is left out: {{names}}.",
       "nothing": "Nothing found in the tenant: left as it is.",
-      "addresses": "Missing addresses of the virtual appliances",
+      "addresses": "Names and missing addresses of the virtual appliances",
       "noAddress": "The tenant gives none for these appliances."
     }
   }

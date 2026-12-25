@@ -23,7 +23,7 @@ export type TenantFacts = {
   host: string;
   /** Lectures qui ont échoué (clé de capability) : le brouillon est alors incomplet. */
   failed: string[];
-  clusters: { name: string; appliances: { name: string; address: string }[] }[];
+  clusters: { name: string; appliances: { name: string; /** Nom dans ISC, quand `name` vient d'ailleurs : il retrouve une appliance déjà nommée ainsi. */ listedName: string; address: string }[] }[];
   sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: Endpoint[]; /** Politique de création, et attributs tenus à jour sur les comptes. */ creates: boolean; sync: string[] }[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, AttributeRule> }[];
@@ -92,6 +92,12 @@ export function endpointsOf(connectorAttributes: unknown): Endpoint[] {
 
 /** Adresse interne, sinon celle de la liste, sinon le nom d'hôte ; une adresse de bouclage ne dit rien. */
 const applianceAddress = (v: Row) => [str(v.internalIp), str(v.ipAddress), str(v.hostname)].find((x) => x && !/^(127\.|0\.0\.0\.0|::1$|localhost)/i.test(x)) ?? "";
+
+/** La description d'abord ; « VA-<identifiant> » n'est que le nom donné d'office, le nom d'hôte en dit plus. */
+const applianceName = (v: Row) => {
+  const name = str(v.name);
+  return str(v.description).replace(/\s+/g, " ").slice(0, 80).trim() || (/^VA-[0-9a-f-]{32,36}$/i.test(name) && str(v.hostname)) || name;
+};
 
 export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
@@ -216,7 +222,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
     workflows: lifecycle.workflows.map(rawOf).map((w) => workflowFact(w, eventOf)),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,
-      appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: str(v.name), address: applianceAddress(v) })),
+      appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: applianceName(v), listedName: str(v.name), address: applianceAddress(v) })),
     })),
     sources,
     profiles,

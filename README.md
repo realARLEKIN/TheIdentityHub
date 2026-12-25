@@ -241,6 +241,7 @@ Write the specification of an identity governance integration from its key data,
 - **Document** in English or French, previewed on screen and downloaded as a **Word file** with its diagram.
 - Only host names, addresses, ports and protocols are kept from a source's connection settings: passwords and tokens never leave the server, and the code of custom rules is not copied, only their name.
 - The **internal address of an appliance** comes from its status (`GET /managed-clients/v1/{id}/status`, scope `idn:managed-client-status:read`). **Read from the tenant** also fills in the missing ones of an existing matrix, without touching those already written.
+- An appliance is **named by its description** in ISC, then its name, or its host name when ISC only gave it a default `VA-<id>`. Reading the tenant again renames the appliances that still have their ISC name.
 - Reading virtual appliances and their addresses, lifecycle states, roles and workflows needs calls that an ISC kit installed earlier gets with **Update**. Without them, the rest is still read.
 - One specification per client. Specifications and flow matrices are not part of export packages.
 
