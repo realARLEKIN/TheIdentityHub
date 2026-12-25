@@ -231,7 +231,7 @@ Write the specification of an identity governance integration from its key data,
 <summary>Details</summary>
 
 - **Two ways to start**: *read an existing tenant* (sources and their addresses, virtual appliances, identity profiles, attributes and transforms put into words), or *fill it in step by step* from a standard model. Reading writes nothing to the tenant and goes through the API catalog.
-- **Architecture** draws its diagram from the client's own **flow matrix**: systems, name or IP, zones, protocol and port are edited here or on the matrix, it is the same data.
+- **Architecture** draws its diagram from the client's own **flow matrix**: systems, name or IP, zones, protocol and port are edited here or on the matrix, it is the same data. Sources on a SaaS connector are drawn from the ISC tenant itself, the others from their virtual appliance cluster.
 - **Identity model**: one column per identity type, with the rule and an example per attribute. How it is done in ISC is kept as a note, outside the document.
 - Every item is **To confirm**, **Read from tenant** or **Confirmed**. What is left open, with its question and who can answer, is listed at the end of the document.
 - **Document** in English or French, previewed on screen and downloaded as a **Word file** with its diagram.

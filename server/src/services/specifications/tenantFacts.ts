@@ -37,6 +37,12 @@ const URL_VALUE = /^(jdbc:)?([a-z][a-z0-9+]*):(?:[a-z0-9]+:)?(?:@?\/\/|@)(?:[^/@
 const HOST_VALUE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 const ADDRESS_KEY = /(url|host|hostname|server)$/i;
 
+/**
+ * Cluster hébergé par SailPoint pour les connecteurs SaaS : ce n'est pas une appliance du client,
+ * la connexion part du tenant ISC lui-même.
+ */
+const SAAS_CLUSTER = /^sp_connect_proxy_cluster/i;
+
 /** Valeurs que la phrase d'un transform nomme déjà clairement. */
 const SIMPLE = new Set(["accountAttribute", "identityAttribute", "static"]);
 
@@ -116,19 +122,21 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
   });
 
   const clusterNames = new Map<string, string>();
+  const saasClusters = new Set<string>();
   const sources = data.sources.map(rawOf).map((s) => {
     const cluster = obj(s.cluster);
-    if (str(cluster.id)) clusterNames.set(str(cluster.id), str(cluster.name) || str(cluster.id));
+    if (SAAS_CLUSTER.test(str(cluster.name))) saasClusters.add(str(cluster.id));
+    else if (str(cluster.id)) clusterNames.set(str(cluster.id), str(cluster.name) || str(cluster.id));
     const type = str(s.type) || str(s.connectorName);
     return {
       name: str(s.name),
       type,
-      cluster: str(cluster.id) ? clusterNames.get(str(cluster.id))! : null,
+      cluster: clusterNames.get(str(cluster.id)) ?? null,
       file: /delimited|flat ?file/i.test(type),
       endpoints: endpointsOf({ connectorName: s.connectorName, ...obj(s.connectorAttributes) }),
     };
   });
-  for (const v of appliances) if (str(v.clusterId) && !clusterNames.has(str(v.clusterId))) clusterNames.set(str(v.clusterId), str(v.clusterId));
+  for (const v of appliances) if (str(v.clusterId) && !clusterNames.has(str(v.clusterId)) && !saasClusters.has(str(v.clusterId))) clusterNames.set(str(v.clusterId), str(v.clusterId));
 
   return {
     ...env,

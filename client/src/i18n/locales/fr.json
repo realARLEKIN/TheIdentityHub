@@ -4204,7 +4204,9 @@
       "points": "Points à confirmer",
       "section": "Section",
       "point": "Point",
-      "owner": "Qui peut répondre"
+      "owner": "Qui peut répondre",
+      "direct_one": "Le cloud de SailPoint se connecte directement à {{count}} système, sans appliance.",
+      "direct_other": "Le cloud de SailPoint se connecte directement à {{count}} systèmes, sans appliance."
     },
     "standard": {
       "zones": {

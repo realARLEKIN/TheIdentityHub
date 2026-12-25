@@ -57,7 +57,10 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
   assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["HR: FIRST", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
   // Les notes techniques servent à la configuration, jamais au document.
   const { spec, matrix } = saved(draft);
-  assert.ok(!JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("custom code"));
+  const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
+  assert.ok(!text.includes("custom code"));
+  // « Custom » n'a pas de cluster : le document dit que le cloud s'y connecte directement.
+  assert.ok(text.includes("connects directly to 1 system,"));
 });
 
 test("document: a flow with no saved status stays to confirm, and the table shows it", () => {

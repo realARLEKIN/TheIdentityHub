@@ -51,11 +51,12 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const appliances = clusters.reduce((n, c) => n + c.count, 0);
   const clusterSystems = new Set(matrix.systems.filter((s) => clusters.some((c) => c.name === s.name)).map((s) => s.id));
   const targets = new Set(matrix.connections.filter((c) => clusterSystems.has(c.sourceId) && !system.get(c.destinationId)?.name.startsWith("SailPoint")).map((c) => c.destinationId)).size;
+  const direct = new Set(matrix.connections.filter((c) => system.get(c.sourceId)?.name.startsWith("SailPoint") && !clusterSystems.has(c.destinationId)).map((c) => c.destinationId)).size;
   // « Aucun port entrant » n'est écrit que si la matrice le montre.
   const outboundOnly = clusterSystems.size > 0 && !matrix.connections.some((c) => clusterSystems.has(c.destinationId));
   blocks.push({
     kind: "text",
-    text: [d("cloud"), appliances > 0 && d("appliances", { count: appliances }), targets > 0 && d("targets", { count: targets }), outboundOnly && d("outbound")].filter(Boolean).join(" "),
+    text: [d("cloud"), appliances > 0 && d("appliances", { count: appliances }), targets > 0 && d("targets", { count: targets }), outboundOnly && d("outbound"), direct > 0 && d("direct", { count: direct })].filter(Boolean).join(" "),
   });
   if (matrix.systems.length) blocks.push({ kind: "diagram" });
 

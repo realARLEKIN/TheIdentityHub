@@ -48,3 +48,11 @@ test("identity profiles become types; a named transform is explained by what it 
   assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }] });
   assert.equal(facts.sources.find((s) => s.name === "Contractors")!.file, true);
 });
+
+test("a SaaS connector's cluster is SailPoint's own: no appliance, the source has no cluster", () => {
+  const cluster = { id: "saas", name: "sp_connect_proxy_cluster" };
+  const data = { ...ACME, sources: [{ raw: { id: "x", name: "Entra", type: "Entra SaaS", cluster, connectorAttributes: {} } }] } as unknown as IscRawModel["data"];
+  const facts = tenantFacts(data, { classification: "production", tenantName: "acme", host: "h", failed: [] }, [{ name: "proxy", clusterId: "saas", ipAddress: "10.0.0.9" }]);
+  assert.deepEqual(facts.clusters, []);
+  assert.equal(facts.sources[0].cluster, null);
+});
