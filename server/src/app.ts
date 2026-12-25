@@ -105,11 +105,12 @@ export function createApp() {
   app.use(requestGuard);
   app.use(morgan("dev"));
   // Les deux routes d'exécution transportent les fichiers fournis à l'appel (base64, plafonnés
-  // à 50 Mo au total côté schéma) : limite élargie pour elles seules.
+  // à 50 Mo au total côté schéma) : limite élargie, comme pour une
+  // spécification, qui porte les contrats d'interface de toutes les sources.
   const jsonLarge = express.json({ limit: "80mb" });
   const jsonStandard = express.json({ limit: "2mb" });
   app.use((req, res, next) =>
-    req.path === "/api/api-catalog/run" || req.path === "/api/bulk-operations/run" ? jsonLarge(req, res, next) : jsonStandard(req, res, next)
+    req.path === "/api/api-catalog/run" || req.path === "/api/bulk-operations/run" || req.path.startsWith("/api/specifications") ? jsonLarge(req, res, next) : jsonStandard(req, res, next)
   );
 
   // Journal des activités de configuration (nourrit le contexte de l'assistant).

@@ -11,6 +11,14 @@ export type SpecState = Point & { id: string; name: string; from: string; access
 /** Planification de fond. `platform` : expression exacte, pour la configuration, hors document. */
 export type SpecSchedule = Point & { id: string; category: string; name: string; when: string; timeZone: string; enabled: boolean; platform: string };
 
+/** Contrat d'interface : huit parties, toujours les mêmes et dans le même ordre. */
+export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "access", "rules"] as const;
+export type ContractPartKey = (typeof CONTRACT_PARTS)[number];
+/** `platform` : pour la configuration, hors document. `unread` : la lecture du tenant n'a pas abouti. */
+export type ContractPart = Point & { rows: string[][]; note: string; platform: string; unread: boolean };
+export type SpecRequest = { id: string; name: string; method: string; url: string; headers: string; body: string; response: string; root: string; paging: string; success: string };
+export type SpecContract = { id: string; name: string; type: string; direction: "" | "read" | "readWrite"; parts: Record<ContractPartKey, ContractPart>; requests: SpecRequest[] };
+
 /** Couloirs d'un flux, de gauche à droite. */
 export const LANES = ["source", "platform", "application", "people"] as const;
 export type Lane = (typeof LANES)[number];
@@ -26,6 +34,7 @@ export type Lifecycle = Record<EventKey, LifecycleEvent>;
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
+  contracts: SpecContract[];
   schedules: SpecSchedule[];
   lifecycle: Lifecycle;
 };
@@ -57,6 +66,32 @@ export type TenantFacts = {
   failed: string[];
   clusters: { name: string; appliances: { name: string; listedName: string; address: string }[] }[];
   sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: { host: string; port: string; protocol: string; iqService?: boolean }[]; creates: boolean; sync: string[] }[];
+  contracts: {
+    id: string;
+    name: string;
+    type: string;
+    description: string;
+    owner: string;
+    cluster: string | null;
+    file: boolean;
+    writes: boolean | null;
+    profiles: string[];
+    deleteThreshold: number | null;
+    settings: { key: string; value: string }[];
+    otherSettings: string[];
+    secrets: number;
+    requests: { name: string; operation: string; method: string; url: string; headers: { name: string; value: string }[]; body: string; response: { attribute: string; path: string }[]; root: string; paging: { size: string; offset: string } | null; success: string[]; before: string; after: string; parent: string; curl: boolean; typed: boolean; unread: string[] }[];
+    schema: { attributes: { name: string; type: string; multi: boolean; entitlement: boolean; group: string }[]; accountId: string; accountName: string } | null;
+    correlation: { identity: string; account: string; operation: string; ignoreCase: boolean; match: string; filter: string }[] | null;
+    create: { name: string; steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; required: boolean; pattern: string; hidden: boolean }[] | null;
+    creates: boolean;
+    sync: { identity: string; account: string }[] | null;
+    syncOff: number;
+    access: { name: string; enabled: boolean; entitlements: string[]; apps: string[] }[] | null;
+    rules: { key: string; name: string }[];
+    manager: { account: string; identity: string } | null;
+    nativeChange: { enabled: boolean; operations: string[] } | null;
+  }[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string; inputs: string[] }> }[];
   transforms: number;

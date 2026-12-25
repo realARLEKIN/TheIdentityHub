@@ -10,15 +10,16 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArchitectureSection } from "./ArchitectureSection";
+import { ContractsSection } from "./ContractsSection";
 import { DocumentSection } from "./DocumentSection";
 import { IdentityModelSection } from "./IdentityModelSection";
 import { LifecycleSection } from "./LifecycleSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { TenantReading } from "./TenantReading";
 
-const SECTIONS = ["architecture", "identityModel", "lifecycle", "schedules", "document"] as const;
+const SECTIONS = ["architecture", "contracts", "identityModel", "lifecycle", "schedules", "document"] as const;
 type Section = (typeof SECTIONS)[number];
-const DESCRIPTION: Record<Section, string> = { architecture: "architecture", identityModel: "identity", lifecycle: "lifecycle", schedules: "schedules", document: "preview" };
+const DESCRIPTION: Record<Section, string> = { architecture: "architecture", contracts: "contracts", identityModel: "identity", lifecycle: "lifecycle", schedules: "schedules", document: "preview" };
 
 export function SpecificationPage() {
   const { t, i18n } = useTranslation();
@@ -26,7 +27,7 @@ export function SpecificationPage() {
   const [params, setParams] = useSearchParams();
   const section = SECTIONS.find((s) => s === params.get("section")) ?? "architecture";
   // Relecture d'un tenant : un écran à part, dans l'adresse pour que « précédent » en sorte.
-  const readable = section === "architecture" || section === "lifecycle" || section === "schedules";
+  const readable = section === "architecture" || section === "contracts" || section === "lifecycle" || section === "schedules";
   const reading = readable && params.has("read");
   const spec = useSpecification(specificationId);
   const matrix = useSpecificationMatrix(spec.data?.matrixId);
@@ -76,6 +77,7 @@ export function SpecificationPage() {
           }
         />
         {section === "architecture" && !reading && <ArchitectureSection spec={spec.data} matrix={matrix} update={spec.update} addAppliances={spec.addAppliances} onMatrix={(id) => spec.setMatrix.mutate(id)} />}
+        {section === "contracts" && !reading && <ContractsSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "contracts", read: "1" })} />}
         {section === "identityModel" && <IdentityModelSection spec={spec.data} update={spec.update} />}
         {section === "lifecycle" && !reading && <LifecycleSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "lifecycle", read: "1" })} />}
         {section === "schedules" && !reading && <SchedulesSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "schedules", read: "1" })} />}

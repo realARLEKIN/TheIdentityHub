@@ -60,6 +60,29 @@ const lifecycleEventSchema = z
   })
   .default(emptyEvent);
 
+/** Contrat d'interface d'un système : huit parties, toujours les mêmes et dans le même ordre. */
+export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "access", "rules"] as const;
+const cell = z.string().trim().max(20_000).default("");
+const contractPartSchema = pointSchema.extend({
+  /** Une ligne par élément ; les colonnes dépendent de la partie. */
+  rows: z.array(z.array(cell).max(4)).max(20_000).default([]),
+  note: cell,
+  /** Pour la configuration, hors document. */
+  platform: cell,
+  /** La lecture du tenant n'a pas abouti pour cette partie. */
+  unread: z.boolean().default(false),
+});
+const emptyPart = () => contractPartSchema.parse({});
+const contractSchema = z.object({
+  id,
+  name: z.string().trim().min(1).max(200),
+  type: text,
+  direction: z.enum(["", "read", "readWrite"]).default(""),
+  parts: z.object(Object.fromEntries(CONTRACT_PARTS.map((p) => [p, contractPartSchema.default(emptyPart)])) as Record<(typeof CONTRACT_PARTS)[number], z.ZodDefault<typeof contractPartSchema>>),
+  /** Requêtes HTTP d'un connecteur Web Services, dans l'ordre. */
+  requests: z.array(z.object({ id, name: text, method: z.string().trim().max(20).default(""), url: cell, headers: cell, body: cell, response: cell, root: text, paging: text, success: text })).max(500).default([]),
+});
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -78,6 +101,7 @@ export const specificationContentSchema = z.object({
     })
     .default({ types: [], attributes: [], states: [] }),
   // Une spécification d'avant cette section s'ouvre avec des événements vides.
+  contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */
   schedules: z.array(pointSchema.extend({ id, category: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(500), when: text, timeZone: text, enabled: z.boolean().default(true), platform: text })).max(2_000).default([]),
   lifecycle: z.object({ joiner: lifecycleEventSchema, mover: lifecycleEventSchema, sync: lifecycleEventSchema, leaver: lifecycleEventSchema }).default(() => ({ joiner: emptyEvent(), mover: emptyEvent(), sync: emptyEvent(), leaver: emptyEvent() })),

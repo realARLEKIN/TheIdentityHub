@@ -13,7 +13,7 @@ import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
-import { lifecycleFindings, names } from "@/lib/specifications/lifecycle";
+import { contractsFinding, lifecycleFindings, names } from "@/lib/specifications/lifecycle";
 import { schedulesFinding } from "@/lib/specifications/schedules";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
@@ -82,6 +82,7 @@ export function NewSpecificationPage() {
       ["rules", names(facts.customRules)],
       ...lifecycleFindings(facts, t),
       schedulesFinding(facts, t),
+      contractsFinding(facts, t),
     ];
     return (
       <div className="space-y-4">

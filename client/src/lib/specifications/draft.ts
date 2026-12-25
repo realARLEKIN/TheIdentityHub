@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import type { TemplateConnexion, TemplateContenu } from "@/lib/types";
+import { contractsFromTenant, standardContracts } from "./contracts";
 import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
+import { ruleText } from "./ruleText";
 import { schedulesFromTenant, standardSchedules } from "./schedules";
 import { point, type Point, type SpecificationDraft, type SpecLanguage, type TenantFacts } from "./types";
 
@@ -11,13 +13,6 @@ const zone = (name: string, color: string, parent: string | null = null) => ({ n
 const CLUSTER_COLOR = "#7c3aed";
 const COMPANY_COLOR = "#d97706";
 const system = (name: string, extra: Partial<TemplateContenu["systems"][number]> = {}) => ({ name, description: null, ip: null, domain: null, zone: null, ...extra });
-type Rule = TenantFacts["attributes"][number]["rules"][string];
-/** Une règle lue, en phrases : une correspondance simple se lit « Source: attribut ». */
-function ruleText({ steps, inputs }: Rule, t: TFunction): string {
-  if (steps.length === 1 && steps[0].key.endsWith(".accountAttribute")) return inputs[0] ?? String(steps[0].params.label).replace(".", ": ");
-  const previous = t("specifications.draft.previous");
-  return steps.map((s) => t(s.key, Object.fromEntries(Object.entries(s.params).map(([k, v]) => [k, v === "@previous" ? previous : v])))).join(" ");
-}
 export const isIp = (v: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
 
 export const STANDARD_ATTRIBUTES = ["employeeNumber", "firstName", "lastName", "displayName", "login", "email", "department", "manager", "startDate", "endDate", "lifecycleState"] as const;
@@ -64,6 +59,7 @@ export function standardDraft(t: TFunction): SpecificationDraft {
         }),
         states: standardStates(t),
       },
+      contracts: standardContracts(t),
       schedules: standardSchedules(t),
       lifecycle: standardLifecycle(t),
     },
@@ -157,6 +153,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction, lang: SpecLang
         }),
         states: statesFromTenant(facts, t),
       },
+      contracts: contractsFromTenant(facts, t),
       schedules: schedulesFromTenant(facts, t, lang),
       lifecycle: lifecycleFromTenant(facts, t),
     },

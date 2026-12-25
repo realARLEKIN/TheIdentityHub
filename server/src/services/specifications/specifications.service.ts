@@ -11,7 +11,8 @@ import { envUrlContext, resolveTemplate } from "../template";
 import { loadIscModel } from "../visualizers/isc/load.service";
 import { loadSchedules, scheduleWeek } from "../visualizers/schedules/load.service";
 import { sharedFlows } from "./appliances";
-import { LIFECYCLE_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
+import type { ContractReads } from "./contractFacts";
+import { CONTRACT_KEYS, LIFECYCLE_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
 const include = { client: { select: { id: true, name: true, logo: true } }, matrix: { select: { id: true, classification: true } } } as const;
@@ -131,12 +132,27 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     if (o?.covered && !o.confirmationRequired && o.result.status === "ok" && o.result.extracted && !Array.isArray(o.result.extracted)) Object.assign(a, o.result.extracted);
     else if (!a.ipAddress) failed.add(MANAGED_CLIENT_STATUS_KEY);
   });
+  const reads: ContractReads = { correlation: {}, nativeChange: {}, accessProfiles: null };
+  const profiles = await runCapability(environmentId, CONTRACT_KEYS.accessProfiles, {}).catch(() => null);
+  if (profiles?.covered && !profiles.confirmationRequired && profiles.result.status === "ok" && Array.isArray(profiles.result.extracted)) {
+    reads.accessProfiles = profiles.result.extracted as Record<string, unknown>[];
+    if (profiles.result.truncated) failed.add(CONTRACT_KEYS.accessProfiles);
+  } else failed.add(CONTRACT_KEYS.accessProfiles);
+  await mapBounded(
+    raw.data.sources.flatMap((s) => (s.id ? (["correlation", "nativeChange"] as const).map((part) => ({ part, id: String(s.id) })) : [])),
+    await getSupervisionConcurrency(),
+    async ({ part, id }) => {
+      const o = await runCapability(environmentId, CONTRACT_KEYS[part], { sourceId: id }).catch(() => null);
+      if (o?.covered && !o.confirmationRequired && o.result.status === "ok" && o.result.extracted && !Array.isArray(o.result.extracted)) reads[part][id] = o.result.extracted as Record<string, unknown>;
+      else failed.add(CONTRACT_KEYS[part]);
+    }
+  );
   const states: Record<string, Record<string, unknown>[]> = {};
   await mapBounded(raw.data.identityProfiles, await getSupervisionConcurrency(), async (p) => {
     const id = String(p.id ?? "");
     if (id) states[id] = await list(LIFECYCLE_KEYS.states, { identityProfileId: id });
   });
-  const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list", "isc.provisioningPolicies.list", "isc.attributeSync.get"];
+  const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list", "isc.sources.schemas", "isc.provisioningPolicies.list", "isc.attributeSync.get"];
   for (const s of raw.statuses) if (NEEDED.includes(s.key) && s.status !== "ok") failed.add(s.key);
   // Même lecture que l'agenda des planifications : ce qui y manque manque ici aussi, et se dit.
   const agenda = await loadSchedules(environmentId).catch(() => null);
@@ -153,6 +169,7 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     { classification: env.classification, tenantName: env.tenantName, host, failed: [...failed] },
     appliances,
     { states, roles, workflows },
-    agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : []
+    agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : [],
+    reads
   );
 }

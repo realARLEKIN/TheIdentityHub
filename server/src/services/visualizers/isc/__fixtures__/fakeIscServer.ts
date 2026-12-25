@@ -155,10 +155,34 @@ const CONNECTIONS: Record<string, Obj> = {
   ad: { domainSettings: [{ domainDN: "DC=acme,DC=example", user: "ACME\\svc-isc", password: "Hunter2", port: "636", useSSL: true, servers: ["dc01.acme.example", "10.20.1.10"] }], IQServiceHost: "iqs01.acme.example", IQServicePort: "5051", useTLSForIQService: true, IQServicePassword: "Hunter2" },
   snow: { url: "https://acme.service-now.example", client_secret: "Hunter2" },
 };
+// Un connecteur Web Services, avec des secrets écrits en dur là où un vrai tenant en a parfois.
+const WEB_SERVICES: Obj = {
+  id: "badge", name: "Badge system", type: "Web Services", description: "Opens the doors of the offices", authoritative: false, deleteThreshold: 10, owner: { type: "IDENTITY", id: owner.id, name: "Marc Lenoir" },
+  features: ["PROVISIONING", "ENABLE", "DISCOVER_SCHEMA"], beforeProvisioningRule: { type: "RULE", id: "r-1", name: "Badge zones" },
+  connectorAttributes: {
+    genericWebServiceBaseUrl: "https://badges.acme.example/api/v2", authenticationMethod: "OAuth2Login", grant_type: "CLIENT_CREDENTIALS", token_url: "https://badges.acme.example/oauth/token", timeoutInSeconds: "60",
+    client_id: "Hunter2-id", client_secret: "Hunter2", accesstoken: "Hunter2", oauth_request_parameters: { audience: "Hunter2" }, enableHasMore: false, encrypted: "accesstoken,refresh_token,client_secret",
+    connectionParameters: [
+      { sequenceNumberForEndpoint: "2", uniqueNameForEndPoint: "Account Aggregation", operationType: "Account Aggregation", httpMethodType: "GET", contextUrl: "/holders?limit=100&offset=$offset$&api_key=Hunter2", header: { Accept: "application/json", Authorization: "Bearer $application.accesstoken$" }, body: { bodyFormat: "raw", jsonBody: null, bodyFormData: null }, resMappingObj: { holderId: "id", email: "contact.email", zones: "zones[*].code" }, rootPath: "$.holders[*]", paginationSteps: "$offset$ = $offset$ + $limit$", pagingInitialOffset: 0, pagingSize: 100, responseCode: ["200"] },
+      { sequenceNumberForEndpoint: "1", uniqueNameForEndPoint: "Test Connection", operationType: "Test Connection", httpMethodType: "GET", contextUrl: "/health", header: null, body: { bodyFormat: "raw", jsonBody: null, bodyFormData: null }, resMappingObj: null, rootPath: null, paginationSteps: null, pagingInitialOffset: 0, pagingSize: 50, responseCode: [null], curlEnabled: false },
+      { sequenceNumberForEndpoint: "3", uniqueNameForEndPoint: "Create Account", operationType: "Create Account", httpMethodType: "POST", contextUrl: "/holders", header: { "Content-Type": "application/json", "X-Site": "Hunter2" }, body: { bodyFormat: "raw", jsonBody: '{"email":"$plan.email$","staffNumber":"$plan.employeeNumber$","active":$plan.active$,"site":"PARIS","login":{"password":"Hunter2"}}', bodyFormData: null }, resMappingObj: { holderId: "id" }, rootPath: "$", responseCode: ["201"] },
+    ],
+  },
+};
+const BADGE_SCHEMA = [{ id: "s-b", name: "account", nativeObjectType: "User", identityAttribute: "holderId", displayAttribute: "email", attributes: [{ name: "holderId", type: "STRING" }, { name: "email", type: "STRING" }, { name: "employeeNumber", type: "STRING" }, { name: "zones", type: "STRING", isMulti: true, isEntitlement: true, schema: { type: "CONNECTOR_SCHEMA", id: "s-z", name: "zone" } }] }];
+const BADGE_POLICY = [{ name: "Account", usageType: "CREATE", fields: [
+  { name: "email", type: "string", isRequired: true, transform: { type: "identityAttribute", attributes: { name: "email" } } },
+  { name: "site", type: "string", isRequired: false, transform: { type: "static", attributes: { value: "PARIS" } } },
+  { name: "password", type: "secret", isRequired: true, transform: { type: "static", attributes: { value: "Hunter2" } } },
+] }];
+const correlationOf: Record<string, Obj> = {
+  ad: { attributeAssignments: [{ property: "uid", value: "sAMAccountName", operation: "EQ", complex: false, ignoreCase: true, matchMode: null, filterString: null }, { property: "email", value: "mail", operation: "EQ", complex: false, ignoreCase: false, matchMode: null, filterString: null }] },
+  badge: { attributeAssignments: [{ property: "email", value: "email", operation: "EQ", complex: false, ignoreCase: true, matchMode: null, filterString: null }] },
+};
 const CLUSTER = { type: "CLUSTER", id: "cl-1", name: "acme-prod" };
 const appliances = ["VA-2c909649a251064b01a251149d8e0000", "VA-2c909649a251064b01a251149d8e0001"].map((name, i) => ({ id: `va-${i}`, name, description: i ? "" : "Paris appliance", clusterId: CLUSTER.id, ipAddress: null, type: "VA", secret: "Hunter2" }));
-const sources = raw(ACME.sources).map((s) => {
-  const src = { ...(s as Obj), cluster: CLUSTER, connectorAttributes: CONNECTIONS[String((s as Obj).id)] ?? {} };
+const sources = [...raw(ACME.sources), WEB_SERVICES].map((s) => {
+  const src = { ...(s as Obj), cluster: CLUSTER, connectorAttributes: (s as Obj).connectorAttributes ?? CONNECTIONS[String((s as Obj).id)] ?? {} };
   return B ? { ...src, id: `${(s as Obj).id}-b` } : src;
 });
 const sid = (id: string) => id.replace(/-b$/, "");
@@ -194,6 +218,12 @@ http.createServer(async (req, res) => {
     });
   }
   let m;
+  // Seul l'index des access profiles est servi : la recherche d'identités reste absente, comme avant.
+  if (u.pathname === "/v3/search" && JSON.stringify(((await bodyOf(req)) as Obj)?.indices) === '["accessprofiles"]') return page([...store["access-profiles"].map((x) => ({ ...x, apps: x.id === v("ap-1") ? [{ id: "app-1", name: "Office tools" }] : [] })), { id: "ap-badge", name: "Office access, Paris", enabled: true, source: { id: v("badge"), name: "Badge system" }, entitlements: [{ name: "Zone HQ-A" }, { name: "Zone HQ-B" }], apps: [{ id: "app-2", name: "Offices" }] }]);
+  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/correlation-config$/))) return send(200, correlationOf[sid(m[1])] ?? { attributeAssignments: [] });
+  if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/native-change-detection-config$/))) return send(200, { enabled: sid(m[1]) === "ad", operations: sid(m[1]) === "ad" ? ["ACCOUNT_UPDATED", "ACCOUNT_CREATED"] : [] });
+  if (/^\/v3\/sources\/badge(-b)?\/schemas$/.test(u.pathname)) return send(200, BADGE_SCHEMA);
+  if (/^\/v3\/sources\/badge(-b)?\/provisioning-policies$/.test(u.pathname)) return send(200, BADGE_POLICY);
   if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/schemas$/))) return send(200, raw(ACME.schemasBySource[sid(m[1])] ?? []));
   if ((m = u.pathname.match(/^\/v3\/sources\/([^/]+)\/provisioning-policies$/))) return send(200, raw(ACME.provisioningPoliciesBySource[sid(m[1])] ?? []));
   if ((m = u.pathname.match(/^\/beta\/sources\/([^/]+)\/attribute-sync-config$/))) {

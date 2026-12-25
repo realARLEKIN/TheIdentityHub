@@ -4,6 +4,7 @@ import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
 import { appliancesFromText, applianceUpdates, groupFlows } from "./clusters";
+import { contractsFromTenant, mergeContracts } from "./contracts";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
@@ -33,8 +34,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -50,6 +51,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
       { name: "Custom", type: "Web Services", cluster: null, file: false, endpoints: [], creates: true, sync: [] },
       { name: "Contractors", type: "DelimitedFile", cluster: null, file: true, endpoints: [], creates: true, sync: [] },
     ],
+    contracts: [],
     profiles: [{ id: "p1", name: "Employees", source: "HR" }],
     attributes: [
       { key: "firstname", name: "First name", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.FIRST" } }], nested: false, inputs: ["HR: FIRST"] } } },
@@ -95,6 +97,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.identityModel.states = [];
   spec.content.lifecycle = emptyLifecycle();
   spec.content.schedules = [];
+  spec.content.contracts = [];
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
   assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
@@ -163,7 +166,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("5. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("6. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5);
@@ -188,6 +191,7 @@ const TENANT: TenantFacts = {
     { name: "AD", type: "AD", cluster: null, file: false, endpoints: [], creates: true, sync: ["mail", "title"] },
     { name: "SNOW", type: "SNOW", cluster: null, file: false, endpoints: [], creates: false, sync: ["mail"] },
   ],
+  contracts: [],
   profiles: [{ id: "p1", name: "Employees", source: "HR" }, { id: "p2", name: "Contractors", source: "HR" }, { id: "p3", name: "Interns", source: "HR" }],
   attributes: [{ key: "email", name: "Email", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.MAIL" } }], nested: false, inputs: ["HR: MAIL"] } } }],
   states: {
@@ -312,4 +316,58 @@ test("schedules: read in words, unknown zone asked once, hand-made ones survive 
   const next = (partial: boolean) => mergeSchedules(current, read.slice(0, 2), partial).map((s) => [s.id, s.status]);
   assert.deepEqual(next(false), [["isc:source:1", "confirmed"], ["isc:workflow:1", "read"], ["abc", "read"]]);
   assert.deepEqual(next(true).map(([id]) => id), ["isc:source:1", "isc:workflow:1", "abc", "isc:source:9"]);
+});
+
+const REQUEST: TenantFacts["contracts"][number]["requests"][number] = { name: "Create", operation: "Create Account", method: "POST", url: "/holders?key=@hidden", headers: [{ name: "Authorization", value: "@hidden" }], body: '{\n  "email": "$plan.email$"\n}', response: [{ attribute: "id", path: "holderId" }], root: "$", paging: null, success: [], before: "Zones", after: "", parent: "", curl: false, typed: true, unread: ["newField"] };
+const CONTRACT: TenantFacts["contracts"][number] = {
+  id: "b", name: "Badge", type: "Web Services", description: "Opens doors", owner: "Marc", cluster: "paris", file: false, writes: true, profiles: [], deleteThreshold: 10,
+  settings: [{ key: "address", value: "https://badge" }], otherSettings: ["enableHasMore"], secrets: 2, requests: [REQUEST],
+  schema: { attributes: [{ name: "id", type: "string", multi: false, entitlement: false, group: "" }, { name: "zones", type: "string", multi: true, entitlement: true, group: "zone" }], accountId: "id", accountName: "id" },
+  correlation: [{ identity: "Email", account: "mail", operation: "EQ", ignoreCase: true, match: "", filter: "" }, { identity: "UID", account: "uid", operation: "EQ", ignoreCase: false, match: "START", filter: "" }],
+  create: [
+    { name: "mail", steps: [{ key: "visualizer.isc.explain.identityAttribute", params: { name: "email" } }], nested: false, required: true, pattern: "", hidden: false },
+    { name: "password", steps: [], nested: false, required: true, pattern: "", hidden: true },
+  ],
+  creates: true, sync: [], syncOff: 4,
+  access: [{ name: "Office", enabled: false, entitlements: ["HQ-A", "HQ-B"], apps: [] }],
+  rules: [{ key: "beforeProvisioningRule", name: "Zones" }], manager: null, nativeChange: null,
+};
+
+test("contracts: read in plain words, what is hidden or unread becomes a question", () => {
+  const facts = { ...TENANT, contracts: [CONTRACT, { ...CONTRACT, id: "x", name: "Empty", description: "", writes: null, file: true, settings: [], secrets: 0, otherSettings: [], requests: [], schema: null, correlation: [], create: [], creates: false, sync: null, syncOff: 0, access: null, rules: [], nativeChange: { enabled: false, operations: [] } }] };
+  const [badge, empty] = contractsFromTenant(facts, t);
+  assert.deepEqual(badge.parts.base.rows, [["Purpose", "Opens doors"], ["Owner", "Marc"], ["Connection", "Through the virtual appliances of paris"], ["Creates identities", "No"], ["Protection", "Missing accounts are not removed if they exceed 10%"]]);
+  assert.deepEqual(badge.parts.schema.rows, [["id", "Text", "Account ID, Account name"], ["zones", "Text, several", "Access: zone"]]);
+  assert.deepEqual(badge.parts.correlation.rows, [["mail", "Email", "Exact, ignores case"], ["uid", "UID", "Starts with"]]);
+  assert.deepEqual(badge.parts.create.rows, [["mail", "Email of the identity", "Yes"], ["password", "Hidden", "Yes"]]);
+  assert.equal(badge.parts.sync.note, "No attribute is synced. 4 other attributes can be synced but are not.");
+  assert.deepEqual(badge.parts.access.rows, [["Office\nDisabled", "HQ-A, HQ-B", "Not in an application"]]);
+  assert.deepEqual([badge.requests[0].url, badge.requests[0].headers, badge.requests[0].success, badge.requests[0].paging], ["/holders?key=[hidden]", "Authorization: [hidden]", "200 to 299", ""]);
+  assert.ok(badge.parts.settings.question.includes("hidden in: Create") && badge.parts.settings.platform.includes("enableHasMore") && badge.parts.settings.platform.includes("Fields not read: newField"));
+  // Une partie vide se dit ; une partie non lue se demande.
+  assert.deepEqual(Object.values(empty.parts).map((p) => p.status), ["toConfirm", "read", "toConfirm", "read", "read", "toConfirm", "toConfirm", "read"]);
+  assert.ok(empty.parts.base.question.includes("also write") && empty.parts.create.note === "No account is created.");
+  assert.ok(contractsFromTenant({ ...facts, failed: ["isc.identityProfiles.list"] }, t)[0].parts.base.rows.every(([k]) => k !== "Creates identities"));
+
+  const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
+  const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
+  assert.ok(!text.includes("specifications.") && !text.includes("@hidden"), "missing translation");
+  assert.ok(text.includes("2. Interface contracts") && text.includes("2.1.2 Settings (to confirm)") && text.includes("POST /holders?key=[hidden]") && text.includes("3. Identity model"));
+  // Les notes techniques restent hors du document.
+  assert.ok(!text.includes("enableHasMore") && !text.includes("newField"));
+  assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "contracts").length, 6);
+});
+
+test("contracts read again: an unchanged part stays confirmed, an unread one keeps what was known", () => {
+  const of = (c: typeof CONTRACT) => contractsFromTenant({ ...TENANT, contracts: [c] }, t);
+  const [before] = of(CONTRACT);
+  const confirmed = { ...before, parts: { ...before.parts, schema: { ...before.parts.schema, ...point("confirmed") }, base: { ...before.parts.base, ...point("confirmed") }, settings: { ...before.parts.settings, ...point("confirmed") } } };
+  const mine = { ...before, id: "mine" };
+  const gone = { ...before, id: "isc:source:gone" };
+  const next = mergeContracts([confirmed, mine, gone, { ...before, id: "standard-ad" }], of({ ...CONTRACT, owner: "Ana", access: null, requests: [{ ...REQUEST, url: "/new" }] }), false);
+  assert.deepEqual(next.map((c) => c.id), ["isc:source:b", "mine"]);
+  const { parts } = next[0];
+  assert.deepEqual([parts.schema.status, parts.base.status, parts.settings.status, next[0].requests[0].url], ["confirmed", "read", "toConfirm", "/new"]);
+  assert.deepEqual(parts.access, before.parts.access);
+  assert.equal(mergeContracts([gone], [], true).length, 1);
 });

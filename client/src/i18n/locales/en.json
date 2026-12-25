@@ -3998,7 +3998,8 @@
       "notifications": "Notifications",
       "branding": "Branding",
       "later": "Later",
-      "nav": "Specification sections"
+      "nav": "Specification sections",
+      "contracts": "Interface contracts"
     },
     "status": {
       "toConfirm": "To confirm",
@@ -4068,7 +4069,8 @@
         "roles": "Roles given automatically",
         "workflows": "Workflows of these events",
         "unplaced": "Not tied to an event",
-        "schedules": "Background schedules"
+        "schedules": "Background schedules",
+        "contracts": "Interface contracts"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4084,7 +4086,8 @@
         "roles": "Joiner and mover: one step",
         "workflows": "One step each, with their own steps as a note. Disabled ones are marked.",
         "unplaced": "Left out of the events: the tenant does not tie them to one.",
-        "schedules": "Background schedules: one line each. Disabled ones are marked."
+        "schedules": "Background schedules: one line each. Disabled ones are marked.",
+        "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4115,7 +4118,11 @@
         "isc_sources_schedules": "Aggregation schedules, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
         "isc_scheduledSearches_list": "Scheduled searches. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
         "isc_campaignTemplates_list": "Certification campaign schedules. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
-        "isc_campaignTemplates_schedule": "Certification campaign schedules, for at least one campaign. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing."
+        "isc_campaignTemplates_schedule": "Certification campaign schedules, for at least one campaign. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_sources_schemas": "Account attributes, for at least one source",
+        "isc_sources_correlation": "Correlation, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sources:read).",
+        "isc_sources_nativeChangeDetection": "Detection of direct changes, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sources:read).",
+        "isc_accessProfiles_search": "Access profiles and their applications. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope sp:search:read)."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4127,7 +4134,8 @@
       "state": "Lifecycle state {{name}}",
       "step": "step “{{step}}”",
       "schedule": "When does this run: {{type}}, {{name}}?",
-      "scheduleZone": "In which time zone are the schedules set?"
+      "scheduleZone": "In which time zone are the schedules set?",
+      "contract": "What is configured?"
     },
     "editor": {
       "status": "Status",
@@ -4351,7 +4359,10 @@
       "schedulesIntro": "These tasks run in the background, without anyone starting them.",
       "schedulesZone": "Times are in the {{zone}} time zone.",
       "scheduleType": "Type",
-      "scheduleName": "Source or name"
+      "scheduleName": "Source or name",
+      "system": "System",
+      "contractsIntro": "One contract per connected system, always with the same eight parts. Secrets are never printed.",
+      "undefined": "Still to be defined."
     },
     "standard": {
       "zones": {
@@ -4742,7 +4753,7 @@
     "reading": {
       "title": "Read from the tenant",
       "description": "Read only: nothing is changed on the tenant.",
-      "intro": "Virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows and background schedules are read, then you choose what goes into the specification.",
+      "intro": "Interface contracts, virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows and background schedules are read, then you choose what goes into the specification.",
       "choose": "What to bring into the specification",
       "states": "Lifecycle states",
       "sources": "Source attributes",
@@ -4777,6 +4788,183 @@
       "missingZoneHint": "Applied to all of them at once.",
       "edit": "Edit the schedule {{name}}",
       "remove": "Remove this schedule?"
+    },
+    "contracts": {
+      "description": "What each connected system exchanges with the IGA. Every contract has the same eight parts.",
+      "empty": "No interface contract yet",
+      "emptyHint": "Read an existing tenant, start from the usual ones, or add the systems one by one.",
+      "useStandard": "Start from the usual systems",
+      "add": "Add a system",
+      "new": "New system",
+      "systems": "Connected systems",
+      "systemName": "Name of the system",
+      "seeDocument": "See it in the document",
+      "remove": "Remove this system?",
+      "edit": "Edit: {{part}}",
+      "cell": "{{column}}, row {{row}}",
+      "addRow": "Add a row",
+      "removeRow": "Remove row {{row}}",
+      "requests": "HTTP requests",
+      "requestsHint": "Never type a password, token or key here. Use a placeholder such as $application.accesstoken$.",
+      "requestCount_one": "{{count}} HTTP request",
+      "requestCount_other": "{{count}} HTTP requests",
+      "addRequest": "Add an HTTP request",
+      "newRequest": "New request",
+      "removeRequest": "Remove this request?",
+      "note": "Remark, as it reads in the document",
+      "noteHint": "If the part does not apply, say so here in one line.",
+      "parts": {
+        "base": "Base information",
+        "settings": "Settings",
+        "schema": "Account attributes",
+        "correlation": "Correlation",
+        "create": "Create account",
+        "sync": "Synced attributes",
+        "access": "Access profiles and applications",
+        "rules": "Rules and other settings"
+      },
+      "columns": {
+        "item": "Item",
+        "value": "Value",
+        "accountAttribute": "Account attribute",
+        "identityAttribute": "Identity attribute",
+        "type": "Type",
+        "role": "Role",
+        "match": "Match",
+        "required": "Required",
+        "accessProfile": "Access profile",
+        "gives": "What it gives",
+        "application": "Application",
+        "order": "Order",
+        "operation": "Operation",
+        "request": "Request"
+      },
+      "fields": {
+        "method": "Method",
+        "url": "Path",
+        "headers": "Headers",
+        "body": "Body",
+        "response": "Response",
+        "root": "Response read from",
+        "paging": "Paging",
+        "success": "Success codes"
+      },
+      "directions": {
+        "read": "Read only",
+        "readWrite": "Read and write"
+      },
+      "items": {
+        "type": "Type",
+        "direction": "Direction",
+        "purpose": "Purpose",
+        "owner": "Owner",
+        "connection": "Connection",
+        "identities": "Creates identities",
+        "protection": "Protection",
+        "address": "Address",
+        "tokenAddress": "Token address",
+        "port": "Port",
+        "ssl": "TLS",
+        "signIn": "Sign-in",
+        "grantType": "Grant type",
+        "timeout": "Timeout, in seconds",
+        "driver": "Driver",
+        "query": "Account query",
+        "delimiter": "Separator",
+        "fileType": "File type",
+        "encoding": "Encoding",
+        "domain": "Domain",
+        "accountScope": "Accounts read from",
+        "groupScope": "Groups read from",
+        "iqService": "IQService",
+        "secrets": "Secrets",
+        "accountCorrelationRule": "Account correlation rule",
+        "managerCorrelationRule": "Manager correlation rule",
+        "beforeProvisioningRule": "Rule before each write",
+        "manager": "Manager found by",
+        "nativeChange": "Changes made directly in the system"
+      },
+      "byCluster": "Through the virtual appliances of {{cluster}}",
+      "byCloud": "Directly from SailPoint ISC",
+      "byFile": "File loaded into SailPoint ISC",
+      "threshold": "Missing accounts are not removed if they exceed {{percent}}%",
+      "yes": "Yes",
+      "no": "No",
+      "secretsSet_one": "{{count}} set on the tenant, never read",
+      "secretsSet_other": "{{count}} set on the tenant, never read",
+      "hidden": "[hidden]",
+      "hiddenValue": "Hidden",
+      "noValue": "No value set",
+      "otherSettings": "Other settings, value not read: {{names}}",
+      "before": "Rule before: {{rule}}.",
+      "after": "Rule after: {{rule}}.",
+      "parent": "Runs after: {{name}}.",
+      "fieldsUnread": "Fields not read: {{names}}.",
+      "pagingValue": "{{size}} at a time, starting at {{offset}}",
+      "successDefault": "200 to 299",
+      "types": {
+        "string": "Text",
+        "long": "Number",
+        "int": "Number",
+        "boolean": "Yes or no",
+        "date": "Date",
+        "secret": "Secret"
+      },
+      "several": "several",
+      "roles": {
+        "id": "Account ID",
+        "name": "Account name",
+        "access": "Access",
+        "accessOf": "Access: {{name}}"
+      },
+      "matches": {
+        "EXACT": "Exact",
+        "ANYWHERE": "Contains",
+        "START": "Starts with",
+        "END": "Ends with"
+      },
+      "ignoreCase": "ignores case",
+      "order": "Rules are tried in this order. The first match wins.",
+      "ofIdentity": "{{name}} of the identity",
+      "pattern": "Pattern: {{pattern}}",
+      "more": "{{names}} and {{count}} more",
+      "disabled": "Disabled",
+      "noApplication": "Not in an application",
+      "syncOff_one": "{{count}} other attribute can be synced but is not.",
+      "syncOff_other": "{{count}} other attributes can be synced but are not.",
+      "detected": "Detected",
+      "notDetected": "Not detected",
+      "operations": {
+        "ACCOUNT_CREATED": "Account created",
+        "ACCOUNT_UPDATED": "Account updated",
+        "ACCOUNT_DELETED": "Account deleted"
+      },
+      "none": {
+        "settings": "No setting.",
+        "schema": "No account attribute is defined.",
+        "correlation": "No attribute links an account to an identity.",
+        "create": "No account is created.",
+        "createFields": "Accounts are created, but no attribute is defined.",
+        "sync": "No attribute is synced.",
+        "access": "No access profile.",
+        "rules": "No rule."
+      },
+      "unread": "This part could not be read on the tenant. What is configured?",
+      "askDirection": "Does the platform also write in this system?",
+      "askNativeChange": "Are changes made directly in the system detected? The tenant could not say.",
+      "askTyped": "Values are hidden in: {{names}}. Is a password, token or key typed directly in the request? It should be a setting of the source.",
+      "askCurl": "These requests are defined by a cURL command, which is not read: {{names}}. What do they send?",
+      "askNested": "The calculation has several nested steps: {{names}}. Write it in one plain sentence.",
+      "ask": {
+        "base": "What is this system used for, and who owns it?",
+        "settings": "Which address does the platform connect to, and how does it sign in?",
+        "schema": "Which attributes does an account have, and which one identifies it?",
+        "correlation": "Which attributes link an account to an identity?",
+        "create": "Which values does a new account receive?",
+        "sync": "Which attributes are kept up to date on the account?",
+        "access": "Which access can be given in this system?",
+        "rules": "Is there a specific behaviour that settings do not cover?"
+      }
     }
   }
 }

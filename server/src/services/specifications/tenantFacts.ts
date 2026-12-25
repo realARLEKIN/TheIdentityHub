@@ -2,6 +2,7 @@ import type { PlannedItem } from "../visualizers/schedules/plan";
 import type { RuleSummary } from "../visualizers/schedules/rule";
 import { placeStates, readLifecycleTransform, type Condition, type Placement } from "./lifecycleRules";
 import { workflowFact, type WorkflowFact } from "./workflowFacts";
+import { contractFacts, type ContractFacts, type ContractReads } from "./contractFacts";
 import { explainTransform, type Explain } from "../visualizers/isc/model";
 import type { IscRawModel } from "../visualizers/isc/load.service";
 
@@ -10,7 +11,7 @@ import type { IscRawModel } from "../visualizers/isc/load.service";
  * dans la langue du document).
  *
  * `connectorAttributes` d'une source contient ses identifiants : on n'en sort JAMAIS que des
- * noms d'hôtes et des ports, lus sous des clés d'adresse.
+ * noms d'hôtes et des ports, et les réglages d'une liste fermée (contractFacts.ts, requestFacts.ts).
  */
 type Row = Record<string, unknown>;
 export type Endpoint = { host: string; port: string; protocol: string; iqService?: boolean };
@@ -27,6 +28,7 @@ export type TenantFacts = {
   failed: string[];
   clusters: { name: string; appliances: { name: string; /** Nom dans ISC, quand `name` vient d'ailleurs : il retrouve une appliance déjà nommée ainsi. */ listedName: string; address: string }[] }[];
   sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: Endpoint[]; /** Politique de création, et attributs tenus à jour sur les comptes. */ creates: boolean; sync: string[] }[];
+  contracts: ContractFacts[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, AttributeRule> }[];
   transforms: number;
@@ -106,7 +108,7 @@ const applianceName = (v: Row) => {
 export const scheduleFacts = (items: PlannedItem[]): TenantFacts["schedules"] =>
   items.map((i) => ({ id: i.id, category: i.category, name: i.name || i.target, summary: i.summary, timeZone: i.timeZoneSource === "fallback" ? "" : i.timeZone, enabled: i.status === "active", ended: i.status === "active" && Boolean(i.summary) && !i.next, platform: i.schedule.text }));
 
-export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }, schedules: PlannedItem[] = []): TenantFacts {
+export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }, schedules: PlannedItem[] = [], reads: ContractReads = { correlation: {}, nativeChange: {}, accessProfiles: null }): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
   const customRules = new Set<string>();
 
@@ -134,7 +136,6 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
       return { ...ruleOf(target, input, [...seen, id]), transform: id };
     }
     if (def.type === "rule") {
-      if (str(a.name)) customRules.add(str(a.name));
       return { steps: [explainTransform(def)], nested: false, rule: str(a.name) };
     }
     const { input, ...others } = a;
@@ -153,7 +154,9 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
       const key = str(t.identityAttributeName);
       if (!key) continue;
       const row = attributes.get(key) ?? { key, name: labels.get(key) ?? key, rules: {} };
-      row.rules[id] = { ...ruleOf(t.transformDefinition), inputs: [...new Set(inputsOf(t.transformDefinition))] };
+      const rule = ruleOf(t.transformDefinition);
+      if (rule.rule) customRules.add(rule.rule);
+      row.rules[id] = { ...rule, inputs: [...new Set(inputsOf(t.transformDefinition))] };
       attributes.set(key, row);
     }
     return { id, name: str(p.name) || id, source: str(obj(p.authoritativeSource).name) };
@@ -233,6 +236,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
       appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: applianceName(v), listedName: str(v.name), address: applianceAddress(v) })),
     })),
     sources,
+    contracts: contractFacts(data, reads, sources, ruleOf, labels),
     profiles,
     attributes: [...attributes.values()],
     transforms: data.transforms.length,

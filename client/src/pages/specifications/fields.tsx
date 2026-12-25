@@ -30,6 +30,7 @@ export function StatusChip({ status }: { status: PointStatus }) {
  */
 export function CommitField({
   label,
+  hideLabel,
   hint,
   value,
   onCommit,
@@ -38,6 +39,8 @@ export function CommitField({
   placeholder,
 }: {
   label: string;
+  /** Dans une grille : le libellé ne sert qu'aux lecteurs d'écran. */
+  hideLabel?: boolean;
   hint?: string;
   value: string;
   onCommit: (value: string) => void;
@@ -73,7 +76,7 @@ export function CommitField({
   };
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={hideLabel ? "sr-only" : undefined}>{label}</Label>
       {multiline ? <Textarea rows={2} {...props} /> : <Input {...props} />}
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">

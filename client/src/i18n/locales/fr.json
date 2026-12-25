@@ -3998,7 +3998,8 @@
       "notifications": "Notifications",
       "branding": "Identité visuelle",
       "later": "Plus tard",
-      "nav": "Sections de la spécification"
+      "nav": "Sections de la spécification",
+      "contracts": "Contrats d’interface"
     },
     "status": {
       "toConfirm": "À confirmer",
@@ -4068,7 +4069,8 @@
         "roles": "Rôles donnés automatiquement",
         "workflows": "Workflows de ces événements",
         "unplaced": "Rattachés à aucun événement",
-        "schedules": "Planifications de fond"
+        "schedules": "Planifications de fond",
+        "contracts": "Contrats d’interface"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4084,7 +4086,8 @@
         "roles": "Arrivée et mobilité : une étape",
         "workflows": "Une étape chacun, avec leurs propres étapes en note. Les inactifs sont signalés.",
         "unplaced": "Laissés hors des événements : le tenant ne les rattache à aucun.",
-        "schedules": "Planifications de fond : une ligne chacune. Celles désactivées sont signalées."
+        "schedules": "Planifications de fond : une ligne chacune. Celles désactivées sont signalées.",
+        "contracts": "Contrats d’interface : un par source, en huit parties. Les secrets sont comptés, jamais lus."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4115,7 +4118,11 @@
         "isc_sources_schedules": "Les planifications d’agrégation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_scheduledSearches_list": "Les recherches planifiées. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_campaignTemplates_list": "Les planifications de campagnes de certification. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
-        "isc_campaignTemplates_schedule": "Les planifications de campagnes de certification, pour au moins une campagne. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque."
+        "isc_campaignTemplates_schedule": "Les planifications de campagnes de certification, pour au moins une campagne. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_sources_schemas": "Les attributs de compte, pour au moins une source",
+        "isc_sources_correlation": "La corrélation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sources:read).",
+        "isc_sources_nativeChangeDetection": "La détection des changements directs, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sources:read).",
+        "isc_accessProfiles_search": "Les profils d’accès et leurs applications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope sp:search:read)."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4127,7 +4134,8 @@
       "state": "État de cycle de vie {{name}}",
       "step": "étape « {{step}} »",
       "schedule": "Quand s’exécute : {{type}}, {{name}} ?",
-      "scheduleZone": "Dans quel fuseau horaire les planifications sont-elles réglées ?"
+      "scheduleZone": "Dans quel fuseau horaire les planifications sont-elles réglées ?",
+      "contract": "Qu’est-ce qui est configuré ?"
     },
     "editor": {
       "status": "État",
@@ -4351,7 +4359,10 @@
       "schedulesIntro": "Ces traitements s’exécutent en tâche de fond, sans intervention.",
       "schedulesZone": "Les heures sont celles du fuseau {{zone}}.",
       "scheduleType": "Type",
-      "scheduleName": "Source ou nom"
+      "scheduleName": "Source ou nom",
+      "system": "Système",
+      "contractsIntro": "Un contrat par système connecté, toujours avec les mêmes huit parties. Les secrets ne sont jamais imprimés.",
+      "undefined": "Reste à définir."
     },
     "standard": {
       "zones": {
@@ -4742,7 +4753,7 @@
     "reading": {
       "title": "Lire depuis le tenant",
       "description": "Lecture seule : rien n’est modifié sur le tenant.",
-      "intro": "Les appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "intro": "Les contrats d’interface, appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
       "choose": "Ce qu’il faut reprendre dans la spécification",
       "states": "États de cycle de vie",
       "sources": "Attributs source",
@@ -4777,6 +4788,183 @@
       "missingZoneHint": "Appliqué à toutes en une fois.",
       "edit": "Modifier la planification {{name}}",
       "remove": "Retirer cette planification ?"
+    },
+    "contracts": {
+      "description": "Ce que chaque système connecté échange avec l’IGA. Chaque contrat a les mêmes huit parties.",
+      "empty": "Aucun contrat d’interface",
+      "emptyHint": "Lisez un tenant existant, partez des systèmes habituels, ou ajoutez-les un par un.",
+      "useStandard": "Partir des systèmes habituels",
+      "add": "Ajouter un système",
+      "new": "Nouveau système",
+      "systems": "Systèmes connectés",
+      "systemName": "Nom du système",
+      "seeDocument": "Voir dans le document",
+      "remove": "Retirer ce système ?",
+      "edit": "Modifier : {{part}}",
+      "cell": "{{column}}, ligne {{row}}",
+      "addRow": "Ajouter une ligne",
+      "removeRow": "Retirer la ligne {{row}}",
+      "requests": "Requêtes HTTP",
+      "requestsHint": "N’écrivez jamais de mot de passe, jeton ou clé ici. Utilisez un paramètre comme $application.accesstoken$.",
+      "requestCount_one": "{{count}} requête HTTP",
+      "requestCount_other": "{{count}} requêtes HTTP",
+      "addRequest": "Ajouter une requête HTTP",
+      "newRequest": "Nouvelle requête",
+      "removeRequest": "Retirer cette requête ?",
+      "note": "Remarque, telle qu’elle se lit dans le document",
+      "noteHint": "Si la partie ne s’applique pas, dites-le ici en une ligne.",
+      "parts": {
+        "base": "Informations de base",
+        "settings": "Paramètres",
+        "schema": "Attributs du compte",
+        "correlation": "Corrélation",
+        "create": "Création de compte",
+        "sync": "Attributs synchronisés",
+        "access": "Profils d’accès et applications",
+        "rules": "Règles et autres réglages"
+      },
+      "columns": {
+        "item": "Élément",
+        "value": "Valeur",
+        "accountAttribute": "Attribut du compte",
+        "identityAttribute": "Attribut d’identité",
+        "type": "Type",
+        "role": "Rôle",
+        "match": "Correspondance",
+        "required": "Obligatoire",
+        "accessProfile": "Profil d’accès",
+        "gives": "Ce qu’il donne",
+        "application": "Application",
+        "order": "Ordre",
+        "operation": "Opération",
+        "request": "Requête"
+      },
+      "fields": {
+        "method": "Méthode",
+        "url": "Chemin",
+        "headers": "En-têtes",
+        "body": "Corps",
+        "response": "Réponse",
+        "root": "Réponse lue depuis",
+        "paging": "Pagination",
+        "success": "Codes de succès"
+      },
+      "directions": {
+        "read": "Lecture seule",
+        "readWrite": "Lecture et écriture"
+      },
+      "items": {
+        "type": "Type",
+        "direction": "Sens",
+        "purpose": "Usage",
+        "owner": "Responsable",
+        "connection": "Connexion",
+        "identities": "Crée des identités",
+        "protection": "Protection",
+        "address": "Adresse",
+        "tokenAddress": "Adresse du jeton",
+        "port": "Port",
+        "ssl": "TLS",
+        "signIn": "Authentification",
+        "grantType": "Type d’autorisation",
+        "timeout": "Délai maximal, en secondes",
+        "driver": "Pilote",
+        "query": "Requête des comptes",
+        "delimiter": "Séparateur",
+        "fileType": "Type de fichier",
+        "encoding": "Encodage",
+        "domain": "Domaine",
+        "accountScope": "Comptes lus depuis",
+        "groupScope": "Groupes lus depuis",
+        "iqService": "IQService",
+        "secrets": "Secrets",
+        "accountCorrelationRule": "Règle de corrélation des comptes",
+        "managerCorrelationRule": "Règle de corrélation du manager",
+        "beforeProvisioningRule": "Règle avant chaque écriture",
+        "manager": "Manager trouvé par",
+        "nativeChange": "Changements faits directement dans le système"
+      },
+      "byCluster": "Par les appliances virtuelles de {{cluster}}",
+      "byCloud": "Directement depuis SailPoint ISC",
+      "byFile": "Fichier chargé dans SailPoint ISC",
+      "threshold": "Les comptes disparus ne sont pas supprimés s’ils dépassent {{percent}} %",
+      "yes": "Oui",
+      "no": "Non",
+      "secretsSet_one": "{{count}} renseigné sur le tenant, jamais lu",
+      "secretsSet_other": "{{count}} renseignés sur le tenant, jamais lus",
+      "hidden": "[masqué]",
+      "hiddenValue": "Masquée",
+      "noValue": "Aucune valeur définie",
+      "otherSettings": "Autres réglages, valeur non lue : {{names}}",
+      "before": "Règle avant : {{rule}}.",
+      "after": "Règle après : {{rule}}.",
+      "parent": "S’exécute après : {{name}}.",
+      "fieldsUnread": "Champs non lus : {{names}}.",
+      "pagingValue": "{{size}} à la fois, à partir de {{offset}}",
+      "successDefault": "200 à 299",
+      "types": {
+        "string": "Texte",
+        "long": "Nombre",
+        "int": "Nombre",
+        "boolean": "Oui ou non",
+        "date": "Date",
+        "secret": "Secret"
+      },
+      "several": "plusieurs",
+      "roles": {
+        "id": "Identifiant du compte",
+        "name": "Nom du compte",
+        "access": "Accès",
+        "accessOf": "Accès : {{name}}"
+      },
+      "matches": {
+        "EXACT": "Exacte",
+        "ANYWHERE": "Contient",
+        "START": "Commence par",
+        "END": "Finit par"
+      },
+      "ignoreCase": "sans tenir compte de la casse",
+      "order": "Les règles sont essayées dans cet ordre. La première qui correspond l’emporte.",
+      "ofIdentity": "{{name}} de l’identité",
+      "pattern": "Modèle : {{pattern}}",
+      "more": "{{names}} et {{count}} de plus",
+      "disabled": "Désactivé",
+      "noApplication": "Dans aucune application",
+      "syncOff_one": "{{count}} autre attribut peut être synchronisé mais ne l’est pas.",
+      "syncOff_other": "{{count}} autres attributs peuvent être synchronisés mais ne le sont pas.",
+      "detected": "Détectés",
+      "notDetected": "Non détectés",
+      "operations": {
+        "ACCOUNT_CREATED": "Compte créé",
+        "ACCOUNT_UPDATED": "Compte modifié",
+        "ACCOUNT_DELETED": "Compte supprimé"
+      },
+      "none": {
+        "settings": "Aucun réglage.",
+        "schema": "Aucun attribut de compte n’est défini.",
+        "correlation": "Aucun attribut ne relie un compte à une identité.",
+        "create": "Aucun compte n’est créé.",
+        "createFields": "Des comptes sont créés, mais aucun attribut n’est défini.",
+        "sync": "Aucun attribut n’est synchronisé.",
+        "access": "Aucun profil d’accès.",
+        "rules": "Aucune règle."
+      },
+      "unread": "Cette partie n’a pas pu être lue sur le tenant. Qu’est-ce qui est configuré ?",
+      "askDirection": "La plateforme écrit-elle aussi dans ce système ?",
+      "askNativeChange": "Les changements faits directement dans le système sont-ils détectés ? Le tenant n’a pas pu le dire.",
+      "askTyped": "Des valeurs sont masquées dans : {{names}}. Un mot de passe, un jeton ou une clé est-il écrit directement dans la requête ? Ce devrait être un réglage de la source.",
+      "askCurl": "Ces requêtes sont définies par une commande cURL, qui n’est pas lue : {{names}}. Qu’envoient-elles ?",
+      "askNested": "Le calcul enchaîne plusieurs étapes imbriquées : {{names}}. Écrivez-le en une phrase simple.",
+      "ask": {
+        "base": "À quoi sert ce système, et qui en est responsable ?",
+        "settings": "À quelle adresse la plateforme se connecte-t-elle, et comment s’authentifie-t-elle ?",
+        "schema": "Quels attributs un compte a-t-il, et lequel l’identifie ?",
+        "correlation": "Quels attributs relient un compte à une identité ?",
+        "create": "Quelles valeurs un nouveau compte reçoit-il ?",
+        "sync": "Quels attributs sont tenus à jour sur le compte ?",
+        "access": "Quels accès peut-on donner dans ce système ?",
+        "rules": "Y a-t-il un comportement particulier que les réglages ne couvrent pas ?"
+      }
     }
   }
 }

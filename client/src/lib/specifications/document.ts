@@ -1,9 +1,10 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
+import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
-import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
+import { CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
@@ -11,7 +12,7 @@ import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specifica
  */
 export type Cell = string | { text: string; warning: true };
 export type Block =
-  | { kind: "heading"; level: 1 | 2; text: string }
+  | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "text"; text: string }
   | { kind: "diagram" }
   | { kind: "flow"; flow: SpecFlow; label: string }
@@ -19,7 +20,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "identityModel" | "lifecycle" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -50,6 +51,12 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
   const floating = spec.content.architecture.clusters.flatMap((c) => clusterZone(matrix, c) ?? []).filter((z) => !z.parentId);
   const unzoned = [...matrix.systems.filter((s) => !s.zoneId), ...floating];
   if (unzoned.length) out.push({ section: "architecture", text: t("specifications.points.zones", { systems: unzoned.map((s) => s.name).join(", ") }), owner: "" });
+  for (const c of spec.content.contracts) {
+    for (const k of openParts(c)) {
+      const name = `${c.name}, ${t(`specifications.contracts.parts.${k}`)}`;
+      add("contracts", { ...c.parts[k], question: `${name}: ${c.parts[k].question || t("specifications.points.contract")}` }, "");
+    }
+  }
   for (const a of spec.content.identityModel.attributes) add("identityModel", a, t("specifications.points.attribute", { name: a.name }));
   for (const s of spec.content.identityModel.states) add("identityModel", s, t("specifications.points.state", { name: s.name }));
   for (const e of EVENTS) {
@@ -74,13 +81,16 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { schedules } = spec.content;
+  const { contracts, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
   const state = (p: Point): Cell => (p.status === "toConfirm" ? { text: d("status.toConfirm"), warning: true } : d(`status.${p.status}`));
 
-  const blocks: Block[] = [{ kind: "heading", level: 1, text: `1. ${t("specifications.sections.architecture")}` }];
+  const blocks: Block[] = [];
+  let section = 0;
+  const title1 = (text: string) => blocks.push({ kind: "heading", level: 1, text: `${++section}. ${text}` });
+  title1(t("specifications.sections.architecture"));
   const countOf = (c: (typeof clusters)[number]) => (clusterZone(matrix, c) ? appliancesOf(matrix, c).length : c.count);
   const appliances = clusters.reduce((n, c) => n + countOf(c), 0);
   const clusterSystems = new Set([...matrix.systems.filter((s) => clusters.some((c) => c.name === s.name)), ...clusters.flatMap((c) => appliancesOf(matrix, c))].map((s) => s.id));
@@ -96,7 +106,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
 
   let n = 0;
   if (clusters.length) {
-    blocks.push({ kind: "heading", level: 2, text: `1.${++n} ${t("specifications.architecture.clusters")}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${++n} ${t("specifications.architecture.clusters")}` });
     blocks.push({
       kind: "table",
       columns: [{ label: d("cluster"), width: 30 }, { label: d("count"), width: 15 }, { label: d("addresses"), width: 35 }, { label: d("statusColumn"), width: 20 }],
@@ -104,7 +114,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     });
   }
   if (matrix.connections.length) {
-    blocks.push({ kind: "heading", level: 2, text: `1.${++n} ${t("specifications.architecture.flows")}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${++n} ${t("specifications.architecture.flows")}` });
     blocks.push({
       kind: "table",
       columns: [{ label: d("source"), width: 26 }, { label: d("destination"), width: 28 }, { label: d("zones"), width: 20 }, { label: d("port"), width: 12 }, { label: d("statusColumn"), width: 14 }],
@@ -117,10 +127,51 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     });
   }
 
-  blocks.push({ kind: "heading", level: 1, text: `2. ${t("specifications.sections.identityModel")}` });
+  if (contracts.length) {
+    const w = (key: string) => t(`specifications.contracts.${key}`);
+    title1(t("specifications.sections.contracts"));
+    blocks.push({ kind: "text", text: d("contractsIntro") });
+    blocks.push({
+      kind: "table",
+      columns: [{ label: d("system"), width: 34 }, { label: w("items.type"), width: 28 }, { label: w("items.direction"), width: 20 }, { label: d("statusColumn"), width: 18 }],
+      rows: contracts.map((c) => {
+        const open = openParts(c).length;
+        return [c.name, c.type || "?", c.direction ? w(`directions.${c.direction}`) : "?", open ? { text: t("specifications.openPoints", { count: open }), warning: true } : d(CONTRACT_PARTS.some((k) => c.parts[k].status === "read") ? "status.read" : "status.confirmed")];
+      }),
+    });
+    contracts.forEach((c, i) => {
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${c.name}` });
+      CONTRACT_PARTS.forEach((k, j) => {
+        const part = c.parts[k];
+        const rows = partRows(c, k, t);
+        const requests = k === "settings" ? c.requests : [];
+        blocks.push({ kind: "heading", level: 3, text: `${section}.${i + 1}.${j + 1} ${w(`parts.${k}`)}${part.status === "toConfirm" ? ` (${d("status.toConfirm").toLowerCase()})` : ""}` });
+        if (rows.length) blocks.push({ kind: "table", columns: PART_COLUMNS[k].map((x) => ({ label: w(`columns.${x.key}`), width: x.width })), rows });
+        if (requests.length) {
+          blocks.push({ kind: "text", text: w("requests") });
+          blocks.push({
+            kind: "table",
+            columns: [{ label: w("columns.order"), width: 10 }, { label: w("columns.operation"), width: 28 }, { label: w("columns.request"), width: 46 }, { label: w("fields.success"), width: 16 }],
+            rows: requests.map((r, n) => [String(n + 1), r.name, `${r.method} ${r.url}`.trim(), r.success]),
+          });
+          for (const r of requests) {
+            const fields = REQUEST_FIELDS.filter((x) => x !== "success" && r[x]);
+            if (!fields.length) continue;
+            // Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre.
+            blocks.push({ kind: "text", text: "" });
+            blocks.push({ kind: "table", columns: [{ label: r.name, width: 28 }, { label: `${r.method} ${r.url}`.trim(), width: 72 }], rows: fields.map((x) => [w(`fields.${x}`), r[x]]) });
+          }
+        }
+        if (part.note) blocks.push({ kind: "text", text: part.note });
+        else if (!rows.length && !requests.length) blocks.push({ kind: "text", text: d("undefined") });
+      });
+    });
+  }
+
+  title1(t("specifications.sections.identityModel"));
   if (types.length) blocks.push({ kind: "text", text: d("types", { count: types.length, names: types.map((x) => x.name).join(", ") }) });
   if (attributes.length) {
-    blocks.push({ kind: "heading", level: 2, text: `2.1 ${d("attributes")}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.1 ${d("attributes")}` });
     blocks.push({
       kind: "table",
       columns: [{ label: d("attribute"), width: 20 }, ...types.map((x) => ({ label: x.name, width: 64 / types.length })), { label: d("statusColumn"), width: 16 }],
@@ -130,12 +181,12 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   let m = attributes.length ? 1 : 0;
   const calculated = attributes.filter((a) => a.rule);
   if (calculated.length) {
-    blocks.push({ kind: "heading", level: 2, text: `2.${++m} ${d("calculations")}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${++m} ${d("calculations")}` });
     blocks.push({ kind: "table", columns: [{ label: d("attribute"), width: 20 }, { label: d("rule"), width: 48 }, { label: d("example"), width: 32 }], rows: calculated.map((a) => [a.name, a.rule, a.example]) });
   }
 
   if (states.length) {
-    blocks.push({ kind: "heading", level: 2, text: `2.${++m} ${d("states")}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${++m} ${d("states")}` });
     blocks.push({ kind: "text", text: d("statesIntro", { count: states.length }) });
     blocks.push({
       kind: "table",
@@ -146,7 +197,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
 
   const events = EVENTS.filter((e) => spec.content.lifecycle[e].flow.steps.length || Object.keys(spec.content.lifecycle[e].typeFlows).length);
   if (events.length) {
-    blocks.push({ kind: "heading", level: 1, text: `3. ${t("specifications.sections.lifecycle")}` });
+    title1(t("specifications.sections.lifecycle"));
     blocks.push({ kind: "text", text: d("eventsIntro") });
   }
   events.forEach((e, i) => {
@@ -160,7 +211,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       const rows = [...flow.steps].sort((a, b) => a.row - b.row).flatMap((s) => (s.lane === "application" ? (s.applications.length ? s.applications : [stepTitle(s, t)]).map((app): Cell[] => [app, [s.action, s.condition && t("specifications.lifecycle.onlyIf", { condition: s.condition })].filter(Boolean).join("\n"), s.when, state(s)]) : []));
       if (rows.length) blocks.push({ kind: "table", columns: [{ label: d("application"), width: 26 }, { label: d("action"), width: 36 }, { label: d("when"), width: 22 }, { label: d("statusColumn"), width: 16 }], rows });
     };
-    blocks.push({ kind: "heading", level: 2, text: `3.${i + 1} ${name}` });
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${name}` });
     if (event.trigger) blocks.push({ kind: "text", text: event.trigger });
     const common = !types.length || shared.length > 0;
     if (common) {
@@ -185,10 +236,9 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     }
   });
 
-  let section = events.length ? 3 : 2;
   if (schedules.length) {
     const zone = commonZone(schedules);
-    blocks.push({ kind: "heading", level: 1, text: `${++section}. ${t("specifications.sections.schedules")}` });
+    title1(t("specifications.sections.schedules"));
     blocks.push({ kind: "text", text: [d("schedulesIntro"), zone && d("schedulesZone", { zone })].filter(Boolean).join(" ") });
     blocks.push({
       kind: "table",
@@ -198,7 +248,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   }
 
   if (points.length) {
-    blocks.push({ kind: "heading", level: 1, text: `${++section}. ${d("points")}` });
+    title1(d("points"));
     blocks.push({
       kind: "table",
       columns: [{ label: d("section"), width: 20 }, { label: d("point"), width: 55 }, { label: d("owner"), width: 25 }],

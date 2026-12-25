@@ -46,7 +46,7 @@ export async function specificationDocx(doc: SpecDocument, diagram: Diagram | nu
     });
   };
   const body = doc.blocks.flatMap((b, i): FileChild[] => {
-    if (b.kind === "heading") return [new Paragraph({ text: b.text, heading: b.level === 1 ? HeadingLevel.HEADING_1 : HeadingLevel.HEADING_2, keepNext: true, spacing: { before: b.level === 1 ? 360 : 240, after: 120 } })];
+    if (b.kind === "heading") return [new Paragraph({ text: b.text, heading: [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][b.level - 1], keepNext: true, spacing: { before: b.level === 1 ? 360 : 240, after: 120 } })];
     if (b.kind === "text") {
       // Un texte annonce ce qui suit : il ne reste pas seul en bas de page.
       return [new Paragraph({ text: b.text, keepNext: i < doc.blocks.length - 1, spacing: { before: doc.blocks[i - 1]?.kind === "table" ? 160 : 0, after: 160 } })];
@@ -65,7 +65,7 @@ export async function specificationDocx(doc: SpecDocument, diagram: Diagram | nu
   return Packer.toBlob(
     new Document({
       title: doc.title,
-      styles: { default: { document: { run: { font: "Calibri", size: 21 } }, title: heading(44), heading1: heading(32), heading2: heading(25) } },
+      styles: { default: { document: { run: { font: "Calibri", size: 21 } }, title: heading(44), heading1: heading(32), heading2: heading(25), heading3: heading(22) } },
       sections: [
         {
           properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },

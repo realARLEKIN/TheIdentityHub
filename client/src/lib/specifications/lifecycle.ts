@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { newStep } from "./flow";
 import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle, type LifecycleEvent, type SpecFlow, type SpecificationContent, type SpecState, type StateCondition, type TenantFacts } from "./types";
+import { mergeContracts } from "./contracts";
 import { mergeSchedules } from "./schedules";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
@@ -226,8 +227,8 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules">;
-export type ReadingPart = "states" | "sources" | "schedules" | EventKey;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts">;
+export type ReadingPart = "states" | "sources" | "contracts" | "schedules" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Types d'identité de la spécification qui correspondent à ceux lus, par identifiant ou par nom. */
@@ -257,7 +258,8 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
         return filled.length ? { ...a, sources: { ...a.sources, ...Object.fromEntries(filled) } } : a;
       });
   const schedules = parts.includes("schedules") ? mergeSchedules(content.schedules, read.schedules, partial) : content.schedules;
-  return { ...content, lifecycle, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  const contracts = parts.includes("contracts") ? mergeContracts(content.contracts, read.contracts, partial) : content.contracts;
+  return { ...content, lifecycle, contracts, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Un nombre et ses premiers noms, pour la revue d'une lecture. */
@@ -277,3 +279,8 @@ export function lifecycleFindings(facts: TenantFacts, t: TFunction): [string, st
     ...(left.length ? [["unplaced", `${left.length}: ${left.join(", ")}`] as [string, string]] : []),
   ];
 }
+
+export const contractsFinding = (facts: TenantFacts, t: TFunction): [string, string] => {
+  const requests = facts.contracts.reduce((n, c) => n + c.requests.length, 0);
+  return ["contracts", names(facts.contracts.map((c) => c.name)) + (requests ? ` (${t("specifications.contracts.requestCount", { count: requests })})` : "")];
+};
