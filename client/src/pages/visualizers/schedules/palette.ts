@@ -8,9 +8,7 @@ export const PALETTE = [
   { block: "border-teal-500 bg-teal-50 text-teal-950 dark:bg-teal-950/70 dark:text-teal-50", dot: "bg-teal-500" },
 ];
 
-const pad = (n: number) => String(n).padStart(2, "0");
-/** Minutes depuis minuit → « HH:MM » (24:00 pour la fin de journée). */
-export const hhmm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+export { hhmm } from "@/lib/scheduleText";
 
 const utcDate = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -19,9 +17,6 @@ const utcDate = (iso: string) => {
 /** « lun. 7 déc. » — date murale (sans fuseau), formatée en UTC pour ne pas glisser d'un jour. */
 export const dayLabel = (iso: string, lang: string) => new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(utcDate(iso));
 export const dateLabel = (iso: string, lang: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) => new Intl.DateTimeFormat(lang, { ...opts, timeZone: "UTC" }).format(utcDate(iso));
-/** Nom court d'un jour de semaine (0 = dimanche) ou d'un mois (1-12). */
-export const weekdayName = (d: number, lang: string) => new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + d)));
-export const monthName = (m: number, lang: string) => new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, m - 1, 1)));
 
 export function formatDuration(min: number) {
   if (min < 60) return `${min} min`;

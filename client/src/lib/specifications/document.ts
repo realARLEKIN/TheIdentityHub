@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
+import { categoryName, commonZone, sortSchedules } from "./schedules";
 import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
@@ -18,7 +19,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "identityModel" | "lifecycle"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "identityModel" | "lifecycle" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -62,6 +63,10 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
       ask(own.filter((s) => !event.flow.steps.some((x) => x.id === s.id && x.status === "toConfirm" && x.question === s.question)), `${name}, ${type.name}`);
     }
   }
+  const schedules = sortSchedules(spec.content.schedules);
+  for (const s of schedules) add("schedules", s, t("specifications.points.schedule", { type: categoryName(s.category, t), name: s.name }));
+  // Un fuseau inconnu l'est pour toutes : une seule question, pas une par ligne.
+  if (schedules.some((s) => !s.timeZone)) out.push({ section: "schedules", text: t("specifications.points.scheduleZone"), owner: "" });
   return out;
 }
 
@@ -69,6 +74,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
+  const { schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -179,8 +185,20 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     }
   });
 
+  let section = events.length ? 3 : 2;
+  if (schedules.length) {
+    const zone = commonZone(schedules);
+    blocks.push({ kind: "heading", level: 1, text: `${++section}. ${t("specifications.sections.schedules")}` });
+    blocks.push({ kind: "text", text: [d("schedulesIntro"), zone && d("schedulesZone", { zone })].filter(Boolean).join(" ") });
+    blocks.push({
+      kind: "table",
+      columns: [{ label: d("scheduleType"), width: 24 }, { label: d("scheduleName"), width: 28 }, { label: d("when"), width: 32 }, { label: d("statusColumn"), width: 16 }],
+      rows: sortSchedules(schedules).map((s) => [categoryName(s.category, t), [s.name, !s.enabled && t("visualizer.schedules.status.disabled")].filter(Boolean).join("\n"), [s.when || "?", !zone && s.timeZone].filter(Boolean).join("\n"), state(s)]),
+    });
+  }
+
   if (points.length) {
-    blocks.push({ kind: "heading", level: 1, text: `${events.length ? 4 : 3}. ${d("points")}` });
+    blocks.push({ kind: "heading", level: 1, text: `${++section}. ${d("points")}` });
     blocks.push({
       kind: "table",
       columns: [{ label: d("section"), width: 20 }, { label: d("point"), width: 55 }, { label: d("owner"), width: 25 }],

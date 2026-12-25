@@ -1,7 +1,8 @@
+import { planWeek, type ScheduleItem } from "../visualizers/schedules/plan";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ACME } from "../visualizers/isc/__fixtures__/acme";
-import { endpointsOf, tenantFacts } from "./tenantFacts";
+import { scheduleFacts, endpointsOf, tenantFacts } from "./tenantFacts";
 import { SPECIFICATIONS_PACK } from "./pack";
 import { specificationContentSchema } from "../../schemas/specification.schema";
 import type { IscRawModel } from "../visualizers/isc/load.service";
@@ -113,4 +114,12 @@ test("a specification written before the lifecycle section still opens", () => {
   assert.deepEqual(old.identityModel.states, []);
   assert.deepEqual(old.identityModel.attributes[0].sources, {});
   assert.deepEqual(old.lifecycle.leaver, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} });
+});
+
+test("schedules keep no payload, and an assumed time zone is left unknown", () => {
+  const item = (id: string, extra: Partial<ScheduleItem>): ScheduleItem => ({ id, name: id, category: "workflow", target: "Workflow", targetKey: null, status: "active", timeZone: "UTC", timeZoneSource: "fallback", source: { kind: "cron", expression: "0 0 2 * * ?" }, durationMin: 1, durationSource: "estimate", origin: "", raw: { secret: "x" }, ...extra });
+  const { items } = planWeek([item("a", {}), item("b", { timeZone: "Europe/Paris", timeZoneSource: "tenant", status: "disabled" }), item("c", { source: { kind: "cron", expression: "nope" } })], "UTC", "2026-01-05", Date.UTC(2026, 0, 5));
+  const facts = scheduleFacts(items);
+  assert.ok(!JSON.stringify(facts).includes("secret"));
+  assert.deepEqual(facts.map((s) => [s.timeZone, s.enabled, s.ended, Boolean(s.summary)]), [["", true, false, true], ["Europe/Paris", false, false, true], ["", true, false, false]]);
 });

@@ -14,6 +14,7 @@ import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
 import { lifecycleFindings, names } from "@/lib/specifications/lifecycle";
+import { schedulesFinding } from "@/lib/specifications/schedules";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -70,7 +71,7 @@ export function NewSpecificationPage() {
     matrixFilled(c) && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">{t("specifications.start.matrixWarning", { classification: c })}</p>;
 
   if (facts) {
-    const draft = draftFromTenant(facts, documentT);
+    const draft = draftFromTenant(facts, documentT, language);
     const found: [string, string][] = [
       ["clusters", names(facts.clusters.map((c) => c.name))],
       ["sources", names(facts.sources.map((s) => s.name))],
@@ -80,6 +81,7 @@ export function NewSpecificationPage() {
       ["transforms", String(facts.transforms)],
       ["rules", names(facts.customRules)],
       ...lifecycleFindings(facts, t),
+      schedulesFinding(facts, t),
     ];
     return (
       <div className="space-y-4">
@@ -219,6 +221,7 @@ export function NewSpecificationPage() {
         <Badge>{t("specifications.sections.architecture")}</Badge>
         <Badge>{t("specifications.sections.identityModel")}</Badge>
         <Badge>{t("specifications.sections.lifecycle")}</Badge>
+        <Badge>{t("specifications.sections.schedules")}</Badge>
         <span>{t("specifications.sections.later")}:</span>
         {LATER_SECTIONS.map((s) => (
           <Badge key={s} variant="outline" className="text-muted-foreground">

@@ -1,7 +1,8 @@
 import type { TFunction } from "i18next";
 import type { TemplateConnexion, TemplateContenu } from "@/lib/types";
 import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
-import { point, type Point, type SpecificationDraft, type TenantFacts } from "./types";
+import { schedulesFromTenant, standardSchedules } from "./schedules";
+import { point, type Point, type SpecificationDraft, type SpecLanguage, type TenantFacts } from "./types";
 
 /** Brouillons d'une spécification, rédigés dans la langue du document (`t` est fixé sur elle). */
 
@@ -63,6 +64,7 @@ export function standardDraft(t: TFunction): SpecificationDraft {
         }),
         states: standardStates(t),
       },
+      schedules: standardSchedules(t),
       lifecycle: standardLifecycle(t),
     },
   };
@@ -72,7 +74,7 @@ export function standardDraft(t: TFunction): SpecificationDraft {
  * Brouillon tiré d'un tenant. Ce qui est lu est marqué « lu », jamais « confirmé » ; ce que le
  * tenant ne dit pas (zone, port inconnu, raison d'une règle) reste une question.
  */
-export function draftFromTenant(facts: TenantFacts, t: TFunction): SpecificationDraft {
+export function draftFromTenant(facts: TenantFacts, t: TFunction, lang: SpecLanguage): SpecificationDraft {
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.${key}`, params);
   const cloud = t("specifications.standard.zones.cloud");
   const apps = t("specifications.standard.zones.apps");
@@ -155,6 +157,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
         }),
         states: statesFromTenant(facts, t),
       },
+      schedules: schedulesFromTenant(facts, t, lang),
       lifecycle: lifecycleFromTenant(facts, t),
     },
   };

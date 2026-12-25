@@ -3991,6 +3991,7 @@
       "document": "Document",
       "access": "Accessing the IGA",
       "lifecycle": "Lifecycle events",
+      "schedules": "Background schedules",
       "processes": "Business processes",
       "reporting": "Reporting",
       "certifications": "Certifications",
@@ -4066,7 +4067,8 @@
         "sync": "Sources with attribute sync",
         "roles": "Roles given automatically",
         "workflows": "Workflows of these events",
-        "unplaced": "Not tied to an event"
+        "unplaced": "Not tied to an event",
+        "schedules": "Background schedules"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4081,7 +4083,8 @@
         "sync": "Attribute sync: attributes per application",
         "roles": "Joiner and mover: one step",
         "workflows": "One step each, with their own steps as a note. Disabled ones are marked.",
-        "unplaced": "Left out of the events: the tenant does not tie them to one."
+        "unplaced": "Left out of the events: the tenant does not tie them to one.",
+        "schedules": "Background schedules: one line each. Disabled ones are marked."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4107,7 +4110,12 @@
         "isc_attributeSync_get": "Attribute sync, for at least one source",
         "isc_lifecycleStates_list": "Lifecycle states. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
         "isc_roles_list": "Roles given automatically. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
-        "isc_workflows_list": "Workflows. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing."
+        "isc_workflows_list": "Workflows. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_orgConfig_get": "Time zone of the tenant, so the schedules have none. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_sources_schedules": "Aggregation schedules, for at least one source. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_scheduledSearches_list": "Scheduled searches. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_campaignTemplates_list": "Certification campaign schedules. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_campaignTemplates_schedule": "Certification campaign schedules, for at least one campaign. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4117,7 +4125,9 @@
       "zones": "Network zone of: {{systems}}",
       "attribute": "Rule of the attribute {{name}}",
       "state": "Lifecycle state {{name}}",
-      "step": "step “{{step}}”"
+      "step": "step “{{step}}”",
+      "schedule": "When does this run: {{type}}, {{name}}?",
+      "scheduleZone": "In which time zone are the schedules set?"
     },
     "editor": {
       "status": "Status",
@@ -4276,7 +4286,10 @@
         },
         "setState": "Set to {{state}}"
       },
-      "unknownAddresses": "Which address does each appliance of {{cluster}} use?"
+      "unknownAddresses": "Which address does each appliance of {{cluster}} use?",
+      "scheduleWhen": "When should this run: {{type}}, {{name}}?",
+      "scheduleUnread": "When does “{{name}}” run? Its schedule could not be put into words.",
+      "scheduleEnded": "“{{name}}” is enabled but has no run in the coming year. Is it still needed?"
     },
     "document": {
       "title": "Identity governance specification",
@@ -4334,7 +4347,11 @@
       "differs": "What differs",
       "addedStep": "Added step",
       "changedStep": "Changed step",
-      "removedStep": "Does not happen"
+      "removedStep": "Does not happen",
+      "schedulesIntro": "These tasks run in the background, without anyone starting them.",
+      "schedulesZone": "Times are in the {{zone}} time zone.",
+      "scheduleType": "Type",
+      "scheduleName": "Source or name"
     },
     "standard": {
       "zones": {
@@ -4725,7 +4742,7 @@
     "reading": {
       "title": "Read from the tenant",
       "description": "Read only: nothing is changed on the tenant.",
-      "intro": "Virtual appliances, lifecycle states, provisioning policies, attribute sync, roles and workflows are read, then you choose what goes into the specification.",
+      "intro": "Virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows and background schedules are read, then you choose what goes into the specification.",
       "choose": "What to bring into the specification",
       "states": "Lifecycle states",
       "sources": "Source attributes",
@@ -4738,6 +4755,28 @@
       "nothing": "Nothing found in the tenant: left as it is.",
       "addresses": "Names and missing addresses of the virtual appliances",
       "noAddress": "The tenant gives none for these appliances."
+    },
+    "schedules": {
+      "description": "What the platform runs in the background, and when.",
+      "empty": "No background schedule yet",
+      "emptyHint": "Read an existing tenant, start from the usual ones, or add them one by one.",
+      "useStandard": "Start from the usual schedules",
+      "add": "Add a schedule",
+      "new": "New schedule",
+      "count_one": "{{count}} schedule",
+      "count_other": "{{count}} schedules",
+      "disabledCount_one": "{{count}} of them disabled",
+      "disabledCount_other": "{{count}} of them disabled",
+      "type": "Type",
+      "name": "Source or name",
+      "when": "When",
+      "whenPlaceholder": "Every day · 02:00",
+      "timeZone": "Time zone",
+      "enabled": "Enabled",
+      "missingZone": "Time zone of the schedules that have none",
+      "missingZoneHint": "Applied to all of them at once.",
+      "edit": "Edit the schedule {{name}}",
+      "remove": "Remove this schedule?"
     }
   }
 }

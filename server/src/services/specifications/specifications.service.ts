@@ -9,6 +9,7 @@ import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { appliquerContenu } from "../flowMatrix/content.service";
 import { envUrlContext, resolveTemplate } from "../template";
 import { loadIscModel } from "../visualizers/isc/load.service";
+import { loadSchedules, scheduleWeek } from "../visualizers/schedules/load.service";
 import { sharedFlows } from "./appliances";
 import { LIFECYCLE_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
@@ -137,6 +138,10 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
   });
   const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list", "isc.provisioningPolicies.list", "isc.attributeSync.get"];
   for (const s of raw.statuses) if (NEEDED.includes(s.key) && s.status !== "ok") failed.add(s.key);
+  // Même lecture que l'agenda des planifications : ce qui y manque manque ici aussi, et se dit.
+  const agenda = await loadSchedules(environmentId).catch(() => null);
+  if (!agenda) failed.add("isc.sources.schedules");
+  for (const s of agenda?.statuses ?? []) if ((s.status !== "ok" && s.status !== "notRun") || s.failures?.length) failed.add(s.key);
   let host = "";
   try {
     host = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env))).host;
@@ -147,6 +152,7 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     raw.data,
     { classification: env.classification, tenantName: env.tenantName, host, failed: [...failed] },
     appliances,
-    { states, roles, workflows }
+    { states, roles, workflows },
+    agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : []
   );
 }

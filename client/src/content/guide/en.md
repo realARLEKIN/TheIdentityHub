@@ -47,6 +47,7 @@ Write the specification of an integration from its key data, then send the docum
 - **Architecture** is drawn from the client's flow matrix. Edit a system or a flow here or on the matrix: it is the same data. A virtual appliance cluster is a zone: list its appliances and their addresses, and their shared flows stay on one line.
 - **Identity model** says where each attribute comes from, for each identity type, and lists the lifecycle states.
 - **Lifecycle events** draws what happens when someone joins, moves, changes or leaves. Add steps by click or drag and drop, click one to edit it, and give an identity type its own flow when it differs. **Read from the tenant** fills the events from an existing setup and replaces only what you tick. It brings only what the tenant contains: states with the dates or values that lead to them, accounts, roles and workflows, disabled ones included. What the tenant does not say stays a question.
+- **Background schedules** lists what runs on its own and when: aggregations, workflows, searches and campaigns. **Read from the tenant** fills it in, disabled ones included. Schedules you added yourself stay.
 - Click a status to write what is still unknown and who can answer. Open points are listed at the end of the document.
 - **Document** shows the result and downloads it as a Word file.
 

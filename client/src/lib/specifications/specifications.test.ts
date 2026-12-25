@@ -9,6 +9,7 @@ import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
 import { flowSvg, wrap } from "./flowSvg";
 import { applyReading, lifecycleFindings, standardLifecycle, unmatchedTypes, whenText } from "./lifecycle";
+import { mergeSchedules, schedulesFromTenant } from "./schedules";
 import { EVENTS, LANES, point, type EventKey, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type StateCondition, type TenantFacts } from "./types";
 
 await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
@@ -32,8 +33,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -59,9 +60,10 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     states: {},
     unknownStates: {},
     autoRoles: [],
+    schedules: [],
     workflows: [],
   };
-  const draft = draftFromTenant(facts, t);
+  const draft = draftFromTenant(facts, t, "en");
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
   assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "read", "read", "read", "toConfirm"]);
   assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA-01", null, "10.0.0.1"], ["VA-02", null, null], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
@@ -92,6 +94,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.identityModel.attributes = spec.content.identityModel.attributes.map((a) => ({ ...a, ...point("confirmed") }));
   spec.content.identityModel.states = [];
   spec.content.lifecycle = emptyLifecycle();
+  spec.content.schedules = [];
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
   assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
@@ -160,7 +163,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("4. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("5. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5);
@@ -201,6 +204,7 @@ const TENANT: TenantFacts = {
   },
   unknownStates: { p1: [] },
   autoRoles: ["Everyone"],
+  schedules: [],
   workflows: [
     workflow("Welcome", ["joiner"], { enabled: false, steps: [{ name: "Send Email", action: "sp:send-email" }] }),
     workflow("Cut badge", ["leaver"], { trigger: "idn:identity-attributes-changed", attributes: ["cloudLifecycleState"], states: ["inactive"] }),
@@ -210,7 +214,7 @@ const TENANT: TenantFacts = {
 };
 
 test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
-  const { lifecycle, identityModel } = draftFromTenant(TENANT, t).content;
+  const { lifecycle, identityModel } = draftFromTenant(TENANT, t, "en").content;
   for (const e of EVENTS) for (const f of [lifecycle[e].flow, ...Object.values(lifecycle[e].typeFlows)]) checkFlow(f, `tenant ${e}`);
   const at = (f: SpecFlow, lane: FlowStep["lane"]) => f.steps.filter((s) => s.lane === lane);
   assert.deepEqual(at(lifecycle.joiner.flow, "platform").map((s) => [s.name, s.status, s.when]), [
@@ -240,7 +244,7 @@ test("tenant lifecycle: only what was read, in order, a profile that differs kee
 });
 
 test("a tenant with nothing configured gives empty events, never the standard ones", () => {
-  const { lifecycle } = draftFromTenant({ ...TENANT, sources: [], states: {}, autoRoles: [], workflows: [] }, t).content;
+  const { lifecycle } = draftFromTenant({ ...TENANT, sources: [], states: {}, autoRoles: [], workflows: [] }, t, "en").content;
   for (const e of EVENTS) assert.deepEqual([lifecycle[e].trigger, lifecycle[e].flow.steps], ["", []]);
 });
 
@@ -255,7 +259,7 @@ test("reading again only touches what was chosen, and matches types by name", ()
   const mine = standardDraft(t).content;
   mine.identityModel.types = [{ id: "e", name: "employees" }];
   mine.identityModel.attributes = mine.identityModel.attributes.filter((a) => a.id === "email" || a.id === "login").map((a) => ({ ...a, sources: (a.id === "login" ? { e: "kept" } : {}) as Record<string, string> }));
-  const read = draftFromTenant(TENANT, t).content;
+  const read = draftFromTenant(TENANT, t, "en").content;
   const next = applyReading(mine, read, ["sources", "leaver"]);
   assert.equal(next.lifecycle.joiner, mine.lifecycle.joiner);
   assert.equal(next.identityModel.states, mine.identityModel.states);
@@ -285,4 +289,27 @@ test("appliances written as text become one system each, up to the announced num
   assert.deepEqual(read(3, "VA-01: 10.0.0.1\n10.0.0.2"), [{ name: "VA-01", ip: "10.0.0.1" }, { name: "VA 2", ip: "10.0.0.2" }, { name: "VA 3", ip: "" }]);
   assert.deepEqual(read(0, ""), [{ name: "VA 1", ip: "" }]);
   assert.deepEqual(read(1, "sydney-va"), [{ name: "sydney-va", ip: "" }]);
+});
+
+test("schedules: read in words, unknown zone asked once, hand-made ones survive a new reading", () => {
+  const daily = { days: { kind: "everyDay" as const }, months: null, time: { kind: "times" as const, times: ["01:00", "04:00", "07:00", "10:00", "13:00", "16:00", "19:00"] } };
+  const row = (id: string, category: string, extra: Partial<TenantFacts["schedules"][number]> = {}) => ({ id, category, name: id, summary: daily, timeZone: "", enabled: true, ended: false, platform: "0 0 1 * * ?", ...extra });
+  const facts = { ...TENANT, schedules: [row("isc:workflow:1", "workflow", { enabled: false }), row("isc:source:1", "accountAggregation"), row("isc:search:1", "scheduledSearch", { summary: null }), row("isc:campaign:1", "campaign", { ended: true })] };
+  const read = schedulesFromTenant(facts, t, "en");
+  assert.deepEqual(read.map((s) => [s.id, s.status]), [["isc:source:1", "read"], ["isc:workflow:1", "read"], ["isc:search:1", "toConfirm"], ["isc:campaign:1", "toConfirm"]]);
+  assert.equal(read[0].when, "Every day · 01:00, 04:00, 07:00, 10:00, 13:00, 16:00, 19:00");
+
+  const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
+  assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "schedules").length, 3);
+  const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
+  assert.ok(text.includes("4. Background schedules") && text.includes("5. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
+  spec.content.schedules.forEach((s) => (s.timeZone = "Europe/Paris"));
+  assert.ok(JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("Times are in the Europe/Paris time zone."));
+
+  const mine = { ...read[0], id: "abc", name: "Mine" };
+  const gone = { ...read[0], id: "isc:source:9" };
+  const current = [{ ...read[0], status: "confirmed" as const }, { ...read[1], enabled: true, status: "confirmed" as const }, mine, gone, { ...read[0], id: "standard-x" }];
+  const next = (partial: boolean) => mergeSchedules(current, read.slice(0, 2), partial).map((s) => [s.id, s.status]);
+  assert.deepEqual(next(false), [["isc:source:1", "confirmed"], ["isc:workflow:1", "read"], ["abc", "read"]]);
+  assert.deepEqual(next(true).map(([id]) => id), ["isc:source:1", "isc:workflow:1", "abc", "isc:source:9"]);
 });

@@ -3991,6 +3991,7 @@
       "document": "Document",
       "access": "Accès à l’IGA",
       "lifecycle": "Cycle de vie",
+      "schedules": "Planifications de fond",
       "processes": "Processus métier",
       "reporting": "Rapports",
       "certifications": "Certifications",
@@ -4066,7 +4067,8 @@
         "sync": "Sources avec synchronisation d’attributs",
         "roles": "Rôles donnés automatiquement",
         "workflows": "Workflows de ces événements",
-        "unplaced": "Rattachés à aucun événement"
+        "unplaced": "Rattachés à aucun événement",
+        "schedules": "Planifications de fond"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4081,7 +4083,8 @@
         "sync": "Synchronisation : attributs par application",
         "roles": "Arrivée et mobilité : une étape",
         "workflows": "Une étape chacun, avec leurs propres étapes en note. Les inactifs sont signalés.",
-        "unplaced": "Laissés hors des événements : le tenant ne les rattache à aucun."
+        "unplaced": "Laissés hors des événements : le tenant ne les rattache à aucun.",
+        "schedules": "Planifications de fond : une ligne chacune. Celles désactivées sont signalées."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4107,7 +4110,12 @@
         "isc_attributeSync_get": "Synchronisation des attributs, pour au moins une source",
         "isc_lifecycleStates_list": "États de cycle de vie. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_roles_list": "Rôles donnés automatiquement. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
-        "isc_workflows_list": "Workflows. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque."
+        "isc_workflows_list": "Workflows. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_orgConfig_get": "Le fuseau horaire du tenant : les planifications n’en ont donc pas. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_sources_schedules": "Les planifications d’agrégation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_scheduledSearches_list": "Les recherches planifiées. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_campaignTemplates_list": "Les planifications de campagnes de certification. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_campaignTemplates_schedule": "Les planifications de campagnes de certification, pour au moins une campagne. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4117,7 +4125,9 @@
       "zones": "Zone réseau de : {{systems}}",
       "attribute": "Règle de l’attribut {{name}}",
       "state": "État de cycle de vie {{name}}",
-      "step": "étape « {{step}} »"
+      "step": "étape « {{step}} »",
+      "schedule": "Quand s’exécute : {{type}}, {{name}} ?",
+      "scheduleZone": "Dans quel fuseau horaire les planifications sont-elles réglées ?"
     },
     "editor": {
       "status": "État",
@@ -4276,7 +4286,10 @@
         },
         "setState": "Passer à {{state}}"
       },
-      "unknownAddresses": "Quelle adresse utilise chaque appliance de {{cluster}} ?"
+      "unknownAddresses": "Quelle adresse utilise chaque appliance de {{cluster}} ?",
+      "scheduleWhen": "Quand faut-il exécuter : {{type}}, {{name}} ?",
+      "scheduleUnread": "Quand s’exécute « {{name}} » ? Sa planification n’a pas pu être traduite en mots.",
+      "scheduleEnded": "« {{name}} » est activée mais n’a aucune exécution dans l’année à venir. Est-elle encore utile ?"
     },
     "document": {
       "title": "Spécification de gouvernance des identités",
@@ -4334,7 +4347,11 @@
       "differs": "Ce qui diffère",
       "addedStep": "Étape ajoutée",
       "changedStep": "Étape modifiée",
-      "removedStep": "N’a pas lieu"
+      "removedStep": "N’a pas lieu",
+      "schedulesIntro": "Ces traitements s’exécutent en tâche de fond, sans intervention.",
+      "schedulesZone": "Les heures sont celles du fuseau {{zone}}.",
+      "scheduleType": "Type",
+      "scheduleName": "Source ou nom"
     },
     "standard": {
       "zones": {
@@ -4725,7 +4742,7 @@
     "reading": {
       "title": "Lire depuis le tenant",
       "description": "Lecture seule : rien n’est modifié sur le tenant.",
-      "intro": "Les appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles et workflows sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "intro": "Les appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
       "choose": "Ce qu’il faut reprendre dans la spécification",
       "states": "États de cycle de vie",
       "sources": "Attributs source",
@@ -4738,6 +4755,28 @@
       "nothing": "Rien trouvé dans le tenant : laissé tel quel.",
       "addresses": "Noms et adresses manquantes des appliances virtuelles",
       "noAddress": "Le tenant n’en donne aucune pour ces appliances."
+    },
+    "schedules": {
+      "description": "Ce que la plateforme exécute en tâche de fond, et quand.",
+      "empty": "Aucune planification de fond",
+      "emptyHint": "Lisez un tenant existant, partez des planifications courantes, ou ajoutez-les une par une.",
+      "useStandard": "Partir des planifications courantes",
+      "add": "Ajouter une planification",
+      "new": "Nouvelle planification",
+      "count_one": "{{count}} planification",
+      "count_other": "{{count}} planifications",
+      "disabledCount_one": "dont {{count}} désactivée",
+      "disabledCount_other": "dont {{count}} désactivées",
+      "type": "Type",
+      "name": "Source ou nom",
+      "when": "Quand",
+      "whenPlaceholder": "Tous les jours · 02:00",
+      "timeZone": "Fuseau horaire",
+      "enabled": "Activée",
+      "missingZone": "Fuseau horaire des planifications qui n’en ont pas",
+      "missingZoneHint": "Appliqué à toutes en une fois.",
+      "edit": "Modifier la planification {{name}}",
+      "remove": "Retirer cette planification ?"
     }
   }
 }

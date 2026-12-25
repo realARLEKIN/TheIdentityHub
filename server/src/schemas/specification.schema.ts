@@ -78,6 +78,8 @@ export const specificationContentSchema = z.object({
     })
     .default({ types: [], attributes: [], states: [] }),
   // Une spécification d'avant cette section s'ouvre avec des événements vides.
+  /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */
+  schedules: z.array(pointSchema.extend({ id, category: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(500), when: text, timeZone: text, enabled: z.boolean().default(true), platform: text })).max(2_000).default([]),
   lifecycle: z.object({ joiner: lifecycleEventSchema, mover: lifecycleEventSchema, sync: lifecycleEventSchema, leaver: lifecycleEventSchema }).default(() => ({ joiner: emptyEvent(), mover: emptyEvent(), sync: emptyEvent(), leaver: emptyEvent() })),
 });
 export type SpecificationContent = z.infer<typeof specificationContentSchema>;

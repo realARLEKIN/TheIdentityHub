@@ -1,3 +1,5 @@
+import type { PlannedItem } from "../visualizers/schedules/plan";
+import type { RuleSummary } from "../visualizers/schedules/rule";
 import { placeStates, readLifecycleTransform, type Condition, type Placement } from "./lifecycleRules";
 import { workflowFact, type WorkflowFact } from "./workflowFacts";
 import { explainTransform, type Explain } from "../visualizers/isc/model";
@@ -37,6 +39,7 @@ export type TenantFacts = {
   autoRoles: string[];
   /** Tous les workflows, actifs ou non : ce qui les lance, et leurs étapes. */
   workflows: WorkflowFact[];
+  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; /** Active, mais sans aucune exécution à venir. */ ended: boolean; platform: string }[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -99,7 +102,11 @@ const applianceName = (v: Row) => {
   return str(v.description).replace(/\s+/g, " ").slice(0, 80).trim() || (/^VA-[0-9a-f-]{32,36}$/i.test(name) && str(v.hostname)) || name;
 };
 
-export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }): TenantFacts {
+/** Les planifications de l'agenda, sans leur charge utile. Un fuseau supposé (réglage du tenant illisible) est tu. */
+export const scheduleFacts = (items: PlannedItem[]): TenantFacts["schedules"] =>
+  items.map((i) => ({ id: i.id, category: i.category, name: i.name || i.target, summary: i.summary, timeZone: i.timeZoneSource === "fallback" ? "" : i.timeZone, enabled: i.status === "active", ended: i.status === "active" && Boolean(i.summary) && !i.next, platform: i.schedule.text }));
+
+export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }, schedules: PlannedItem[] = []): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
   const customRules = new Set<string>();
 
@@ -220,6 +227,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
     unknownStates,
     autoRoles: lifecycle.roles.map(rawOf).filter((r) => active(r) && obj(r.membership).type === "STANDARD").map((r) => str(r.name)),
     workflows: lifecycle.workflows.map(rawOf).map((w) => workflowFact(w, eventOf)),
+    schedules: scheduleFacts(schedules),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,
       appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: applianceName(v), listedName: str(v.name), address: applianceAddress(v) })),

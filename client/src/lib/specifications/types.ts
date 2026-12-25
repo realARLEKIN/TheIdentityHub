@@ -1,3 +1,4 @@
+import type { RuleSummary } from "@/lib/schedules";
 import type { TemplateContenu } from "@/lib/types";
 
 /** Miroir de server/src/schemas/specification.schema.ts. */
@@ -6,6 +7,9 @@ export type Point = { status: PointStatus; question: string; owner: string };
 export type SpecCluster = Point & { id: string; name: string; count: number; addresses: string };
 export type SpecAttribute = Point & { id: string; name: string; values: Record<string, string>; /** Attribut exact de la source, par type : pour la configuration, hors document. */ sources: Record<string, string>; rule: string; example: string; platform: string };
 export type SpecState = Point & { id: string; name: string; from: string; access: string; platform: string };
+
+/** Planification de fond. `platform` : expression exacte, pour la configuration, hors document. */
+export type SpecSchedule = Point & { id: string; category: string; name: string; when: string; timeZone: string; enabled: boolean; platform: string };
 
 /** Couloirs d'un flux, de gauche à droite. */
 export const LANES = ["source", "platform", "application", "people"] as const;
@@ -22,6 +26,7 @@ export type Lifecycle = Record<EventKey, LifecycleEvent>;
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
+  schedules: SpecSchedule[];
   lifecycle: Lifecycle;
 };
 export type SpecLanguage = "en" | "fr";
@@ -58,6 +63,7 @@ export type TenantFacts = {
   customRules: string[];
   states: Record<string, { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean; when: StateCondition[][] | null; event: "joiner" | "leaver" | null; sure: boolean }[]>;
   unknownStates: Record<string, string[]>;
+  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; ended: boolean; platform: string }[];
   autoRoles: string[];
   workflows: { name: string; enabled: boolean; trigger: string; events: EventKey[]; sure: boolean; attributes: string[]; states: string[]; steps: { name: string; action: string }[] }[];
 };

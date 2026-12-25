@@ -13,6 +13,7 @@ import { applianceUpdates, appliancesOf } from "@/lib/specifications/clusters";
 import { addressOf, type SpecMatrix } from "@/lib/specifications/document";
 import { draftFromTenant, isIp } from "@/lib/specifications/draft";
 import { applyReading, lifecycleFindings, unmatchedTypes, type ReadingPart } from "@/lib/specifications/lifecycle";
+import { isReplaceable, schedulesFinding } from "@/lib/specifications/schedules";
 import { EVENTS, point, type Specification } from "@/lib/specifications/types";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
@@ -93,15 +94,16 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
   const size: Record<ReadingPart, number> = {
     states: identityModel.states.length,
     sources: identityModel.attributes.filter((a) => Object.values(a.sources).some(Boolean)).length,
+    schedules: spec.content.schedules.filter(isReplaceable).length,
     ...(Object.fromEntries(EVENTS.map((e) => [e, lifecycle[e].flow.steps.length + Object.values(lifecycle[e].typeFlows).reduce((n, f) => n + f.steps.length, 0)])) as Record<(typeof EVENTS)[number], number>),
   };
-  const PARTS: ReadingPart[] = ["states", "sources", ...EVENTS];
+  const PARTS: ReadingPart[] = ["states", "sources", ...EVENTS, "schedules"];
   // Coché d'office : ce qui est vide, et les attributs de source, qui ne remplissent que les vides.
   const [chosen, setChosen] = useState<ReadingPart[]>(() => PARTS.filter((p) => p === "sources" || !size[p]));
   const read = useMutation({ mutationFn: readSpecificationTenant, onError: (err) => toast.error(apiError(err, "specifications.start.readFailed")) });
   const updateSystem = useUpdateSysteme(spec.matrixId ?? "");
   const [addresses, setAddresses] = useState(true);
-  const draft = useMemo(() => read.data && draftFromTenant(read.data, i18n.getFixedT(spec.language)).content, [read.data, i18n, spec.language]);
+  const draft = useMemo(() => read.data && draftFromTenant(read.data, i18n.getFixedT(spec.language), spec.language).content, [read.data, i18n, spec.language]);
 
   if (!read.data || !draft) {
     return (
@@ -126,13 +128,13 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
   }
 
   /** Rien lu pour cette partie : la choisir effacerait ce qui est écrit. */
-  const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
+  const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p === "schedules" ? !draft.schedules.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
   const { clusters } = spec.content.architecture;
   const without = clusters.flatMap((c) => appliancesOf(matrix, c)).filter((s) => !addressOf(s));
   const found = applianceUpdates(matrix, clusters, read.data);
   const parts = chosen.filter((p) => !missing(p));
   const apply = async () => {
-    if (parts.length) update((c) => applyReading(c, draft, parts));
+    if (parts.length) update((c) => applyReading(c, draft, parts, read.data.failed.some((k) => /sources|workflows|scheduledSearches|campaignTemplates/.test(k))));
     try {
       if (addresses) for (const { system, name, address } of found) await updateSystem.mutateAsync({ id: system.id, data: { ...(name && { name }), ...(address && (isIp(address) ? { ip: address } : { domain: address })) } });
       // La question posée faute d'adresse n'a plus lieu d'être ; une question réécrite reste.
@@ -148,7 +150,7 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
     <div className="space-y-4">
       <FailedReads failed={read.data.failed} />
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <FindingsTable rows={lifecycleFindings(read.data, t)} />
+        <FindingsTable rows={[...lifecycleFindings(read.data, t), schedulesFinding(read.data, t)]} />
         <CannotSay keys={["people", "delays", "urgent", "workflows"]} />
       </div>
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
@@ -167,7 +169,7 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
           <div key={p} className="flex items-start gap-2 text-sm">
             <Checkbox id={`reading-${p}`} disabled={missing(p)} checked={chosen.includes(p) && !missing(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
             <Label htmlFor={`reading-${p}`} className="flex-wrap font-normal">
-              <span className="font-medium">{t(p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
+              <span className="font-medium">{t(p === "schedules" ? "specifications.sections.schedules" : p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
               <span className={size[p] && p !== "sources" && !missing(p) ? "text-warning" : "text-muted-foreground"}>{missing(p) ? t("specifications.reading.nothing") : p === "sources" ? t("specifications.reading.fillsBlanks") : size[p] ? t("specifications.reading.replaces", { count: size[p] }) : t("specifications.reading.empty")}</span>
             </Label>
           </div>

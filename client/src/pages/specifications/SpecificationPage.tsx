@@ -13,11 +13,12 @@ import { ArchitectureSection } from "./ArchitectureSection";
 import { DocumentSection } from "./DocumentSection";
 import { IdentityModelSection } from "./IdentityModelSection";
 import { LifecycleSection } from "./LifecycleSection";
+import { SchedulesSection } from "./SchedulesSection";
 import { TenantReading } from "./TenantReading";
 
-const SECTIONS = ["architecture", "identityModel", "lifecycle", "document"] as const;
+const SECTIONS = ["architecture", "identityModel", "lifecycle", "schedules", "document"] as const;
 type Section = (typeof SECTIONS)[number];
-const DESCRIPTION: Record<Section, string> = { architecture: "architecture", identityModel: "identity", lifecycle: "lifecycle", document: "preview" };
+const DESCRIPTION: Record<Section, string> = { architecture: "architecture", identityModel: "identity", lifecycle: "lifecycle", schedules: "schedules", document: "preview" };
 
 export function SpecificationPage() {
   const { t, i18n } = useTranslation();
@@ -25,7 +26,8 @@ export function SpecificationPage() {
   const [params, setParams] = useSearchParams();
   const section = SECTIONS.find((s) => s === params.get("section")) ?? "architecture";
   // Relecture d'un tenant : un écran à part, dans l'adresse pour que « précédent » en sorte.
-  const reading = (section === "lifecycle" || section === "architecture") && params.has("read");
+  const readable = section === "architecture" || section === "lifecycle" || section === "schedules";
+  const reading = readable && params.has("read");
   const spec = useSpecification(specificationId);
   const matrix = useSpecificationMatrix(spec.data?.matrixId);
   const apiError = useApiErrorMessage();
@@ -60,7 +62,7 @@ export function SpecificationPage() {
               <span role="status" className={cn("text-xs", spec.save.isError ? "text-destructive" : "text-muted-foreground")}>
                 {spec.save.isPending ? t("specifications.saving") : spec.save.isError ? t("specifications.notSaved") : spec.save.isSuccess ? t("specifications.saved") : ""}
               </span>
-              {(section === "lifecycle" || section === "architecture") && !reading && (
+              {readable && !reading && (
                 <Button variant="outline" render={<Link to={`${href(section)}&read=1`} />}>
                   {t("specifications.lifecycle.read")}
                 </Button>
@@ -76,6 +78,7 @@ export function SpecificationPage() {
         {section === "architecture" && !reading && <ArchitectureSection spec={spec.data} matrix={matrix} update={spec.update} addAppliances={spec.addAppliances} onMatrix={(id) => spec.setMatrix.mutate(id)} />}
         {section === "identityModel" && <IdentityModelSection spec={spec.data} update={spec.update} />}
         {section === "lifecycle" && !reading && <LifecycleSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "lifecycle", read: "1" })} />}
+        {section === "schedules" && !reading && <SchedulesSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "schedules", read: "1" })} />}
         {reading && <TenantReading spec={spec.data} matrix={matrix} update={spec.update} onClose={() => setParams({ section }, { replace: true })} />}
         {section === "document" && <DocumentSection spec={spec.data} matrix={matrix} />}
       </div>

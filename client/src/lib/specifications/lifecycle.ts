@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { newStep } from "./flow";
 import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle, type LifecycleEvent, type SpecFlow, type SpecificationContent, type SpecState, type StateCondition, type TenantFacts } from "./types";
+import { mergeSchedules } from "./schedules";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
 
@@ -225,8 +226,8 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle">;
-export type ReadingPart = "states" | "sources" | EventKey;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules">;
+export type ReadingPart = "states" | "sources" | "schedules" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Types d'identité de la spécification qui correspondent à ceux lus, par identifiant ou par nom. */
@@ -241,8 +242,8 @@ export const unmatchedTypes = (content: Reading, read: Reading): string[] => {
   const map = typeMap(content, read);
   return read.identityModel.types.filter((x) => !map.has(x.id) && EVENTS.some((e) => read.lifecycle[e].typeFlows[x.id])).map((x) => x.name);
 };
-/** Remplace les parties choisies, et rien d'autre. Les attributs de source ne remplissent que les vides. */
-export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[]): C {
+/** Remplace les parties choisies, et rien d'autre. Les attributs de source ne remplissent que les vides. `partial` : des planifications n'ont pas pu être lues. */
+export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[], partial = false): C {
   const map = typeMap(content, read);
   const lifecycle = { ...content.lifecycle };
   for (const e of EVENTS) {
@@ -255,7 +256,8 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
         const filled = Object.entries(found?.sources ?? {}).flatMap(([id, v]) => (map.has(id) && v && !a.sources[map.get(id)!] ? [[map.get(id)!, v]] : []));
         return filled.length ? { ...a, sources: { ...a.sources, ...Object.fromEntries(filled) } } : a;
       });
-  return { ...content, lifecycle, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  const schedules = parts.includes("schedules") ? mergeSchedules(content.schedules, read.schedules, partial) : content.schedules;
+  return { ...content, lifecycle, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Un nombre et ses premiers noms, pour la revue d'une lecture. */
