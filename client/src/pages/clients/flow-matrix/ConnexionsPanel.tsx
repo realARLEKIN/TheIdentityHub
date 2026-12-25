@@ -57,8 +57,14 @@ export function EditConnexionDialog({
   trigger,
   open: openControle,
   onOpenChange: onOpenChangeControle,
+  groups = [],
+  connections = connection ? [connection] : [],
 }: {
   matrixId: string;
+  /** Départs communs proposés en plus des systèmes : la connexion est posée pour chacun de leurs systèmes. */
+  groups?: { id: string; name: string; systemIds: string[] }[];
+  /** Connexions montrées comme une seule, modifiées ensemble ; `connection` est la première. */
+  connections?: Connection[];
   /** Absente : la boîte crée une connexion. */
   connection?: Connection;
   /** Absent quand la boîte est pilotée de l'extérieur (clic dans le diagramme). */
@@ -72,17 +78,19 @@ export function EditConnexionDialog({
   const open = controle ? openControle : openInterne;
   const setOpen = (v: boolean) => (controle ? onOpenChangeControle?.(v) : setOpenInterne(v));
   const { data: systems } = useSystemes(matrixId);
-  const [sourceId, setSourceId] = useState(connection?.sourceId ?? "");
+  const sourceInitiale = (connections.length > 1 && groups.find((g) => g.systemIds.includes(connections[0].sourceId))?.id) || (connection?.sourceId ?? "");
+  const [sourceId, setSourceId] = useState(sourceInitiale);
   const [destinationId, setDestinationId] = useState(connection?.destinationId ?? "");
   const [protocol, setProtocole] = useState(connection?.protocol ?? "");
   const [port, setPort] = useState(connection?.port ?? "");
   const updateConnexion = useUpdateConnexion(matrixId);
   const createConnexion = useCreateConnexion(matrixId);
+  const deleteConnexion = useDeleteConnexion(matrixId);
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
-      setSourceId(connection?.sourceId ?? "");
+      setSourceId(sourceInitiale);
       setDestinationId(connection?.destinationId ?? "");
       setProtocole(connection?.protocol ?? "");
       setPort(connection?.port ?? "");
@@ -92,11 +100,17 @@ export function EditConnexionDialog({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const data = { sourceId, destinationId, protocol, port };
-      if (connection) {
-        await updateConnexion.mutateAsync({ id: connection.id, data });
-        toast.success(t("flowMatrix.connexions.updateSuccess"));
-      } else await createConnexion.mutateAsync(data);
+      const sources = groups.find((g) => g.id === sourceId)?.systemIds ?? [sourceId];
+      // Chaque départ garde sa connexion ; un départ en plus en crée une, un départ en moins retire la sienne.
+      const restantes = connections.filter((c) => !sources.includes(c.sourceId));
+      for (const source of sources) {
+        const data = { sourceId: source, destinationId, protocol, port };
+        const existante = connections.find((c) => c.sourceId === source) ?? restantes.shift();
+        if (existante) await updateConnexion.mutateAsync({ id: existante.id, data });
+        else await createConnexion.mutateAsync(data);
+      }
+      for (const c of restantes) await deleteConnexion.mutateAsync(c.id);
+      if (connection) toast.success(t("flowMatrix.connexions.updateSuccess"));
       setOpen(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("flowMatrix.connexions.saveFailed"));
@@ -117,7 +131,7 @@ export function EditConnexionDialog({
               <SystemeSelect
                 value={sourceId}
                 onChange={setSourceId}
-                systems={systems}
+                systems={[...groups, ...(systems ?? [])]}
                 placeholder={t("flowMatrix.connexions.systemPlaceholder")}
                 className="w-full"
               />
@@ -146,7 +160,7 @@ export function EditConnexionDialog({
           <DialogFooter>
             <Button
               type="submit"
-              disabled={updateConnexion.isPending || createConnexion.isPending || !sourceId || !destinationId || sourceId === destinationId}
+              disabled={updateConnexion.isPending || createConnexion.isPending || deleteConnexion.isPending || !sourceId || !destinationId || sourceId === destinationId || Boolean(groups.find((g) => g.id === sourceId)?.systemIds.includes(destinationId))}
             >
               {t(connection ? "common.save" : "common.create")}
             </Button>

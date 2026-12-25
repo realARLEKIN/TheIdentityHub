@@ -68,7 +68,8 @@ function estimateLabelWidth(label: string): number {
   return Math.max(28, label.length * 6 + 10);
 }
 
-export async function computeLayout(zones: Zone[], systems: System[], connections: Connection[]): Promise<ElkNode> {
+/** `departDe` : nœud d'où part une connexion, son système par défaut. Un document fait partir du cadre d'une zone un flux commun à tous ses systèmes. */
+export async function computeLayout(zones: Zone[], systems: System[], connections: Connection[], departDe = (c: Connection) => `sys-${c.sourceId}`): Promise<ElkNode> {
   const zoneIds = new Set(zones.map((z) => z.id));
 
   /*
@@ -151,7 +152,7 @@ export async function computeLayout(zones: Zone[], systems: System[], connection
     children: elkChildren,
     edges: connections.map((c) => ({
       id: `edge-${c.id}`,
-      sources: [`sys-${c.sourceId}`],
+      sources: [departDe(c)],
       targets: [`sys-${c.destinationId}`],
       labels: [{ text: `${c.protocol}/${c.port}`, width: estimateLabelWidth(`${c.protocol}/${c.port}`), height: 18 }],
     })),

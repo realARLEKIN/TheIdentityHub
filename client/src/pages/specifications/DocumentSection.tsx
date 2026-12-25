@@ -16,7 +16,7 @@ export function DocumentSection({ spec, matrix }: { spec: Specification; matrix:
   const documentT = useMemo(() => i18n.getFixedT(spec.language), [i18n, spec.language]);
   const doc = useMemo(() => buildDocument(spec, matrix, documentT, new Date().toLocaleDateString(spec.language, { dateStyle: "long" })), [spec, matrix, documentT]);
   const word = useMutation({
-    mutationFn: async () => specificationDocx(doc, matrix.systems.length ? await flowDiagramSvg(matrix) : null, documentT),
+    mutationFn: async () => specificationDocx(doc, matrix.systems.length ? await flowDiagramSvg(matrix, spec.content.architecture.clusters) : null, documentT),
     onSuccess: (blob) => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -41,7 +41,7 @@ export function DocumentSection({ spec, matrix }: { spec: Specification; matrix:
         {doc.blocks.map((b, i) => {
           if (b.kind === "heading") return b.level === 1 ? <h3 key={i} className="pt-4 text-xl font-semibold">{b.text}</h3> : <h4 key={i} className="pt-2 text-base font-semibold">{b.text}</h4>;
           if (b.kind === "text") return <p key={i} className="leading-relaxed">{b.text}</p>;
-          if (b.kind === "diagram") return <FlowDiagram key={i} matrix={matrix} className="mx-auto h-auto max-w-full" />;
+          if (b.kind === "diagram") return <FlowDiagram key={i} matrix={matrix} clusters={spec.content.architecture.clusters} className="mx-auto h-auto max-w-full" />;
           if (b.kind === "flow") {
             const { svg, width, height } = flowSvg(b.flow, documentT);
             return <img key={i} src={svgUrl(svg)} width={width} height={height} alt={b.label} className="mx-auto h-auto max-w-full" />;

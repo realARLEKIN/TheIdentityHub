@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { createSpecification, deleteSpecification, getSpecification, listSpecifications, updateSpecification } from "@/lib/api";
+import { addSpecificationAppliances, createSpecification, deleteSpecification, getSpecification, listSpecifications, updateSpecification } from "@/lib/api";
 import type { SpecMatrix } from "@/lib/specifications/document";
 import type { Specification, SpecificationContent } from "@/lib/specifications/types";
 import { useConnexions, useSystemes, useZones } from "./useFlowMatrix";
@@ -58,8 +58,19 @@ export function useSpecification(id: string) {
     },
     onError: () => toast.error(t("specifications.errors.saveFailed")),
   });
-  return { ...query, update, save, setMatrix };
+  const addAppliances = useMutation({
+    mutationFn: ({ clusterId, appliances }: { clusterId: string; appliances: { name: string; ip: string }[] }) => addSpecificationAppliances(id, clusterId, appliances),
+    // Même file que l'enregistrement : le serveur part du contenu à jour.
+    scope: { id: `specification-${id}` },
+    onSuccess: (r) => {
+      qc.setQueryData<Specification>(key, r);
+      for (const k of ["zones", "systems", "connections"]) qc.invalidateQueries({ queryKey: [k] });
+    },
+    onError: () => toast.error(t("specifications.errors.saveFailed")),
+  });
+  return { ...query, update, save, setMatrix, addAppliances };
 }
+export type AddAppliances = ReturnType<typeof useSpecification>["addAppliances"];
 export type SpecificationUpdate = ReturnType<typeof useSpecification>["update"];
 
 /** Contenu de la matrice liée ; `null` tant qu'il charge. */

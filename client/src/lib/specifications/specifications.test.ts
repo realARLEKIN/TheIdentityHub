@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
+import { appliancesFromText, groupFlows } from "./clusters";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
@@ -18,7 +19,7 @@ const emptyLifecycle = () => Object.fromEntries(EVENTS.map((e) => [e, { trigger:
 /** Matrice telle que la base la rend : des identifiants à la place des noms. */
 function saved(draft: SpecificationDraft): { spec: Specification; matrix: SpecMatrix } {
   const base = { matrixId: "m", createdAt: "", updatedAt: "" };
-  const zones = draft.matrix.zones.map((z) => ({ ...base, id: z.name, name: z.name, color: z.color, parentId: null }));
+  const zones = draft.matrix.zones.map((z) => ({ ...base, id: z.name, name: z.name, color: z.color, parentId: z.parent }));
   const systems = draft.matrix.systems.map((s) => ({ ...base, ...s, id: s.name, zoneId: s.zone, zone: undefined })) as System[];
   const connections = draft.matrix.connections.map((c, i) => ({ ...base, id: `c${i}`, sourceId: c.source, destinationId: c.destination, protocol: c.protocol, port: c.port })) as Connection[];
   const flows = Object.fromEntries(draft.flowPoints.map((p, i) => [`c${i}`, p]));
@@ -31,7 +32,7 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux, 2 systèmes sans zone (une ligne), 11 attributs, 5 états, 31 étapes.
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 2 systèmes sans zone (une ligne), 11 attributs, 5 états, 31 étapes.
   assert.equal(openPoints(spec, matrix, t).length, 18 + 5 + 31);
 });
 
@@ -41,7 +42,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     tenantName: "acme",
     host: "acme.identitynow.com",
     failed: [],
-    clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }],
+    clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }, { name: "VA-02", address: "" }] }],
     sources: [
       { name: "AD", type: "Active Directory - Direct", cluster: "acme-prod", file: false, endpoints: [{ host: "dc01.acme.com", port: "636", protocol: "LDAPS" }, { host: "10.0.1.2", port: "636", protocol: "LDAPS" }, { host: "iqs.acme.com", port: "5051", protocol: "TLS", iqService: true }], creates: true, sync: ["mail"] },
       { name: "Custom", type: "Web Services", cluster: null, file: false, endpoints: [], creates: true, sync: [] },
@@ -59,15 +60,19 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     workflows: [],
   };
   const draft = draftFromTenant(facts, t);
-  assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA cluster acme-prod>SailPoint ISC:HTTPS 443", "VA cluster acme-prod>AD:LDAPS 636", "VA cluster acme-prod>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
-  assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "toConfirm"]);
-  assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA cluster acme-prod", null, "10.0.0.1"], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
+  assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
+  assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "read", "read", "read", "toConfirm"]);
+  assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA-01", null, "10.0.0.1"], ["VA-02", null, null], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
   assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["Copied from HR", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
   assert.equal(draft.content.identityModel.attributes[0].sources.p1, "HR: FIRST");
   // Les notes techniques et les attributs exacts servent à la configuration, jamais au document.
   const { spec, matrix } = saved(draft);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
   assert.ok(!text.includes("custom code") && !text.includes("HR: FIRST"));
+  // Une adresse manquante se demande ; les flux du cluster tiennent en une ligne, avec les adresses connues.
+  assert.ok(text.includes("Which address does each appliance of acme-prod use?") && text.includes("VA-01: 10.0.0.1\\nVA-02: ?"));
+  assert.ok(text.includes('["VA cluster acme-prod\\n10.0.0.1","AD\\ndc01.acme.com\\n10.0.1.2"'));
+  assert.ok(text.includes("2 virtual appliances"));
   // « Custom » n'a pas de cluster : le document dit que le cloud s'y connecte directement.
   assert.ok(text.includes("connects directly to 1 system,"));
 });
@@ -78,9 +83,9 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.identityModel.attributes = spec.content.identityModel.attributes.map((a) => ({ ...a, ...point("confirmed") }));
   spec.content.identityModel.states = [];
   spec.content.lifecycle = emptyLifecycle();
-  assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
+  assert.equal(openPoints(spec, matrix, t).length, 4 + 1 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
-  assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
+  assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 6 points to confirm.");
   const flows = doc.blocks.find((b) => b.kind === "table" && b.rows.length === 5);
   assert.ok(flows?.kind === "table" && flows.rows[0][4] === "Agreed" && typeof flows.rows[1][4] === "object");
   assert.ok(doc.blocks.some((b) => b.kind === "text" && b.text.includes("no inbound port")));
@@ -208,4 +213,26 @@ test("reading again only touches what was chosen, and matches types by name", ()
   assert.deepEqual(next.lifecycle.leaver.typeFlows, {});
   assert.deepEqual(unmatchedTypes(mine, read), ["Contractors"]);
   assert.deepEqual(next.identityModel.attributes.map((a) => a.sources), [{ e: "kept" }, { e: "HR: MAIL" }]);
+});
+
+test("cluster flows: one line when every appliance has it, one per appliance otherwise", () => {
+  const { spec, matrix } = saved(standardDraft(t));
+  const { clusters } = spec.content.architecture;
+  assert.deepEqual(groupFlows(matrix, clusters).map((g) => g.connections.length), [1, 2, 2, 2, 2]);
+  const missing = { ...matrix, connections: matrix.connections.slice(0, -1) };
+  const groups = groupFlows(missing, clusters);
+  assert.deepEqual([groups.length, groups.at(-1)!.cluster], [5, undefined]);
+  // Une appliance sans adresse reste une question, même quand le cluster est confirmé.
+  const confirmed = { ...spec, content: { ...spec.content, architecture: { clusters: clusters.map((c) => ({ ...c, ...point("confirmed") })), flows: {} } } };
+  assert.ok(openPoints(confirmed, matrix, t).some((p) => p.text.startsWith("Which address does each appliance of VA cluster")));
+  // Une seule appliance encore ouverte suffit pour que la ligne le reste.
+  spec.content.architecture.flows = Object.fromEntries(matrix.connections.map((c, i) => [c.id, point(i === 2 ? "toConfirm" : "confirmed")]));
+  assert.equal(openPoints(spec, matrix, t).filter((p) => p.text.startsWith("Flow from VA cluster")).length, 1);
+});
+
+test("appliances written as text become one system each, up to the announced number", () => {
+  const read = (count: number, addresses: string) => appliancesFromText({ count, addresses }, (n) => `VA ${n}`);
+  assert.deepEqual(read(3, "VA-01: 10.0.0.1\n10.0.0.2"), [{ name: "VA-01", ip: "10.0.0.1" }, { name: "VA 2", ip: "10.0.0.2" }, { name: "VA 3", ip: "" }]);
+  assert.deepEqual(read(0, ""), [{ name: "VA 1", ip: "" }]);
+  assert.deepEqual(read(1, "sydney-va"), [{ name: "sydney-va", ip: "" }]);
 });

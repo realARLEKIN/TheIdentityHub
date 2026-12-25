@@ -6,7 +6,8 @@ import { point, type Point, type SpecificationDraft, type TenantFacts } from "./
 /** Brouillons d'une spécification, rédigés dans la langue du document (`t` est fixé sur elle). */
 
 const ISC = "SailPoint ISC";
-const zone = (name: string, color: string) => ({ name, color, parent: null });
+const zone = (name: string, color: string, parent: string | null = null) => ({ name, color, parent });
+const CLUSTER_COLOR = "#7c3aed";
 const system = (name: string, extra: Partial<TemplateContenu["systems"][number]> = {}) => ({ name, description: null, ip: null, domain: null, zone: null, ...extra });
 type Rule = TenantFacts["attributes"][number]["rules"][string];
 /** Une règle lue, en phrases : une correspondance simple se lit « Copié depuis… », son attribut exact est à part. */
@@ -24,21 +25,23 @@ export function standardDraft(t: TFunction): SpecificationDraft {
   const s = (key: string) => t(`specifications.standard.${key}`);
   const zones = { cloud: s("zones.cloud"), admin: s("zones.admin"), internal: s("zones.internal") };
   const va = s("systems.cluster");
+  // Le cluster est une zone ; ses appliances ouvrent les flux.
+  const appliances = [1, 2].map((n) => t("specifications.architecture.applianceName", { n }));
   const flow = (source: string, destination: string, protocol: string, port: string): TemplateConnexion => ({ source, destination, protocol, port });
   const connections = [
     flow(s("systems.users"), ISC, "HTTPS", "443"),
-    flow(va, ISC, "HTTPS", "443"),
-    flow(va, "Active Directory", "LDAPS", "636"),
-    flow(va, "IQService", "TLS", "5051"),
-    flow(va, s("systems.hr"), "HTTPS", "443"),
+    ...appliances.map((a) => flow(a, ISC, "HTTPS", "443")),
+    ...appliances.map((a) => flow(a, "Active Directory", "LDAPS", "636")),
+    ...appliances.map((a) => flow(a, "IQService", "TLS", "5051")),
+    ...appliances.map((a) => flow(a, s("systems.hr"), "HTTPS", "443")),
   ];
   return {
     matrix: {
-      zones: [zone(zones.cloud, "#0284c7"), zone(zones.admin, "#7c3aed"), zone(zones.internal, "#059669")],
+      zones: [zone(zones.cloud, "#0284c7"), zone(zones.admin, "#64748b"), zone(va, CLUSTER_COLOR, zones.admin), zone(zones.internal, "#059669")],
       systems: [
         system(ISC, { zone: zones.cloud }),
         system(s("systems.users")),
-        system(va, { zone: zones.admin }),
+        ...appliances.map((a) => system(a, { zone: va })),
         system("Active Directory", { zone: zones.internal }),
         system("IQService", { zone: zones.internal }),
         system(s("systems.hr")),
@@ -83,7 +86,10 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
 
   const clusterName = (name: string) => `${t("specifications.standard.systems.cluster")} ${name}`;
   const isc = add(ISC, { zone: cloud, domain: facts.host || null });
-  const clusterSystem = new Map(facts.clusters.map((c) => [c.name, add(clusterName(c.name), { ip: c.appliances.map((a) => a.address).filter(Boolean).join(", ") || null })]));
+  // Un cluster est une zone et ses appliances des systèmes ; sans appliance connue, une seule tient la place, à confirmer.
+  const clusterAppliances = new Map(
+    facts.clusters.map((c) => [c.name, (c.appliances.length ? c.appliances : [{ name: "", address: "" }]).map((a, i) => add(a.name || t("specifications.architecture.applianceName", { n: i + 1 }), { zone: clusterName(c.name), ...addresses(a.address ? [a.address] : []) }))])
+  );
   const connections: TemplateConnexion[] = [];
   const flowPoints: Point[] = [];
   const connect = (source: string, destination: string, protocol: string, port: string) => {
@@ -91,24 +97,25 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
     connections.push({ source, destination, protocol, port });
     flowPoints.push(port === "?" ? point("toConfirm", d("unknownPort", { system: destination })) : point("read"));
   };
-  for (const name of clusterSystem.values()) connect(name, isc, "HTTPS", "443");
+  for (const list of clusterAppliances.values()) for (const name of list) connect(name, isc, "HTTPS", "443");
 
   const iqServices = new Map<string, string>();
   for (const source of facts.sources.filter((s) => !s.file)) {
-    const from = (source.cluster && clusterSystem.get(source.cluster)) || isc;
+    const from = (source.cluster && clusterAppliances.get(source.cluster)) || [isc];
+    const open = (destination: string, protocol: string, port: string) => from.forEach((f) => connect(f, destination, protocol, port));
     const own = source.endpoints.filter((e) => !e.iqService);
     const name = add(source.name, { description: source.type || null, ...addresses([...new Set(own.map((e) => e.host))]) });
-    if (!own.length) connect(from, name, "?", "?");
-    for (const e of own) connect(from, name, e.protocol, e.port);
+    if (!own.length) open(name, "?", "?");
+    for (const e of own) open(name, e.protocol, e.port);
     for (const e of source.endpoints.filter((x) => x.iqService)) {
       const iq = iqServices.get(e.host) ?? add("IQService", addresses([e.host]));
       iqServices.set(e.host, iq);
-      connect(from, iq, e.protocol, e.port);
+      open(iq, e.protocol, e.port);
     }
   }
 
   return {
-    matrix: { zones: [zone(cloud, "#0284c7")], systems, connections },
+    matrix: { zones: [zone(cloud, "#0284c7"), ...facts.clusters.map((c) => zone(clusterName(c.name), CLUSTER_COLOR))], systems, connections },
     flowPoints,
     content: {
       architecture: {
@@ -117,7 +124,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
           name: clusterName(c.name),
           count: c.appliances.length,
           addresses: c.appliances.map((a) => [a.name, a.address].filter(Boolean).join(": ")).join("\n"),
-          ...(c.appliances.length ? point("read") : point("toConfirm", d("unknownAppliances", { cluster: c.name }))),
+          ...(!c.appliances.length ? point("toConfirm", d("unknownAppliances", { cluster: c.name })) : c.appliances.some((a) => !a.address) ? point("toConfirm", d("unknownAddresses", { cluster: c.name })) : point("read")),
         })),
         flows: {},
       },

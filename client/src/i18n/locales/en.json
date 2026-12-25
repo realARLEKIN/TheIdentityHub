@@ -4131,7 +4131,7 @@
       "diagramFailed": "The diagram could not be drawn.",
       "clusters": "Virtual appliances",
       "clusterName": "Cluster name",
-      "clusterNameHint": "Same name as its system in the flow matrix.",
+      "clusterNameHint": "The cluster is a zone of the flow matrix with the same name.",
       "count": "How many appliances?",
       "countHint": "Two or more keep the service running if one stops.",
       "addresses": "Addresses",
@@ -4152,7 +4152,19 @@
       "zone": "Zone",
       "port": "Port",
       "status": "Status",
-      "actions": "Actions"
+      "actions": "Actions",
+      "applianceName": "Virtual appliance {{n}}",
+      "clusterZone": "Network zone",
+      "noZone": "To confirm",
+      "appliances": "Appliances",
+      "addAppliance": "Add an appliance",
+      "noAddress": "No address",
+      "removeAppliance": "Remove {{name}}?",
+      "removeApplianceDescription": "Its flows are removed from the flow matrix too.",
+      "asBox": "The flow matrix shows this cluster as a single system. Turn it into a zone: each appliance gets its own address, and the cluster’s flows start from them.",
+      "notInMatrix": "This cluster is not in the flow matrix yet. Add it as a zone with its appliances.",
+      "toZone": "Turn into a zone",
+      "allAppliances": "{{name}} (all appliances)"
     },
     "identity": {
       "description": "Where each attribute comes from and how it is calculated, per identity type. Pick an attribute to edit it.",
@@ -4225,7 +4237,8 @@
         "syncAction": "Update: {{names}}",
         "noSync": "No attribute is synchronized today. Is that intended?",
         "stateFrom": "From when is an identity “{{state}}”?"
-      }
+      },
+      "unknownAddresses": "Which address does each appliance of {{cluster}} use?"
     },
     "document": {
       "title": "Identity governance specification",

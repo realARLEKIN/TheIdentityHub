@@ -1,6 +1,8 @@
 import { cheminArrondi, collecterRoutes, computeLayout, milieuDuTrace, NEUTRAL_COLOR, SYSTEME_HEIGHT, SYSTEME_WIDTH, type ElkNode } from "@/pages/clients/flow-matrix/layout";
+import { groupFlows } from "./clusters";
 import type { SpecMatrix } from "./document";
 import { xml } from "./flowSvg";
+import type { SpecCluster } from "./types";
 
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
@@ -8,8 +10,13 @@ const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)
  * Schéma de la matrice en SVG autonome : la même mise en page que l'éditeur, sans React Flow, pour
  * pouvoir entrer dans un document. Couleurs fixes : une page se lit sur fond blanc.
  */
-export async function flowDiagramSvg({ zones, systems, connections }: SpecMatrix): Promise<{ svg: string; width: number; height: number }> {
-  const layout = await computeLayout(zones, systems, connections);
+export async function flowDiagramSvg(matrix: SpecMatrix, clusters: SpecCluster[]): Promise<{ svg: string; width: number; height: number }> {
+  const { zones, systems } = matrix;
+  // Un flux commun à toutes les appliances d'un cluster : une flèche, depuis le cadre du cluster.
+  const groups = groupFlows(matrix, clusters);
+  const connections = groups.map((g) => g.connections[0]);
+  const fromZone = new Map(groups.flatMap((g) => (g.cluster ? [[g.id, `zone-${g.cluster.zone.id}`] as const] : [])));
+  const layout = await computeLayout(zones, systems, connections, (c) => fromZone.get(c.id) ?? `sys-${c.sourceId}`);
   const routes = collecterRoutes(layout);
   const width = Math.ceil(layout.width ?? 0) + 16;
   const height = Math.ceil(layout.height ?? 0) + 16;

@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
+import { appliancesOf, clusterZone, groupFlows, parentZone, type FlowGroup } from "./clusters";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
 import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
@@ -22,6 +23,12 @@ export type OpenPoint = { section: "architecture" | "identityModel" | "lifecycle
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
 
+/** État d'un flux affiché : ce qui reste ouvert pour une appliance l'est pour le cluster. */
+export const groupPoint = (spec: Specification, g: FlowGroup): Point => {
+  const points = g.connections.map((c) => flowPoint(spec, c.id));
+  return points.find((p) => p.status === "toConfirm") ?? points[0];
+};
+
 export const addressOf = (s: System | undefined) => [s?.domain, s?.ip].filter(Boolean).join("\n");
 const nameAndAddress = (s: System | undefined) => [s?.name ?? "?", addressOf(s)].filter(Boolean).join("\n");
 export const portOf = (c: Connection) => (c.port === "?" ? "?" : `${c.protocol} ${c.port}`);
@@ -30,11 +37,17 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
   const out: OpenPoint[] = [];
   const add = (section: OpenPoint["section"], p: Point, fallback: string) => p.status === "toConfirm" && out.push({ section, text: p.question || fallback, owner: p.owner });
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
-  for (const c of spec.content.architecture.clusters) add("architecture", c, t("specifications.points.cluster", { name: c.name }));
-  for (const c of matrix.connections) {
-    add("architecture", flowPoint(spec, c.id), t("specifications.points.flow", { source: system.get(c.sourceId)?.name, destination: system.get(c.destinationId)?.name, port: portOf(c) }));
+  for (const c of spec.content.architecture.clusters) {
+    add("architecture", c, t("specifications.points.cluster", { name: c.name }));
+    if (c.status !== "toConfirm" && appliancesOf(matrix, c).some((s) => !addressOf(s))) out.push({ section: "architecture", text: t("specifications.draft.unknownAddresses", { cluster: c.name }), owner: c.owner });
   }
-  const unzoned = matrix.systems.filter((s) => !s.zoneId);
+  for (const g of groupFlows(matrix, spec.content.architecture.clusters)) {
+    const c = g.connections[0];
+    add("architecture", groupPoint(spec, g), t("specifications.points.flow", { source: g.cluster?.zone.name ?? system.get(c.sourceId)?.name, destination: system.get(c.destinationId)?.name, port: portOf(c) }));
+  }
+  // La zone d'un cluster regroupe ses appliances ; sa zone réseau est celle qui la contient.
+  const floating = spec.content.architecture.clusters.flatMap((c) => clusterZone(matrix, c) ?? []).filter((z) => !z.parentId);
+  const unzoned = [...matrix.systems.filter((s) => !s.zoneId), ...floating];
   if (unzoned.length) out.push({ section: "architecture", text: t("specifications.points.zones", { systems: unzoned.map((s) => s.name).join(", ") }), owner: "" });
   for (const a of spec.content.identityModel.attributes) add("identityModel", a, t("specifications.points.attribute", { name: a.name }));
   for (const s of spec.content.identityModel.states) add("identityModel", s, t("specifications.points.state", { name: s.name }));
@@ -62,8 +75,9 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const state = (p: Point): Cell => (p.status === "toConfirm" ? { text: d("status.toConfirm"), warning: true } : d(`status.${p.status}`));
 
   const blocks: Block[] = [{ kind: "heading", level: 1, text: `1. ${t("specifications.sections.architecture")}` }];
-  const appliances = clusters.reduce((n, c) => n + c.count, 0);
-  const clusterSystems = new Set(matrix.systems.filter((s) => clusters.some((c) => c.name === s.name)).map((s) => s.id));
+  const countOf = (c: (typeof clusters)[number]) => (clusterZone(matrix, c) ? appliancesOf(matrix, c).length : c.count);
+  const appliances = clusters.reduce((n, c) => n + countOf(c), 0);
+  const clusterSystems = new Set([...matrix.systems.filter((s) => clusters.some((c) => c.name === s.name)), ...clusters.flatMap((c) => appliancesOf(matrix, c))].map((s) => s.id));
   const targets = new Set(matrix.connections.filter((c) => clusterSystems.has(c.sourceId) && !system.get(c.destinationId)?.name.startsWith("SailPoint")).map((c) => c.destinationId)).size;
   const direct = new Set(matrix.connections.filter((c) => system.get(c.sourceId)?.name.startsWith("SailPoint") && !clusterSystems.has(c.destinationId)).map((c) => c.destinationId)).size;
   // « Aucun port entrant » n'est écrit que si la matrice le montre.
@@ -80,7 +94,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     blocks.push({
       kind: "table",
       columns: [{ label: d("cluster"), width: 30 }, { label: d("count"), width: 15 }, { label: d("addresses"), width: 35 }, { label: d("statusColumn"), width: 20 }],
-      rows: clusters.map((c) => [c.name, String(c.count), c.addresses, state(c)]),
+      rows: clusters.map((c) => [c.name, String(countOf(c)), clusterZone(matrix, c) ? appliancesOf(matrix, c).map((s) => `${s.name}: ${addressOf(s).replace("\n", ", ") || "?"}`).join("\n") : c.addresses, state(c)]),
     });
   }
   if (matrix.connections.length) {
@@ -88,9 +102,11 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     blocks.push({
       kind: "table",
       columns: [{ label: d("source"), width: 26 }, { label: d("destination"), width: 28 }, { label: d("zones"), width: 20 }, { label: d("port"), width: 12 }, { label: d("statusColumn"), width: 14 }],
-      rows: matrix.connections.map((c) => {
+      rows: groupFlows(matrix, clusters).map((g) => {
+        const c = g.connections[0];
         const [from, to] = [system.get(c.sourceId), system.get(c.destinationId)];
-        return [nameAndAddress(from), nameAndAddress(to), d("fromTo", { from: zoneName(from), to: zoneName(to) }), portOf(c), state(flowPoint(spec, c.id))];
+        const source = g.cluster ? [g.cluster.zone.name, ...g.cluster.appliances.map(addressOf).filter(Boolean)].join("\n") : nameAndAddress(from);
+        return [source, nameAndAddress(to), d("fromTo", { from: g.cluster ? (parentZone(matrix, g.cluster.zone)?.name ?? "?") : zoneName(from), to: zoneName(to) }), portOf(c), state(groupPoint(spec, g))];
       }),
     });
   }

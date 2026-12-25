@@ -261,6 +261,8 @@ export const createSpecification = (data: SpecificationDraft & { clientId: strin
   request<Specification & { matrixKept: boolean }>("/specifications", { method: "POST", body: JSON.stringify(data) });
 export const updateSpecification = (id: string, data: { content?: SpecificationContent; matrixId?: string | null }) =>
   request<Specification>(`/specifications/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const addSpecificationAppliances = (id: string, clusterId: string, appliances: { name: string; ip: string }[]) =>
+  request<Specification>(`/specifications/${id}/clusters/${clusterId}/appliances`, { method: "POST", body: JSON.stringify({ appliances }) });
 export const deleteSpecification = (id: string) => request<void>(`/specifications/${id}`, { method: "DELETE" });
 
 // Modèles de matrice de flux

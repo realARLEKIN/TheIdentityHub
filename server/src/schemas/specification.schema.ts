@@ -85,6 +85,11 @@ export const createSpecificationSchema = z.object({
   flowPoints: z.array(pointSchema).default([]),
 });
 
+/** Appliances à ajouter à un cluster, qui devient une zone de la matrice s'il n'en est pas encore une. */
+export const addAppliancesSchema = z.object({
+  appliances: z.array(z.object({ name: z.string().trim().min(1).max(200), ip: text })).min(1).max(100),
+});
+
 export const updateSpecificationSchema = z.object({
   content: specificationContentSchema.optional(),
   matrixId: id.nullable().optional(),

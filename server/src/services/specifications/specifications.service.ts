@@ -9,6 +9,7 @@ import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { appliquerContenu } from "../flowMatrix/content.service";
 import { envUrlContext, resolveTemplate } from "../template";
 import { loadIscModel } from "../visualizers/isc/load.service";
+import { sharedFlows } from "./appliances";
 import { LIFECYCLE_KEYS, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
@@ -65,6 +66,48 @@ export async function updateSpecification(id: string, input: z.infer<typeof upda
     throw badRequest("This flow matrix belongs to another client");
   }
   return read(await prisma.specification.update({ where: { id }, data: { matrixId: input.matrixId, content: input.content && JSON.stringify(input.content) }, include }));
+}
+
+/**
+ * Ajoute des appliances à un cluster : chacune est un système de la zone du cluster, avec les flux
+ * que les autres ont en commun. Un cluster encore dessiné comme UN système (anciennes
+ * spécifications) est remplacé par sa zone : ses flux, et leur état, passent à ses appliances.
+ */
+export async function addAppliances(id: string, clusterId: string, appliances: { name: string; ip: string }[]) {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.specification.findUnique({ where: { id }, include });
+    if (!row) throw notFound("Specification");
+    const content = specificationContentSchema.parse(JSON.parse(row.content));
+    const cluster = content.architecture.clusters.find((c) => c.id === clusterId);
+    if (!cluster) throw notFound("Cluster");
+    if (!row.matrixId) throw badRequest("No flow matrix linked");
+    const matrixId = row.matrixId;
+    const systems = await tx.system.findMany({ where: { matrixId } });
+    const existing = await tx.zone.findFirst({ where: { matrixId, name: cluster.name } });
+    const box = existing ? undefined : systems.find((s) => s.name === cluster.name);
+    const zone = existing ?? (await tx.zone.create({ data: { matrixId, name: cluster.name, color: "#7c3aed", parentId: box?.zoneId } }));
+    const members = box ? [box.id] : systems.filter((s) => s.zoneId === zone.id).map((s) => s.id);
+    const shared = sharedFlows(await tx.connection.findMany({ where: { source: { matrixId } }, orderBy: { createdAt: "asc" } }), members);
+    const flows = { ...content.architecture.flows };
+    const names = new Set(systems.map((s) => s.name));
+    for (const a of appliances) {
+      let name = a.name;
+      // Une matrice se désigne par nom (Excel, modèles) : deux systèmes ne portent pas le même.
+      for (let n = 2; names.has(name); n++) name = `${a.name} (${n})`;
+      names.add(name);
+      const system = await tx.system.create({ data: { matrixId, zoneId: zone.id, name, ip: a.ip || null } });
+      for (const f of shared) {
+        const [sourceId, destinationId] = f.outbound ? [system.id, f.systemId] : [f.systemId, system.id];
+        const created = await tx.connection.create({ data: { sourceId, destinationId, protocol: f.protocol, port: f.port } });
+        if (flows[f.from]) flows[created.id] = flows[f.from];
+      }
+    }
+    if (box) {
+      for (const f of shared) delete flows[f.from];
+      await tx.system.delete({ where: { id: box.id } });
+    }
+    return read(await tx.specification.update({ where: { id }, data: { content: JSON.stringify({ ...content, architecture: { ...content.architecture, flows } }) }, include }));
+  });
 }
 
 /** Lecture seule d'un tenant ISC : rien n'est écrit, ni sur le tenant ni en base. */

@@ -73,7 +73,7 @@ export function SpecificationPage() {
             </>
           }
         />
-        {section === "architecture" && <ArchitectureSection spec={spec.data} matrix={matrix} update={spec.update} onMatrix={(id) => spec.setMatrix.mutate(id)} />}
+        {section === "architecture" && <ArchitectureSection spec={spec.data} matrix={matrix} update={spec.update} addAppliances={spec.addAppliances} onMatrix={(id) => spec.setMatrix.mutate(id)} />}
         {section === "identityModel" && <IdentityModelSection spec={spec.data} update={spec.update} />}
         {section === "lifecycle" && !reading && <LifecycleSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "lifecycle", read: "1" })} />}
         {reading && <TenantReading spec={spec.data} update={spec.update} onClose={() => setParams({ section: "lifecycle" }, { replace: true })} />}

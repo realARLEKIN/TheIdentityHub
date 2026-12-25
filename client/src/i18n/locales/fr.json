@@ -4131,7 +4131,7 @@
       "diagramFailed": "Le schéma n’a pas pu être dessiné.",
       "clusters": "Appliances virtuelles",
       "clusterName": "Nom du cluster",
-      "clusterNameHint": "Le même nom que son système dans la matrice de flux.",
+      "clusterNameHint": "Le cluster est une zone de la matrice de flux qui porte le même nom.",
       "count": "Combien d’appliances ?",
       "countHint": "À partir de deux, le service continue si l’une s’arrête.",
       "addresses": "Adresses",
@@ -4152,7 +4152,19 @@
       "zone": "Zone",
       "port": "Port",
       "status": "État",
-      "actions": "Actions"
+      "actions": "Actions",
+      "applianceName": "Appliance virtuelle {{n}}",
+      "clusterZone": "Zone réseau",
+      "noZone": "À confirmer",
+      "appliances": "Appliances",
+      "addAppliance": "Ajouter une appliance",
+      "noAddress": "Sans adresse",
+      "removeAppliance": "Retirer {{name}} ?",
+      "removeApplianceDescription": "Ses flux sont aussi retirés de la matrice de flux.",
+      "asBox": "La matrice de flux montre ce cluster comme un seul système. Transformez-le en zone : chaque appliance a sa propre adresse, et les flux du cluster partent d’elles.",
+      "notInMatrix": "Ce cluster n’est pas encore dans la matrice de flux. Ajoutez-le comme une zone avec ses appliances.",
+      "toZone": "Transformer en zone",
+      "allAppliances": "{{name}} (toutes les appliances)"
     },
     "identity": {
       "description": "D’où vient chaque attribut et comment il est calculé, par type d’identité. Choisissez un attribut pour le modifier.",
@@ -4225,7 +4237,8 @@
         "syncAction": "Mettre à jour : {{names}}",
         "noSync": "Aucun attribut n’est synchronisé aujourd’hui. Est-ce voulu ?",
         "stateFrom": "À partir de quand une identité est-elle « {{state}} » ?"
-      }
+      },
+      "unknownAddresses": "Quelle adresse utilise chaque appliance de {{cluster}} ?"
     },
     "document": {
       "title": "Spécification de gouvernance des identités",

@@ -44,7 +44,7 @@ Choisissez un client et un environnement, lancez : tous les tableaux de bord de 
 Rédigez la spécification d'une intégration à partir de ses données clés, puis envoyez le document au client.
 
 - **Lire un tenant existant** pour reconstituer la spécification d'un client qui utilise déjà SailPoint ISC, ou **remplir étape par étape** à partir d'un modèle standard.
-- **Architecture** est dessinée à partir de la matrice de flux du client. Modifiez un système ou un flux ici ou dans la matrice : ce sont les mêmes données.
+- **Architecture** est dessinée à partir de la matrice de flux du client. Modifiez un système ou un flux ici ou dans la matrice : ce sont les mêmes données. Un cluster d'appliances virtuelles est une zone : listez ses appliances et leurs adresses, leurs flux communs tiennent en une ligne.
 - **Modèle d'identité** indique d'où vient chaque attribut, pour chaque type d'identité, et liste les états de cycle de vie.
 - **Cycle de vie** dessine ce qui se passe quand une personne arrive, change de poste, est modifiée ou part. Ajoutez des étapes par clic ou glisser-déposer, cliquez sur l'une d'elles pour la modifier, et donnez son propre flux à un type d'identité quand il diffère. **Lire depuis le tenant** remplit les événements depuis une configuration existante et ne remplace que ce que vous cochez.
 - Cliquez sur un état pour noter ce qui reste inconnu et qui peut répondre. Les points ouverts sont repris à la fin du document.
