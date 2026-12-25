@@ -32,8 +32,9 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 2 systèmes sans zone (une ligne), 11 attributs, 5 états, 31 étapes.
-  assert.equal(openPoints(spec, matrix, t).length, 18 + 5 + 31);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31);
+  assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
 test("tenant draft: facts are marked as read, unknowns become questions", () => {
@@ -64,7 +65,8 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
   assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "read", "read", "read", "toConfirm"]);
   assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA-01", null, "10.0.0.1"], ["VA-02", null, null], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
-  assert.deepEqual(draft.matrix.systems.filter((s) => s.zone === "Cloud Applications").map((s) => s.name), ["Custom"]);
+  assert.deepEqual(draft.matrix.systems.map((s) => s.zone), ["SailPoint cloud", "VA cluster acme-prod", "VA cluster acme-prod", "Company's IS", "Company's IS", "Cloud Applications"]);
+  assert.equal(draft.matrix.zones.find((z) => z.name === "VA cluster acme-prod")!.parent, "Company's IS");
   assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["HR: FIRST", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
   assert.equal(draft.content.identityModel.attributes[0].sources.p1, "HR: FIRST");
   // Les notes techniques servent à la configuration, jamais au document ; une copie simple y dit sa source et son attribut.
@@ -85,9 +87,9 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.identityModel.attributes = spec.content.identityModel.attributes.map((a) => ({ ...a, ...point("confirmed") }));
   spec.content.identityModel.states = [];
   spec.content.lifecycle = emptyLifecycle();
-  assert.equal(openPoints(spec, matrix, t).length, 4 + 1 + 1);
+  assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
-  assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 6 points to confirm.");
+  assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
   const flows = doc.blocks.find((b) => b.kind === "table" && b.rows.length === 5);
   assert.ok(flows?.kind === "table" && flows.rows[0][4] === "Agreed" && typeof flows.rows[1][4] === "object");
   assert.ok(doc.blocks.some((b) => b.kind === "text" && b.text.includes("no inbound port")));

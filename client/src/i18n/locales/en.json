@@ -4086,7 +4086,7 @@
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
       "cannot": {
-        "zones": "Network zones, and IP addresses when a source uses a DNS name",
+        "zones": "Network zones inside the company, and IP addresses when a source uses a DNS name",
         "why": "Why a rule exists and who asked for it",
         "planned": "What is planned but not configured yet",
         "people": "Tasks done by people, outside the platform",
@@ -4340,7 +4340,8 @@
         "cloud": "SailPoint cloud",
         "admin": "Client admin network",
         "internal": "Client internal network",
-        "apps": "Cloud Applications"
+        "apps": "Cloud Applications",
+        "company": "Company's IS"
       },
       "systems": {
         "users": "Users and admins",

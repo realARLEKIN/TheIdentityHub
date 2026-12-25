@@ -4086,7 +4086,7 @@
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
       "cannot": {
-        "zones": "Les zones réseau, et les adresses IP quand une source utilise un nom DNS",
+        "zones": "Les zones réseau internes à l’entreprise, et les adresses IP quand une source utilise un nom DNS",
         "why": "Pourquoi une règle existe et qui l’a demandée",
         "planned": "Ce qui est prévu mais pas encore configuré",
         "people": "Les tâches faites par des personnes, hors de la plateforme",
@@ -4340,7 +4340,8 @@
         "cloud": "Cloud SailPoint",
         "admin": "Réseau d’administration du client",
         "internal": "Réseau interne du client",
-        "apps": "Applications cloud"
+        "apps": "Applications cloud",
+        "company": "SI de l’entreprise"
       },
       "systems": {
         "users": "Utilisateurs et admins",

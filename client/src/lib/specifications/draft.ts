@@ -8,6 +8,7 @@ import { point, type Point, type SpecificationDraft, type TenantFacts } from "./
 const ISC = "SailPoint ISC";
 const zone = (name: string, color: string, parent: string | null = null) => ({ name, color, parent });
 const CLUSTER_COLOR = "#7c3aed";
+const COMPANY_COLOR = "#d97706";
 const system = (name: string, extra: Partial<TemplateContenu["systems"][number]> = {}) => ({ name, description: null, ip: null, domain: null, zone: null, ...extra });
 type Rule = TenantFacts["attributes"][number]["rules"][string];
 /** Une règle lue, en phrases : une correspondance simple se lit « Source: attribut ». */
@@ -23,7 +24,7 @@ export const STANDARD_ATTRIBUTES = ["employeeNumber", "firstName", "lastName", "
 /** Modèle de départ d'une nouvelle intégration : tout reste à confirmer. */
 export function standardDraft(t: TFunction): SpecificationDraft {
   const s = (key: string) => t(`specifications.standard.${key}`);
-  const zones = { cloud: s("zones.cloud"), admin: s("zones.admin"), internal: s("zones.internal") };
+  const zones = { cloud: s("zones.cloud"), company: s("zones.company"), admin: s("zones.admin"), internal: s("zones.internal") };
   const va = s("systems.cluster");
   // Le cluster est une zone ; ses appliances ouvrent les flux.
   const appliances = [1, 2].map((n) => t("specifications.architecture.applianceName", { n }));
@@ -37,14 +38,14 @@ export function standardDraft(t: TFunction): SpecificationDraft {
   ];
   return {
     matrix: {
-      zones: [zone(zones.cloud, "#0284c7"), zone(zones.admin, "#64748b"), zone(va, CLUSTER_COLOR, zones.admin), zone(zones.internal, "#059669")],
+      zones: [zone(zones.cloud, "#0284c7"), zone(zones.company, COMPANY_COLOR), zone(zones.admin, "#64748b", zones.company), zone(va, CLUSTER_COLOR, zones.admin), zone(zones.internal, "#059669", zones.company)],
       systems: [
         system(ISC, { zone: zones.cloud }),
-        system(s("systems.users")),
+        system(s("systems.users"), { zone: zones.company }),
         ...appliances.map((a) => system(a, { zone: va })),
         system("Active Directory", { zone: zones.internal }),
         system("IQService", { zone: zones.internal }),
-        system(s("systems.hr")),
+        system(s("systems.hr"), { zone: zones.company }),
       ],
       connections,
     },
@@ -75,6 +76,8 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.${key}`, params);
   const cloud = t("specifications.standard.zones.cloud");
   const apps = t("specifications.standard.zones.apps");
+  // Ce que joint une appliance est dans le système d'information du client, comme elle.
+  const company = t("specifications.standard.zones.company");
   // Sans cluster, c'est le cloud de SailPoint qui s'y connecte : une application en ligne, sauf avis contraire.
   const hasSaas = facts.sources.some((s) => !s.file && !s.cluster);
   const systems: TemplateContenu["systems"] = [];
@@ -107,18 +110,18 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
     const from = (source.cluster && clusterAppliances.get(source.cluster)) || [isc];
     const open = (destination: string, protocol: string, port: string) => from.forEach((f) => connect(f, destination, protocol, port));
     const own = source.endpoints.filter((e) => !e.iqService);
-    const name = add(source.name, { description: source.type || null, zone: source.cluster ? null : apps, ...addresses([...new Set(own.map((e) => e.host))]) });
+    const name = add(source.name, { description: source.type || null, zone: source.cluster ? company : apps, ...addresses([...new Set(own.map((e) => e.host))]) });
     if (!own.length) open(name, "?", "?");
     for (const e of own) open(name, e.protocol, e.port);
     for (const e of source.endpoints.filter((x) => x.iqService)) {
-      const iq = iqServices.get(e.host) ?? add("IQService", addresses([e.host]));
+      const iq = iqServices.get(e.host) ?? add("IQService", { zone: source.cluster ? company : apps, ...addresses([e.host]) });
       iqServices.set(e.host, iq);
       open(iq, e.protocol, e.port);
     }
   }
 
   return {
-    matrix: { zones: [zone(cloud, "#0284c7"), ...(hasSaas ? [zone(apps, "#0891b2")] : []), ...facts.clusters.map((c) => zone(clusterName(c.name), CLUSTER_COLOR))], systems, connections },
+    matrix: { zones: [zone(cloud, "#0284c7"), ...(hasSaas ? [zone(apps, "#0891b2")] : []), ...(facts.clusters.length ? [zone(company, COMPANY_COLOR)] : []), ...facts.clusters.map((c) => zone(clusterName(c.name), CLUSTER_COLOR, company))], systems, connections },
     flowPoints,
     content: {
       architecture: {
