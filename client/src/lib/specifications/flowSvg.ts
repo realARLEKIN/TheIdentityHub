@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { BOX, boxAt, FLOW_WIDTH, flowHeight, flowPaths, LANE, stepDetail, stepTitle } from "./flow";
-import { LANES, type SpecFlow } from "./types";
+import { LANES, type FlowStep, type SpecFlow } from "./types";
 
 export const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -19,6 +19,13 @@ export function wrap(text: string, max: number, lines: number): string[] {
   return out;
 }
 
+const boxLines = (s: FlowStep, t: TFunction) => {
+  const title = wrap(stepTitle(s, t), 21, 2);
+  return { title, detail: wrap(stepDetail(s, t), 25, 4 - title.length) };
+};
+/** Le texte d'une étape ne tient pas dans sa case : le document le donne alors en entier à côté. */
+export const isCut = (s: FlowStep, t: TFunction) => Object.values(boxLines(s, t)).some((lines) => lines.at(-1)?.endsWith("…"));
+
 /** Un flux en SVG autonome, pour le document. Couleurs fixes : une page se lit sur fond blanc. */
 export function flowSvg(flow: SpecFlow, t: TFunction): { svg: string; width: number; height: number } {
   const [width, height] = [FLOW_WIDTH, flowHeight(flow)];
@@ -30,8 +37,7 @@ export function flowSvg(flow: SpecFlow, t: TFunction): { svg: string; width: num
   const boxes = flow.steps.map((s) => {
     const { x, y } = boxAt(s.lane, s.row);
     const open = s.status === "toConfirm";
-    const title = wrap(stepTitle(s, t), 21, 2);
-    const detail = wrap(stepDetail(s, t), 25, 4 - title.length);
+    const { title, detail } = boxLines(s, t);
     const top = y + BOX.h / 2 - (title.length + detail.length) * 7.5 + 11.5;
     const line = (text: string, i: number, bold: boolean) => `<text x="${x + BOX.w / 2}" y="${top + i * 15}" text-anchor="middle" font-size="${bold ? 13 : 12}"${bold ? ' font-weight="600"' : ' fill="#475569"'}>${xml(text)}</text>`;
     return (

@@ -3,7 +3,9 @@ import type { Connection, System, Zone } from "@/lib/types";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
+import { isCut } from "./flowSvg";
 import { localeName, messageName, messagesIn } from "./notifications";
+import { openInProcess } from "./processes";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
 import { CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
@@ -21,7 +23,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "notifications" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -71,6 +73,10 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
       ask(own.filter((s) => !event.flow.steps.some((x) => x.id === s.id && x.status === "toConfirm" && x.question === s.question)), `${name}, ${type.name}`);
     }
   }
+  for (const p of spec.content.processes) {
+    add("processes", { ...p, question: `${p.name}: ${p.question || t("specifications.points.process")}` }, "");
+    for (const s of p.flow.steps) add("processes", { ...s, question: `${p.name}: ${s.question || t("specifications.points.step", { step: stepTitle(s, t) })}` }, "");
+  }
   const { sender, items } = spec.content.notifications;
   if (sender) add("notifications", sender, t("specifications.standard.notifications.sender"));
   for (const n of items) add("notifications", { ...n, question: `${n.name}: ${n.question || t("specifications.points.notification")}` }, "");
@@ -85,7 +91,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { contracts, notifications, schedules } = spec.content;
+  const { contracts, notifications, processes, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -239,6 +245,42 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       }
     }
   });
+
+  if (processes.length) {
+    const w = (key: string) => t(`specifications.processes.${key}`);
+    const c = (key: string) => t(`specifications.contracts.columns.${key}`);
+    title1(t("specifications.sections.processes"));
+    blocks.push({ kind: "text", text: d("processesIntro") });
+    blocks.push({
+      kind: "table",
+      columns: [{ label: d("process"), width: 28 }, { label: w("startsFrom"), width: 30 }, { label: w("approvedBy"), width: 24 }, { label: d("statusColumn"), width: 18 }],
+      rows: processes.map((p) => {
+        const open = openInProcess(p);
+        return [p.name, p.startsFrom || "–", p.approvedBy || "–", open ? { text: t("specifications.openPoints", { count: open }), warning: true } : d([p, ...p.flow.steps].some((s) => s.status === "read") ? "status.read" : "status.confirmed")];
+      }),
+    });
+    processes.forEach((p, i) => {
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${p.name}` });
+      if (p.description) blocks.push({ kind: "text", text: p.description });
+      const facts: [string, string][] = [
+        [w("startsFrom"), [p.startsFrom, !p.enabled && w("offToday"), p.missing && w("missing")].filter(Boolean).join("\n")],
+        ...(["startedBy", "approvedBy", "concerns", "lifecycle"] as const).map((k): [string, string] => [w(k), p[k]]),
+      ];
+      const rows = facts.filter(([, v]) => v);
+      if (rows.length) blocks.push({ kind: "table", columns: [{ label: c("item"), width: 28 }, { label: c("value"), width: 72 }], rows });
+      if (p.flow.steps.length) blocks.push({ kind: "text", text: "" }, { kind: "flow", flow: p.flow, label: p.name });
+      else blocks.push({ kind: "text", text: d("undefined") });
+      // Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre.
+      const table = (columns: { label: string; width: number }[], cells: Cell[][]) => cells.length && blocks.push({ kind: "text", text: "" }, { kind: "table", columns, rows: cells });
+      const steps = [...p.flow.steps].sort((a, b) => a.row - b.row);
+      table([{ label: d("step"), width: 40 }, { label: d("detail"), width: 60 }], steps.filter((s) => isCut(s, t)).map((s) => [stepTitle(s, t), [...new Set([stepDetail(s, t), s.when])].filter(Boolean).join("\n")]));
+      for (const f of p.forms) table([{ label: f.name || w("form"), width: 40 }, { label: c("type"), width: 40 }, { label: c("required"), width: 20 }], f.rows.map((r) => [r[0] ?? "", r[1] ?? "", r[2] ?? ""]));
+      table(
+        [{ label: d("status.toConfirm"), width: 26 }, { label: d("question"), width: 50 }, { label: d("owner"), width: 24 }],
+        [{ ...p, title: d("process") }, ...steps.map((s) => ({ ...s, title: stepTitle(s, t) }))].filter((x) => x.status === "toConfirm" && x.question).map((x) => [x.title, { text: x.question, warning: true }, x.owner])
+      );
+    });
+  }
 
   if (notifications.items.length || notifications.standard.length) {
     const w = (key: string, params?: Record<string, string>) => t(`specifications.notifications.${key}`, params);

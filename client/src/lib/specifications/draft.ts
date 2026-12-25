@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { TemplateConnexion, TemplateContenu } from "@/lib/types";
 import { contractsFromTenant, standardContracts } from "./contracts";
 import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
+import { processesFromTenant, standardProcesses } from "./processes";
 import { ruleText } from "./ruleText";
 import { notificationsFromTenant, standardNotifications } from "./notifications";
 import { schedulesFromTenant, standardSchedules } from "./schedules";
@@ -64,6 +65,7 @@ export function standardDraft(t: TFunction): SpecificationDraft {
       schedules: standardSchedules(t),
       notifications: standardNotifications(t),
       lifecycle: standardLifecycle(t),
+      processes: standardProcesses(t),
     },
   };
 }
@@ -159,6 +161,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction, lang: SpecLang
       schedules: schedulesFromTenant(facts, t, lang),
       notifications: notificationsFromTenant(facts, t),
       lifecycle: lifecycleFromTenant(facts, t),
+      processes: processesFromTenant(facts, t),
     },
   };
 }

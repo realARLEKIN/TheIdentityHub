@@ -35,6 +35,10 @@ export type EventKey = (typeof EVENTS)[number];
 export type LifecycleEvent = { trigger: string; flow: SpecFlow; typeFlows: Record<string, SpecFlow> };
 export type Lifecycle = Record<EventKey, LifecycleEvent>;
 
+/** Processus lancé par une personne ou un autre système. `missing` : habituel, mais absent du tenant lu. Une ligne de formulaire : champ, type, obligatoire. */
+export type SpecForm = { id: string; name: string; rows: string[][] };
+export type SpecProcess = Point & { id: string; name: string; description: string; startsFrom: string; startedBy: string; approvedBy: string; concerns: string; lifecycle: string; enabled: boolean; missing: boolean; flow: SpecFlow; forms: SpecForm[]; platform: string };
+
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
@@ -43,6 +47,7 @@ export type SpecificationContent = {
   /** `standard` : celles qui gardent le texte de la plateforme. */
   notifications: { sender: (Point & { address: string }) | null; items: SpecNotification[]; standard: { key: string; name: string }[] };
   lifecycle: Lifecycle;
+  processes: SpecProcess[];
 };
 export type SpecLanguage = "en" | "fr";
 export type SpecificationSummary = {
@@ -113,7 +118,32 @@ export type TenantFacts = {
     templates: { key: string; name: string; description: string; mediums: string[] | null; cc: TenantRecipient[]; bcc: TenantRecipient[]; from: string; messages: TenantMessage[] }[];
     standard: { key: string; name: string }[] | null;
   };
+  processes: {
+    workflows: {
+      id: string;
+      workflow: number;
+      description: string;
+      start: "launcher" | "form" | "external";
+      startForm: string;
+      launchers: { name: string; enabled: boolean }[];
+      steps: { id: string; kind: "form" | "approval" | "message" | "email" | "wait" | "account" | "access" | "http" | "other"; name: string; text: string; who: TenantPerson[]; each: boolean; after: { step: string; when: { path: string; label: string; op: string; value: string; not: boolean }[] }[] }[];
+      forms: { id: string; name: string; fields: { label: string; type: string; options: string[]; required: boolean }[]; conditions: boolean }[];
+    }[];
+    request: {
+      config: { others: "anyone" | "manager" | "none"; blocksConflicts: boolean } | null;
+      approvals: { approvers: TenantApprover[]; access: string[] }[];
+      entitlements: TenantApprover[] | null;
+      requestable: number;
+      comments: number;
+      endDates: number;
+      forms: string[];
+      settings: { reminder: { after: string; max: string } | null; escalation: { after: string; to: TenantApprover[] } | null; timeout: { after: string; approves: boolean } | null; fallback: TenantApprover | null } | null;
+      workflows: { workflow: number; after: boolean }[];
+    };
+  };
 };
+type TenantPerson = { kind: TenantRecipient["kind"] | "starter"; value: string };
+type TenantApprover = { type: string; name: string };
 type TenantRecipient = { kind: "address" | "person" | "manager" | "path" | "identity" | "group" | "managerOf" | "admins"; value: string };
 type TenantMessage = { medium: string; locale: string; subject: string; body: string; cards: boolean };
 

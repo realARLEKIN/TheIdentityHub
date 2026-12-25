@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,6 +109,35 @@ export function PointEditor({ value, onChange }: { value: Point; onChange: (patc
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Un petit tableau à saisir : une ligne par élément, des colonnes fixes. */
+export function RowsEditor({ columns, rows, onChange }: { columns: string[]; rows: string[][]; onChange: (fn: (rows: string[][]) => string[][]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2 pr-9 text-sm font-medium" aria-hidden>
+        {columns.map((c) => (
+          <span key={c} className="flex-1">{c}</span>
+        ))}
+      </div>
+      {rows.map((row, i) => (
+        <div key={i} className="flex items-start gap-2">
+          {columns.map((c, j) => (
+            <div key={c} className="min-w-0 flex-1">
+              <CommitField hideLabel multiline label={t("specifications.contracts.cell", { column: c, row: i + 1 })} value={row[j] ?? ""} onCommit={(value) => onChange((all) => all.map((r, n) => (n === i ? columns.map((_, m) => (m === j ? value : (r[m] ?? ""))) : r)))} />
+            </div>
+          ))}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("specifications.contracts.removeRow", { row: i + 1 })} onClick={() => onChange((all) => all.filter((_, n) => n !== i))}>
+            <Trash2 />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange((all) => [...all, columns.map(() => "")])}>
+        <Plus /> {t("specifications.contracts.addRow")}
+      </Button>
     </div>
   );
 }

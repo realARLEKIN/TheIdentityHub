@@ -12,7 +12,7 @@ import { loadIscModel } from "../visualizers/isc/load.service";
 import { loadSchedules, scheduleWeek } from "../visualizers/schedules/load.service";
 import { sharedFlows } from "./appliances";
 import type { ContractReads } from "./contractFacts";
-import { CONTRACT_KEYS, LIFECYCLE_KEYS, NOTIFICATION_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
+import { CONTRACT_KEYS, LIFECYCLE_KEYS, NOTIFICATION_KEYS, PROCESS_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
 const include = { client: { select: { id: true, name: true, logo: true } }, matrix: { select: { id: true, classification: true } } } as const;
@@ -129,7 +129,13 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     const rows = await list(key);
     return failed.has(key) ? null : rows;
   };
-  const [raw, appliances, roles, workflows, templates, defaults, preferences, brandings] = await Promise.all([loadIscModel(environmentId), list(MANAGED_CLIENTS_KEY), list(LIFECYCLE_KEYS.roles), list(LIFECYCLE_KEYS.workflows), orNull(NOTIFICATION_KEYS.templates), orNull(NOTIFICATION_KEYS.defaults), orNull(NOTIFICATION_KEYS.preferences), orNull(NOTIFICATION_KEYS.brandings)]);
+  const itemOrNull = async (key: string) => {
+    const o = await runCapability(environmentId, key, {}).catch(() => null);
+    if (o?.covered && !o.confirmationRequired && o.result.status === "ok" && o.result.extracted && !Array.isArray(o.result.extracted)) return o.result.extracted as Record<string, unknown>;
+    failed.add(key);
+    return null;
+  };
+  const [raw, appliances, roles, workflows, templates, defaults, preferences, brandings, launchers, forms, requestable, groups, config, settings] = await Promise.all([loadIscModel(environmentId), list(MANAGED_CLIENTS_KEY), list(LIFECYCLE_KEYS.roles), list(LIFECYCLE_KEYS.workflows), orNull(NOTIFICATION_KEYS.templates), orNull(NOTIFICATION_KEYS.defaults), orNull(NOTIFICATION_KEYS.preferences), orNull(NOTIFICATION_KEYS.brandings), orNull(PROCESS_KEYS.launchers), orNull(PROCESS_KEYS.forms), orNull(PROCESS_KEYS.accessProfiles), orNull(PROCESS_KEYS.groups), itemOrNull(PROCESS_KEYS.config), itemOrNull(PROCESS_KEYS.settings)]);
   // L'adresse interne d'une appliance n'est que dans son état ; à défaut, celle de la liste reste.
   await mapBounded(appliances, await getSupervisionConcurrency(), async (a) => {
     const o = a.id ? await runCapability(environmentId, MANAGED_CLIENT_STATUS_KEY, { id: String(a.id), type: String(a.type || "VA") }).catch(() => null) : null;
@@ -175,6 +181,7 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     { states, roles, workflows },
     agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : [],
     reads,
-    { templates, defaults, preferences, brandings }
+    { templates, defaults, preferences, brandings },
+    { launchers, forms, accessProfiles: requestable, groups, config, settings }
   );
 }

@@ -4068,10 +4068,11 @@
         "sync": "Sources with attribute sync",
         "roles": "Roles given automatically",
         "workflows": "Workflows of these events",
-        "unplaced": "Not tied to an event",
+        "unplaced": "Not tied to an event or a process",
         "schedules": "Background schedules",
         "contracts": "Interface contracts",
-        "notifications": "Notifications"
+        "notifications": "Notifications",
+        "processes": "Business processes"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4089,7 +4090,8 @@
         "unplaced": "Left out of the events: the tenant does not tie them to one.",
         "schedules": "Background schedules: one line each. Disabled ones are marked.",
         "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read.",
-        "notifications": "Notifications: emails sent by workflows, and templates changed, turned off or copied to someone. The others are only counted."
+        "notifications": "Notifications: emails sent by workflows, and templates changed, turned off or copied to someone. The others are only counted.",
+        "processes": "Business processes: workflows started by a launcher, a form or another system, and the settings of access requests. Disabled ones are marked."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4128,7 +4130,13 @@
         "isc_notificationTemplates_list": "Changed notification texts. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-templates:read.",
         "isc_notificationTemplateDefaults_list": "Standard notification texts, so nothing says which ones were left as they are. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-template-defaults:read.",
         "isc_notificationPreferences_list": "Notification channels. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-preferences:read.",
-        "isc_brandings_list": "Address the emails are sent from. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:branding:read."
+        "isc_brandings_list": "Address the emails are sent from. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:branding:read.",
+        "isc_launchers_list": "Launchers, so a process may not say what starts it. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:launcher-admin:read.",
+        "isc_forms_list": "Forms of the business processes. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:forms:read.",
+        "isc_accessProfiles_list": "Access profiles that can be requested, and who approves them. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:access-profile:read.",
+        "isc_governanceGroups_list": "Names of the governance groups that approve requests. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:workgroup:read.",
+        "isc_accessRequestConfig_get": "Access request settings: who can request for whom. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:access-request-config:read.",
+        "isc_accessRequestApprovals_get": "Reminders, escalation and time limit of access requests. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:generic-approval-config:read."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4142,7 +4150,8 @@
       "schedule": "When does this run: {{type}}, {{name}}?",
       "scheduleZone": "In which time zone are the schedules set?",
       "contract": "What is configured?",
-      "notification": "Is this notification right?"
+      "notification": "Is this notification right?",
+      "process": "is this process right?"
     },
     "editor": {
       "status": "Status",
@@ -4304,7 +4313,140 @@
       "unknownAddresses": "Which address does each appliance of {{cluster}} use?",
       "scheduleWhen": "When should this run: {{type}}, {{name}}?",
       "scheduleUnread": "When does “{{name}}” run? Its schedule could not be put into words.",
-      "scheduleEnded": "“{{name}}” is enabled but has no run in the coming year. Is it still needed?"
+      "scheduleEnded": "“{{name}}” is enabled but has no run in the coming year. Is it still needed?",
+      "processes": {
+        "starter": "the person who started it",
+        "each": "For each item of a list",
+        "fillsIn": "Fills in “{{form}}”",
+        "fillsInBy": "{{who}} fills in “{{form}}”",
+        "sees": "Sees “{{title}}”",
+        "told": "Told: {{who}}",
+        "calls": "Calls {{host}}",
+        "formConditions": "Some fields of “{{form}}” only appear in some cases.",
+        "start": {
+          "launcher": "Starts it from the Launchpad",
+          "form": "Submits “{{form}}”",
+          "external": "Receives a request from another system"
+        },
+        "from": {
+          "launcher": "The Launchpad of SailPoint ISC: {{names}}",
+          "interactive": "The Launchpad of SailPoint ISC",
+          "form": "The form “{{form}}”",
+          "external": "Another system, which calls SailPoint ISC"
+        },
+        "askWho": "Who is it? The tenant does not say it clearly.",
+        "askApproval": "Is this form an approval, or only information to give?",
+        "askApprover": "Who approves?",
+        "askSystem": "Which system sends the request?",
+        "askDisabled": "This process is disabled on the tenant. Is it still wanted?",
+        "askLauncher": "No launcher starts it. How do people reach it?",
+        "askLaunched": "Who is given this launcher, which identity types does it concern, and which lifecycle event follows, if any?",
+        "askStarted": "Who can start it, which identity types does it concern, and which lifecycle event follows, if any?",
+        "askMissing": "The tenant has no process of this name. Is it done another way, still to be built, or not needed?",
+        "askUnread": "This could not be read on the tenant. Does the process exist, and how does it work?",
+        "wait": {
+          "s_one": "Waits {{count}} second",
+          "s_other": "Waits {{count}} seconds",
+          "m_one": "Waits {{count}} minute",
+          "m_other": "Waits {{count}} minutes",
+          "h_one": "Waits {{count}} hour",
+          "h_other": "Waits {{count}} hours",
+          "d_one": "Waits {{count}} day",
+          "d_other": "Waits {{count}} days",
+          "w_one": "Waits {{count}} week",
+          "w_other": "Waits {{count}} weeks"
+        },
+        "account": {
+          "enable": "Enables the account",
+          "disable": "Disables the account",
+          "unlock": "Unlocks the account",
+          "delete": "Deletes the account"
+        },
+        "access": {
+          "GRANT_ACCESS": "Gives access",
+          "REVOKE_ACCESS": "Removes access"
+        },
+        "conditions": {
+          "is": "{{name}} is {{value}}",
+          "isNot": "{{name}} is not {{value}}",
+          "above": "{{name}} is above {{value}}",
+          "below": "{{name}} is below {{value}}",
+          "atLeast": "{{name}} is {{value}} or more",
+          "atMost": "{{name}} is {{value}} or less",
+          "contains": "{{name}} contains {{value}}",
+          "containsNot": "{{name}} does not contain {{value}}",
+          "filled": "{{name}} is filled in",
+          "empty": "{{name}} is empty",
+          "other": "{{name}} {{operator}} {{value}}",
+          "not": "not: {{condition}}",
+          "after": "{{name}} is after {{value}}",
+          "before": "{{name}} is before {{value}}",
+          "notAfter": "{{name}} is {{value}} or before",
+          "notBefore": "{{name}} is {{value}} or after"
+        },
+        "types": {
+          "TEXT": "Text",
+          "TEXTAREA": "Long text",
+          "EMAIL": "Email",
+          "PHONE": "Phone number",
+          "DATE": "Date",
+          "TOGGLE": "Yes or no",
+          "SELECT": "List",
+          "SEARCH_IDENTITY": "Person to search for",
+          "SEARCH_ACCESS_PROFILE": "Access profile to search for",
+          "SEARCH_ROLE": "Role to search for",
+          "SEARCH_ENTITLEMENT": "Entitlement to search for",
+          "SEARCH_SOURCES": "Source to search for"
+        },
+        "approvers": {
+          "MANAGER": "manager",
+          "OWNER": "owner of the access",
+          "ALL_OWNERS": "all the owners of the access",
+          "ADDITIONAL_OWNER": "second owner of the access",
+          "ENTITLEMENT_OWNER": "owner of the entitlement",
+          "SOURCE_OWNER": "owner of the source",
+          "APP_OWNER": "owner of the application",
+          "GOVERNANCE_GROUP": "a governance group",
+          "ADDITIONAL_GOVERNANCE_GROUP": "a second governance group",
+          "WORKFLOW": "a workflow",
+          "IDENTITY": "a named person",
+          "MANAGER_OF": "manager of the approver"
+        },
+        "request": {
+          "startedBy": {
+            "anyone": "Anyone, for themselves or for anyone else",
+            "manager": "Anyone for themselves, a manager for their team",
+            "none": "Anyone, for themselves only"
+          },
+          "then": ", then ",
+          "blocked": "A request that breaks a policy is blocked",
+          "entitlements": "single entitlements",
+          "size_one": "{{count}} access",
+          "size_other": "{{count}} access items",
+          "decides": "Approval by {{who}}",
+          "for": "For {{access}}",
+          "noApproval": "No approver",
+          "others_one": "{{count}} other way to approve",
+          "others_other": "{{count}} other ways to approve",
+          "some": "For {{n}} of {{total}}",
+          "reminder": "Reminder after {{after}} days, {{max}} at most",
+          "escalation": "After {{after}} days, passed to: {{to}}",
+          "escalationAlone": "Passed on after {{after}} days",
+          "timeoutExpires": "Expires after {{after}} days",
+          "timeoutApproves": "Approved without an answer after {{after}} days",
+          "fallback": "Fallback approver: {{who}}",
+          "noFallback": "No fallback approver",
+          "extraForms": "Extra forms: {{names}}",
+          "askNoApproval": "No approver is set for this access. Is it given without approval on purpose?",
+          "askGroup": "Which group or workflow approves? Its name was not found.",
+          "askNothing": "Nothing can be requested on the tenant today. Which access should be?",
+          "askUnread": "The access that can be requested could not be read. Who approves?",
+          "askNoReminder": "Nobody is reminded, and a request is never passed on. What happens when no one answers?",
+          "askFallback": "Who decides when no one answers? No fallback approver is set.",
+          "askSettings": "Who can request for whom? The settings could not be read.",
+          "askConcerns": "Does it concern every identity type?"
+        }
+      }
     },
     "document": {
       "title": "Identity governance specification",
@@ -4373,7 +4515,11 @@
       "notificationsSender": "Messages are sent from {{address}}.",
       "notificationsWords": "Words in brackets are filled in for each message.",
       "notificationsStandard_one": "{{count}} notification not listed here keeps the platform's standard text.",
-      "notificationsStandard_other": "The {{count}} notifications not listed here keep the platform's standard text."
+      "notificationsStandard_other": "The {{count}} notifications not listed here keep the platform's standard text.",
+      "processesIntro": "These processes are started by a person or another system. What follows automatically is described in the lifecycle events.",
+      "process": "Process",
+      "question": "Question",
+      "detail": "Detail"
     },
     "standard": {
       "zones": {
@@ -4698,6 +4844,296 @@
           "when": "When a person leaves",
           "to": "Manager"
         }
+      },
+      "processes": {
+        "directory": "Active Directory",
+        "name": {
+          "name": "Name change",
+          "description": "A person changes name: marriage, divorce, correction.",
+          "startsFrom": "A form in SailPoint ISC",
+          "startedBy": "The person, or HR for them",
+          "approvedBy": "HR",
+          "concerns": "Employees, contractors",
+          "lifecycle": "Attribute sync",
+          "question": "Who can start it, and for which identity types?",
+          "steps": {
+            "ask": {
+              "name": "Asks for the change",
+              "question": "Is a supporting document needed?"
+            },
+            "approve": {
+              "name": "HR approves"
+            },
+            "record": {
+              "name": "Name is changed in HR",
+              "question": "Does HR change the record by hand, or does the platform do it?"
+            },
+            "calc": {
+              "name": "Recalculates",
+              "when": "Display name, email"
+            },
+            "update": {
+              "action": "Updates the account",
+              "question": "Does the login change too?"
+            },
+            "told": {
+              "name": "Person is told"
+            }
+          },
+          "form": "Change my name",
+          "fields": [
+            [
+              "New first name",
+              "Text",
+              "No"
+            ],
+            [
+              "New last name",
+              "Text",
+              "Yes"
+            ],
+            [
+              "Reason",
+              "List: marriage, divorce, correction",
+              "Yes"
+            ],
+            [
+              "From which date",
+              "Date",
+              "Yes"
+            ]
+          ]
+        },
+        "email": {
+          "name": "Email change",
+          "description": "A person needs another address without a name change.",
+          "startsFrom": "A form in SailPoint ISC",
+          "startedBy": "Service desk",
+          "concerns": "Employees, contractors",
+          "lifecycle": "None",
+          "question": "Who can start it, and for which identity types?",
+          "steps": {
+            "ask": {
+              "name": "Service desk asks",
+              "when": "For the person",
+              "question": "Who approves the new address, if anyone?"
+            },
+            "check": {
+              "name": "Checks the address",
+              "when": "It must be free"
+            },
+            "update": {
+              "action": "Changes the address",
+              "question": "How long is the old address kept as an alias?"
+            },
+            "told": {
+              "name": "Person is told"
+            }
+          },
+          "form": "New address",
+          "fields": [
+            [
+              "Person",
+              "Person to search for",
+              "Yes"
+            ],
+            [
+              "New address",
+              "Email",
+              "Yes"
+            ],
+            [
+              "Reason",
+              "Text",
+              "No"
+            ]
+          ]
+        },
+        "intern": {
+          "name": "Contractor becomes employee",
+          "description": "Same person, same accounts, new contract.",
+          "startsFrom": "A new record in the HR system",
+          "startedBy": "HR",
+          "concerns": "Contractors",
+          "lifecycle": "Mover",
+          "question": "Is there one process for every company and country?",
+          "steps": {
+            "hr": {
+              "name": "Employee record created",
+              "question": "Is it created before the contractor record ends?"
+            },
+            "match": {
+              "name": "Recognises the person",
+              "when": "Keeps the same identity",
+              "question": "What proves it is the same person: personal email, date of birth, former number?"
+            },
+            "type": {
+              "name": "Changes the type",
+              "when": "Contractor to employee"
+            },
+            "move": {
+              "action": "Moves the account",
+              "question": "Does the login stay the same?"
+            },
+            "mover": {
+              "name": "Continues as Mover",
+              "when": "See the lifecycle events"
+            },
+            "close": {
+              "name": "Closes the old record",
+              "question": "Who closes it?"
+            }
+          }
+        },
+        "extern": {
+          "name": "Employee becomes contractor",
+          "description": "The contract ends, the person stays for a mission.",
+          "startsFrom": "A form filled in by the manager",
+          "startedBy": "Manager",
+          "approvedBy": "HR",
+          "concerns": "Employees",
+          "lifecycle": "Mover instead of Leaver",
+          "question": "Is this allowed, and in which cases?",
+          "steps": {
+            "ask": {
+              "name": "Manager declares it",
+              "when": "Before the last day",
+              "question": "How long before the last day?"
+            },
+            "approve": {
+              "name": "HR approves"
+            },
+            "keep": {
+              "name": "Skips the leaver",
+              "when": "Keeps the identity"
+            },
+            "remove": {
+              "action": "Removes access reserved for employees",
+              "question": "Which access must a former employee lose?"
+            },
+            "told": {
+              "name": "Manager is told",
+              "when": "What stays, what goes"
+            }
+          },
+          "form": "Declaration",
+          "fields": [
+            [
+              "Employee",
+              "Person to search for",
+              "Yes"
+            ],
+            [
+              "Company",
+              "Text",
+              "Yes"
+            ],
+            [
+              "End of the mission",
+              "Date",
+              "Yes"
+            ]
+          ]
+        },
+        "extend": {
+          "name": "Contract extension",
+          "description": "A contractor stays longer than planned.",
+          "startsFrom": "A form in SailPoint ISC",
+          "startedBy": "Manager",
+          "concerns": "Contractors",
+          "lifecycle": "Delays the Leaver",
+          "question": "Does someone approve an extension?",
+          "steps": {
+            "ask": {
+              "name": "Manager asks"
+            },
+            "limit": {
+              "name": "Checks the new date",
+              "question": "What is the longest extension allowed?"
+            },
+            "date": {
+              "name": "Changes the end date"
+            },
+            "account": {
+              "action": "Extends the account"
+            },
+            "told": {
+              "name": "Manager is told"
+            }
+          },
+          "form": "Extension",
+          "fields": [
+            [
+              "Contractor",
+              "Person to search for",
+              "Yes"
+            ],
+            [
+              "New end date",
+              "Date",
+              "Yes"
+            ],
+            [
+              "Reason",
+              "Text",
+              "Yes"
+            ]
+          ]
+        },
+        "access": {
+          "name": "Access request",
+          "description": "Someone needs an access that is not given automatically.",
+          "startsFrom": "The request center of SailPoint ISC",
+          "startedBy": "Anyone for themselves, a manager for their team",
+          "approvedBy": "Manager, then owner of the access",
+          "concerns": "Employees, contractors",
+          "lifecycle": "None",
+          "question": "Which access can be requested, and by whom?",
+          "steps": {
+            "ask": {
+              "name": "Asks for an access",
+              "when": "For self, or for the team"
+            },
+            "conflicts": {
+              "name": "Checks for conflicts",
+              "question": "Is a request that breaks a policy blocked, or only reported?"
+            },
+            "approve": {
+              "name": "Approvers decide",
+              "when": "Manager, then owner of the access",
+              "question": "Does sensitive access need another approver?"
+            },
+            "remind": {
+              "name": "Reminds and escalates",
+              "when": "After 3 days",
+              "question": "Who decides when no one answers?"
+            },
+            "give": {
+              "action": "Gives the access"
+            },
+            "told": {
+              "name": "Requester is told"
+            }
+          },
+          "form": "Request",
+          "fields": [
+            [
+              "Access",
+              "Catalogue",
+              "Yes"
+            ],
+            [
+              "Comment",
+              "Text",
+              "Yes"
+            ],
+            [
+              "End date",
+              "Date",
+              "No"
+            ]
+          ]
+        }
       }
     },
     "events": {
@@ -4793,7 +5229,7 @@
     "reading": {
       "title": "Read from the tenant",
       "description": "Read only: nothing is changed on the tenant.",
-      "intro": "Interface contracts, virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows, notifications and background schedules are read, then you choose what goes into the specification.",
+      "intro": "Interface contracts, virtual appliances, lifecycle states, provisioning policies, attribute sync, roles, workflows, business processes, notifications and background schedules are read, then you choose what goes into the specification.",
       "choose": "What to bring into the specification",
       "states": "Lifecycle states",
       "sources": "Source attributes",
@@ -5092,6 +5528,42 @@
       "askChannel": "How is it sent? The tenant does not say.",
       "askCopy": "Who receives the copy? The tenant only gives an identifier.",
       "askDescribe": "What should it say instead of the standard text?"
+    },
+    "processes": {
+      "description": "What people start themselves, who approves it, and what the platform does then.",
+      "empty": "No business process yet",
+      "emptyHint": "Read an existing tenant, start from the usual ones, or add them one by one.",
+      "useStandard": "Start from the usual processes",
+      "list": "Processes",
+      "add": "Add a process",
+      "new": "New process",
+      "remove": "Remove this process?",
+      "edit": "Edit this process",
+      "name": "Name",
+      "about": "Description, in one line",
+      "startsFrom": "Starts from",
+      "startedBy": "Who can start it",
+      "approvedBy": "Approved by",
+      "concerns": "Concerns",
+      "lifecycle": "Lifecycle event",
+      "off": "Disabled",
+      "offToday": "Disabled today",
+      "missing": "Not on the tenant",
+      "happens": "What happens",
+      "flowEmpty": "What happens is not described yet",
+      "flowEmptyHint": "Start from the usual steps, or add them one by one.",
+      "useSteps": "Start from the usual steps",
+      "form": "Form to fill in",
+      "noForm": "No form is described.",
+      "addForm": "Add a form",
+      "editForm": "Edit the form {{name}}",
+      "removeForm": "Remove this form?",
+      "formName": "Name of the form",
+      "field": "Field",
+      "unnamedForm": "a form",
+      "requested": "The requested application",
+      "requestable_one": "{{count}} access can be requested",
+      "requestable_other": "{{count}} access items can be requested"
     }
   }
 }

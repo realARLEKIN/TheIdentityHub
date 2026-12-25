@@ -8,10 +8,16 @@ export const MANAGED_CLIENT_STATUS_KEY = "isc.managedClients.status";
 export const CONTRACT_KEYS = { correlation: "isc.sources.correlation", nativeChange: "isc.sources.nativeChangeDetection", accessProfiles: "isc.accessProfiles.search" } as const;
 /** Notifications : ce que le client a changé, ce que SailPoint envoie sinon, les canaux et l'expéditeur. */
 export const NOTIFICATION_KEYS = { templates: "isc.notificationTemplates.list", defaults: "isc.notificationTemplateDefaults.list", preferences: "isc.notificationPreferences.list", brandings: "isc.brandings.list" } as const;
+/** Processus métier : ce que les gens lancent, et les réglages de la demande d'accès. */
+export const PROCESS_KEYS = { launchers: "isc.launchers.list", forms: "isc.forms.list", accessProfiles: "isc.accessProfiles.list", groups: "isc.governanceGroups.list", config: "isc.accessRequestConfig.get", settings: "isc.accessRequestApprovals.get" } as const;
 const TEMPLATE_FIELDS = ["key", "name", "description", "medium", "locale", "subject", "body", "from", "replyTo", "slackTemplate", "teamsTemplate", "inboxTemplate"];
 const templates = (key: string, label: string, description: string, path: string, scope: string): CatalogEntry => ({
   capability: { key, label: `ISC — ${label}`, description, kind: "collection", contract: { fields: TEMPLATE_FIELDS.map((k) => f(k, k.endsWith("Template") ? "object" : "string")) } },
   request: req(`ISC - List ${label.toLowerCase()}`, `${description} Needs the ${scope} scope and an ORG_ADMIN owner.`, "GET", path, { pagination: paged, mapping: Object.fromEntries(TEMPLATE_FIELDS.map((k) => [k, k])) }),
+});
+const settings = (key: string, label: string, description: string, path: string, scope: string, fields: string[]): CatalogEntry => ({
+  capability: { key, label: `ISC — ${label}`, description, kind: "item", contract: { fields: fields.map((k) => f(k, "object")) } },
+  request: req(`ISC - Get ${label.toLowerCase()}`, `${description} Needs the ${scope} scope.`, "GET", path, { mapping: Object.fromEntries(fields.map((k) => [k, k])) }),
 });
 const sourceId = [{ key: "sourceId", label: "Source ID", type: "string" as const, required: true }];
 
@@ -126,5 +132,7 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
     },
     request: req("ISC - List brandings", "Brandings of the tenant. Needs the idn:branding:read scope and an ORG_ADMIN owner.", "GET", "/brandings/v1", { mapping: { name: "name", emailFromAddress: "emailFromAddress" } }),
   },
-  ...ISC_COMPARATOR_PACK.catalog.filter((e) => (Object.values(LIFECYCLE_KEYS) as string[]).includes(e.capability.key)),
+  settings(PROCESS_KEYS.config, "Access request settings", "Who can request for whom, how entitlements are approved, and whether a policy violation blocks a request.", "/access-request-config/v2", "idn:access-request-config:read", ["requestOnBehalfOfConfig", "entitlementRequestConfig", "sodConfig"]),
+  settings(PROCESS_KEYS.settings, "Approval settings of access requests", "Reminders, escalation, time limit and fallback approver of access requests.", "/generic-approvals/v1/config/ACCESS_REQUEST_APPROVAL", "sp:generic-approval-config:read", ["reminderConfig", "escalationConfig", "timeoutConfig", "fallbackApprover"]),
+  ...ISC_COMPARATOR_PACK.catalog.filter((e) => ([...Object.values(LIFECYCLE_KEYS), ...Object.values(PROCESS_KEYS)] as string[]).includes(e.capability.key)),
 ];

@@ -4,6 +4,7 @@ import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle,
 import { mergeContracts } from "./contracts";
 import { names } from "./names";
 import { mergeNotifications } from "./notifications";
+import { mergeProcesses } from "./processes";
 import { mergeSchedules } from "./schedules";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
@@ -229,8 +230,8 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications">;
-export type ReadingPart = "states" | "sources" | "contracts" | "schedules" | "notifications" | EventKey;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes">;
+export type ReadingPart = "states" | "sources" | "contracts" | "schedules" | "notifications" | "processes" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Types d'identité de la spécification qui correspondent à ceux lus, par identifiant ou par nom. */
@@ -245,8 +246,8 @@ export const unmatchedTypes = (content: Reading, read: Reading): string[] => {
   const map = typeMap(content, read);
   return read.identityModel.types.filter((x) => !map.has(x.id) && EVENTS.some((e) => read.lifecycle[e].typeFlows[x.id])).map((x) => x.name);
 };
-/** Remplace les parties choisies, et rien d'autre. Les attributs de source ne remplissent que les vides. `partial` : des planifications n'ont pas pu être lues ; `partialNotifications` : de même pour les notifications. */
-export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[], partial = false, partialNotifications = false): C {
+/** Remplace les parties choisies, et rien d'autre. Les attributs de source ne remplissent que les vides. `partial` : des planifications n'ont pas pu être lues ; `partialNotifications` et `partialProcesses` : de même pour les notifications et les processus. */
+export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[], partial = false, partialNotifications = false, partialProcesses = false): C {
   const map = typeMap(content, read);
   const lifecycle = { ...content.lifecycle };
   for (const e of EVENTS) {
@@ -262,14 +263,16 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
   const schedules = parts.includes("schedules") ? mergeSchedules(content.schedules, read.schedules, partial) : content.schedules;
   const contracts = parts.includes("contracts") ? mergeContracts(content.contracts, read.contracts, partial) : content.contracts;
   const notifications = parts.includes("notifications") ? mergeNotifications(content.notifications, read.notifications, partialNotifications) : content.notifications;
-  return { ...content, lifecycle, contracts, notifications, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  const processes = parts.includes("processes") ? mergeProcesses(content.processes, read.processes, partialProcesses) : content.processes;
+  return { ...content, lifecycle, contracts, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Ce qui a été trouvé pour les événements de cycle de vie, commun à la création et à la relecture. */
 export function lifecycleFindings(facts: TenantFacts, t: TFunction): [string, string][] {
   const states = facts.profiles.flatMap((p) => enabled(facts, p.id));
-  // Ce qui n'entre dans aucun événement est nommé en entier : rien ne disparaît sans être dit.
-  const left = [...new Set([...states.filter((s) => !s.event).map((s) => s.name), ...facts.workflows.filter((w) => !w.events.length).map((w) => `${workflowName(w, t)} [${w.trigger}]`)])];
+  const processes = new Set([...facts.processes.workflows, ...facts.processes.request.workflows].map((p) => facts.workflows[p.workflow]));
+  // Ce qui n'entre dans aucun événement ni processus est nommé en entier : rien ne disparaît sans être dit.
+  const left = [...new Set([...states.filter((s) => !s.event).map((s) => s.name), ...facts.workflows.filter((w) => !w.events.length && !processes.has(w)).map((w) => `${workflowName(w, t)} [${w.trigger}]`)])];
   return [
     ["states", names([...new Set(states.map((s) => s.name))])],
     ["policies", names(facts.sources.filter((s) => s.creates).map((s) => s.name))],

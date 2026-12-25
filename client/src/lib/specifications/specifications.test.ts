@@ -11,12 +11,14 @@ import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
 import { flowSvg, wrap } from "./flowSvg";
 import { applyReading, lifecycleFindings, standardLifecycle, unmatchedTypes, whenText } from "./lifecycle";
+import { conditionText, mergeProcesses, processesFromTenant, standardProcesses } from "./processes";
 import { mergeSchedules, schedulesFromTenant } from "./schedules";
 import { EVENTS, LANES, point, type EventKey, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type StateCondition, type TenantFacts } from "./types";
 
 await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
 const t = i18next.t;
 
+const NO_PROCESS: TenantFacts["processes"] = { workflows: [], request: { config: null, approvals: [], entitlements: null, requestable: 0, comments: 0, endDates: 0, forms: [], settings: null, workflows: [] } };
 const emptyLifecycle = () => Object.fromEntries(EVENTS.map((e) => [e, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} }])) as unknown as Lifecycle;
 
 /** Matrice telle que la base la rend : des identifiants à la place des noms. */
@@ -35,8 +37,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur, 6 processus et leurs 32 étapes.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -66,6 +68,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     autoRoles: [],
     schedules: [],
     workflows: [],
+    processes: NO_PROCESS,
   };
   const draft = draftFromTenant(facts, t, "en");
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
@@ -100,6 +103,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.lifecycle = emptyLifecycle();
   spec.content.schedules = [];
   spec.content.contracts = [];
+  spec.content.processes = [];
   spec.content.notifications = emptyNotifications();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
@@ -167,12 +171,12 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const asked = openPoints(spec, matrix, t).filter((p) => p.section === "lifecycle").map((p) => p.text);
   assert.deepEqual(asked.filter((x) => x.startsWith("Joiner, Contractor")), ["Joiner, Contractor: step “Sponsor approves”"]);
   const doc = buildDocument(spec, matrix, t, "today");
-  assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4);
+  assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4 + 6);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("5.1 Welcome") && text.includes("7. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("5.1 Name change") && text.includes("6.1 Welcome") && text.includes("8. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
-  assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5);
+  assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5 + 6);
 });
 
 test("a flow drawing escapes what is typed and cuts long text", () => {
@@ -219,6 +223,7 @@ const TENANT: TenantFacts = {
     workflow("Tell manager", ["mover"], { trigger: "idn:identity-attributes-changed", attributes: ["manager"], sure: false }),
     workflow("Nightly", [], { trigger: "SCHEDULED", enabled: false }),
   ],
+  processes: NO_PROCESS,
 };
 
 test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
@@ -310,7 +315,7 @@ test("schedules: read in words, unknown zone asked once, hand-made ones survive 
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "schedules").length, 3);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(text.includes("4. Background schedules") && text.includes("5. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
+  assert.ok(text.includes("5. Background schedules") && text.includes("6. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
   spec.content.schedules.forEach((s) => (s.timeZone = "Europe/Paris"));
   assert.ok(JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("Times are in the Europe/Paris time zone."));
 
@@ -419,4 +424,98 @@ test("notifications: describing a standard one and reading again lose nothing wr
   assert.equal(next.standard.length, 0);
   // Une lecture incomplète ne retire rien.
   assert.equal(mergeNotifications(current, { ...emptyNotifications() }, true).items.length, 5);
+});
+
+type ProcessStep = TenantFacts["processes"]["workflows"][number]["steps"][number];
+const processStep = (id: string, kind: ProcessStep["kind"], text: string, after: string[], extra: Partial<ProcessStep> = {}): ProcessStep => ({ id, kind, name: id, text, who: [], each: false, after: after.map((step) => ({ step, when: [] })), ...extra });
+const starter = [{ kind: "starter" as const, value: "" }];
+const PROCESSES: TenantFacts = {
+  ...TENANT,
+  workflows: [workflow("Name change", [], { trigger: "idn:interactive-process-launched" }), workflow("Extend", [], { trigger: "EXTERNAL", enabled: false }), workflow("Log request", [], { trigger: "idn:access-request-post-approval" })],
+  processes: {
+    workflows: [
+      {
+        id: "isc:process:w1", workflow: 0, description: "", start: "launcher", startForm: "", launchers: [{ name: "Change my name", enabled: true }],
+        steps: [
+          processStep("Form", "form", "New name", [""], { who: starter }),
+          processStep("Write", "http", "hr.acme.com", ["HR", "Form"]),
+          processStep("HR", "approval", "", [], { after: [{ step: "Form", when: [{ path: "$.f.reason", label: "Reason", op: "StringEquals", value: "correction", not: true }] }] }),
+          processStep("Mail", "email", "Done", ["Write"], { who: starter }),
+        ],
+        forms: [{ id: "f1", name: "New name", conditions: false, fields: [{ label: "Reason", type: "SELECT", options: ["Marriage", "Correction"], required: true }] }],
+      },
+      { id: "isc:process:w2", workflow: 1, description: "", start: "external", startForm: "", launchers: [], steps: [processStep("Check", "form", "", [""], { who: [{ kind: "identity", value: "x" }] })], forms: [] },
+    ],
+    request: {
+      config: { others: "manager", blocksConflicts: true },
+      approvals: [{ approvers: [{ type: "MANAGER", name: "" }, { type: "GOVERNANCE_GROUP", name: "IT Security" }], access: ["VPN", "SAP"] }, { approvers: [], access: ["Printer"] }],
+      entitlements: null, requestable: 3, comments: 1, endDates: 0, forms: [],
+      settings: { reminder: { after: "3", max: "2" }, escalation: null, timeout: { after: "30", approves: false }, fallback: null },
+      workflows: [{ workflow: 2, after: true }],
+    },
+  },
+};
+
+test("standard processes: sound flows, from top to bottom", () => {
+  for (const p of standardProcesses(t)) {
+    checkFlow(p.flow, p.name);
+    assert.ok(p.flow.steps.every((s) => p.flow.links.some((l) => l.from === s.id || l.to === s.id)), p.name);
+  }
+});
+
+test("tenant processes: what the tenant says is read, the rest is asked, the usual ones it lacks stay empty", () => {
+  const read = processesFromTenant(PROCESSES, t);
+  assert.ok(!JSON.stringify(read).includes("specifications."), "missing translation");
+  for (const p of read) checkFlow(p.flow, p.name);
+  assert.deepEqual(read.map((p) => [p.name, p.enabled, p.missing]), [["Name change", true, false], ["Extend", false, false], ["Access request", true, false], ["Email change", true, true], ["Contractor becomes employee", true, true], ["Employee becomes contractor", true, true], ["Contract extension", true, true]]);
+  const [name, extend, request, email] = read;
+  assert.equal(name.startsFrom, "The Launchpad of SailPoint ISC: Change my name");
+  assert.deepEqual([name.startedBy, name.approvedBy, name.lifecycle, name.status], ["", "", "", "toConfirm"]);
+  // « Write » est atteinte sans condition par une branche : elle a toujours lieu.
+  assert.deepEqual(name.flow.steps.map((s) => [s.name, s.lane, s.condition, s.status]), [["Fills in “New name”", "people", "", "read"], ["HR", "people", "Reason is not correction", "toConfirm"], ["Write", "platform", "", "read"], ["Told: The person who started it", "people", "", "read"]]);
+  assert.deepEqual(name.forms[0].rows, [["Reason", "List: Marriage, Correction", "Yes"]]);
+  assert.ok(extend.question.startsWith("This process is disabled on the tenant."));
+  assert.deepEqual(extend.flow.steps.map((s) => s.status), ["toConfirm", "toConfirm"]);
+  assert.deepEqual(request.flow.steps.map((s) => [s.name || s.action, s.status]), [["Asks for an access", "read"], ["Checks for conflicts", "read"], ["Approval by manager, then IT Security", "read"], ["No approver", "toConfirm"], ["Reminds and escalates", "toConfirm"], ["Gives the access", "read"], ["Log request", "read"]]);
+  assert.equal(request.approvedBy, "Manager, then IT Security (2 access items)\nNo approver (1 access)");
+  assert.deepEqual(request.forms[0].rows.map((r) => r[2]), ["Yes", "For 1 of 3", "No"]);
+  assert.deepEqual([email.flow.steps, email.forms, email.startedBy], [[], [], ""]);
+  // Un workflow devenu processus n'est plus « sans événement ».
+  assert.ok(!lifecycleFindings(PROCESSES, t).flat().join().includes("Name change"));
+  // Workflows non lus : rien ne prouve qu'un processus manque.
+  assert.ok(processesFromTenant({ ...TENANT, workflows: [], failed: ["isc.workflows.list"] }, t).every((p) => !p.missing && p.status === "toConfirm"));
+});
+
+test("processes read again: answers and hand-made ones stay, an unread one is only dropped when the reading is whole", () => {
+  const read = processesFromTenant(PROCESSES, t);
+  const mine = read.map((p) => (p.id === "isc:process:w1" ? { ...p, startedBy: "HR", ...point("confirmed") } : p));
+  const hand = { ...standardProcesses(t)[1], id: "mine" };
+  const again = mergeProcesses([...mine, hand], read, false);
+  assert.deepEqual([again[0].startedBy, again[0].status], ["HR", "confirmed"]);
+  assert.ok(again.some((p) => p.id === "mine"));
+  assert.equal(again.length, read.length + 1);
+  // Une étape changée sur le tenant : la confirmation tombe, la réponse reste.
+  const changed = read.map((p, i) => (i ? p : { ...p, flow: { ...p.flow, steps: p.flow.steps.slice(0, 2), links: [] } }));
+  assert.deepEqual([mergeProcesses(mine, changed, false)[0].startedBy, mergeProcesses(mine, changed, false)[0].status], ["HR", "toConfirm"]);
+  const without = read.filter((p) => p.id !== "isc:process:w2");
+  assert.deepEqual([true, false].map((partial) => mergeProcesses(mine, without, partial).some((p) => p.id === "isc:process:w2")), [true, false]);
+  // Le modèle de demande d'accès laisse la place à celle du tenant ; les autres modèles restent.
+  assert.deepEqual(mergeProcesses(standardProcesses(t), read, false).map((p) => p.name).sort(), ["Access request", "Contract extension", "Contractor becomes employee", "Email change", "Employee becomes contractor", "Extend", "Name change", "Name change"]);
+});
+
+test("document: one sub-section per process, its open points under its name", () => {
+  const draft = standardDraft(t);
+  draft.content.processes = processesFromTenant(PROCESSES, t);
+  const { spec, matrix } = saved(draft);
+  const { blocks } = buildDocument(spec, matrix, t, "today");
+  const headings = blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : []));
+  assert.ok(headings.includes("5. Business processes") && headings.includes("5.1 Name change") && headings.includes("6. Notifications"));
+  assert.ok(!JSON.stringify(blocks).includes("specifications."), "missing translation");
+  assert.ok(openPoints(spec, matrix, t).some((p) => p.section === "processes" && p.text === "Name change: Who approves?"));
+});
+
+test("workflow conditions read as words, and the other branch as their contrary", () => {
+  const c = (op: string, not = false, label = "Days", value = "5") => conditionText([{ path: "$.trigger.x", label, op, value, not }], t);
+  assert.deepEqual([c("TimestampGreaterThan", false, "End", "2027-01-01T00:00:00Z"), c("TimestampGreaterThan", true, "End", "2027-01-01T00:00:00Z")], ["End is after 2027-01-01", "End is 2027-01-01 or before"]);
+  assert.deepEqual([c("NumericGreaterThan"), c("NumericGreaterThan", true), c("NumericGreaterThanEquals"), c("IsPresent"), c("IsPresent", true), c("StringMatches"), c("StringMatches", true)], ["Days is above 5", "Days is 5 or less", "Days is 5 or more", "Days is filled in", "Days is empty", "Days matches 5", "not: Days matches 5"]);
 });

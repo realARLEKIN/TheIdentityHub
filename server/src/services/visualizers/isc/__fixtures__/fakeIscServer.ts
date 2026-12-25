@@ -44,6 +44,46 @@ const entitlements: Obj[] = [
   { id: v("e-entra"), name: "Domain Users", source: { type: "SOURCE", id: v("entra"), name: "Microsoft Entra ID" } },
 ];
 const adUsers = { type: "ACCESS_PROFILE", id: v("ap-1"), name: "AD Users" };
+/* Processus : un workflow lancé depuis le Launchpad, avec formulaire et approbation, et un autre qu'un système externe appelle. */
+const input = (key: string, elementType: string, label: string, required = false, extra: Obj = {}) => ({ id: key, key, elementType, config: { label, required, ...extra }, validations: required ? [{ validationType: "REQUIRED" }] : [] });
+const nameForm: Obj = {
+  id: v("form-name"), name: "Change my name", description: "New name of a person", owner, usedBy: [], formConditions: [],
+  formElements: [{ id: "s", elementType: "SECTION", config: { label: "New name", formElements: [input("firstName", "TEXT", "New first name"), input("lastName", "TEXT", "New last name", true), input("reason", "SELECT", "Reason", true, { dataSource: { dataSourceType: "STATIC", config: { options: ["Marriage", "Divorce", "Correction"].map((label) => ({ label, value: label.toLowerCase() })) } } }), input("date", "DATE", "From which date", true)] } }],
+};
+const processWorkflows: Obj[] = [
+  {
+    id: v("wf-name"), name: "Name change", description: "A person asks for a new name.", enabled: true, owner,
+    trigger: { type: "EVENT", attributes: { id: "idn:interactive-process-launched" } },
+    definition: {
+      start: "Interactive Form",
+      steps: {
+        "Interactive Form": { actionId: "sp:interactive-form", type: "action", attributes: { formDefinitionId: v("form-name"), "interactiveProcessId.$": "$.trigger.interactiveProcessId", "ownerId.$": "$.trigger.launchedBy.id", title: "Change my name" }, nextStep: "Get Identity" },
+        "Get Identity": { actionId: "sp:get-identity", type: "action", attributes: { "id.$": "$.trigger.launchedBy.id" }, nextStep: "Compare Strings" },
+        "Compare Strings": { actionId: "sp:compare-strings", type: "choice", choiceList: [{ comparator: "StringEquals", "variableA.$": "$.interactiveForm.formData.reason", variableB: "correction", nextStep: "HTTP Request" }], defaultStep: "Generic Approval Policy" },
+        "Generic Approval Policy": { actionId: "sp:generic-approval-policy", type: "action", displayName: "HR approves the name", attributes: {}, nextStep: "HTTP Request" },
+        "HTTP Request": { actionId: "sp:http", type: "action", displayName: "Change the name in HR", attributes: { method: "patch", url: "https://hr.acme.example/people", requestHeaders: { Authorization: "Bearer demo-token-1" } }, nextStep: "Send Email" },
+        "Send Email": { actionId: "sp:send-email", type: "action", attributes: { "recipientEmailList.$": "$.getIdentity.attributes.email", subject: "Your name has changed", body: "<p>Hello {{$.getIdentity.attributes.firstname}}, your new name is in use.</p>" }, nextStep: "End" },
+        End: { type: "success" },
+      },
+    },
+  },
+  {
+    id: v("wf-extend"), name: "Extend a contractor", description: "", enabled: B, owner,
+    trigger: { type: "EXTERNAL", attributes: { clientId: "client", url: "https://acme.example/beta/workflows/execute/external/wf-extend" } },
+    definition: {
+      start: "Compare Timestamps",
+      steps: {
+        "Compare Timestamps": { actionId: "sp:compare-timestamps", type: "choice", choiceList: [{ comparator: "TimestampGreaterThan", "variableA.$": "$.trigger.newEndDate", variableB: "2027-01-01T00:00:00Z", nextStep: "Send Email" }], defaultStep: "Form" },
+        Form: { actionId: "sp:forms", type: "action", displayName: "Security checks the extension", attributes: { formDefinitionId: "form-gone", recipient: "0123456789abcdef0123456789abcdef", deadline: "7d" }, nextStep: "HTTP Request" },
+        "HTTP Request": { actionId: "sp:http", type: "action", displayName: "Change the end date", attributes: { method: "patch", url: "https://contractors.acme.example/api" }, nextStep: "End" },
+        "Send Email": { actionId: "sp:send-email", type: "action", displayName: "Refuse", attributes: { "recipientEmailList.$": "$.trigger.manager.email", subject: "Extension refused", body: "<p>Too long.</p>" }, nextStep: "End" },
+        End: { type: "success" },
+      },
+    },
+  },
+];
+const accessRequestConfig = { requestOnBehalfOfConfig: { allowRequestOnBehalfOfAnyoneByAnyone: false, allowRequestOnBehalfOfEmployeeByManager: true }, entitlementRequestConfig: { allowEntitlementRequest: false }, sodConfig: { blockRequestOnISCViolations: true } };
+const approvalConfig = { reminderConfig: { enabled: true, daysUntilFirstReminder: 3, reminderCronSchedule: "0 9 * * *", maxReminders: 2 }, escalationConfig: { enabled: false }, timeoutConfig: { enabled: true, daysUntilTimeout: 30, timeoutResult: "EXPIRED" }, fallbackApprover: null };
 let seq = 0;
 const store: Record<string, Obj[]> = {
   roles: [
@@ -53,13 +93,13 @@ const store: Record<string, Obj[]> = {
     ...(B ? [] : [{ id: "role-orphan", name: "Needs missing AP", owner, accessProfiles: [{ type: "ACCESS_PROFILE", id: "ap-zz", name: "Only on A" }], enabled: true }]),
   ],
   "access-profiles": [
-    { id: v("ap-1"), name: "AD Users", description: B ? "Basic AD access (B)" : "Basic AD access", owner, source: { type: "SOURCE", id: v("ad"), name: "Active Directory" }, entitlements: [{ type: "ENTITLEMENT", id: v("e-ad"), name: "Domain Users" }], enabled: true, requestable: true },
-    ...(B ? [] : [{ id: "ap-zz", name: "Only on A", owner, source: { type: "SOURCE", id: "ad", name: "Active Directory" }, entitlements: [], enabled: true }]),
+    { id: v("ap-1"), name: "AD Users", description: B ? "Basic AD access (B)" : "Basic AD access", owner, source: { type: "SOURCE", id: v("ad"), name: "Active Directory" }, entitlements: [{ type: "ENTITLEMENT", id: v("e-ad"), name: "Domain Users" }], enabled: true, requestable: true, accessRequestConfig: { commentsRequired: true, approvalSchemes: [{ approverType: "MANAGER", approverId: null }, { approverType: "GOVERNANCE_GROUP", approverId: "wg-1" }] } },
+    ...(B ? [] : [{ id: "ap-zz", name: "Only on A", owner, source: { type: "SOURCE", id: "ad", name: "Active Directory" }, entitlements: [], enabled: true, requestable: true, accessRequestConfig: { approvalSchemes: [{ approverType: "MANAGER", approverId: null }] } }]),
   ],
   workgroups: [{ id: "wg-1", name: "IAM Admins", description: "Governance group", owner, memberCount: B ? 4 : 2, connectionCount: 0 }],
-  "form-definitions": [{ id: "form-1", name: "Onboarding form", description: "Collects data", owner, formElements: [{ key: "a", elementType: "TEXT" }], usedBy: [] }],
-  workflows: [{ id: v("wf-0"), name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
-  launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: v("wf-0") }, config: "{}" })),
+  "form-definitions": [{ id: "form-1", name: "Onboarding form", description: "Collects data", owner, formElements: [{ key: "a", elementType: "TEXT" }], usedBy: [] }, nameForm],
+  workflows: [...processWorkflows, { id: v("wf-0"), name: "Joiner email", description: "Sends a welcome email", enabled: !B, owner, definition: { start: "Send Email", steps: {} }, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } }],
+  launchers: Array.from({ length: 3 }, (_, i) => ({ id: `l-${i}`, name: `Launcher ${i}`, description: "Runs a workflow", type: "INTERACTIVE_PROCESS", disabled: B && i === 1, reference: { type: "WORKFLOW", id: v(i ? "wf-0" : "wf-name") }, config: "{}" })),
 };
 // Notifications : un texte changé en deux langues, un inchangé, une notification coupée, une copie.
 const template = (key: string, name: string, description: string, subject: string, body: string, locale = "en") => ({ id: `${key}-${locale}`, key, name, description, medium: "EMAIL", locale, subject, body, from: "$__global.emailFromAddress", replyTo: "$__global.emailFromAddress", slackTemplate: null, teamsTemplate: null, inboxTemplate: null });
@@ -224,6 +264,8 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/notification-templates/v1") return page(notificationTemplates);
   if (u.pathname === "/notification-template-defaults/v1") return page(notificationDefaults);
   if (u.pathname === "/notification-preferences/v1") return page(notificationPreferences);
+  if (u.pathname === "/access-request-config/v2") return send(200, accessRequestConfig);
+  if (u.pathname === "/generic-approvals/v1/config/ACCESS_REQUEST_APPROVAL") return send(200, approvalConfig);
   if (u.pathname === "/brandings/v1") return send(200, [{ name: "default", emailFromAddress: "identity@acme.example" }]);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));

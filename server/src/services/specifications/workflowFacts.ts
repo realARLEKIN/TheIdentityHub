@@ -40,7 +40,7 @@ export function walkSteps(definition: Row, on: (key: string, step: Row, gated: b
 }
 
 /** On ne sort que le nom et l'action d'une étape : ses attributs peuvent porter des jetons et des adresses. */
-function stepsOf(definition: Row): WorkflowFact["steps"] {
+export function stepsOf(definition: Row): WorkflowFact["steps"] {
   const out: WorkflowFact["steps"] = [];
   walkSteps(definition, (key, s) => {
     if (!/^(success|failure)$/i.test(str(s.type))) out.push({ name: str(s.displayName) || key, action: str(s.actionId) || str(s.type) });

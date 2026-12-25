@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, ChevronRight, Pencil, Plug, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Pencil, Plug, Plus } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
 import { newContract, openParts, PART_COLUMNS, partRows, REQUEST_FIELDS, standardContracts } from "@/lib/specifications/contracts";
 import { CONTRACT_PARTS, type ContractPart, type ContractPartKey, type SpecContract, type Specification, type SpecRequest } from "@/lib/specifications/types";
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CommitField, PointEditor, StatusChip } from "./fields";
+import { CommitField, PointEditor, RowsEditor, StatusChip } from "./fields";
 
 /** Un contrat par système connecté, toujours en huit parties ; chacune a son état et sa question. */
 export function ContractsSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
@@ -205,28 +205,7 @@ function PartEditor({ contract, part: key, title, platform, onChange }: { contra
             </div>
           </div>
         )}
-        <div className="space-y-2">
-          <div className="flex gap-2 pr-9 text-sm font-medium" aria-hidden>
-            {columns.map((c) => (
-              <span key={c.key} className="flex-1">{w(`columns.${c.key}`)}</span>
-            ))}
-          </div>
-          {part.rows.map((row, i) => (
-            <div key={i} className="flex items-start gap-2">
-              {columns.map((c, j) => (
-                <div key={c.key} className="min-w-0 flex-1">
-                  <CommitField hideLabel multiline label={w("cell", { column: w(`columns.${c.key}`), row: i + 1 })} value={row[j] ?? ""} onCommit={(value) => setPart((p) => ({ rows: p.rows.map((r, n) => (n === i ? columns.map((_, m) => (m === j ? value : (r[m] ?? ""))) : r)) }))} />
-                </div>
-              ))}
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={w("removeRow", { row: i + 1 })} onClick={() => setPart((p) => ({ rows: p.rows.filter((_, n) => n !== i) }))}>
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
-          <Button type="button" variant="outline" size="sm" onClick={() => setPart((p) => ({ rows: [...p.rows, columns.map(() => "")] }))}>
-            <Plus /> {w("addRow")}
-          </Button>
-        </div>
+        <RowsEditor columns={columns.map((c) => w(`columns.${c.key}`))} rows={part.rows} onChange={(fn) => setPart((p) => ({ rows: fn(p.rows) }))} />
         {key === "settings" && (
           <div className="space-y-3 border-t pt-4">
             <h4 className="text-sm font-medium">{w("requests")}</h4>

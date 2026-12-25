@@ -16,6 +16,7 @@ import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
 import { contractsFinding, lifecycleFindings } from "@/lib/specifications/lifecycle";
 import { names } from "@/lib/specifications/names";
 import { notificationsFinding } from "@/lib/specifications/notifications";
+import { processesFinding } from "@/lib/specifications/processes";
 import { schedulesFinding } from "@/lib/specifications/schedules";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
@@ -83,6 +84,7 @@ export function NewSpecificationPage() {
       ["transforms", String(facts.transforms)],
       ["rules", names(facts.customRules)],
       ...lifecycleFindings(facts, t),
+      processesFinding(facts, t),
       schedulesFinding(facts, t),
       contractsFinding(facts, t),
       notificationsFinding(facts, t),
@@ -226,6 +228,7 @@ export function NewSpecificationPage() {
         <Badge>{t("specifications.sections.contracts")}</Badge>
         <Badge>{t("specifications.sections.identityModel")}</Badge>
         <Badge>{t("specifications.sections.lifecycle")}</Badge>
+        <Badge>{t("specifications.sections.processes")}</Badge>
         <Badge>{t("specifications.sections.notifications")}</Badge>
         <Badge>{t("specifications.sections.schedules")}</Badge>
         <span>{t("specifications.sections.later")}:</span>
@@ -239,4 +242,4 @@ export function NewSpecificationPage() {
   );
 }
 
-const LATER_SECTIONS = ["access", "processes", "reporting", "certifications", "branding"];
+const LATER_SECTIONS = ["access", "reporting", "certifications", "branding"];

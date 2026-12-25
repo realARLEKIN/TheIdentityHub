@@ -4,6 +4,7 @@ import { placeStates, readLifecycleTransform, type Condition, type Placement } f
 import { workflowFact, type WorkflowFact } from "./workflowFacts";
 import { contractFacts, type ContractFacts, type ContractReads } from "./contractFacts";
 import { notificationFacts, type NotificationFacts, type NotificationReads } from "./notificationFacts";
+import { processFacts, type ProcessFacts, type ProcessReads } from "./processFacts";
 import { explainTransform, type Explain } from "../visualizers/isc/model";
 import type { IscRawModel } from "../visualizers/isc/load.service";
 
@@ -43,6 +44,7 @@ export type TenantFacts = {
   /** Tous les workflows, actifs ou non : ce qui les lance, et leurs étapes. */
   workflows: WorkflowFact[];
   notifications: NotificationFacts;
+  processes: ProcessFacts;
   schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; /** Active, mais sans aucune exécution à venir. */ ended: boolean; platform: string }[];
 };
 
@@ -110,7 +112,7 @@ const applianceName = (v: Row) => {
 export const scheduleFacts = (items: PlannedItem[]): TenantFacts["schedules"] =>
   items.map((i) => ({ id: i.id, category: i.category, name: i.name || i.target, summary: i.summary, timeZone: i.timeZoneSource === "fallback" ? "" : i.timeZone, enabled: i.status === "active", ended: i.status === "active" && Boolean(i.summary) && !i.next, platform: i.schedule.text }));
 
-export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }, schedules: PlannedItem[] = [], reads: ContractReads = { correlation: {}, nativeChange: {}, accessProfiles: null }, notifications: NotificationReads = { templates: null, defaults: null, preferences: null, brandings: null }): TenantFacts {
+export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }, schedules: PlannedItem[] = [], reads: ContractReads = { correlation: {}, nativeChange: {}, accessProfiles: null }, notifications: NotificationReads = { templates: null, defaults: null, preferences: null, brandings: null }, processes: ProcessReads = { launchers: null, forms: null, config: null, settings: null, accessProfiles: null, groups: null }): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
   const customRules = new Set<string>();
 
@@ -233,6 +235,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
     autoRoles: lifecycle.roles.map(rawOf).filter((r) => active(r) && obj(r.membership).type === "STANDARD").map((r) => str(r.name)),
     workflows: lifecycle.workflows.map(rawOf).map((w) => workflowFact(w, eventOf)),
     notifications: notificationFacts(lifecycle.workflows.map(rawOf), notifications),
+    processes: processFacts(lifecycle.workflows.map(rawOf), lifecycle.roles.map(rawOf), processes),
     schedules: scheduleFacts(schedules),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,

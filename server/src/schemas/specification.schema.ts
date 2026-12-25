@@ -98,6 +98,24 @@ const notificationSchema = pointSchema.extend({
   platform: cell,
 });
 
+/** Processus lancé par une personne ou un autre système. `missing` : modèle habituel que le tenant lu ne contient pas. */
+const processSchema = pointSchema.extend({
+  id,
+  name: z.string().trim().min(1).max(300),
+  description: text,
+  startsFrom: text,
+  startedBy: text,
+  approvedBy: text,
+  concerns: text,
+  lifecycle: text,
+  enabled: z.boolean().default(true),
+  missing: z.boolean().default(false),
+  flow: flowSchema.default({ steps: [], links: [] }),
+  /** Une ligne par champ : son nom, son type, s'il est obligatoire. */
+  forms: z.array(z.object({ id, name: text, rows: z.array(z.array(cell).max(3)).max(1_000).default([]) })).max(100).default([]),
+  platform: cell,
+});
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -119,6 +137,7 @@ export const specificationContentSchema = z.object({
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */
   schedules: z.array(pointSchema.extend({ id, category: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(500), when: text, timeZone: text, enabled: z.boolean().default(true), platform: text })).max(2_000).default([]),
+  processes: z.array(processSchema).max(500).default([]),
   notifications: z
     .object({
       sender: pointSchema.extend({ address: text }).nullable().default(null),

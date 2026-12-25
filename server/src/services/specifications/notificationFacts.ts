@@ -97,12 +97,12 @@ export function plainText(html: string): string {
 /* ─── Emails des workflows ─── */
 
 /** « $.getIdentity1 » désigne l'étape « Get Identity 1 ». */
-const stepKey = (name: string) => name.replace(/[^a-z0-9]/gi, "").toLowerCase();
+export const stepKey = (name: string) => name.replace(/[^a-z0-9]/gi, "").toLowerCase();
 const PATH = /^\$[.[]/;
 const EMAIL_FIELDS = new Set(["body", "subject", "context", "recipientEmailList", "from", "replyTo"]);
 
 /** Remplace une étape « Get Identity » par l'identité qu'elle va chercher, de proche en proche. */
-function follow(path: string, identities: Map<string, string>): string {
+export function follow(path: string, identities: Map<string, string>): string {
   for (let i = 0; i < 10; i++) {
     const m = /^\$\.([\w-]+)(?:\.attributes)?(?=\.|$)/.exec(path);
     const id = m && identities.get(stepKey(m[1]));
@@ -112,7 +112,7 @@ function follow(path: string, identities: Map<string, string>): string {
   return path;
 }
 
-function recipientOf(value: string, identities: Map<string, string>): Recipient {
+export function recipientOf(value: string, identities: Map<string, string>): Recipient {
   const path = /^\{\{\s*(.*?)\s*\}\}$/.exec(value)?.[1] ?? value;
   if (!PATH.test(path)) return { kind: "address", value: safeText(value) };
   const who = follow(path, identities).replace(/\.(?:attributes\.)?(?:email|emailAddress|mail|id)$/i, "");
