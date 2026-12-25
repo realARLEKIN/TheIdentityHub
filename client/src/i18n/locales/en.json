@@ -4205,7 +4205,6 @@
       "usesTransform": "{{profile}}: transform “{{name}}”",
       "previous": "the result",
       "nested": "The calculation has several nested steps: write it in one plain sentence.",
-      "copied": "Copied from {{source}}",
       "lifecycle": {
         "trigger": {
           "joiner": "A new person appears in: {{sources}}.",
@@ -4302,7 +4301,8 @@
       "zones": {
         "cloud": "SailPoint cloud",
         "admin": "Client admin network",
-        "internal": "Client internal network"
+        "internal": "Client internal network",
+        "apps": "Cloud Applications"
       },
       "systems": {
         "users": "Users and admins",

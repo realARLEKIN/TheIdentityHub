@@ -63,12 +63,13 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
   assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "read", "read", "read", "toConfirm"]);
   assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA-01", null, "10.0.0.1"], ["VA-02", null, null], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
-  assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["Copied from HR", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
+  assert.deepEqual(draft.matrix.systems.filter((s) => s.zone === "Cloud Applications").map((s) => s.name), ["Custom"]);
+  assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["HR: FIRST", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
   assert.equal(draft.content.identityModel.attributes[0].sources.p1, "HR: FIRST");
-  // Les notes techniques et les attributs exacts servent à la configuration, jamais au document.
+  // Les notes techniques servent à la configuration, jamais au document ; une copie simple y dit sa source et son attribut.
   const { spec, matrix } = saved(draft);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(!text.includes("custom code") && !text.includes("HR: FIRST"));
+  assert.ok(!text.includes("custom code") && text.includes("HR: FIRST"));
   // Une adresse manquante se demande ; les flux du cluster tiennent en une ligne, avec les adresses connues.
   assert.ok(text.includes("Which address does each appliance of acme-prod use?") && text.includes("VA-01: 10.0.0.1\\nVA-02: ?"));
   assert.ok(text.includes('["VA cluster acme-prod\\n10.0.0.1","AD\\ndc01.acme.com\\n10.0.1.2"'));

@@ -4205,7 +4205,6 @@
       "usesTransform": "{{profile}} : transform « {{name}} »",
       "previous": "le résultat",
       "nested": "Le calcul enchaîne plusieurs étapes imbriquées : écrivez-le en une phrase simple.",
-      "copied": "Copié depuis {{source}}",
       "lifecycle": {
         "trigger": {
           "joiner": "Une nouvelle personne apparaît dans : {{sources}}.",
@@ -4302,7 +4301,8 @@
       "zones": {
         "cloud": "Cloud SailPoint",
         "admin": "Réseau d’administration du client",
-        "internal": "Réseau interne du client"
+        "internal": "Réseau interne du client",
+        "apps": "Applications cloud"
       },
       "systems": {
         "users": "Utilisateurs et admins",

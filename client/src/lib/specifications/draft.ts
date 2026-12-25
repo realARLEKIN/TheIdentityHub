@@ -10,9 +10,9 @@ const zone = (name: string, color: string, parent: string | null = null) => ({ n
 const CLUSTER_COLOR = "#7c3aed";
 const system = (name: string, extra: Partial<TemplateContenu["systems"][number]> = {}) => ({ name, description: null, ip: null, domain: null, zone: null, ...extra });
 type Rule = TenantFacts["attributes"][number]["rules"][string];
-/** Une règle lue, en phrases : une correspondance simple se lit « Copié depuis… », son attribut exact est à part. */
+/** Une règle lue, en phrases : une correspondance simple se lit « Source: attribut ». */
 function ruleText({ steps, inputs }: Rule, t: TFunction): string {
-  if (steps.length === 1 && steps[0].key.endsWith(".accountAttribute")) return t("specifications.draft.copied", { source: (inputs[0] ?? String(steps[0].params.label).replace(".", ": ")).split(": ")[0] });
+  if (steps.length === 1 && steps[0].key.endsWith(".accountAttribute")) return inputs[0] ?? String(steps[0].params.label).replace(".", ": ");
   const previous = t("specifications.draft.previous");
   return steps.map((s) => t(s.key, Object.fromEntries(Object.entries(s.params).map(([k, v]) => [k, v === "@previous" ? previous : v])))).join(" ");
 }
@@ -74,6 +74,9 @@ export function standardDraft(t: TFunction): SpecificationDraft {
 export function draftFromTenant(facts: TenantFacts, t: TFunction): SpecificationDraft {
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.draft.${key}`, params);
   const cloud = t("specifications.standard.zones.cloud");
+  const apps = t("specifications.standard.zones.apps");
+  // Sans cluster, c'est le cloud de SailPoint qui s'y connecte : une application en ligne, sauf avis contraire.
+  const hasSaas = facts.sources.some((s) => !s.file && !s.cluster);
   const systems: TemplateContenu["systems"] = [];
   // Le contenu d'une matrice se désigne par nom : deux systèmes ne peuvent pas porter le même.
   const add = (name: string, extra?: Partial<TemplateContenu["systems"][number]>) => {
@@ -104,7 +107,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
     const from = (source.cluster && clusterAppliances.get(source.cluster)) || [isc];
     const open = (destination: string, protocol: string, port: string) => from.forEach((f) => connect(f, destination, protocol, port));
     const own = source.endpoints.filter((e) => !e.iqService);
-    const name = add(source.name, { description: source.type || null, ...addresses([...new Set(own.map((e) => e.host))]) });
+    const name = add(source.name, { description: source.type || null, zone: source.cluster ? null : apps, ...addresses([...new Set(own.map((e) => e.host))]) });
     if (!own.length) open(name, "?", "?");
     for (const e of own) open(name, e.protocol, e.port);
     for (const e of source.endpoints.filter((x) => x.iqService)) {
@@ -115,7 +118,7 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
   }
 
   return {
-    matrix: { zones: [zone(cloud, "#0284c7"), ...facts.clusters.map((c) => zone(clusterName(c.name), CLUSTER_COLOR))], systems, connections },
+    matrix: { zones: [zone(cloud, "#0284c7"), ...(hasSaas ? [zone(apps, "#0891b2")] : []), ...facts.clusters.map((c) => zone(clusterName(c.name), CLUSTER_COLOR))], systems, connections },
     flowPoints,
     content: {
       architecture: {

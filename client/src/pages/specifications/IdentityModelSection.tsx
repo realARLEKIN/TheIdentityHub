@@ -76,7 +76,7 @@ export function IdentityModelSection({ spec, update }: { spec: Specification; up
                   {types.map((type) => (
                     <TableCell key={type.id} className="min-w-44 [overflow-wrap:anywhere]">
                       {a.values[type.id] || "–"}
-                      {a.sources[type.id] && <span className="block text-xs whitespace-pre-line text-muted-foreground">{a.sources[type.id]}</span>}
+                      {a.sources[type.id] && a.sources[type.id] !== a.values[type.id] && <span className="block text-xs whitespace-pre-line text-muted-foreground">{a.sources[type.id]}</span>}
                       {sourceMissing(a, type.id) && <span className="block text-xs text-warning">{t("specifications.identity.sourceMissing")}</span>}
                     </TableCell>
                   ))}

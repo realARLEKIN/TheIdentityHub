@@ -15,6 +15,16 @@ export const pointSchema = z.object({
   owner: text,
 });
 
+/** Les premières spécifications disaient « Copied from HR » à côté de « HR: FIRST » : l'attribut exact suffit. */
+function shortCopies<T extends { values: Record<string, string>; sources: Record<string, string> }>(a: T): T {
+  const short = ([type, value]: [string, string]) => {
+    const source = /^(?:Copied from|Copié depuis) (.+)$/.exec(value)?.[1];
+    const exact = a.sources[type] ?? "";
+    return [type, source && exact.startsWith(`${source}: `) && !exact.includes("\n") ? exact : value];
+  };
+  return { ...a, values: Object.fromEntries(Object.entries(a.values).map(short)) };
+}
+
 /** Couloirs d'un flux de cycle de vie, de gauche à droite. */
 const FLOW_LANES = ["source", "platform", "application", "people"] as const;
 
@@ -61,7 +71,7 @@ export const specificationContentSchema = z.object({
     .object({
       types: z.array(z.object({ id, name: z.string().trim().min(1).max(200) })).max(50).default([]),
       attributes: z
-        .array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), values: z.record(z.string(), text).default({}), sources: z.record(z.string(), text).default({}), rule: text, example: text, platform: text }))
+        .array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), values: z.record(z.string(), text).default({}), sources: z.record(z.string(), text).default({}), rule: text, example: text, platform: text }).transform(shortCopies))
         .max(1_000)
         .default([]),
       states: z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), from: text, access: text, platform: text })).max(200).default([]),
