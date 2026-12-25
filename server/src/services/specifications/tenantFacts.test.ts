@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ACME } from "../visualizers/isc/__fixtures__/acme";
 import { endpointsOf, tenantFacts } from "./tenantFacts";
 import { SPECIFICATIONS_PACK } from "./pack";
+import { specificationContentSchema } from "../../schemas/specification.schema";
 import type { IscRawModel } from "../visualizers/isc/load.service";
 
 test("only hosts and ports leave the connector attributes, never a credential", () => {
@@ -36,8 +37,12 @@ test("identity profiles become types; a named transform is explained by what it 
   const facts = tenantFacts(data, { classification: "production", tenantName: "acme", host: "acme.identitynow.com", failed: [] }, [{ name: "VA-01", clusterId: "c1", ipAddress: "10.0.0.1" }]);
   assert.deepEqual(facts.profiles.map((p) => [p.name, p.source]), [["Employees", "Workday"], ["Contractors", "Contractors"]]);
   const of = (key: string) => facts.attributes.find((a) => a.key === key)!.rules;
-  assert.deepEqual(of("displayName")["ip-emp"], { steps: [{ key: "visualizer.isc.explain.concat", params: { list: 'Workday.FIRST_NAME, " ", Workday.LAST_NAME' } }], nested: false, transform: "Display Name" });
+  assert.deepEqual(of("displayName")["ip-emp"], { steps: [{ key: "visualizer.isc.explain.concat", params: { list: 'Workday.FIRST_NAME, " ", Workday.LAST_NAME' } }], nested: false, transform: "Display Name", inputs: ["Workday: FIRST_NAME", "Workday: LAST_NAME"] });
   assert.deepEqual(of("title")["ip-emp"].steps, [{ key: "visualizer.isc.explain.lower", params: { input: "Workday.JOB_TITLE" } }]);
+  // Attributs de compte exacts, à travers les transforms nommés.
+  assert.deepEqual(of("department")["ip-emp"].inputs, ["Workday: DEPARTMENT"]);
+  assert.deepEqual(of("title")["ip-emp"].inputs, ["Workday: JOB_TITLE"]);
+  assert.deepEqual(of("cloudLifecycleState")["ip-ctr"].inputs, ["Contractors: endDate"]);
   // Un transform dans un transform se lit étape par étape, le premier calcul d'abord.
   assert.deepEqual(of("email")["ip-emp"].steps.map((s) => [s.key.split(".").pop(), s.params]), [["firstValid", { list: 'Active Directory.mail, Workday.EMAIL_ADDRESS_WORK, "none"' }], ["lower", { input: "@previous" }]]);
   assert.equal(of("cloudLifecycleState")["ip-ctr"].nested, true);
@@ -45,7 +50,7 @@ test("identity profiles become types; a named transform is explained by what it 
   assert.equal(of("employeeType")["ip-emp"].nested, true);
   assert.deepEqual(facts.customRules, ["LCS Calculation"]);
   assert.deepEqual(facts.clusters, [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }]);
-  assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }] });
+  assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }], creates: false, sync: [] });
   assert.equal(facts.sources.find((s) => s.name === "Contractors")!.file, true);
 });
 
@@ -55,4 +60,35 @@ test("a SaaS connector's cluster is SailPoint's own: no appliance, the source ha
   const facts = tenantFacts(data, { classification: "production", tenantName: "acme", host: "h", failed: [] }, [{ name: "proxy", clusterId: "saas", ipAddress: "10.0.0.9" }]);
   assert.deepEqual(facts.clusters, []);
   assert.equal(facts.sources[0].cluster, null);
+});
+
+test("lifecycle facts: actions by source name, criteria roles, event workflows only", () => {
+  const facts = tenantFacts(ACME as unknown as IscRawModel["data"], { classification: "production", tenantName: "acme", host: "h", failed: [] }, [], {
+    states: {
+      "ip-emp": [
+        { raw: { name: "Inactive", technicalName: "inactive", enabled: true, accountActions: [{ action: "DISABLE", sourceIds: ["ad", "gone"] }], accessProfileIds: ["a"], accessActionConfiguration: { removeAllAccessEnabled: true }, emailNotificationOption: { emailAddressList: ["boss@acme.com"] } } },
+        { raw: { name: "Archived", technicalName: "archived", enabled: false, accountActions: [{ action: "DELETE", allSources: true }, { action: "DISABLE", allSources: true, excludeSourceIds: ["wd", "ctr", "ad"] }] } },
+      ],
+    },
+    roles: [{ raw: { name: "Everyone", enabled: true, membership: { type: "STANDARD" } } }, { raw: { name: "Off", enabled: false, membership: { type: "STANDARD" } } }, { raw: { name: "Listed", enabled: true, membership: { type: "IDENTITY_LIST" } } }],
+    workflows: [
+      { raw: { name: "Welcome", enabled: true, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } }, definition: { secret: "x" } } },
+      { raw: { name: "Nightly", enabled: true, trigger: { type: "SCHEDULED", attributes: {} } } },
+      { raw: { name: "Old", enabled: false, trigger: { type: "EVENT", attributes: { id: "idn:identity-created" } } } },
+    ],
+  });
+  assert.deepEqual(facts.states["ip-emp"][0], { name: "Inactive", technicalName: "inactive", enabled: true, actions: [{ action: "DISABLE", sources: ["Active Directory", "gone"], all: false }], accessProfiles: 1, removesAccess: true });
+  assert.deepEqual(facts.states["ip-emp"][1].actions, [{ action: "DELETE", sources: [], all: true }, { action: "DISABLE", sources: ["Microsoft Entra ID", "ServiceNow"], all: false }]);
+  assert.deepEqual(facts.autoRoles, ["Everyone"]);
+  assert.deepEqual(facts.workflows, [{ name: "Welcome", trigger: "idn:identity-created" }]);
+  assert.equal(facts.sources.find((s) => s.name === "Active Directory")!.creates, true);
+  assert.deepEqual(facts.sources.find((s) => s.name === "Active Directory")!.sync, ["firstname", "lastname", "displayName", "department", "title"]);
+  assert.ok(!JSON.stringify(facts).includes("boss@"));
+});
+
+test("a specification written before the lifecycle section still opens", () => {
+  const old = specificationContentSchema.parse({ architecture: {}, identityModel: { types: [{ id: "e", name: "Employee" }], attributes: [{ id: "a", name: "A" }] } });
+  assert.deepEqual(old.identityModel.states, []);
+  assert.deepEqual(old.identityModel.attributes[0].sources, {});
+  assert.deepEqual(old.lifecycle.leaver, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} });
 });

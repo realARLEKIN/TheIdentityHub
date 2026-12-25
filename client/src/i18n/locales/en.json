@@ -4060,7 +4060,12 @@
         "profiles": "Identity profiles",
         "attributes": "Identity attributes",
         "transforms": "Transforms",
-        "rules": "Rules with custom code"
+        "rules": "Rules with custom code",
+        "states": "Lifecycle states",
+        "policies": "Sources that create accounts",
+        "sync": "Sources with attribute sync",
+        "roles": "Roles given automatically",
+        "workflows": "Workflows on identity events"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4069,14 +4074,23 @@
         "profiles": "Identity model: one identity type each",
         "attributes": "Identity model: attributes",
         "transforms": "Identity model: calculations, written in words",
-        "rules": "Identity model: named and left to confirm. Their code is not copied."
+        "rules": "Identity model: named and left to confirm. Their code is not copied.",
+        "states": "Identity model: states. Joiner and leaver: what happens in each application.",
+        "policies": "Joiner: accounts created",
+        "sync": "Attribute sync: attributes per application",
+        "roles": "Joiner: basic access, left to confirm",
+        "workflows": "One step each, left to confirm. Their content is not read."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
       "cannot": {
         "zones": "Network zones, and IP addresses when a source uses a DNS name",
         "why": "Why a rule exists and who asked for it",
-        "planned": "What is planned but not configured yet"
+        "planned": "What is planned but not configured yet",
+        "people": "Tasks done by people, outside the platform",
+        "delays": "When each lifecycle state starts, and why",
+        "urgent": "How an urgent departure is handled",
+        "workflows": "What a workflow is for: it is named, not explained"
       },
       "failedTitle": "Some reads failed",
       "failedIntro": "The draft will be missing:",
@@ -4085,7 +4099,12 @@
         "isc_identityProfiles_list": "Identity profiles",
         "isc_identityAttributes_list": "Names of the identity attributes",
         "isc_transforms_list": "Transforms",
-        "isc_managedClients_list": "Virtual appliances. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:remote-client:read)."
+        "isc_managedClients_list": "Virtual appliances. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:remote-client:read).",
+        "isc_provisioningPolicies_list": "Accounts created, for at least one source",
+        "isc_attributeSync_get": "Attribute sync, for at least one source",
+        "isc_lifecycleStates_list": "Lifecycle states. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_roles_list": "Roles given automatically. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing.",
+        "isc_workflows_list": "Workflows. Update the SailPoint ISC kit in Configuration, Solutions if the call is missing."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4093,7 +4112,9 @@
       "cluster": "Number and addresses of the appliances of {{name}}",
       "flow": "Flow from {{source}} to {{destination}} ({{port}})",
       "zones": "Network zone of: {{systems}}",
-      "attribute": "Rule of the attribute {{name}}"
+      "attribute": "Rule of the attribute {{name}}",
+      "state": "Lifecycle state {{name}}",
+      "step": "step “{{step}}”"
     },
     "editor": {
       "status": "Status",
@@ -4152,7 +4173,11 @@
       "ruleHint": "Leave it empty when the table already says enough.",
       "example": "Example",
       "platform": "In {{platform}}",
-      "platformHint": "Kept for the build. Not printed in the document."
+      "platformHint": "Kept for the build. Not printed in the document.",
+      "source": "Source attribute for {{type}}",
+      "sourceHint": "Exact technical name. Kept for the build. Not printed in the document.",
+      "sourcePlaceholder": "Source: ATTRIBUTE",
+      "sourceMissing": "Source attribute missing"
     },
     "preview": {
       "description": "This is what the client receives. It follows every change.",
@@ -4167,7 +4192,40 @@
       "usesRule": "{{profile}}: rule “{{name}}”, custom code",
       "usesTransform": "{{profile}}: transform “{{name}}”",
       "previous": "the result",
-      "nested": "The calculation has several nested steps: write it in one plain sentence."
+      "nested": "The calculation has several nested steps: write it in one plain sentence.",
+      "copied": "Copied from {{source}}",
+      "lifecycle": {
+        "trigger": {
+          "joiner": "A new person appears in: {{sources}}.",
+          "mover": "The department, job or manager changes in: {{sources}}.",
+          "sync": "A name, title or other attribute changes in: {{sources}}, with no change of job.",
+          "leaver": "The end date is reached, or the person is marked as gone, in: {{sources}}."
+        },
+        "nextRead": "Seen at the next read of the source",
+        "afterRead": "Right after the source is read",
+        "accountsWhen": "When access to the application is given",
+        "setState": "Set to {{state}}",
+        "whenState": "When the state becomes {{state}}",
+        "stateNote": "Lifecycle state “{{name}}”",
+        "accessProfiles_one": "{{count}} access profile given",
+        "accessProfiles_other": "{{count}} access profiles given",
+        "removeAccess": "Remove all access",
+        "noAction": "No action on accounts",
+        "actions": {
+          "CREATE": "Create the account",
+          "ENABLE": "Enable the account",
+          "DISABLE": "Disable the account",
+          "DELETE": "Delete the account"
+        },
+        "autoRoles_one": "{{count}} role given by criteria: {{names}}",
+        "autoRoles_other": "{{count}} roles given by criteria: {{names}}",
+        "workflowWhen": "On its trigger",
+        "workflowNote": "Workflow “{{name}}”, trigger {{trigger}}",
+        "workflowQuestion": "What does the workflow “{{name}}” do, and does it belong to this event?",
+        "syncAction": "Update: {{names}}",
+        "noSync": "No attribute is synchronized today. Is that intended?",
+        "stateFrom": "From when is an identity “{{state}}”?"
+      }
     },
     "document": {
       "title": "Identity governance specification",
@@ -4206,7 +4264,26 @@
       "point": "Point",
       "owner": "Who can answer",
       "direct_one": "SailPoint’s cloud connects directly to {{count}} system, without an appliance.",
-      "direct_other": "SailPoint’s cloud connects directly to {{count}} systems, without an appliance."
+      "direct_other": "SailPoint’s cloud connects directly to {{count}} systems, without an appliance.",
+      "states": "Lifecycle states",
+      "statesIntro_one": "Every identity is in this state.",
+      "statesIntro_other": "Every identity is in one of these {{count}} states. The lifecycle events move it from one to the next.",
+      "state": "State",
+      "from": "From",
+      "access": "Accounts and access",
+      "eventsIntro": "Each diagram reads from top to bottom. Steps in yellow are still to confirm.",
+      "application": "Application",
+      "action": "What happens",
+      "when": "When",
+      "sharedFlow": "Followed by: {{names}}.",
+      "exceptFlow": "{{name}}: the same flow, except:",
+      "sameFlow": "{{name}}: the same flow.",
+      "ownFlow": "{{name}} follows its own flow:",
+      "step": "Step",
+      "differs": "What differs",
+      "addedStep": "Added step",
+      "changedStep": "Changed step",
+      "removedStep": "Does not happen"
     },
     "standard": {
       "zones": {
@@ -4295,7 +4372,314 @@
           "example": "End date 2027-03-31 becomes Inactive on 2027-04-01",
           "platform": "“dateCompare” transforms."
         }
+      },
+      "states": {
+        "prehire": {
+          "name": "Pre-hire",
+          "from": "14 days before the start date",
+          "access": "Accounts exist but are disabled"
+        },
+        "active": {
+          "name": "Active",
+          "from": "The start date",
+          "access": "Accounts enabled, basic access given"
+        },
+        "onLeave": {
+          "name": "On leave",
+          "from": "HR sets the leave status",
+          "access": "Accounts disabled, access kept",
+          "question": "Does a long leave disable the accounts?"
+        },
+        "inactive": {
+          "name": "Inactive",
+          "from": "The day after the end date",
+          "access": "Accounts disabled"
+        },
+        "archived": {
+          "name": "Archived",
+          "from": "30 days after the end date",
+          "access": "Access removed, then accounts deleted"
+        }
+      },
+      "lifecycle": {
+        "joiner": {
+          "trigger": "A new hire or a new contract appears in the HR system.",
+          "hire": {
+            "name": "New hire entered",
+            "when": "When HR saves the hire",
+            "platform": "Account aggregation of the authoritative source."
+          },
+          "create": {
+            "name": "Create the identity",
+            "when": "14 days before the start date",
+            "platform": "Lifecycle state “Pre-hire” on the identity profile."
+          },
+          "accounts": {
+            "name": "Create accounts",
+            "when": "14 days before the start date",
+            "platform": "Access from the lifecycle state, then the create profile of each source."
+          },
+          "accountsTarget": {
+            "action": "Create the account, disabled",
+            "when": "14 days before the start date",
+            "question": "Which applications get an account before day one?"
+          },
+          "login": {
+            "name": "Manager gets the login",
+            "when": "When the account exists",
+            "message": "New arrival is ready",
+            "platform": "Workflow, triggered when the account is created.",
+            "question": "Can the login be sent to the manager, or must it go to the service desk?"
+          },
+          "active": {
+            "name": "Set to active",
+            "when": "On the start date",
+            "platform": "Lifecycle state “Active”."
+          },
+          "activeTarget": {
+            "action": "Enable the account",
+            "when": "On the start date",
+            "platform": "Account action Enable on the lifecycle state."
+          },
+          "failure": {
+            "name": "Service desk fixes and retries",
+            "when": "Same day",
+            "condition": "an account fails",
+            "message": "Account creation failed",
+            "platform": "Workflow, triggered by a failed provisioning."
+          },
+          "basic": {
+            "name": "Give basic access",
+            "when": "On the start date",
+            "platform": "Role assigned by identity type and department.",
+            "question": "Which access does everyone get on day one?"
+          },
+          "basicTarget": {
+            "action": "Add the department groups",
+            "when": "On the start date"
+          }
+        },
+        "mover": {
+          "trigger": "The department, job or manager changes in the HR system.",
+          "change": {
+            "name": "Department, job or manager changes",
+            "when": "When HR saves the change",
+            "platform": "Account aggregation of the authoritative source."
+          },
+          "recalculate": {
+            "name": "Recalculate the identity",
+            "when": "On the effective date",
+            "platform": "Identity refresh after the aggregation."
+          },
+          "adjust": {
+            "name": "Adjust basic access",
+            "when": "Same day",
+            "platform": "Role membership criteria are evaluated again."
+          },
+          "adjustTarget": {
+            "action": "Swap the department groups",
+            "when": "Same day"
+          },
+          "review": {
+            "name": "New manager reviews the rest",
+            "when": "Within 14 days",
+            "message": "Access to review",
+            "platform": "Certification campaign started by a workflow.",
+            "question": "Is the old access kept while the manager decides?"
+          },
+          "remove": {
+            "action": "Remove the refused access",
+            "when": "When the manager decides",
+            "condition": "access is refused",
+            "platform": "Revocation from the campaign."
+          }
+        },
+        "sync": {
+          "trigger": "A name, title or phone number changes, with no change of job.",
+          "edit": {
+            "name": "Name, title or phone changes",
+            "when": "When HR saves the change",
+            "platform": "Account aggregation of the authoritative source."
+          },
+          "recalculate": {
+            "name": "Recalculate the attributes",
+            "when": "At the next refresh",
+            "platform": "Identity refresh with the transforms of the identity profile."
+          },
+          "push": {
+            "name": "Send the changes",
+            "when": "Same day",
+            "platform": "Attribute sync, enabled per attribute on each source."
+          },
+          "pushTarget": {
+            "action": "Update the name, title and phone",
+            "when": "Same day",
+            "question": "Which attributes are kept up to date in each application?"
+          },
+          "refused": {
+            "name": "Service desk checks",
+            "when": "Same day",
+            "condition": "an update is refused",
+            "message": "Update refused",
+            "platform": "Workflow, triggered by a failed provisioning."
+          }
+        },
+        "leaver": {
+          "trigger": "The end date is set in the HR system.",
+          "end": {
+            "name": "End date set",
+            "when": "When HR saves the date",
+            "platform": "Account aggregation of the authoritative source."
+          },
+          "inactive": {
+            "name": "Set to inactive",
+            "when": "The day after the end date",
+            "platform": "Lifecycle state “Inactive”."
+          },
+          "urgent": {
+            "name": "Urgent departure",
+            "when": "At once, when HR asks",
+            "platform": "Form that starts a workflow.",
+            "question": "Who may ask for an urgent departure, and how outside office hours?"
+          },
+          "disable": {
+            "name": "Disable accounts",
+            "when": "At once",
+            "platform": "Account action Disable on the lifecycle state."
+          },
+          "disableTarget": {
+            "action": "Disable the account",
+            "when": "At once"
+          },
+          "files": {
+            "name": "Manager recovers the files",
+            "when": "Within 30 days",
+            "message": "Files to recover",
+            "platform": "Workflow, triggered by the change of state."
+          },
+          "access": {
+            "name": "Remove all access",
+            "when": "30 days after the end date",
+            "platform": "Lifecycle state “Archived”, access removed."
+          },
+          "accessTarget": {
+            "action": "Remove roles and groups",
+            "when": "30 days after the end date"
+          },
+          "delete": {
+            "name": "Delete accounts",
+            "when": "90 days after the end date",
+            "platform": "Account action Delete on a lifecycle state, or a workflow, depending on the source.",
+            "question": "How long must accounts be kept for audits?"
+          },
+          "deleteTarget": {
+            "action": "Delete the account",
+            "when": "90 days after the end date"
+          }
+        }
       }
+    },
+    "events": {
+      "joiner": "Joiner",
+      "mover": "Mover",
+      "sync": "Attribute sync",
+      "leaver": "Leaver"
+    },
+    "lifecycle": {
+      "description": "What happens when someone joins, moves, changes or leaves. The layout arranges itself, and the document follows.",
+      "event": "Lifecycle event",
+      "type": "Identity type",
+      "lanes": {
+        "source": "HR source",
+        "platform": "Identity platform",
+        "application": "Target applications",
+        "people": "People"
+      },
+      "add": {
+        "platform": "Platform action",
+        "application": "Application",
+        "people": "Task for a person",
+        "source": "Trigger"
+      },
+      "newStep": {
+        "platform": "New action",
+        "people": "New task",
+        "source": "New trigger"
+      },
+      "palette": "Add a step",
+      "addAfter": "Add after the selected step:",
+      "addFirst": "Add a first step:",
+      "hint": "Yellow steps are still to confirm. Drag a step to move it.",
+      "noApplication": "Application to choose",
+      "unnamed": "Unnamed step",
+      "everyApplication": "Every application",
+      "onlyIf": "If {{condition}}",
+      "trigger": "What starts it",
+      "sharedFlow": "Shared flow, followed by: {{names}}.",
+      "ownFlow": "{{name}} has its own flow.",
+      "onlyHere": "Only in this flow",
+      "split": "Give {{name}} its own flow",
+      "backToShared": "Go back to the shared flow",
+      "undo": "Undo",
+      "read": "Read from the tenant",
+      "empty": "This event is not described yet",
+      "emptyHint": "Start from the standard flow, read an existing tenant, or add steps one by one.",
+      "useStandard": "Start from the standard flow",
+      "applications": "What happens in each application",
+      "applicationsHint": "Taken from the diagram. This is what the platform will be configured to do.",
+      "application": "Application",
+      "action": "What happens",
+      "when": "When",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete step",
+      "doneBy": "Done by",
+      "applicationPlaceholder": "Add an application…",
+      "applicationHint": "Suggestions come from the flow matrix. Press Enter to add another name.",
+      "fields": {
+        "name": "Step",
+        "action": "What happens there",
+        "when": "When",
+        "condition": "Only if",
+        "message": "Message sent",
+        "platform": "Platform"
+      },
+      "conditionHint": "Leave it empty when the step always happens.",
+      "messageHint": "Its text will be written in Notifications.",
+      "after": "Comes after",
+      "addArrow": "Add an arrow from…",
+      "removeArrow": "Remove the arrow from {{step}}",
+      "differences_zero": "Same as the shared flow so far.",
+      "differences_one": "{{count}} difference from the shared flow.",
+      "differences_other": "{{count}} differences from the shared flow."
+    },
+    "states": {
+      "title": "Lifecycle states",
+      "hint": "The lifecycle events move an identity from one state to the next.",
+      "add": "Add a state",
+      "new": "New state",
+      "useStandard": "Use the standard states",
+      "empty": "No lifecycle state yet.",
+      "state": "State",
+      "from": "From",
+      "access": "Accounts and access",
+      "platform": "Name in {{platform}}",
+      "edit": "Edit the state {{name}}",
+      "remove": "Remove this state?"
+    },
+    "reading": {
+      "title": "Read the events from the tenant",
+      "description": "Read only: nothing is changed on the tenant.",
+      "intro": "Lifecycle states, provisioning policies, attribute sync, roles and workflows are read, then you choose what goes into the specification.",
+      "choose": "What to bring into the specification",
+      "states": "Lifecycle states",
+      "sources": "Source attributes",
+      "empty": "Empty today: will be filled in.",
+      "fillsBlanks": "Fills in the missing ones only.",
+      "replaces_one": "Replaces {{count}} item, confirmed or not.",
+      "replaces_other": "Replaces {{count}} items, confirmed or not.",
+      "apply": "Update the specification",
+      "unmatched": "These identity profiles have their own flow, but no identity type of that name exists here, so it is left out: {{names}}."
     }
   }
 }

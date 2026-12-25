@@ -11,8 +11,8 @@ test("kit auth methods and solutions are valid", () => {
   }
 });
 
-test("shared calls: only the ISC lists read by several features (identity model, comparator, schedules)", () => {
-  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.identityAttributes.list", "isc.identityProfiles.list", "isc.sources.list", "isc.transforms.list", "isc.workflows.list"]);
+test("shared calls: only the ISC lists read by several features (identity model, comparator, schedules, specifications)", () => {
+  assert.deepEqual(sharedKeys(KITS.isc).sort(), ["isc.identityAttributes.list", "isc.identityProfiles.list", "isc.lifecycleStates.list", "isc.roles.list", "isc.sources.list", "isc.transforms.list", "isc.workflows.list"]);
   assert.deepEqual(sharedKeys(KITS.saviynt), []);
   assert.ok(usedElsewhere("comparator").has("isc.sources.list"));
   // Les workflows servent aussi à l'agenda : retirer le comparateur ne doit pas les supprimer.

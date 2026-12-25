@@ -4060,7 +4060,12 @@
         "profiles": "Profils d’identité",
         "attributes": "Attributs d’identité",
         "transforms": "Transforms",
-        "rules": "Règles avec du code spécifique"
+        "rules": "Règles avec du code spécifique",
+        "states": "États de cycle de vie",
+        "policies": "Sources qui créent des comptes",
+        "sync": "Sources avec synchronisation d’attributs",
+        "roles": "Rôles donnés automatiquement",
+        "workflows": "Workflows sur des événements d’identité"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4069,14 +4074,23 @@
         "profiles": "Modèle d’identité : un type d’identité chacun",
         "attributes": "Modèle d’identité : attributs",
         "transforms": "Modèle d’identité : calculs, écrits en toutes lettres",
-        "rules": "Modèle d’identité : nommées et laissées à confirmer. Leur code n’est pas copié."
+        "rules": "Modèle d’identité : nommées et laissées à confirmer. Leur code n’est pas copié.",
+        "states": "Modèle d’identité : états. Arrivée et départ : ce qui se passe dans chaque application.",
+        "policies": "Arrivée : comptes créés",
+        "sync": "Synchronisation : attributs par application",
+        "roles": "Arrivée : accès de base, à confirmer",
+        "workflows": "Une étape chacun, à confirmer. Leur contenu n’est pas lu."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
       "cannot": {
         "zones": "Les zones réseau, et les adresses IP quand une source utilise un nom DNS",
         "why": "Pourquoi une règle existe et qui l’a demandée",
-        "planned": "Ce qui est prévu mais pas encore configuré"
+        "planned": "Ce qui est prévu mais pas encore configuré",
+        "people": "Les tâches faites par des personnes, hors de la plateforme",
+        "delays": "Quand commence chaque état de cycle de vie, et pourquoi",
+        "urgent": "Comment un départ urgent est traité",
+        "workflows": "À quoi sert un workflow : il est nommé, pas expliqué"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4085,7 +4099,12 @@
         "isc_identityProfiles_list": "Les profils d’identité",
         "isc_identityAttributes_list": "Les noms des attributs d’identité",
         "isc_transforms_list": "Les transforms",
-        "isc_managedClients_list": "Les appliances virtuelles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:remote-client:read)."
+        "isc_managedClients_list": "Les appliances virtuelles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:remote-client:read).",
+        "isc_provisioningPolicies_list": "Comptes créés, pour au moins une source",
+        "isc_attributeSync_get": "Synchronisation des attributs, pour au moins une source",
+        "isc_lifecycleStates_list": "États de cycle de vie. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_roles_list": "Rôles donnés automatiquement. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_workflows_list": "Workflows. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4093,7 +4112,9 @@
       "cluster": "Nombre et adresses des appliances de {{name}}",
       "flow": "Flux de {{source}} vers {{destination}} ({{port}})",
       "zones": "Zone réseau de : {{systems}}",
-      "attribute": "Règle de l’attribut {{name}}"
+      "attribute": "Règle de l’attribut {{name}}",
+      "state": "État de cycle de vie {{name}}",
+      "step": "étape « {{step}} »"
     },
     "editor": {
       "status": "État",
@@ -4152,7 +4173,11 @@
       "ruleHint": "Laissez vide quand le tableau en dit déjà assez.",
       "example": "Exemple",
       "platform": "Dans {{platform}}",
-      "platformHint": "Gardé pour la configuration. Absent du document."
+      "platformHint": "Gardé pour la configuration. Absent du document.",
+      "source": "Attribut source pour {{type}}",
+      "sourceHint": "Nom technique exact. Gardé pour la configuration. Absent du document.",
+      "sourcePlaceholder": "Source: ATTRIBUT",
+      "sourceMissing": "Attribut source manquant"
     },
     "preview": {
       "description": "Voici ce que reçoit le client. Le document suit chaque modification.",
@@ -4167,7 +4192,40 @@
       "usesRule": "{{profile}} : règle « {{name}} », code spécifique",
       "usesTransform": "{{profile}} : transform « {{name}} »",
       "previous": "le résultat",
-      "nested": "Le calcul enchaîne plusieurs étapes imbriquées : écrivez-le en une phrase simple."
+      "nested": "Le calcul enchaîne plusieurs étapes imbriquées : écrivez-le en une phrase simple.",
+      "copied": "Copié depuis {{source}}",
+      "lifecycle": {
+        "trigger": {
+          "joiner": "Une nouvelle personne apparaît dans : {{sources}}.",
+          "mover": "Le service, le poste ou le responsable change dans : {{sources}}.",
+          "sync": "Un nom, un titre ou un autre attribut change dans : {{sources}}, sans changement de poste.",
+          "leaver": "La date de fin est atteinte, ou la personne est marquée comme partie, dans : {{sources}}."
+        },
+        "nextRead": "Vu à la prochaine lecture de la source",
+        "afterRead": "Juste après la lecture de la source",
+        "accountsWhen": "Quand l’accès à l’application est donné",
+        "setState": "Passer à {{state}}",
+        "whenState": "Quand l’état devient {{state}}",
+        "stateNote": "État de cycle de vie « {{name}} »",
+        "accessProfiles_one": "{{count}} profil d’accès donné",
+        "accessProfiles_other": "{{count}} profils d’accès donnés",
+        "removeAccess": "Retirer tous les accès",
+        "noAction": "Aucune action sur les comptes",
+        "actions": {
+          "CREATE": "Créer le compte",
+          "ENABLE": "Activer le compte",
+          "DISABLE": "Désactiver le compte",
+          "DELETE": "Supprimer le compte"
+        },
+        "autoRoles_one": "{{count}} rôle donné par critère : {{names}}",
+        "autoRoles_other": "{{count}} rôles donnés par critère : {{names}}",
+        "workflowWhen": "À son déclenchement",
+        "workflowNote": "Workflow « {{name}} », déclencheur {{trigger}}",
+        "workflowQuestion": "Que fait le workflow « {{name}} », et relève-t-il de cet événement ?",
+        "syncAction": "Mettre à jour : {{names}}",
+        "noSync": "Aucun attribut n’est synchronisé aujourd’hui. Est-ce voulu ?",
+        "stateFrom": "À partir de quand une identité est-elle « {{state}} » ?"
+      }
     },
     "document": {
       "title": "Spécification de gouvernance des identités",
@@ -4206,7 +4264,26 @@
       "point": "Point",
       "owner": "Qui peut répondre",
       "direct_one": "Le cloud de SailPoint se connecte directement à {{count}} système, sans appliance.",
-      "direct_other": "Le cloud de SailPoint se connecte directement à {{count}} systèmes, sans appliance."
+      "direct_other": "Le cloud de SailPoint se connecte directement à {{count}} systèmes, sans appliance.",
+      "states": "États de cycle de vie",
+      "statesIntro_one": "Toute identité est dans cet état.",
+      "statesIntro_other": "Toute identité est dans l’un de ces {{count}} états. Les événements de cycle de vie la font passer de l’un à l’autre.",
+      "state": "État",
+      "from": "À partir de",
+      "access": "Comptes et accès",
+      "eventsIntro": "Chaque schéma se lit de haut en bas. Les étapes en jaune restent à confirmer.",
+      "application": "Application",
+      "action": "Ce qui se passe",
+      "when": "Quand",
+      "sharedFlow": "Suivi par : {{names}}.",
+      "exceptFlow": "{{name}} : le même flux, sauf :",
+      "sameFlow": "{{name}} : le même flux.",
+      "ownFlow": "{{name}} suit son propre flux :",
+      "step": "Étape",
+      "differs": "Ce qui diffère",
+      "addedStep": "Étape ajoutée",
+      "changedStep": "Étape modifiée",
+      "removedStep": "N’a pas lieu"
     },
     "standard": {
       "zones": {
@@ -4295,7 +4372,314 @@
           "example": "Une date de fin au 31/03/2027 rend l’identité inactive le 01/04/2027",
           "platform": "Transforms « dateCompare »."
         }
+      },
+      "states": {
+        "prehire": {
+          "name": "Préarrivée",
+          "from": "14 jours avant la date de début",
+          "access": "Comptes créés mais désactivés"
+        },
+        "active": {
+          "name": "Actif",
+          "from": "La date de début",
+          "access": "Comptes activés, accès de base donnés"
+        },
+        "onLeave": {
+          "name": "En congé",
+          "from": "Les RH posent le statut de congé",
+          "access": "Comptes désactivés, accès conservés",
+          "question": "Un congé long désactive-t-il les comptes ?"
+        },
+        "inactive": {
+          "name": "Inactif",
+          "from": "Le lendemain de la date de fin",
+          "access": "Comptes désactivés"
+        },
+        "archived": {
+          "name": "Archivé",
+          "from": "30 jours après la date de fin",
+          "access": "Accès retirés, puis comptes supprimés"
+        }
+      },
+      "lifecycle": {
+        "joiner": {
+          "trigger": "Une embauche ou un contrat apparaît dans le système RH.",
+          "hire": {
+            "name": "Nouvelle arrivée saisie",
+            "when": "Quand les RH enregistrent l’embauche",
+            "platform": "Agrégation des comptes de la source faisant autorité."
+          },
+          "create": {
+            "name": "Créer l’identité",
+            "when": "14 jours avant la date de début",
+            "platform": "État de cycle de vie « Préarrivée » sur le profil d’identité."
+          },
+          "accounts": {
+            "name": "Créer les comptes",
+            "when": "14 jours avant la date de début",
+            "platform": "Accès de l’état de cycle de vie, puis profil de création de chaque source."
+          },
+          "accountsTarget": {
+            "action": "Créer le compte, désactivé",
+            "when": "14 jours avant la date de début",
+            "question": "Quelles applications ont un compte avant le premier jour ?"
+          },
+          "login": {
+            "name": "Le responsable reçoit l’identifiant",
+            "when": "Quand le compte existe",
+            "message": "L’arrivée est prête",
+            "platform": "Workflow déclenché à la création du compte.",
+            "question": "L’identifiant peut-il être envoyé au responsable, ou doit-il passer par le support ?"
+          },
+          "active": {
+            "name": "Passer à actif",
+            "when": "À la date de début",
+            "platform": "État de cycle de vie « Actif »."
+          },
+          "activeTarget": {
+            "action": "Activer le compte",
+            "when": "À la date de début",
+            "platform": "Action de compte Activer sur l’état de cycle de vie."
+          },
+          "failure": {
+            "name": "Le support corrige et relance",
+            "when": "Le jour même",
+            "condition": "un compte échoue",
+            "message": "Échec de création de compte",
+            "platform": "Workflow déclenché par un provisioning en échec."
+          },
+          "basic": {
+            "name": "Donner les accès de base",
+            "when": "À la date de début",
+            "platform": "Rôle attribué selon le type d’identité et le service.",
+            "question": "Quels accès chacun reçoit-il le premier jour ?"
+          },
+          "basicTarget": {
+            "action": "Ajouter les groupes du service",
+            "when": "À la date de début"
+          }
+        },
+        "mover": {
+          "trigger": "Le service, le poste ou le responsable change dans le système RH.",
+          "change": {
+            "name": "Service, poste ou responsable modifié",
+            "when": "Quand les RH enregistrent le changement",
+            "platform": "Agrégation des comptes de la source faisant autorité."
+          },
+          "recalculate": {
+            "name": "Recalculer l’identité",
+            "when": "À la date d’effet",
+            "platform": "Rafraîchissement de l’identité après l’agrégation."
+          },
+          "adjust": {
+            "name": "Ajuster les accès de base",
+            "when": "Le jour même",
+            "platform": "Les critères d’appartenance aux rôles sont réévalués."
+          },
+          "adjustTarget": {
+            "action": "Échanger les groupes du service",
+            "when": "Le jour même"
+          },
+          "review": {
+            "name": "Le nouveau responsable revoit le reste",
+            "when": "Sous 14 jours",
+            "message": "Accès à revoir",
+            "platform": "Campagne de certification lancée par un workflow.",
+            "question": "Les anciens accès sont-ils conservés en attendant la décision ?"
+          },
+          "remove": {
+            "action": "Retirer les accès refusés",
+            "when": "Quand le responsable décide",
+            "condition": "un accès est refusé",
+            "platform": "Révocation depuis la campagne."
+          }
+        },
+        "sync": {
+          "trigger": "Un nom, un titre ou un téléphone change, sans changement de poste.",
+          "edit": {
+            "name": "Nom, titre ou téléphone modifié",
+            "when": "Quand les RH enregistrent le changement",
+            "platform": "Agrégation des comptes de la source faisant autorité."
+          },
+          "recalculate": {
+            "name": "Recalculer les attributs",
+            "when": "Au prochain rafraîchissement",
+            "platform": "Rafraîchissement de l’identité avec les transforms du profil d’identité."
+          },
+          "push": {
+            "name": "Envoyer les changements",
+            "when": "Le jour même",
+            "platform": "Synchronisation d’attributs, activée par attribut sur chaque source."
+          },
+          "pushTarget": {
+            "action": "Mettre à jour le nom, le titre et le téléphone",
+            "when": "Le jour même",
+            "question": "Quels attributs sont tenus à jour dans chaque application ?"
+          },
+          "refused": {
+            "name": "Le support vérifie",
+            "when": "Le jour même",
+            "condition": "une mise à jour est refusée",
+            "message": "Mise à jour refusée",
+            "platform": "Workflow déclenché par un provisioning en échec."
+          }
+        },
+        "leaver": {
+          "trigger": "La date de fin est posée dans le système RH.",
+          "end": {
+            "name": "Date de fin posée",
+            "when": "Quand les RH enregistrent la date",
+            "platform": "Agrégation des comptes de la source faisant autorité."
+          },
+          "inactive": {
+            "name": "Passer à inactif",
+            "when": "Le lendemain de la date de fin",
+            "platform": "État de cycle de vie « Inactif »."
+          },
+          "urgent": {
+            "name": "Départ urgent",
+            "when": "Immédiatement, à la demande des RH",
+            "platform": "Formulaire qui lance un workflow.",
+            "question": "Qui peut demander un départ urgent, et comment hors des heures de bureau ?"
+          },
+          "disable": {
+            "name": "Désactiver les comptes",
+            "when": "Immédiatement",
+            "platform": "Action de compte Désactiver sur l’état de cycle de vie."
+          },
+          "disableTarget": {
+            "action": "Désactiver le compte",
+            "when": "Immédiatement"
+          },
+          "files": {
+            "name": "Le responsable récupère les fichiers",
+            "when": "Sous 30 jours",
+            "message": "Fichiers à récupérer",
+            "platform": "Workflow déclenché par le changement d’état."
+          },
+          "access": {
+            "name": "Retirer tous les accès",
+            "when": "30 jours après la date de fin",
+            "platform": "État de cycle de vie « Archivé », accès retirés."
+          },
+          "accessTarget": {
+            "action": "Retirer les rôles et les groupes",
+            "when": "30 jours après la date de fin"
+          },
+          "delete": {
+            "name": "Supprimer les comptes",
+            "when": "90 jours après la date de fin",
+            "platform": "Action de compte Supprimer sur un état de cycle de vie, ou workflow, selon la source.",
+            "question": "Combien de temps garder les comptes pour les audits ?"
+          },
+          "deleteTarget": {
+            "action": "Supprimer le compte",
+            "when": "90 jours après la date de fin"
+          }
+        }
       }
+    },
+    "events": {
+      "joiner": "Arrivée",
+      "mover": "Mobilité",
+      "sync": "Synchronisation des attributs",
+      "leaver": "Départ"
+    },
+    "lifecycle": {
+      "description": "Ce qui se passe quand une personne arrive, change de poste, est modifiée ou part. La mise en page s’arrange seule et le document suit.",
+      "event": "Événement de cycle de vie",
+      "type": "Type d’identité",
+      "lanes": {
+        "source": "Source RH",
+        "platform": "Plateforme d’identité",
+        "application": "Applications cibles",
+        "people": "Personnes"
+      },
+      "add": {
+        "platform": "Action de la plateforme",
+        "application": "Application",
+        "people": "Tâche d’une personne",
+        "source": "Déclencheur"
+      },
+      "newStep": {
+        "platform": "Nouvelle action",
+        "people": "Nouvelle tâche",
+        "source": "Nouveau déclencheur"
+      },
+      "palette": "Ajouter une étape",
+      "addAfter": "Ajouter après l’étape choisie :",
+      "addFirst": "Ajouter une première étape :",
+      "hint": "Les étapes en jaune restent à confirmer. Glissez une étape pour la déplacer.",
+      "noApplication": "Application à choisir",
+      "unnamed": "Étape sans nom",
+      "everyApplication": "Toutes les applications",
+      "onlyIf": "Si {{condition}}",
+      "trigger": "Ce qui le déclenche",
+      "sharedFlow": "Flux commun, suivi par : {{names}}.",
+      "ownFlow": "{{name}} a son propre flux.",
+      "onlyHere": "Seulement dans ce flux",
+      "split": "Donner à {{name}} son propre flux",
+      "backToShared": "Revenir au flux commun",
+      "undo": "Annuler",
+      "read": "Lire depuis le tenant",
+      "empty": "Cet événement n’est pas encore décrit",
+      "emptyHint": "Partez du flux standard, lisez un tenant existant, ou ajoutez les étapes une à une.",
+      "useStandard": "Partir du flux standard",
+      "applications": "Ce qui se passe dans chaque application",
+      "applicationsHint": "Repris du schéma. C’est ce que la plateforme sera configurée pour faire.",
+      "application": "Application",
+      "action": "Ce qui se passe",
+      "when": "Quand",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "delete": "Supprimer l’étape",
+      "doneBy": "Fait par",
+      "applicationPlaceholder": "Ajouter une application…",
+      "applicationHint": "Les suggestions viennent de la matrice de flux. Appuyez sur Entrée pour ajouter un autre nom.",
+      "fields": {
+        "name": "Étape",
+        "action": "Ce qui s’y passe",
+        "when": "Quand",
+        "condition": "Seulement si",
+        "message": "Message envoyé",
+        "platform": "Plateforme"
+      },
+      "conditionHint": "Laissez vide quand l’étape a toujours lieu.",
+      "messageHint": "Son texte sera rédigé dans Notifications.",
+      "after": "Vient après",
+      "addArrow": "Ajouter une flèche depuis…",
+      "removeArrow": "Retirer la flèche depuis {{step}}",
+      "differences_zero": "Identique au flux commun pour l’instant.",
+      "differences_one": "{{count}} différence avec le flux commun.",
+      "differences_other": "{{count}} différences avec le flux commun."
+    },
+    "states": {
+      "title": "États de cycle de vie",
+      "hint": "Les événements de cycle de vie font passer une identité d’un état au suivant.",
+      "add": "Ajouter un état",
+      "new": "Nouvel état",
+      "useStandard": "Utiliser les états standard",
+      "empty": "Aucun état de cycle de vie.",
+      "state": "État",
+      "from": "À partir de",
+      "access": "Comptes et accès",
+      "platform": "Nom dans {{platform}}",
+      "edit": "Modifier l’état {{name}}",
+      "remove": "Retirer cet état ?"
+    },
+    "reading": {
+      "title": "Lire les événements depuis le tenant",
+      "description": "Lecture seule : rien n’est modifié sur le tenant.",
+      "intro": "Les états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles et workflows sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "choose": "Ce qu’il faut reprendre dans la spécification",
+      "states": "États de cycle de vie",
+      "sources": "Attributs source",
+      "empty": "Vide aujourd’hui : sera rempli.",
+      "fillsBlanks": "Remplit seulement ceux qui manquent.",
+      "replaces_one": "Remplace {{count}} élément, confirmé ou non.",
+      "replaces_other": "Remplace {{count}} éléments, confirmés ou non.",
+      "apply": "Mettre à jour la spécification",
+      "unmatched": "Ces profils d’identité ont leur propre flux, mais aucun type d’identité de ce nom n’existe ici ; il est donc laissé de côté : {{names}}."
     }
   }
 }

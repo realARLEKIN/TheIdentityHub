@@ -12,16 +12,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArchitectureSection } from "./ArchitectureSection";
 import { DocumentSection } from "./DocumentSection";
 import { IdentityModelSection } from "./IdentityModelSection";
+import { LifecycleSection } from "./LifecycleSection";
+import { TenantReading } from "./TenantReading";
 
-const SECTIONS = ["architecture", "identityModel", "document"] as const;
+const SECTIONS = ["architecture", "identityModel", "lifecycle", "document"] as const;
 type Section = (typeof SECTIONS)[number];
-const DESCRIPTION: Record<Section, string> = { architecture: "architecture", identityModel: "identity", document: "preview" };
+const DESCRIPTION: Record<Section, string> = { architecture: "architecture", identityModel: "identity", lifecycle: "lifecycle", document: "preview" };
 
 export function SpecificationPage() {
   const { t, i18n } = useTranslation();
   const { specificationId = "" } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const section = SECTIONS.find((s) => s === params.get("section")) ?? "architecture";
+  // Relecture d'un tenant : un écran à part, dans l'adresse pour que « précédent » en sorte.
+  const reading = section === "lifecycle" && params.has("read");
   const spec = useSpecification(specificationId);
   const matrix = useSpecificationMatrix(spec.data?.matrixId);
   const apiError = useApiErrorMessage();
@@ -35,28 +39,33 @@ export function SpecificationPage() {
   const next = SECTIONS[SECTIONS.indexOf(section) + 1];
   const href = (s: Section) => `/specifications/${specificationId}?section=${s}`;
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <nav aria-label={t("specifications.sections.nav")} className="flex shrink-0 gap-1 overflow-x-auto lg:sticky lg:top-0 lg:w-48 lg:flex-col">
+    <div className="flex flex-col gap-6 min-[1680px]:flex-row min-[1680px]:items-start">
+      <nav aria-label={t("specifications.sections.nav")} className="flex shrink-0 gap-1 overflow-x-auto min-[1680px]:sticky min-[1680px]:top-0 min-[1680px]:w-48 min-[1680px]:flex-col">
         {SECTIONS.map((s) => {
           const count = s === "document" ? null : points.filter((p) => p.section === s).length;
           return (
-            <Link key={s} to={href(s)} aria-current={s === section ? "page" : undefined} className={cn("rounded-lg border border-transparent px-3 py-2 text-sm transition-colors hover:bg-muted/60", s === section && "border-border bg-card font-medium shadow-sm")}>
+            <Link key={s} to={href(s)} aria-current={s === section ? "page" : undefined} className={cn("shrink-0 rounded-lg border border-transparent px-3 py-2 text-sm transition-colors hover:bg-muted/60", s === section && "border-border bg-card font-medium shadow-sm")}>
               {t(`specifications.sections.${s}`)}
               {count !== null && <span className={cn("block text-xs font-normal", count ? "text-warning" : "text-muted-foreground")}>{count ? t("specifications.openPoints", { count }) : t("specifications.noOpenPoint")}</span>}
             </Link>
           );
         })}
       </nav>
-      <div className="min-w-0 flex-1">
+      <div className="@container min-w-0 flex-1">
         <PageHeader
-          title={t(`specifications.sections.${section}`)}
-          description={t(`specifications.${DESCRIPTION[section]}.description`)}
+          title={reading ? t("specifications.reading.title") : t(`specifications.sections.${section}`)}
+          description={reading ? t("specifications.reading.description") : t(`specifications.${DESCRIPTION[section]}.description`)}
           actions={
             <>
               <span role="status" className={cn("text-xs", spec.save.isError ? "text-destructive" : "text-muted-foreground")}>
                 {spec.save.isPending ? t("specifications.saving") : spec.save.isError ? t("specifications.notSaved") : spec.save.isSuccess ? t("specifications.saved") : ""}
               </span>
-              {next && (
+              {section === "lifecycle" && !reading && (
+                <Button variant="outline" render={<Link to={`${href("lifecycle")}&read=1`} />}>
+                  {t("specifications.lifecycle.read")}
+                </Button>
+              )}
+              {next && !reading && (
                 <Button render={<Link to={href(next)} />}>
                   {t("specifications.next", { section: t(`specifications.sections.${next}`) })}
                 </Button>
@@ -66,6 +75,8 @@ export function SpecificationPage() {
         />
         {section === "architecture" && <ArchitectureSection spec={spec.data} matrix={matrix} update={spec.update} onMatrix={(id) => spec.setMatrix.mutate(id)} />}
         {section === "identityModel" && <IdentityModelSection spec={spec.data} update={spec.update} />}
+        {section === "lifecycle" && !reading && <LifecycleSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "lifecycle", read: "1" })} />}
+        {reading && <TenantReading spec={spec.data} update={spec.update} onClose={() => setParams({ section: "lifecycle" }, { replace: true })} />}
         {section === "document" && <DocumentSection spec={spec.data} matrix={matrix} />}
       </div>
     </div>

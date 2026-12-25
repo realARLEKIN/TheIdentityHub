@@ -225,18 +225,21 @@ Keep runbooks and network flow diagrams next to the environments they describe.
 
 ### Specifications
 
-Write the specification of an identity governance integration from its key data, and get the document to send to the client. The first two sections are covered, for SailPoint ISC: **Architecture** and **Identity model**.
+Write the specification of an identity governance integration from its key data, and get the document to send to the client. Three sections are covered, for SailPoint ISC: **Architecture**, **Identity model** and **Lifecycle events**.
 
 <details>
 <summary>Details</summary>
 
-- **Two ways to start**: *read an existing tenant* (sources and their addresses, virtual appliances, identity profiles, attributes and transforms put into words), or *fill it in step by step* from a standard model. Reading writes nothing to the tenant and goes through the API catalog.
+- **Two ways to start**: *read an existing tenant* (sources and their addresses, virtual appliances, identity profiles, attributes and transforms put into words, lifecycle states, accounts created, attribute sync, automatic roles, names of workflows), or *fill it in step by step* from a standard model. Reading writes nothing to the tenant and goes through the API catalog.
 - **Architecture** draws its diagram from the client's own **flow matrix**: systems, name or IP, zones, protocol and port are edited here or on the matrix, it is the same data. Sources on a SaaS connector are drawn from the ISC tenant itself, the others from their virtual appliance cluster.
-- **Identity model**: one column per identity type, with the rule and an example per attribute. How it is done in ISC is kept as a note, outside the document.
+- **Identity model**: one column per identity type, with the rule and an example per attribute. The exact source attribute per type and how it is done in ISC are kept for the build, outside the document. The **lifecycle states** say from when each one applies and what happens to accounts and access.
+- **Lifecycle events**: joiner, mover, attribute sync and leaver, each drawn in a built-in flow editor with four columns (HR source, identity platform, target applications, people). Add steps from the palette by click or drag and drop, edit them in the side panel, undo; the layout and the arrows arrange themselves. Identity types share one flow per event, or get their own.
+- The table of what happens in each application, and the document, are generated from the flows: the shared flow is drawn once, then only what differs per identity type.
+- An existing specification can **read its lifecycle events from the tenant** later: a review shows what was found, and nothing is replaced unless ticked. A workflow is named with a question, its content is not read.
 - Every item is **To confirm**, **Read from tenant** or **Confirmed**. What is left open, with its question and who can answer, is listed at the end of the document.
 - **Document** in English or French, previewed on screen and downloaded as a **Word file** with its diagram.
 - Only host names, addresses, ports and protocols are kept from a source's connection settings: passwords and tokens never leave the server, and the code of custom rules is not copied, only their name.
-- Reading virtual appliances needs the *Managed clients* call: an ISC kit installed earlier gets it with **Update**. Without it, the rest is still read.
+- Reading virtual appliances, lifecycle states, roles and workflows needs calls that an ISC kit installed earlier gets with **Update**. Without them, the rest is still read.
 - One specification per client. Specifications and flow matrices are not part of export packages.
 
 </details>

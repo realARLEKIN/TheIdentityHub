@@ -11,7 +11,8 @@ import type { IscRawModel } from "../visualizers/isc/load.service";
 type Row = Record<string, unknown>;
 export type Endpoint = { host: string; port: string; protocol: string; iqService?: boolean };
 /** Étapes dans l'ordre du calcul ; `nested` : un calcul imbriqué n'a pas pu être mis en phrase. */
-export type AttributeRule = { steps: Explain[]; nested: boolean; transform?: string; rule?: string };
+export type AttributeRule = { steps: Explain[]; nested: boolean; transform?: string; rule?: string; /** Attributs de compte lus, « Source: attribut ». */ inputs: string[] };
+export type LifecycleState = { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean };
 /** Tient la place de « le résultat de l'étape précédente », que le client traduit. */
 export const PREVIOUS = "@previous";
 export type TenantFacts = {
@@ -21,11 +22,17 @@ export type TenantFacts = {
   /** Lectures qui ont échoué (clé de capability) : le brouillon est alors incomplet. */
   failed: string[];
   clusters: { name: string; appliances: { name: string; address: string }[] }[];
-  sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: Endpoint[] }[];
+  sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: Endpoint[]; /** Politique de création, et attributs tenus à jour sur les comptes. */ creates: boolean; sync: string[] }[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, AttributeRule> }[];
   transforms: number;
   customRules: string[];
+  /** États de cycle de vie, par profil d'identité. */
+  states: Record<string, LifecycleState[]>;
+  /** Rôles actifs donnés d'office par un critère. */
+  autoRoles: string[];
+  /** Workflows actifs lancés par un événement, avec l'identifiant de leur déclencheur. */
+  workflows: { name: string; trigger: string }[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -79,13 +86,24 @@ export function endpointsOf(connectorAttributes: unknown): Endpoint[] {
   return [...new Map(out.map((e) => [`${e.host.toLowerCase()}:${e.port}`, e])).values()];
 }
 
-export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[]): TenantFacts {
+export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "classification" | "tenantName" | "host" | "failed">, appliances: Row[], lifecycle: { states: Record<string, Row[]>; roles: Row[]; workflows: Row[] } = { states: {}, roles: [], workflows: [] }): TenantFacts {
   const transforms = new Map(data.transforms.map((r) => rawOf(r)).map((t) => [str(t.name), t]));
   const customRules = new Set<string>();
 
+  /** Attributs de compte dont dépend une définition, à travers les transforms qu'elle référence. */
+  const inputsOf = (value: unknown, seen: string[] = []): string[] => {
+    if (Array.isArray(value)) return value.flatMap((v) => inputsOf(v, seen));
+    const def = obj(value);
+    const a = obj(def.attributes);
+    const own = str(a.sourceName) && str(a.attributeName) ? [`${str(a.sourceName)}: ${str(a.attributeName)}`] : [];
+    const id = def.type === "reference" ? str(a.id) : "";
+    const target = id && !seen.includes(id) ? inputsOf(transforms.get(id), [...seen, id]) : [];
+    return [...own, ...target, ...(def.type === undefined ? Object.values(def) : Object.values(a)).flatMap((v) => (v && typeof v === "object" ? inputsOf(v, seen) : []))];
+  };
+
   // Un transform nommé est expliqué par ce qu'il fait, son nom restant en note technique.
   // `input` est déroulé en étapes ; `seen` protège d'une référence circulaire.
-  const ruleOf = (definition: unknown, implicit?: string, seen: string[] = []): AttributeRule => {
+  const ruleOf = (definition: unknown, implicit?: string, seen: string[] = []): Omit<AttributeRule, "inputs"> => {
     const def = obj(definition);
     const a = obj(def.attributes);
     if (def.type === "reference") {
@@ -115,7 +133,7 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
       const key = str(t.identityAttributeName);
       if (!key) continue;
       const row = attributes.get(key) ?? { key, name: labels.get(key) ?? key, rules: {} };
-      row.rules[id] = ruleOf(t.transformDefinition);
+      row.rules[id] = { ...ruleOf(t.transformDefinition), inputs: [...new Set(inputsOf(t.transformDefinition))] };
       attributes.set(key, row);
     }
     return { id, name: str(p.name) || id, source: str(obj(p.authoritativeSource).name) };
@@ -134,12 +152,45 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
       cluster: clusterNames.get(str(cluster.id)) ?? null,
       file: /delimited|flat ?file/i.test(type),
       endpoints: endpointsOf({ connectorName: s.connectorName, ...obj(s.connectorAttributes) }),
+      creates: (data.provisioningPoliciesBySource[str(s.id)] ?? []).some((p) => str(p.usageType) === "CREATE"),
+      sync: (Array.isArray(data.attributeSyncBySource[str(s.id)]?.attributes) ? (data.attributeSyncBySource[str(s.id)]!.attributes as unknown[]) : [])
+        .map(obj)
+        .filter((a) => a.enabled === true)
+        .map((a) => str(a.displayName) || str(a.name)),
     };
   });
   for (const v of appliances) if (str(v.clusterId) && !clusterNames.has(str(v.clusterId)) && !saasClusters.has(str(v.clusterId))) clusterNames.set(str(v.clusterId), str(v.clusterId));
 
+  const sourceNames = new Map(data.sources.map(rawOf).map((s) => [str(s.id), str(s.name)]));
+  const named = (ids: unknown) => (Array.isArray(ids) ? ids.map((i) => sourceNames.get(str(i)) ?? str(i)).filter(Boolean) : []);
+  const states = Object.fromEntries(
+    Object.entries(lifecycle.states).map(([profile, rows]) => [
+      profile,
+      rows.map(rawOf).map((s) => ({
+        name: str(s.name) || str(s.technicalName),
+        technicalName: str(s.technicalName) || str(s.name),
+        enabled: s.enabled !== false,
+        actions: (Array.isArray(s.accountActions) ? s.accountActions.map(obj) : []).map((a) => {
+          const excluded = named(a.excludeSourceIds);
+          const all = a.allSources === true || excluded.length > 0;
+          // « Toutes sauf… » se lit mieux en liste ; sans exclusion, l'action vise toutes les sources.
+          return { action: str(a.action), all: all && !excluded.length, sources: all ? (excluded.length ? [...sourceNames.values()].filter((n) => !excluded.includes(n)) : []) : named(a.sourceIds) };
+        }),
+        accessProfiles: Array.isArray(s.accessProfileIds) ? s.accessProfileIds.length : 0,
+        removesAccess: obj(s.accessActionConfiguration).removeAllAccessEnabled === true,
+      })),
+    ])
+  );
+  const active = (r: Row) => r.enabled !== false;
+
   return {
     ...env,
+    states,
+    autoRoles: lifecycle.roles.map(rawOf).filter((r) => active(r) && obj(r.membership).type === "STANDARD").map((r) => str(r.name)),
+    workflows: lifecycle.workflows
+      .map(rawOf)
+      .filter((w) => active(w) && str(obj(w.trigger).type) === "EVENT")
+      .map((w) => ({ name: str(w.name), trigger: str(obj(obj(w.trigger).attributes).id) })),
     clusters: [...clusterNames].map(([id, name]) => ({
       name,
       appliances: appliances.filter((v) => str(v.clusterId) === id).map((v) => ({ name: str(v.name), address: str(v.ipAddress) })),

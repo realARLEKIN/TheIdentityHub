@@ -5,10 +5,15 @@ import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
 import { draftFromTenant, standardDraft } from "./draft";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
-import { point, type Specification, type SpecificationDraft, type TenantFacts } from "./types";
+import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newStep, patchStep, removeStep, route, setLane, shiftStep } from "./flow";
+import { flowSvg, wrap } from "./flowSvg";
+import { applyReading, standardLifecycle, unmatchedTypes } from "./lifecycle";
+import { EVENTS, LANES, point, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type TenantFacts } from "./types";
 
 await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
 const t = i18next.t;
+
+const emptyLifecycle = () => Object.fromEntries(EVENTS.map((e) => [e, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} }])) as unknown as Lifecycle;
 
 /** Matrice telle que la base la rend : des identifiants à la place des noms. */
 function saved(draft: SpecificationDraft): { spec: Specification; matrix: SpecMatrix } {
@@ -26,8 +31,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux, 2 systèmes sans zone (une ligne), 11 attributs.
-  assert.equal(openPoints(spec, matrix, t).length, 18);
+  // 1 cluster, 5 flux, 2 systèmes sans zone (une ligne), 11 attributs, 5 états, 31 étapes.
+  assert.equal(openPoints(spec, matrix, t).length, 18 + 5 + 31);
 });
 
 test("tenant draft: facts are marked as read, unknowns become questions", () => {
@@ -38,27 +43,31 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     failed: [],
     clusters: [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }],
     sources: [
-      { name: "AD", type: "Active Directory - Direct", cluster: "acme-prod", file: false, endpoints: [{ host: "dc01.acme.com", port: "636", protocol: "LDAPS" }, { host: "10.0.1.2", port: "636", protocol: "LDAPS" }, { host: "iqs.acme.com", port: "5051", protocol: "TLS", iqService: true }] },
-      { name: "Custom", type: "Web Services", cluster: null, file: false, endpoints: [] },
-      { name: "Contractors", type: "DelimitedFile", cluster: null, file: true, endpoints: [] },
+      { name: "AD", type: "Active Directory - Direct", cluster: "acme-prod", file: false, endpoints: [{ host: "dc01.acme.com", port: "636", protocol: "LDAPS" }, { host: "10.0.1.2", port: "636", protocol: "LDAPS" }, { host: "iqs.acme.com", port: "5051", protocol: "TLS", iqService: true }], creates: true, sync: ["mail"] },
+      { name: "Custom", type: "Web Services", cluster: null, file: false, endpoints: [], creates: true, sync: [] },
+      { name: "Contractors", type: "DelimitedFile", cluster: null, file: true, endpoints: [], creates: true, sync: [] },
     ],
     profiles: [{ id: "p1", name: "Employees", source: "HR" }],
     attributes: [
-      { key: "firstname", name: "First name", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.FIRST" } }], nested: false } } },
-      { key: "state", name: "State", rules: { p1: { steps: [{ key: "visualizer.isc.explain.rule", params: { name: "LCS" } }], nested: false, rule: "LCS" } } },
+      { key: "firstname", name: "First name", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.FIRST" } }], nested: false, inputs: ["HR: FIRST"] } } },
+      { key: "state", name: "State", rules: { p1: { steps: [{ key: "visualizer.isc.explain.rule", params: { name: "LCS" } }], nested: false, rule: "LCS", inputs: [] } } },
     ],
     transforms: 0,
     customRules: ["LCS"],
+    states: {},
+    autoRoles: [],
+    workflows: [],
   };
   const draft = draftFromTenant(facts, t);
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA cluster acme-prod>SailPoint ISC:HTTPS 443", "VA cluster acme-prod>AD:LDAPS 636", "VA cluster acme-prod>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
   assert.deepEqual(draft.flowPoints.map((p) => p.status), ["read", "read", "read", "toConfirm"]);
   assert.deepEqual(draft.matrix.systems.map((s) => [s.name, s.domain, s.ip]), [["SailPoint ISC", "acme.identitynow.com", null], ["VA cluster acme-prod", null, "10.0.0.1"], ["AD", "dc01.acme.com", "10.0.1.2"], ["IQService", "iqs.acme.com", null], ["Custom", null, null]]);
-  assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["HR: FIRST", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
-  // Les notes techniques servent à la configuration, jamais au document.
+  assert.deepEqual(draft.content.identityModel.attributes.map((a) => [a.values.p1, a.status]), [["Copied from HR", "read"], ["Computed by rule “LCS”.", "toConfirm"]]);
+  assert.equal(draft.content.identityModel.attributes[0].sources.p1, "HR: FIRST");
+  // Les notes techniques et les attributs exacts servent à la configuration, jamais au document.
   const { spec, matrix } = saved(draft);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(!text.includes("custom code"));
+  assert.ok(!text.includes("custom code") && !text.includes("HR: FIRST"));
   // « Custom » n'a pas de cluster : le document dit que le cloud s'y connecte directement.
   assert.ok(text.includes("connects directly to 1 system,"));
 });
@@ -67,10 +76,136 @@ test("document: a flow with no saved status stays to confirm, and the table show
   const { spec, matrix } = saved(standardDraft(t));
   spec.content.architecture = { clusters: spec.content.architecture.clusters.map((c) => ({ ...c, ...point("confirmed") })), flows: { c0: point("confirmed") } };
   spec.content.identityModel.attributes = spec.content.identityModel.attributes.map((a) => ({ ...a, ...point("confirmed") }));
+  spec.content.identityModel.states = [];
+  spec.content.lifecycle = emptyLifecycle();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
   assert.equal(doc.subtitle, "Acme. Draft of 1 January 2027, 5 points to confirm.");
   const flows = doc.blocks.find((b) => b.kind === "table" && b.rows.length === 5);
   assert.ok(flows?.kind === "table" && flows.rows[0][4] === "Agreed" && typeof flows.rows[1][4] === "object");
   assert.ok(doc.blocks.some((b) => b.kind === "text" && b.text.includes("no inbound port")));
+});
+
+/** Une grille saine : pas deux étapes par case, pas de rang vide, des flèches entre étapes existantes et hors des cases. */
+function checkFlow(flow: SpecFlow, label: string) {
+  assert.equal(new Set(flow.steps.map((s) => `${s.lane}:${s.row}`)).size, flow.steps.length, `${label}: shared cell`);
+  const rows = new Set(flow.steps.map((s) => s.row));
+  assert.ok([...Array(rows.size).keys()].every((r) => rows.has(r)), `${label}: empty row`);
+  const step = new Map(flow.steps.map((s) => [s.id, s]));
+  for (const l of flow.links) {
+    const [a, b] = [step.get(l.from), step.get(l.to)];
+    assert.ok(a && b && a !== b, `${label}: dangling arrow`);
+    const points = route(flow, a, b);
+    for (const s of flow.steps) {
+      const { x, y } = boxAt(s.lane, s.row);
+      points.slice(1).forEach((p, i) => {
+        const q = points[i];
+        const inside = Math.max(p.x, q.x) > x + 1 && Math.min(p.x, q.x) < x + BOX.w - 1 && Math.max(p.y, q.y) > y + 1 && Math.min(p.y, q.y) < y + BOX.h - 1;
+        assert.ok(!inside, `${label}: ${l.from}>${l.to} crosses ${s.id}`);
+      });
+    }
+  }
+}
+
+test("flow editing: any change to any step keeps the grid sound and arrows off the boxes", () => {
+  const flows = standardLifecycle(t);
+  for (const e of EVENTS) {
+    const { flow } = flows[e];
+    checkFlow(flow, e);
+    for (const s of flow.steps) {
+      checkFlow(removeStep(flow, s.id), `${e} remove ${s.id}`);
+      for (const by of [1, -1] as const) checkFlow(shiftStep(flow, s.id, by), `${e} shift ${s.id}`);
+      for (const lane of LANES) {
+        const added = addAfter(flow, s.id, newStep("new", lane, 0));
+        checkFlow(added, `${e} add ${lane} after ${s.id}`);
+        assert.equal(added.steps.length, flow.steps.length + 1);
+        checkFlow(setLane(flow, s.id, lane), `${e} ${s.id} to ${lane}`);
+        for (let row = 0; row < 5; row++) for (const insert of [true, false]) checkFlow(moveStep(flow, s.id, lane, row, insert), `${e} move ${s.id} ${lane}:${row}`);
+      }
+      for (const o of flow.steps) if (o !== s) checkFlow(link(flow, s.id, o.id), `${e} link`);
+    }
+  }
+  const { flow } = flows.joiner;
+  // Retirer une étape relie ses voisines ; une case prise ne change rien.
+  assert.ok(removeStep(flow, "accounts").links.some((l) => l.from === "create" && l.to === "active"));
+  assert.equal(moveStep(flow, "hire", "platform", 0), flow);
+  assert.equal(laneIndex(setLane(flow, "login", "application").steps.find((s) => s.id === "login")!.lane), 2);
+});
+
+test("document: a type's own flow is told by what differs, or drawn when too different", () => {
+  const { spec, matrix } = saved(standardDraft(t));
+  const { joiner } = spec.content.lifecycle;
+  const own = addAfter(patchStep(joiner.flow, "login", { name: "Sponsor gets the login" }), "create", newStep("approve", "people", 0, { name: "Sponsor approves", when: "Within 5 days" }));
+  assert.deepEqual(flowDifferences(joiner.flow, own)!.map((d) => [d.kind, d.step.id]), [["changed", "login"], ["added", "approve"]]);
+  assert.equal(flowDifferences(joiner.flow, { steps: own.steps.slice(-1), links: [] }), null);
+  assert.equal(flowDifferences(joiner.flow, { ...joiner.flow, links: [] }), null);
+  joiner.typeFlows = { contractor: own };
+  // Une question déjà posée pour le flux commun ne l'est pas deux fois.
+  const asked = openPoints(spec, matrix, t).filter((p) => p.section === "lifecycle").map((p) => p.text);
+  assert.deepEqual(asked.filter((x) => x.startsWith("Joiner, Contractor")), ["Joiner, Contractor: step “Sponsor approves”"]);
+  const doc = buildDocument(spec, matrix, t, "today");
+  assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4);
+  const text = JSON.stringify(doc);
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("4. Points to confirm"));
+  assert.ok(!text.includes("specifications."), "missing translation");
+  joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
+  assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5);
+});
+
+test("a flow drawing escapes what is typed and cuts long text", () => {
+  const { svg } = flowSvg({ steps: [newStep("a", "people", 0, { name: 'A <script> & "b"' })], links: [] }, t);
+  assert.ok(!svg.includes("<script>") && svg.includes("&lt;script&gt; &amp;"));
+  assert.deepEqual(wrap("one two three four", 9, 2), ["one two", "three fo…"]);
+  assert.deepEqual(wrap("", 9, 2), []);
+});
+
+const state = (technicalName: string, actions: [string, string[]][] = [], extra = {}) => ({ name: technicalName, technicalName, enabled: true, actions: actions.map(([action, sources]) => ({ action, sources, all: !sources.length })), accessProfiles: 0, removesAccess: false, ...extra });
+const TENANT: TenantFacts = {
+  classification: "production", tenantName: "acme", host: "h", failed: [], clusters: [], transforms: 0, customRules: [],
+  sources: [
+    { name: "HR", type: "Workday", cluster: null, file: false, endpoints: [], creates: true, sync: [] },
+    { name: "AD", type: "AD", cluster: null, file: false, endpoints: [], creates: true, sync: ["mail", "title"] },
+    { name: "SNOW", type: "SNOW", cluster: null, file: false, endpoints: [], creates: false, sync: ["mail"] },
+  ],
+  profiles: [{ id: "p1", name: "Employees", source: "HR" }, { id: "p2", name: "Contractors", source: "HR" }, { id: "p3", name: "Interns", source: "HR" }],
+  attributes: [{ key: "email", name: "Email", rules: { p1: { steps: [{ key: "visualizer.isc.explain.accountAttribute", params: { label: "HR.MAIL" } }], nested: false, inputs: ["HR: MAIL"] } } }],
+  states: {
+    p1: [state("prehire", [["DISABLE", ["AD"]]]), state("active", [["ENABLE", ["AD", "SNOW"]]]), state("leaveOfAbsence", [["DISABLE", ["AD"]]]), state("inactive", [["DISABLE", ["AD"]], ["DELETE", ["SNOW"]]]), state("archived", [["DELETE", []]], { removesAccess: true }), state("old", [["DELETE", []]], { enabled: false })],
+    p2: [state("active", [["ENABLE", ["AD"]]]), state("inactive", [["DISABLE", ["AD"]]])],
+    p3: [],
+  },
+  autoRoles: ["Everyone"],
+  workflows: [{ name: "Welcome", trigger: "idn:identity-created" }, { name: "Request", trigger: "idn:access-request-post-approval" }],
+};
+
+test("tenant lifecycle: states go to the right event, a profile that differs keeps its own flow", () => {
+  const { lifecycle, identityModel } = draftFromTenant(TENANT, t).content;
+  for (const e of EVENTS) for (const f of [lifecycle[e].flow, ...Object.values(lifecycle[e].typeFlows)]) checkFlow(f, `tenant ${e}`);
+  const at = (f: SpecFlow, lane: FlowStep["lane"]) => f.steps.filter((s) => s.lane === lane);
+  assert.deepEqual(at(lifecycle.joiner.flow, "platform").map((s) => [s.name, s.status]), [["Create the identity", "read"], ["Create accounts", "read"], ["Set to prehire", "read"], ["Set to active", "read"], ["Give basic access", "toConfirm"], ["Welcome", "toConfirm"]]);
+  // Une source faisant autorité ne reçoit pas de compte.
+  assert.deepEqual(lifecycle.joiner.flow.steps.find((s) => s.id === "accountsTarget")!.applications, ["AD"]);
+  assert.deepEqual(at(lifecycle.leaver.flow, "platform").map((s) => s.name), ["Set to inactive", "Set to archived"]);
+  assert.deepEqual(at(lifecycle.leaver.flow, "application").map((s) => [s.action, s.applications]), [["Disable the account", ["AD"]], ["Delete the account", ["SNOW"]], ["Delete the account", ["Every application"]], ["Remove all access", ["Every application"]]]);
+  assert.ok(lifecycle.leaver.flow.links.some((l) => l.from === "urgent" && l.to === "state-inactive"));
+  assert.deepEqual(Object.keys(lifecycle.joiner.typeFlows), ["p2"]);
+  assert.deepEqual(at(lifecycle.sync.flow, "application").map((s) => s.action), ["Update: mail, title", "Update: mail"]);
+  assert.ok(!JSON.stringify(lifecycle).includes("Request"));
+  assert.deepEqual(identityModel.states.map((s) => s.name), ["prehire", "active", "leaveOfAbsence", "inactive", "archived"]);
+  assert.equal(identityModel.states[1].access, "Employees: Enable the account: AD, SNOW\nContractors: Enable the account: AD");
+  assert.ok(!JSON.stringify([lifecycle, identityModel]).includes("specifications."), "missing translation");
+});
+
+test("reading again only touches what was chosen, and matches types by name", () => {
+  const mine = standardDraft(t).content;
+  mine.identityModel.types = [{ id: "e", name: "employees" }];
+  mine.identityModel.attributes = mine.identityModel.attributes.filter((a) => a.id === "email" || a.id === "login").map((a) => ({ ...a, sources: (a.id === "login" ? { e: "kept" } : {}) as Record<string, string> }));
+  const read = draftFromTenant(TENANT, t).content;
+  const next = applyReading(mine, read, ["sources", "leaver"]);
+  assert.equal(next.lifecycle.joiner, mine.lifecycle.joiner);
+  assert.equal(next.identityModel.states, mine.identityModel.states);
+  assert.equal(next.lifecycle.leaver.flow, read.lifecycle.leaver.flow);
+  assert.deepEqual(next.lifecycle.leaver.typeFlows, {});
+  assert.deepEqual(unmatchedTypes(mine, read), ["Contractors"]);
+  assert.deepEqual(next.identityModel.attributes.map((a) => a.sources), [{ e: "kept" }, { e: "HR: MAIL" }]);
 });

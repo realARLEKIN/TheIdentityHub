@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { TemplateConnexion, TemplateContenu } from "@/lib/types";
+import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
 import { point, type Point, type SpecificationDraft, type TenantFacts } from "./types";
 
 /** Brouillons d'une spécification, rédigés dans la langue du document (`t` est fixé sur elle). */
@@ -8,9 +9,9 @@ const ISC = "SailPoint ISC";
 const zone = (name: string, color: string) => ({ name, color, parent: null });
 const system = (name: string, extra: Partial<TemplateContenu["systems"][number]> = {}) => ({ name, description: null, ip: null, domain: null, zone: null, ...extra });
 type Rule = TenantFacts["attributes"][number]["rules"][string];
-/** Une règle lue, en phrases : une correspondance simple se lit « Source: attribut ». */
-function ruleText({ steps }: Rule, t: TFunction): string {
-  if (steps.length === 1 && steps[0].key.endsWith(".accountAttribute")) return String(steps[0].params.label).replace(".", ": ");
+/** Une règle lue, en phrases : une correspondance simple se lit « Copié depuis… », son attribut exact est à part. */
+function ruleText({ steps, inputs }: Rule, t: TFunction): string {
+  if (steps.length === 1 && steps[0].key.endsWith(".accountAttribute")) return t("specifications.draft.copied", { source: (inputs[0] ?? String(steps[0].params.label).replace(".", ": ")).split(": ")[0] });
   const previous = t("specifications.draft.previous");
   return steps.map((s) => t(s.key, Object.fromEntries(Object.entries(s.params).map(([k, v]) => [k, v === "@previous" ? previous : v])))).join(" ");
 }
@@ -54,9 +55,11 @@ export function standardDraft(t: TFunction): SpecificationDraft {
         ],
         attributes: STANDARD_ATTRIBUTES.map((key) => {
           const a = (field: string) => t(`specifications.standard.attributes.${key}.${field}`, { defaultValue: "" });
-          return { id: key, name: a("name"), values: { employee: a("employee"), contractor: a("contractor") }, rule: a("rule"), example: a("example"), platform: a("platform"), ...point("toConfirm") };
+          return { id: key, name: a("name"), values: { employee: a("employee"), contractor: a("contractor") }, sources: {}, rule: a("rule"), example: a("example"), platform: a("platform"), ...point("toConfirm") };
         }),
+        states: standardStates(t),
       },
+      lifecycle: standardLifecycle(t),
     },
   };
 }
@@ -127,13 +130,16 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction): Specification
             id: a.key,
             name: a.name,
             values: Object.fromEntries(Object.entries(a.rules).map(([id, r]) => [id, ruleText(r, t)])),
+            sources: Object.fromEntries(Object.entries(a.rules).map(([id, r]) => [id, r.inputs.join("\n")])),
             rule: "",
             example: "",
             platform: rules.flatMap((r) => (r.transform || r.rule ? [d(r.rule ? "usesRule" : "usesTransform", { profile: r.profile, name: (r.rule || r.transform)! })] : [])).join("\n"),
             ...(custom.length ? point("toConfirm", d("customRule", { name: custom.join(", ") })) : rules.some((r) => r.nested) ? point("toConfirm", d("nested")) : point("read")),
           };
         }),
+        states: statesFromTenant(facts, t),
       },
+      lifecycle: lifecycleFromTenant(facts, t),
     },
   };
 }

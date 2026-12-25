@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
-import { point, type Point, type Specification } from "./types";
+import { flowDifferences, stepDetail, stepTitle } from "./flow";
+import { EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
@@ -11,11 +12,12 @@ export type Block =
   | { kind: "heading"; level: 1 | 2; text: string }
   | { kind: "text"; text: string }
   | { kind: "diagram" }
+  | { kind: "flow"; flow: SpecFlow; label: string }
   | { kind: "table"; columns: { label: string; width: number }[]; rows: Cell[][] };
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "identityModel"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "identityModel" | "lifecycle"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -35,13 +37,25 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
   const unzoned = matrix.systems.filter((s) => !s.zoneId);
   if (unzoned.length) out.push({ section: "architecture", text: t("specifications.points.zones", { systems: unzoned.map((s) => s.name).join(", ") }), owner: "" });
   for (const a of spec.content.identityModel.attributes) add("identityModel", a, t("specifications.points.attribute", { name: a.name }));
+  for (const s of spec.content.identityModel.states) add("identityModel", s, t("specifications.points.state", { name: s.name }));
+  for (const e of EVENTS) {
+    const event = spec.content.lifecycle[e];
+    const name = t(`specifications.events.${e}`);
+    const ask = (steps: FlowStep[], prefix: string) => steps.forEach((s) => s.status === "toConfirm" && add("lifecycle", { ...s, question: `${prefix}: ${s.question || t("specifications.points.step", { step: stepTitle(s, t) })}` }, ""));
+    ask(event.flow.steps, name);
+    for (const type of spec.content.identityModel.types) {
+      // Une étape copiée du flux commun avec la même question n'est posée qu'une fois.
+      const own = event.typeFlows[type.id]?.steps ?? [];
+      ask(own.filter((s) => !event.flow.steps.some((x) => x.id === s.id && x.status === "toConfirm" && x.question === s.question)), `${name}, ${type.name}`);
+    }
+  }
   return out;
 }
 
 export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunction, date: string): SpecDocument {
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
-  const { types, attributes } = spec.content.identityModel;
+  const { types, attributes, states } = spec.content.identityModel;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -91,14 +105,66 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       rows: attributes.map((a) => [a.name, ...types.map((x) => a.values[x.id] || "–"), state(a)]),
     });
   }
+  let m = attributes.length ? 1 : 0;
   const calculated = attributes.filter((a) => a.rule);
   if (calculated.length) {
-    blocks.push({ kind: "heading", level: 2, text: `2.2 ${d("calculations")}` });
+    blocks.push({ kind: "heading", level: 2, text: `2.${++m} ${d("calculations")}` });
     blocks.push({ kind: "table", columns: [{ label: d("attribute"), width: 20 }, { label: d("rule"), width: 48 }, { label: d("example"), width: 32 }], rows: calculated.map((a) => [a.name, a.rule, a.example]) });
   }
 
+  if (states.length) {
+    blocks.push({ kind: "heading", level: 2, text: `2.${++m} ${d("states")}` });
+    blocks.push({ kind: "text", text: d("statesIntro", { count: states.length }) });
+    blocks.push({
+      kind: "table",
+      columns: [{ label: d("state"), width: 18 }, { label: d("from"), width: 32 }, { label: d("access"), width: 34 }, { label: d("statusColumn"), width: 16 }],
+      rows: states.map((s) => [s.name, s.from || "–", s.access || "–", state(s)]),
+    });
+  }
+
+  const events = EVENTS.filter((e) => spec.content.lifecycle[e].flow.steps.length || Object.keys(spec.content.lifecycle[e].typeFlows).length);
+  if (events.length) {
+    blocks.push({ kind: "heading", level: 1, text: `3. ${t("specifications.sections.lifecycle")}` });
+    blocks.push({ kind: "text", text: d("eventsIntro") });
+  }
+  events.forEach((e, i) => {
+    const event = spec.content.lifecycle[e];
+    const name = t(`specifications.events.${e}`);
+    const own = types.filter((x) => event.typeFlows[x.id]);
+    const shared = types.filter((x) => !event.typeFlows[x.id]);
+    const drawn = (flow: SpecFlow, label: string) => {
+      if (!flow.steps.length) return;
+      blocks.push({ kind: "flow", flow, label });
+      const rows = [...flow.steps].sort((a, b) => a.row - b.row).flatMap((s) => (s.lane === "application" ? (s.applications.length ? s.applications : [stepTitle(s, t)]).map((app): Cell[] => [app, [s.action, s.condition && t("specifications.lifecycle.onlyIf", { condition: s.condition })].filter(Boolean).join("\n"), s.when, state(s)]) : []));
+      if (rows.length) blocks.push({ kind: "table", columns: [{ label: d("application"), width: 26 }, { label: d("action"), width: 36 }, { label: d("when"), width: 22 }, { label: d("statusColumn"), width: 16 }], rows });
+    };
+    blocks.push({ kind: "heading", level: 2, text: `3.${i + 1} ${name}` });
+    if (event.trigger) blocks.push({ kind: "text", text: event.trigger });
+    const common = !types.length || shared.length > 0;
+    if (common) {
+      if (own.length) blocks.push({ kind: "text", text: d("sharedFlow", { names: shared.map((x) => x.name).join(", ") }) });
+      drawn(event.flow, name);
+    }
+    for (const type of own) {
+      const flow = event.typeFlows[type.id];
+      const differences = common ? flowDifferences(event.flow, flow) : null;
+      if (differences && !differences.length) blocks.push({ kind: "text", text: d("sameFlow", { name: type.name }) });
+      else if (differences) {
+        blocks.push({ kind: "text", text: d("exceptFlow", { name: type.name }) });
+        blocks.push({
+          kind: "table",
+          columns: [{ label: d("step"), width: 34 }, { label: d("differs"), width: 50 }, { label: d("statusColumn"), width: 16 }],
+          rows: differences.map(({ kind, step: s }) => [kind === "removed" && s.lane === "application" ? `${stepTitle(s, t)}\n${s.action}` : stepTitle(s, t), kind === "removed" ? d("removedStep") : [d(`${kind}Step`), ...new Set([stepDetail(s, t), s.when].filter(Boolean))].join("\n"), kind === "removed" ? "" : state(s)]),
+        });
+      } else {
+        blocks.push({ kind: "text", text: d("ownFlow", { name: type.name }) });
+        drawn(flow, `${name}, ${type.name}`);
+      }
+    }
+  });
+
   if (points.length) {
-    blocks.push({ kind: "heading", level: 1, text: `3. ${d("points")}` });
+    blocks.push({ kind: "heading", level: 1, text: `${events.length ? 4 : 3}. ${d("points")}` });
     blocks.push({
       kind: "table",
       columns: [{ label: d("section"), width: 20 }, { label: d("point"), width: 55 }, { label: d("owner"), width: 25 }],

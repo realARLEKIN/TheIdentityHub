@@ -1,0 +1,162 @@
+import { useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
+import { useEnvironnements } from "@/hooks/useEnvironnements";
+import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { useIscEnvironments } from "@/hooks/useVisualizers";
+import { readSpecificationTenant } from "@/lib/api";
+import { useApiErrorMessage } from "@/lib/i18nMessage";
+import { draftFromTenant } from "@/lib/specifications/draft";
+import { applyReading, lifecycleFindings, unmatchedTypes, type ReadingPart } from "@/lib/specifications/lifecycle";
+import { EVENTS, type Specification } from "@/lib/specifications/types";
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export function FindingsTable({ rows }: { rows: [string, string][] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {["read", "found", "becomes"].map((c) => (
+              <TableHead key={c}>{t(`specifications.review.columns.${c}`)}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(([key, value]) => (
+            <TableRow key={key}>
+              <TableCell className="font-medium whitespace-normal">{t(`specifications.review.rows.${key}`)}</TableCell>
+              <TableCell className="whitespace-normal">{value}</TableCell>
+              <TableCell className="whitespace-normal text-muted-foreground">{t(`specifications.review.becomes.${key}`)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function FailedReads({ failed }: { failed: string[] }) {
+  const { t } = useTranslation();
+  if (!failed.length) return null;
+  return (
+    <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+      <p className="flex items-center gap-2 font-medium">
+        <AlertTriangle className="size-4 text-warning" /> {t("specifications.review.failedTitle")}
+      </p>
+      <p className="mt-1">{t("specifications.review.failedIntro")}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {failed.map((k) => (
+          <li key={k}>{t(`specifications.review.failed.${k.replaceAll(".", "_")}`)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function CannotSay({ keys }: { keys: string[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-md border border-warning/40 bg-warning/10 p-4 text-sm">
+      <h2 className="font-medium">{t("specifications.review.cannotTitle")}</h2>
+      <p className="mt-2">{t("specifications.review.cannotIntro")}</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {keys.map((k) => (
+          <li key={k}>{t(`specifications.review.cannot.${k}`)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Relit un tenant pour une spécification existante : rien n'est remplacé sans avoir été coché. */
+export function TenantReading({ spec, update, onClose }: { spec: Specification; update: SpecificationUpdate; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const apiError = useApiErrorMessage();
+  const { data: environments } = useEnvironnements();
+  const { data: iscEnvironments } = useIscEnvironments();
+  const tenants = iscEnvironments?.filter((e) => environments?.some((x) => x.id === e.id && x.clientId === spec.clientId)) ?? [];
+  const [picked, setPicked] = useState("");
+  const environment = tenants.find((e) => e.id === picked) ?? (tenants.length === 1 ? tenants[0] : undefined);
+
+  const { identityModel, lifecycle } = spec.content;
+  const size: Record<ReadingPart, number> = {
+    states: identityModel.states.length,
+    sources: identityModel.attributes.filter((a) => Object.values(a.sources).some(Boolean)).length,
+    ...(Object.fromEntries(EVENTS.map((e) => [e, lifecycle[e].flow.steps.length + Object.values(lifecycle[e].typeFlows).reduce((n, f) => n + f.steps.length, 0)])) as Record<(typeof EVENTS)[number], number>),
+  };
+  const PARTS: ReadingPart[] = ["states", "sources", ...EVENTS];
+  // Coché d'office : ce qui est vide, et les attributs de source, qui ne remplissent que les vides.
+  const [chosen, setChosen] = useState<ReadingPart[]>(() => PARTS.filter((p) => p === "sources" || !size[p]));
+  const read = useMutation({ mutationFn: readSpecificationTenant, onError: (err) => toast.error(apiError(err, "specifications.start.readFailed")) });
+  const draft = useMemo(() => read.data && draftFromTenant(read.data, i18n.getFixedT(spec.language)).content, [read.data, i18n, spec.language]);
+
+  if (!read.data || !draft) {
+    return (
+      <div className="max-w-xl space-y-4 rounded-lg border bg-card p-4">
+        <p className="text-sm">{t("specifications.reading.intro")}</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="reading-environment">{t("specifications.start.environment")}</Label>
+          <SearchableSelect id="reading-environment" className="w-full" disabled={!tenants.length} value={environment?.id ?? ""} onValueChange={setPicked} placeholder={t("specifications.start.environmentPlaceholder")} options={tenants.map((e) => ({ value: e.id, label: `${e.tenantName} (${e.classification})` }))} />
+          {iscEnvironments && environments && !tenants.length && <p className="text-xs text-muted-foreground">{t("specifications.start.noEnvironment")}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            <ArrowLeft /> {t("specifications.review.back")}
+          </Button>
+          <Button type="button" disabled={!environment || read.isPending} onClick={() => read.mutate(environment!.id)}>
+            {read.isPending && <Loader2 className="animate-spin" />}
+            {t(read.isPending ? "specifications.start.reading" : "specifications.start.read")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const unmatched = unmatchedTypes(spec.content, draft);
+  return (
+    <div className="space-y-4">
+      <FailedReads failed={read.data.failed} />
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
+        <FindingsTable rows={lifecycleFindings(read.data)} />
+        <CannotSay keys={["people", "delays", "urgent", "workflows"]} />
+      </div>
+      <fieldset className="space-y-3 rounded-lg border bg-card p-4">
+        <legend className="sr-only">{t("specifications.reading.choose")}</legend>
+        <p className="text-base font-medium" aria-hidden="true">{t("specifications.reading.choose")}</p>
+        {PARTS.map((p) => (
+          <div key={p} className="flex items-start gap-2 text-sm">
+            <Checkbox id={`reading-${p}`} checked={chosen.includes(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
+            <Label htmlFor={`reading-${p}`} className="flex-wrap font-normal">
+              <span className="font-medium">{t(p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
+              <span className={size[p] && p !== "sources" ? "text-warning" : "text-muted-foreground"}>{p === "sources" ? t("specifications.reading.fillsBlanks") : size[p] ? t("specifications.reading.replaces", { count: size[p] }) : t("specifications.reading.empty")}</span>
+            </Label>
+          </div>
+        ))}
+        {unmatched.length > 0 && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">{t("specifications.reading.unmatched", { names: unmatched.join(", ") })}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            <ArrowLeft /> {t("specifications.review.back")}
+          </Button>
+          <Button
+            type="button"
+            disabled={!chosen.length}
+            onClick={() => {
+              update((c) => applyReading(c, draft, chosen));
+              onClose();
+            }}
+          >
+            {t("specifications.reading.apply")}
+          </Button>
+        </div>
+      </fieldset>
+    </div>
+  );
+}

@@ -15,6 +15,41 @@ export const pointSchema = z.object({
   owner: text,
 });
 
+/** Couloirs d'un flux de cycle de vie, de gauche à droite. */
+const FLOW_LANES = ["source", "platform", "application", "people"] as const;
+
+/** Un flux : des étapes posées sur une grille (couloir × rang) et les flèches qui les relient. */
+const flowSchema = z.object({
+  steps: z
+    .array(
+      pointSchema.extend({
+        id,
+        lane: z.enum(FLOW_LANES),
+        row: z.number().int().min(0).max(1_000),
+        name: text,
+        /** Couloir « application » : ce qui se passe, et où (à la place du nom). */
+        action: text,
+        applications: z.array(z.string().trim().min(1).max(200)).max(500).default([]),
+        when: text,
+        condition: text,
+        message: text,
+        platform: text,
+      })
+    )
+    .max(200)
+    .default([]),
+  links: z.array(z.object({ from: id, to: id })).max(1_000).default([]),
+});
+const emptyEvent = () => ({ trigger: "", flow: { steps: [], links: [] }, typeFlows: {} });
+const lifecycleEventSchema = z
+  .object({
+    trigger: text,
+    flow: flowSchema.default({ steps: [], links: [] }),
+    /** Types d'identité qui ont leur propre flux ; les autres suivent `flow`. */
+    typeFlows: z.record(z.string(), flowSchema).default({}),
+  })
+  .default(emptyEvent);
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -26,11 +61,14 @@ export const specificationContentSchema = z.object({
     .object({
       types: z.array(z.object({ id, name: z.string().trim().min(1).max(200) })).max(50).default([]),
       attributes: z
-        .array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), values: z.record(z.string(), text).default({}), rule: text, example: text, platform: text }))
+        .array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), values: z.record(z.string(), text).default({}), sources: z.record(z.string(), text).default({}), rule: text, example: text, platform: text }))
         .max(1_000)
         .default([]),
+      states: z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), from: text, access: text, platform: text })).max(200).default([]),
     })
-    .default({ types: [], attributes: [] }),
+    .default({ types: [], attributes: [], states: [] }),
+  // Une spécification d'avant cette section s'ouvre avec des événements vides.
+  lifecycle: z.object({ joiner: lifecycleEventSchema, mover: lifecycleEventSchema, sync: lifecycleEventSchema, leaver: lifecycleEventSchema }).default(() => ({ joiner: emptyEvent(), mover: emptyEvent(), sync: emptyEvent(), leaver: emptyEvent() })),
 });
 export type SpecificationContent = z.infer<typeof specificationContentSchema>;
 

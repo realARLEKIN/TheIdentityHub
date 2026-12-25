@@ -1,7 +1,7 @@
 import { cheminArrondi, collecterRoutes, computeLayout, milieuDuTrace, NEUTRAL_COLOR, SYSTEME_HEIGHT, SYSTEME_WIDTH, type ElkNode } from "@/pages/clients/flow-matrix/layout";
 import type { SpecMatrix } from "./document";
+import { xml } from "./flowSvg";
 
-const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /**

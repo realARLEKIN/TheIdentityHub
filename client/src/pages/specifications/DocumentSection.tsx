@@ -3,7 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
-import { flowDiagramSvg } from "@/lib/specifications/diagram";
+import { flowDiagramSvg, svgUrl } from "@/lib/specifications/diagram";
+import { flowSvg } from "@/lib/specifications/flowSvg";
 import { buildDocument, type SpecMatrix } from "@/lib/specifications/document";
 import type { Specification } from "@/lib/specifications/types";
 import { specificationDocx } from "@/lib/specifications/word";
@@ -41,6 +42,10 @@ export function DocumentSection({ spec, matrix }: { spec: Specification; matrix:
           if (b.kind === "heading") return b.level === 1 ? <h3 key={i} className="pt-4 text-xl font-semibold">{b.text}</h3> : <h4 key={i} className="pt-2 text-base font-semibold">{b.text}</h4>;
           if (b.kind === "text") return <p key={i} className="leading-relaxed">{b.text}</p>;
           if (b.kind === "diagram") return <FlowDiagram key={i} matrix={matrix} className="mx-auto h-auto max-w-full" />;
+          if (b.kind === "flow") {
+            const { svg, width, height } = flowSvg(b.flow, documentT);
+            return <img key={i} src={svgUrl(svg)} width={width} height={height} alt={b.label} className="mx-auto h-auto max-w-full" />;
+          }
           return (
             <div key={i} className="overflow-x-auto">
               <table className="w-full table-fixed border-collapse text-xs">

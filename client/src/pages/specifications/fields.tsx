@@ -89,22 +89,22 @@ export function PointEditor({ value, onChange }: { value: Point; onChange: (patc
   const { t } = useTranslation();
   const open = value.status === "toConfirm";
   return (
-    <div className={open ? "space-y-3 rounded-md border border-warning/40 bg-warning/10 p-3" : "space-y-3"}>
+    <div className="space-y-3">
       <ToggleGroup size="sm" className="w-full" aria-label={t("specifications.editor.status")} value={value.status} onValueChange={(status) => onChange({ status })}>
         {(["toConfirm", "read", "confirmed"] as const).map((s) => (
-          <ToggleGroupItem key={s} value={s}>
+          <ToggleGroupItem key={s} value={s} className="px-1.5">
             {t(`specifications.status.${s}`)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {open && (
-        <>
+        <div className="space-y-3 rounded-md border border-warning/40 bg-warning/10 p-3">
           <CommitField multiline label={t("specifications.editor.question")} placeholder={t("specifications.editor.questionPlaceholder")} value={value.question} onCommit={(question) => onChange({ question })} />
           <CommitField label={t("specifications.editor.owner")} value={value.owner} onCommit={(owner) => onChange({ owner })} />
           <Button type="button" variant="outline" size="sm" onClick={() => onChange({ status: "confirmed" })}>
             <Check /> {t("specifications.editor.confirm")}
           </Button>
-        </>
+        </div>
       )}
     </div>
   );

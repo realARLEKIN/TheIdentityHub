@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useActiveClient } from "@/hooks/useActiveClient";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
@@ -13,6 +13,7 @@ import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
+import { lifecycleFindings, names } from "@/lib/specifications/lifecycle";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -20,8 +21,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CannotSay, FailedReads, FindingsTable } from "./TenantReading";
 
 export function NewSpecificationPage() {
   const { t, i18n } = useTranslation();
@@ -70,7 +71,6 @@ export function NewSpecificationPage() {
 
   if (facts) {
     const draft = draftFromTenant(facts, documentT);
-    const names = (list: string[]) => (list.length ? `${list.length}: ${list.slice(0, 6).join(", ")}${list.length > 6 ? "…" : ""}` : "0");
     const found: [string, string][] = [
       ["clusters", names(facts.clusters.map((c) => c.name))],
       ["sources", names(facts.sources.map((s) => s.name))],
@@ -79,6 +79,7 @@ export function NewSpecificationPage() {
       ["attributes", String(facts.attributes.length)],
       ["transforms", String(facts.transforms)],
       ["rules", names(facts.customRules)],
+      ...lifecycleFindings(facts),
     ];
     return (
       <div className="space-y-4">
@@ -97,49 +98,10 @@ export function NewSpecificationPage() {
           }
         />
         {matrixWarning(facts.classification)}
-        {facts.failed.length > 0 && (
-          <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
-            <p className="flex items-center gap-2 font-medium">
-              <AlertTriangle className="size-4 text-warning" /> {t("specifications.review.failedTitle")}
-            </p>
-            <p className="mt-1">{t("specifications.review.failedIntro")}</p>
-            <ul className="mt-1 list-disc pl-5">
-              {facts.failed.map((k) => (
-                <li key={k}>{t(`specifications.review.failed.${k.replaceAll(".", "_")}`)}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <FailedReads failed={facts.failed} />
         <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {["read", "found", "becomes"].map((c) => (
-                    <TableHead key={c}>{t(`specifications.review.columns.${c}`)}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {found.map(([key, value]) => (
-                  <TableRow key={key}>
-                    <TableCell className="font-medium whitespace-normal">{t(`specifications.review.rows.${key}`)}</TableCell>
-                    <TableCell className="whitespace-normal">{value}</TableCell>
-                    <TableCell className="whitespace-normal text-muted-foreground">{t(`specifications.review.becomes.${key}`)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="rounded-md border border-warning/40 bg-warning/10 p-4 text-sm">
-            <h2 className="font-medium">{t("specifications.review.cannotTitle")}</h2>
-            <p className="mt-2">{t("specifications.review.cannotIntro")}</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {["zones", "why", "planned"].map((k) => (
-                <li key={k}>{t(`specifications.review.cannot.${k}`)}</li>
-              ))}
-            </ul>
-          </div>
+          <FindingsTable rows={found} />
+          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "planned"]} />
         </div>
         <p className="text-sm text-muted-foreground">{t("specifications.review.secrets")}</p>
       </div>
@@ -256,6 +218,7 @@ export function NewSpecificationPage() {
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Badge>{t("specifications.sections.architecture")}</Badge>
         <Badge>{t("specifications.sections.identityModel")}</Badge>
+        <Badge>{t("specifications.sections.lifecycle")}</Badge>
         <span>{t("specifications.sections.later")}:</span>
         {LATER_SECTIONS.map((s) => (
           <Badge key={s} variant="outline" className="text-muted-foreground">
@@ -267,4 +230,4 @@ export function NewSpecificationPage() {
   );
 }
 
-const LATER_SECTIONS = ["access", "lifecycle", "processes", "reporting", "certifications", "notifications", "branding"];
+const LATER_SECTIONS = ["access", "processes", "reporting", "certifications", "notifications", "branding"];

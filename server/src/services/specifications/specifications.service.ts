@@ -3,11 +3,13 @@ import { prisma } from "../../lib/prisma";
 import { HttpError, badRequest, notFound } from "../../lib/httpError";
 import { msg } from "../../lib/i18nMessage";
 import { specificationContentSchema, type createSpecificationSchema, type updateSpecificationSchema } from "../../schemas/specification.schema";
+import { mapBounded } from "../../lib/concurrency";
+import { getSupervisionConcurrency } from "../appSettings.service";
 import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { appliquerContenu } from "../flowMatrix/content.service";
 import { envUrlContext, resolveTemplate } from "../template";
 import { loadIscModel } from "../visualizers/isc/load.service";
-import { MANAGED_CLIENTS_KEY } from "./pack";
+import { LIFECYCLE_KEYS, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
 const include = { client: { select: { id: true, name: true, logo: true } }, matrix: { select: { id: true, classification: true } } } as const;
@@ -70,14 +72,22 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
   const env = await prisma.environment.findUnique({ where: { id: environmentId }, include: { solution: true } });
   if (!env) throw notFound("Environment");
   if (env.solution.visualizer !== "isc-identity") throw badRequest("Not a SailPoint ISC environment", msg("specifications.errors.notIsc"));
-  const [raw, appliances] = await Promise.all([
-    loadIscModel(environmentId),
-    // D'appoint : beaucoup de clients d'API n'ont pas ce droit, le brouillon se fait quand même.
-    runCapability(environmentId, MANAGED_CLIENTS_KEY, {}).catch(() => null),
-  ]);
-  const read = appliances?.covered && !appliances.confirmationRequired && appliances.result.status === "ok" && Array.isArray(appliances.result.extracted);
-  const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list"];
-  const failed = raw.statuses.filter((s) => NEEDED.includes(s.key) && s.status !== "ok").map((s) => s.key);
+  const failed = new Set<string>();
+  // D'appoint : un client d'API n'a pas toujours ces droits, le brouillon se fait quand même et dit ce qui manque.
+  const list = async (key: string, inputs: Record<string, unknown> = {}): Promise<Record<string, unknown>[]> => {
+    const o = await runCapability(environmentId, key, inputs).catch(() => null);
+    if (o?.covered && !o.confirmationRequired && o.result.status === "ok" && Array.isArray(o.result.extracted)) return o.result.extracted as Record<string, unknown>[];
+    failed.add(key);
+    return [];
+  };
+  const [raw, appliances, roles, workflows] = await Promise.all([loadIscModel(environmentId), list(MANAGED_CLIENTS_KEY), list(LIFECYCLE_KEYS.roles), list(LIFECYCLE_KEYS.workflows)]);
+  const states: Record<string, Record<string, unknown>[]> = {};
+  await mapBounded(raw.data.identityProfiles, await getSupervisionConcurrency(), async (p) => {
+    const id = String(p.id ?? "");
+    if (id) states[id] = await list(LIFECYCLE_KEYS.states, { identityProfileId: id });
+  });
+  const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list", "isc.provisioningPolicies.list", "isc.attributeSync.get"];
+  for (const s of raw.statuses) if (NEEDED.includes(s.key) && s.status !== "ok") failed.add(s.key);
   let host = "";
   try {
     host = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env))).host;
@@ -86,7 +96,8 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
   }
   return tenantFacts(
     raw.data,
-    { classification: env.classification, tenantName: env.tenantName, host, failed: read ? failed : [...failed, MANAGED_CLIENTS_KEY] },
-    read ? (appliances.result.extracted as Record<string, unknown>[]) : []
+    { classification: env.classification, tenantName: env.tenantName, host, failed: [...failed] },
+    appliances,
+    { states, roles, workflows }
   );
 }

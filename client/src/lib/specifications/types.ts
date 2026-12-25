@@ -4,10 +4,25 @@ import type { TemplateContenu } from "@/lib/types";
 export type PointStatus = "toConfirm" | "confirmed" | "read";
 export type Point = { status: PointStatus; question: string; owner: string };
 export type SpecCluster = Point & { id: string; name: string; count: number; addresses: string };
-export type SpecAttribute = Point & { id: string; name: string; values: Record<string, string>; rule: string; example: string; platform: string };
+export type SpecAttribute = Point & { id: string; name: string; values: Record<string, string>; /** Attribut exact de la source, par type : pour la configuration, hors document. */ sources: Record<string, string>; rule: string; example: string; platform: string };
+export type SpecState = Point & { id: string; name: string; from: string; access: string; platform: string };
+
+/** Couloirs d'un flux, de gauche à droite. */
+export const LANES = ["source", "platform", "application", "people"] as const;
+export type Lane = (typeof LANES)[number];
+/** Dans le couloir « application », `applications` et `action` tiennent la place du nom. */
+export type FlowStep = Point & { id: string; lane: Lane; row: number; name: string; action: string; applications: string[]; when: string; condition: string; message: string; platform: string };
+export type SpecFlow = { steps: FlowStep[]; links: { from: string; to: string }[] };
+export const EVENTS = ["joiner", "mover", "sync", "leaver"] as const;
+export type EventKey = (typeof EVENTS)[number];
+/** `typeFlows` : types d'identité qui ont leur propre flux ; les autres suivent `flow`. */
+export type LifecycleEvent = { trigger: string; flow: SpecFlow; typeFlows: Record<string, SpecFlow> };
+export type Lifecycle = Record<EventKey, LifecycleEvent>;
+
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
-  identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[] };
+  identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
+  lifecycle: Lifecycle;
 };
 export type SpecLanguage = "en" | "fr";
 export type SpecificationSummary = {
@@ -33,11 +48,14 @@ export type TenantFacts = {
   host: string;
   failed: string[];
   clusters: { name: string; appliances: { name: string; address: string }[] }[];
-  sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: { host: string; port: string; protocol: string; iqService?: boolean }[] }[];
+  sources: { name: string; type: string; cluster: string | null; file: boolean; endpoints: { host: string; port: string; protocol: string; iqService?: boolean }[]; creates: boolean; sync: string[] }[];
   profiles: { id: string; name: string; source: string }[];
-  attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string }> }[];
+  attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string; inputs: string[] }> }[];
   transforms: number;
   customRules: string[];
+  states: Record<string, { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean }[]>;
+  autoRoles: string[];
+  workflows: { name: string; trigger: string }[];
 };
 
 export const point = (status: PointStatus, question = ""): Point => ({ status, question, owner: "" });

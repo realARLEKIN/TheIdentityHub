@@ -45,7 +45,8 @@ Write the specification of an integration from its key data, then send the docum
 
 - **Read an existing tenant** to rebuild the specification of a client who already runs SailPoint ISC, or **fill it in step by step** from a standard model.
 - **Architecture** is drawn from the client's flow matrix. Edit a system or a flow here or on the matrix: it is the same data.
-- **Identity model** says where each attribute comes from, for each identity type.
+- **Identity model** says where each attribute comes from, for each identity type, and lists the lifecycle states.
+- **Lifecycle events** draws what happens when someone joins, moves, changes or leaves. Add steps by click or drag and drop, click one to edit it, and give an identity type its own flow when it differs. **Read from the tenant** fills the events from an existing setup and replaces only what you tick.
 - Click a status to write what is still unknown and who can answer. Open points are listed at the end of the document.
 - **Document** shows the result and downloads it as a Word file.
 
