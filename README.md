@@ -223,6 +223,24 @@ Keep runbooks and network flow diagrams next to the environments they describe.
 
 </details>
 
+### Specifications
+
+Write the specification of an identity governance integration from its key data, and get the document to send to the client. The first two sections are covered, for SailPoint ISC: **Architecture** and **Identity model**.
+
+<details>
+<summary>Details</summary>
+
+- **Two ways to start**: *read an existing tenant* (sources and their addresses, virtual appliances, identity profiles, attributes and transforms put into words), or *fill it in step by step* from a standard model. Reading writes nothing to the tenant and goes through the API catalog.
+- **Architecture** draws its diagram from the client's own **flow matrix**: systems, name or IP, zones, protocol and port are edited here or on the matrix, it is the same data.
+- **Identity model**: one column per identity type, with the rule and an example per attribute. How it is done in ISC is kept as a note, outside the document.
+- Every item is **To confirm**, **Read from tenant** or **Confirmed**. What is left open, with its question and who can answer, is listed at the end of the document.
+- **Document** in English or French, previewed on screen and downloaded as a **Word file** with its diagram.
+- Only host names, addresses, ports and protocols are kept from a source's connection settings: passwords and tokens never leave the server, and the code of custom rules is not copied, only their name.
+- Reading virtual appliances needs the *Managed clients* call: an ISC kit installed earlier gets it with **Update**. Without it, the rest is still read.
+- One specification per client. Specifications and flow matrices are not part of export packages.
+
+</details>
+
 ### Toolbox (100 % local)
 
 Format, convert, query, de-duplicate and compare data — all in the browser.
@@ -250,7 +268,7 @@ A chat panel that proposes configuration changes you review and apply.
   - **OpenAI**, with an API key — personal, project or organization — billed per use on that OpenAI account (a ChatGPT Plus / Pro subscription does not include API access). The key is encrypted with the computer's master key and never sent back to the browser or logged. The model is picked from the ones the key can access (`GET /models`). The base URL can point to Azure OpenAI, a company gateway or any OpenAI-compatible endpoint. The *Responses* API (default) supports web search limited to the allowed domains; *Chat Completions* is for compatible endpoints that only offer it, without web search. Conversations are sent with `store: false`.
 - **Claude, no API key needed**: the assistant goes through the [Claude Code](https://code.claude.com/docs) CLI installed on the computer and uses the account it is signed in with (`claude auth login`, personal Claude Pro / Max subscription). An `ANTHROPIC_API_KEY` set later is picked up by the CLI with no change to the application. The CLI cannot read files or run commands, and nothing is written to Claude Code's history.
 - **Apply without validation** (off by default, Configuration → Assistant): the assistant's action blocks are applied as soon as it answers, through the same path as the **Apply** button (same validation and activity log), and the card shows *Applied automatically*. A block is left for you to validate, whole, when it has validation errors, creates an environment (credentials to type in) or runs a discovery whose call requires confirmation. A discovery applied this way also adds its new top-level fields to the contract; sub-fields stay tickable in the card.
-- **Deletions** (off by default, Configuration → Assistant): the assistant can propose to delete an object *with its dependencies*. The card shows the plan computed by the application before anything happens — what is deleted with it (a solution takes its environments, requests, sequences, folders, dashboards, widgets, procedures and comparator types; a client its environments and flow matrices; a request the sequences that use it), what is only unlinked and kept (a capability's implementations, a folder's content) and what will point to a missing object (widgets, bulk scenarios). **Delete** runs it through the application's own delete routes. A deletion always waits for your click, even in automatic mode. When the option is off and you ask for a deletion, the assistant says so and points you to the setting.
+- **Deletions** (off by default, Configuration → Assistant): the assistant can propose to delete an object *with its dependencies*. The card shows the plan computed by the application before anything happens — what is deleted with it (a solution takes its environments, requests, sequences, folders, dashboards, widgets, procedures and comparator types; a client its environments, flow matrices and specification; a request the sequences that use it), what is only unlinked and kept (a capability's implementations, a folder's content) and what will point to a missing object (widgets, bulk scenarios). **Delete** runs it through the application's own delete routes. A deletion always waits for your click, even in automatic mode. When the option is off and you ask for a deletion, the assistant says so and points you to the setting.
 - **Field discovery**: the assistant can also propose a *discovery* on a capability — the card shows which request will be sampled on which environment, and **Run** makes that one real call (same safeguards as the Capabilities screen's field detection; only field names and types come back, never values). The card then lists the fields the API returns that the contract lacks, and the contract fields missing from the sample; **Add to the contract** adds the ticked ones as optional and completes the request's extraction mapping. The result is reported back to the assistant, which can suggest the next step.
 - **Online documentation**: the assistant can check vendor documentation itself (WebSearch, plus WebFetch restricted to an allow-list of domains — SailPoint, Saviynt and Microsoft docs by default) to verify an API path or payload before proposing a change, and cites the pages it used. The searches and pages read are shown live in the chat. Tenant data is never put in a search. Toggle and domain list in **Configuration → Assistant**.
 - It is fed, at every message, with what makes it *yours*: a summary of the **current configuration** (solutions, authentication-method templates, catalog, capabilities, dashboards, procedures, clients — never credentials), the **knowledge base** (notes you write, or answers you keep with **Remember**), your standing **instructions**, the **activity log** (what you recently created, changed or ran — route and object name only) and the **screen you are on**.

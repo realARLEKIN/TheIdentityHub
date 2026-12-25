@@ -55,15 +55,16 @@ clientsRouter.delete(
   asyncHandler(async (req, res) => {
     const client = await prisma.client.findUnique({
       where: { id: req.params.id },
-      include: { _count: { select: { environments: true, flowMatrices: true } } },
+      include: { _count: { select: { environments: true, flowMatrices: true } }, specification: { select: { id: true } } },
     });
     if (!client) throw notFound("Client");
 
     const dependents = {
       environments: client._count.environments,
       flowMatrices: client._count.flowMatrices,
+      specifications: client.specification ? 1 : 0,
     };
-    const hasDependents = dependents.environments > 0 || dependents.flowMatrices > 0;
+    const hasDependents = Object.values(dependents).some((n) => n > 0);
 
     if (hasDependents && req.query.cascade !== "true") {
       return res.status(409).json({
@@ -75,7 +76,7 @@ clientsRouter.delete(
     await prisma.$transaction(async (tx) => {
       // Environnements : FK Restrict vers client — suppression explicite (les credentials suivent en cascade).
       await tx.environment.deleteMany({ where: { clientId: client.id } });
-      // Matrices de flux : FK Cascade — zones/systèmes/connexions suivent automatiquement.
+      // Matrices de flux et spécification : FK Cascade — zones/systèmes/connexions suivent automatiquement.
       await tx.client.delete({ where: { id: client.id } });
     });
     res.status(204).send();

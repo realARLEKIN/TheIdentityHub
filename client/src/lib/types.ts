@@ -111,6 +111,7 @@ export type Client = {
 export type DeleteDependents = Partial<{
   environments: number;
   flowMatrices: number;
+  specifications: number;
   solutions: number;
   apiRequests: number;
   apiSequences: number;

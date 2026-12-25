@@ -28,6 +28,7 @@ import { assistantRouter } from "./routes/assistant.route";
 import { visualizersRouter } from "./routes/visualizers.route";
 import { kitsRouter } from "./routes/kits.route";
 import { packsRouter } from "./routes/packs.route";
+import { specificationsRouter } from "./routes/specifications.route";
 import { comparatorRouter } from "./routes/comparator.route";
 import { errorHandler } from "./middleware/errorHandler";
 import { requestGuard } from "./middleware/requestGuard";
@@ -138,6 +139,7 @@ export function createApp() {
   app.use("/api/comparator", comparatorRouter);
   app.use("/api/kits", kitsRouter);
   app.use("/api/packs", packsRouter);
+  app.use("/api/specifications", specificationsRouter);
 
   /*
    * Fichiers déposés (logos). Un SVG est un document : ouvert directement, son `<script>`

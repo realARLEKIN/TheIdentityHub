@@ -39,6 +39,16 @@ Choisissez un client et un environnement, lancez : tous les tableaux de bord de 
 - **Pas encore de tableau de bord** pour la solution de l'environnement : la page le dit avant toute exécution et propose d'**installer le pack de la solution** (tableaux de bord prêts à l'emploi) ou de définir un tableau de bord.
 - L'icône **d'actualisation** d'une tuile relance uniquement sa source : tous les widgets qui l'utilisent se mettent à jour, le reste ne bouge pas. Pratique pour suivre un changement sans tout réexécuter.
 
+## Spécifications
+<!-- guide: id=specifications; route=/specifications; tour=nav-specifications -->
+Rédigez la spécification d'une intégration à partir de ses données clés, puis envoyez le document au client.
+
+- **Lire un tenant existant** pour reconstituer la spécification d'un client qui utilise déjà SailPoint ISC, ou **remplir étape par étape** à partir d'un modèle standard.
+- **Architecture** est dessinée à partir de la matrice de flux du client. Modifiez un système ou un flux ici ou dans la matrice : ce sont les mêmes données.
+- **Modèle d'identité** indique d'où vient chaque attribut, pour chaque type d'identité.
+- Cliquez sur un état pour noter ce qui reste inconnu et qui peut répondre. Les points ouverts sont repris à la fin du document.
+- **Document** affiche le résultat et le télécharge en fichier Word.
+
 ## Procédures
 <!-- guide: id=procedures; route=/procedures; tour=nav-procedures -->
 Vos procédures opératoires en Markdown, rangées par solution et par tags, imprimables en PDF.

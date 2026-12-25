@@ -18,7 +18,7 @@ test("shared calls: only the ISC lists read by several features (identity model,
   // Les workflows servent aussi à l'agenda : retirer le comparateur ne doit pas les supprimer.
   assert.ok(usedElsewhere("comparator").has("isc.workflows.list"));
   assert.ok(usedElsewhere("schedules").has("isc.sources.list") && !usedElsewhere("schedules").has("isc.sources.schedules"));
-  assert.deepEqual(otherFeatureFolders("comparator"), ["Identity model (visualizer)", "Background schedules (visualizer)"]);
+  assert.deepEqual(otherFeatureFolders("comparator"), ["Identity model (visualizer)", "Background schedules (visualizer)", "Specifications"]);
   assert.ok(KITS.saviynt.features.some((f) => f.key === "schedules" && f.catalog.some((c) => c.capability.key === "sav.jobSchedules.list")));
   assert.equal(packFolders(KITS.isc)[0], SHARED_FOLDER);
 });

@@ -1,3 +1,4 @@
+import type { Specification, SpecificationContent, SpecificationDraft, SpecificationSummary, SpecLanguage, TenantFacts } from "./specifications/types";
 import type { ApiRequestDefinitionDraft } from "./apiCatalog/postman";
 import type {
   Pack,
@@ -250,6 +251,17 @@ export const createFlowMatrix = (data: { clientId: string; classification: strin
 export const updateFlowMatrix = (id: string, data: Partial<{ classification: string }>) =>
   request<FlowMatrix>(`/flow-matrices/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteFlowMatrix = (id: string) => request<void>(`/flow-matrices/${id}`, { method: "DELETE" });
+
+// Spécifications
+export const listSpecifications = () => request<SpecificationSummary[]>("/specifications");
+export const getSpecification = (id: string) => request<Specification>(`/specifications/${id}`);
+export const readSpecificationTenant = (environmentId: string) =>
+  request<TenantFacts>("/specifications/read-tenant", { method: "POST", body: JSON.stringify({ environmentId }) });
+export const createSpecification = (data: SpecificationDraft & { clientId: string; platform: "isc"; language: SpecLanguage; classification: string }) =>
+  request<Specification & { matrixKept: boolean }>("/specifications", { method: "POST", body: JSON.stringify(data) });
+export const updateSpecification = (id: string, data: { content?: SpecificationContent; matrixId?: string | null }) =>
+  request<Specification>(`/specifications/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteSpecification = (id: string) => request<void>(`/specifications/${id}`, { method: "DELETE" });
 
 // Modèles de matrice de flux
 export const listFlowMatrixTemplates = () => request<FlowMatrixTemplate[]>("/flow-matrix-templates");

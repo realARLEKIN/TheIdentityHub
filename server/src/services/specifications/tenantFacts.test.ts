@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ACME } from "../visualizers/isc/__fixtures__/acme";
+import { endpointsOf, tenantFacts } from "./tenantFacts";
+import { SPECIFICATIONS_PACK } from "./pack";
+import type { IscRawModel } from "../visualizers/isc/load.service";
+
+test("only hosts and ports leave the connector attributes, never a credential", () => {
+  const found = endpointsOf({
+    domainSettings: [{ domainDN: "DC=acme,DC=com", user: "ACME\\svc", password: "P4ss", port: 636, useSSL: true, servers: ["dc01.acme.com"] }, { domainDN: "DC=lab,DC=acme,DC=com", servers: [] }],
+    IQServiceHost: "iqs01.acme.com",
+    IQServicePort: "5051",
+    useTLSForIQService: true,
+    IQServicePassword: "P4ss",
+    url: "jdbc:sqlserver://sql04.acme.com;databaseName=hr;password=P4ss",
+    genericWebServiceBaseUrl: "https://svc:P4ss@api.acme.com/v1?token=P4ss",
+    oracleUrl: "jdbc:oracle:thin:@ora.acme.com:1525:HR",
+    secretUrlToken: "P4ss",
+    description: "https://ignored.acme.com",
+  });
+  assert.deepEqual(found, [
+    { host: "dc01.acme.com", port: "636", protocol: "LDAPS" },
+    { host: "lab.acme.com", port: "389", protocol: "LDAP" },
+    { host: "iqs01.acme.com", port: "5051", protocol: "TLS", iqService: true },
+    { host: "sql04.acme.com", port: "1433", protocol: "TCP" },
+    { host: "api.acme.com", port: "443", protocol: "HTTPS" },
+    { host: "ora.acme.com", port: "1525", protocol: "TCP" },
+  ]);
+  assert.ok(!JSON.stringify(found).includes("P4ss"));
+  // Une appliance porte un secret : la requête du pack ne doit jamais lire l'objet entier.
+  assert.deepEqual(Object.keys(SPECIFICATIONS_PACK[0].request.extraction!.mapping!), ["name", "clusterId", "ipAddress", "type"]);
+});
+
+test("identity profiles become types; a named transform is explained by what it does", () => {
+  const data = { ...ACME, sources: [...ACME.sources, { raw: { id: "x", name: "LDAP", type: "LDAP", cluster: { id: "c1", name: "acme-prod" }, connectorAttributes: { host: "ldap.acme.com", useSSL: "true" } } }] } as unknown as IscRawModel["data"];
+  const facts = tenantFacts(data, { classification: "production", tenantName: "acme", host: "acme.identitynow.com", failed: [] }, [{ name: "VA-01", clusterId: "c1", ipAddress: "10.0.0.1" }]);
+  assert.deepEqual(facts.profiles.map((p) => [p.name, p.source]), [["Employees", "Workday"], ["Contractors", "Contractors"]]);
+  const of = (key: string) => facts.attributes.find((a) => a.key === key)!.rules;
+  assert.deepEqual(of("displayName")["ip-emp"], { steps: [{ key: "visualizer.isc.explain.concat", params: { list: 'Workday.FIRST_NAME, " ", Workday.LAST_NAME' } }], nested: false, transform: "Display Name" });
+  assert.deepEqual(of("title")["ip-emp"].steps, [{ key: "visualizer.isc.explain.lower", params: { input: "Workday.JOB_TITLE" } }]);
+  // Un transform dans un transform se lit étape par étape, le premier calcul d'abord.
+  assert.deepEqual(of("email")["ip-emp"].steps.map((s) => [s.key.split(".").pop(), s.params]), [["firstValid", { list: 'Active Directory.mail, Workday.EMAIL_ADDRESS_WORK, "none"' }], ["lower", { input: "@previous" }]]);
+  assert.equal(of("cloudLifecycleState")["ip-ctr"].nested, true);
+  assert.equal(of("cloudLifecycleState")["ip-emp"].rule, "LCS Calculation");
+  assert.equal(of("employeeType")["ip-emp"].nested, true);
+  assert.deepEqual(facts.customRules, ["LCS Calculation"]);
+  assert.deepEqual(facts.clusters, [{ name: "acme-prod", appliances: [{ name: "VA-01", address: "10.0.0.1" }] }]);
+  assert.deepEqual(facts.sources.at(-1), { name: "LDAP", type: "LDAP", cluster: "acme-prod", file: false, endpoints: [{ host: "ldap.acme.com", port: "636", protocol: "LDAPS" }] });
+  assert.equal(facts.sources.find((s) => s.name === "Contractors")!.file, true);
+});

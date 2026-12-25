@@ -30,7 +30,8 @@
     "display": "Affichage",
     "footerLabel": "Aide et réglages",
     "general": "Général",
-    "packs": "Packs"
+    "packs": "Packs",
+    "specifications": "Spécifications"
   },
   "common": {
     "save": "Enregistrer",
@@ -689,7 +690,9 @@
       "procedures_one": "{{count}} procédure",
       "procedures_other": "{{count}} procédures",
       "comparatorTypes_one": "{{count}} type de comparateur",
-      "comparatorTypes_other": "{{count}} types de comparateur"
+      "comparatorTypes_other": "{{count}} types de comparateur",
+      "specifications_one": "{{count}} spécification",
+      "specifications_other": "{{count}} spécifications"
     }
   },
   "console": {
@@ -2503,6 +2506,7 @@
         "procedure": "Procédure",
         "bulkScenario": "Scénario d'opération en masse",
         "flowMatrix": "Matrice de flux",
+        "specification": "Spécification",
         "zone": "Zone (matrice de flux)",
         "system": "Système (matrice de flux)",
         "connection": "Connexion (matrice de flux)",
@@ -3842,7 +3846,8 @@
     "features": {
       "visualizer": "Modèle d'identité",
       "comparator": "Comparateur d'environnements",
-      "schedules": "Planifications de fond"
+      "schedules": "Planifications de fond",
+      "specifications": "Spécifications"
     },
     "solution": "Solution : {{name}}",
     "missingCalls_one": "{{count}} appel manquant",
@@ -3957,5 +3962,338 @@
   "stepper": {
     "decrease": "Diminuer : {{label}}",
     "increase": "Augmenter : {{label}}"
+  },
+  "specifications": {
+    "title": "Spécifications",
+    "description": "Une spécification par client : d’où vient chaque choix, ce qui reste à confirmer, et le document à envoyer.",
+    "new": "Nouvelle spécification",
+    "empty": "Aucune spécification",
+    "emptyHint": "Partez d’un tenant existant ou d’un modèle standard, puis exportez le document.",
+    "deleteTitle": "Supprimer cette spécification ?",
+    "deleteDescription": "La spécification de {{client}} est supprimée. Sa matrice de flux est conservée.",
+    "deleted": "Spécification supprimée",
+    "deleteFailed": "La spécification n’a pas pu être supprimée.",
+    "updated": "Modifiée le {{date}}",
+    "noMatrix": "Aucune matrice de flux",
+    "openPoints_one": "{{count}} à confirmer",
+    "openPoints_other": "{{count}} à confirmer",
+    "noOpenPoint": "Rien à confirmer",
+    "languages": {
+      "en": "Anglais",
+      "fr": "Français"
+    },
+    "platforms": {
+      "isc": "SailPoint ISC"
+    },
+    "sections": {
+      "architecture": "Architecture",
+      "identityModel": "Modèle d’identité",
+      "document": "Document",
+      "access": "Accès à l’IGA",
+      "lifecycle": "Cycle de vie",
+      "processes": "Processus métier",
+      "reporting": "Rapports",
+      "certifications": "Certifications",
+      "notifications": "Notifications",
+      "branding": "Identité visuelle",
+      "later": "Plus tard",
+      "nav": "Sections de la spécification"
+    },
+    "status": {
+      "toConfirm": "À confirmer",
+      "confirmed": "Confirmé",
+      "read": "Lu sur le tenant"
+    },
+    "errors": {
+      "exists": "Ce client a déjà une spécification.",
+      "notIsc": "Cet environnement n’est pas un tenant SailPoint ISC.",
+      "saveFailed": "Non enregistré. Votre texte est toujours à l’écran : la prochaine modification l’enregistrera aussi.",
+      "loadFailed": "La spécification n’a pas pu être chargée."
+    },
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "notSaved": "Non enregistré",
+    "start": {
+      "title": "Nouvelle spécification",
+      "description": "La spécification est écrite une fois en termes neutres, puis traduite pour la plateforme cible.",
+      "client": "Client",
+      "clientPlaceholder": "Choisir un client",
+      "platform": "Plateforme cible",
+      "platformHint": "Saviynt arrivera dans une prochaine version.",
+      "language": "Langue du document",
+      "exists": "Ce client a déjà une spécification.",
+      "open": "L’ouvrir",
+      "noClient": "Créez d’abord un client : une spécification appartient à un client.",
+      "goToClients": "Aller aux clients",
+      "tenantTitle": "Lire un tenant existant",
+      "tenantDescription": "Pour un client qui utilise déjà la plateforme. Rien n’est écrit sur le tenant.",
+      "environment": "Environnement",
+      "environmentPlaceholder": "Choisir un environnement",
+      "noEnvironment": "Ce client n’a aucun environnement SailPoint ISC actif.",
+      "callsMissing": "Il manque des appels API à cette solution.",
+      "callsMissingAction": "Les ajouter",
+      "read": "Lire le tenant",
+      "reading": "Lecture du tenant…",
+      "readFailed": "Le tenant n’a pas pu être lu.",
+      "stepTitle": "Remplir étape par étape",
+      "stepDescription": "Pour une nouvelle intégration. Part d’un modèle standard où tout est à confirmer.",
+      "classification": "Environnement à décrire",
+      "create": "Commencer par l’architecture",
+      "createFailed": "La spécification n’a pas pu être créée.",
+      "matrixKept": "La matrice de flux de ce client était déjà remplie : elle est conservée telle quelle.",
+      "matrixWarning": "Ce client a déjà une matrice de flux pour {{classification}}. Elle est conservée telle quelle et les flux trouvés ici ne sont pas ajoutés."
+    },
+    "review": {
+      "title": "Vérifier ce que dit le tenant",
+      "description": "{{tenant}}, {{classification}}. Lecture seule : rien n’a été modifié sur le tenant.",
+      "back": "Retour",
+      "create": "Créer le brouillon",
+      "columns": {
+        "read": "Lu sur le tenant",
+        "found": "Trouvé",
+        "becomes": "Devient dans la spécification"
+      },
+      "rows": {
+        "clusters": "Clusters d’appliances virtuelles",
+        "sources": "Sources",
+        "flows": "Connexions dont l’adresse est connue",
+        "profiles": "Profils d’identité",
+        "attributes": "Attributs d’identité",
+        "transforms": "Transforms",
+        "rules": "Règles avec du code spécifique"
+      },
+      "becomes": {
+        "clusters": "Architecture : appliances virtuelles",
+        "sources": "Architecture : systèmes de la matrice de flux",
+        "flows": "Architecture : flux",
+        "profiles": "Modèle d’identité : un type d’identité chacun",
+        "attributes": "Modèle d’identité : attributs",
+        "transforms": "Modèle d’identité : calculs, écrits en toutes lettres",
+        "rules": "Modèle d’identité : nommées et laissées à confirmer. Leur code n’est pas copié."
+      },
+      "cannotTitle": "Ce que le tenant ne peut pas dire",
+      "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
+      "cannot": {
+        "zones": "Les zones réseau, et les adresses IP quand une source utilise un nom DNS",
+        "why": "Pourquoi une règle existe et qui l’a demandée",
+        "planned": "Ce qui est prévu mais pas encore configuré"
+      },
+      "failedTitle": "Certaines lectures ont échoué",
+      "failedIntro": "Il manquera au brouillon :",
+      "failed": {
+        "isc_sources_list": "Les sources",
+        "isc_identityProfiles_list": "Les profils d’identité",
+        "isc_identityAttributes_list": "Les noms des attributs d’identité",
+        "isc_transforms_list": "Les transforms",
+        "isc_managedClients_list": "Les appliances virtuelles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:remote-client:read)."
+      },
+      "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
+    },
+    "points": {
+      "cluster": "Nombre et adresses des appliances de {{name}}",
+      "flow": "Flux de {{source}} vers {{destination}} ({{port}})",
+      "zones": "Zone réseau de : {{systems}}",
+      "attribute": "Règle de l’attribut {{name}}"
+    },
+    "editor": {
+      "status": "État",
+      "question": "Question à poser",
+      "questionPlaceholder": "Que reste-t-il à savoir ?",
+      "owner": "Qui peut répondre",
+      "confirm": "Marquer comme confirmé",
+      "statusOf": "État de {{name}} : {{status}}"
+    },
+    "architecture": {
+      "description": "Comment la plateforme se connecte aux systèmes du client. Le schéma est dessiné à partir de la matrice de flux ci-dessous.",
+      "diagram": "Schéma d’architecture",
+      "diagramEmpty": "Le schéma apparaît dès que la matrice de flux contient des systèmes.",
+      "diagramFailed": "Le schéma n’a pas pu être dessiné.",
+      "clusters": "Appliances virtuelles",
+      "clusterName": "Nom du cluster",
+      "clusterNameHint": "Le même nom que son système dans la matrice de flux.",
+      "count": "Combien d’appliances ?",
+      "countHint": "À partir de deux, le service continue si l’une s’arrête.",
+      "addresses": "Adresses",
+      "addCluster": "Ajouter un cluster",
+      "newCluster": "Nouveau cluster",
+      "removeCluster": "Retirer ce cluster",
+      "flows": "Matrice de flux",
+      "flowsHint": "La matrice de flux du client : modifiez-la ici ou là-bas.",
+      "matrix": "Matrice de flux utilisée",
+      "noMatrix": "Aucune matrice de flux liée",
+      "noMatrixHint": "Créez-en une sur la fiche du client, puis choisissez-la ici.",
+      "addFlow": "Ajouter un flux",
+      "editMatrix": "Zones et systèmes",
+      "flowsEmpty": "Aucun flux.",
+      "source": "Source",
+      "destination": "Destination",
+      "address": "Nom ou IP",
+      "zone": "Zone",
+      "port": "Port",
+      "status": "État",
+      "actions": "Actions"
+    },
+    "identity": {
+      "description": "D’où vient chaque attribut et comment il est calculé, par type d’identité. Choisissez un attribut pour le modifier.",
+      "attribute": "Attribut",
+      "empty": "Aucun attribut.",
+      "pick": "Choisissez un attribut pour voir sa règle.",
+      "addAttribute": "Ajouter un attribut",
+      "addType": "Ajouter un type d’identité",
+      "newAttribute": "Nouvel attribut",
+      "newType": "Nouveau type",
+      "typeName": "Nom du type d’identité",
+      "removeType": "Retirer ce type d’identité ?",
+      "removeTypeDescription": "La colonne {{name}} et ses valeurs sont retirées.",
+      "removeAttribute": "Retirer cet attribut ?",
+      "removeAttributeDescription": "{{name}} est retiré de la spécification.",
+      "name": "Nom",
+      "rule": "Règle, telle qu’elle se lit dans le document",
+      "ruleHint": "Laissez vide quand le tableau en dit déjà assez.",
+      "example": "Exemple",
+      "platform": "Dans {{platform}}",
+      "platformHint": "Gardé pour la configuration. Absent du document."
+    },
+    "preview": {
+      "description": "Voici ce que reçoit le client. Le document suit chaque modification.",
+      "word": "Télécharger le fichier Word",
+      "wordFailed": "Le fichier Word n’a pas pu être créé."
+    },
+    "next": "Suite : {{section}}",
+    "draft": {
+      "unknownPort": "Quelle adresse et quel port utilise {{system}} ?",
+      "unknownAppliances": "Combien d’appliances compte {{cluster}}, et à quelles adresses ?",
+      "customRule": "Pourquoi la règle « {{name}} » existe-t-elle, et un calcul standard peut-il la remplacer ?",
+      "usesRule": "{{profile}} : règle « {{name}} », code spécifique",
+      "usesTransform": "{{profile}} : transform « {{name}} »",
+      "previous": "le résultat",
+      "nested": "Le calcul enchaîne plusieurs étapes imbriquées : écrivez-le en une phrase simple."
+    },
+    "document": {
+      "title": "Spécification de gouvernance des identités",
+      "subtitle_zero": "{{client}}. Brouillon du {{date}}, plus rien à confirmer.",
+      "subtitle_one": "{{client}}. Brouillon du {{date}}, {{count}} point à confirmer.",
+      "subtitle_other": "{{client}}. Brouillon du {{date}}, {{count}} points à confirmer.",
+      "cloud": "SailPoint Identity Security Cloud fonctionne dans le cloud de SailPoint.",
+      "appliances_one": "{{count}} appliance virtuelle sur le réseau du client le relie aux systèmes du client.",
+      "appliances_other": "{{count}} appliances virtuelles sur le réseau du client le relient aux systèmes du client.",
+      "targets_one": "Elles joignent {{count}} système.",
+      "targets_other": "Elles joignent {{count}} systèmes.",
+      "outbound": "Les appliances n’ouvrent que des connexions sortantes : aucun port entrant n’est nécessaire.",
+      "cluster": "Cluster",
+      "count": "Appliances",
+      "addresses": "Adresses",
+      "source": "Source",
+      "destination": "Destination",
+      "zones": "Zones",
+      "fromTo": "{{from}} vers {{to}}",
+      "port": "Port",
+      "statusColumn": "État",
+      "status": {
+        "toConfirm": "À confirmer",
+        "confirmed": "Validé",
+        "read": "Tel que configuré"
+      },
+      "types_one": "{{count}} type d’identité est géré : {{names}}.",
+      "types_other": "{{count}} types d’identité sont gérés : {{names}}.",
+      "attributes": "Attributs",
+      "attribute": "Attribut",
+      "calculations": "Calculs",
+      "rule": "Règle",
+      "example": "Exemple",
+      "points": "Points à confirmer",
+      "section": "Section",
+      "point": "Point",
+      "owner": "Qui peut répondre"
+    },
+    "standard": {
+      "zones": {
+        "cloud": "Cloud SailPoint",
+        "admin": "Réseau d’administration du client",
+        "internal": "Réseau interne du client"
+      },
+      "systems": {
+        "users": "Utilisateurs et admins",
+        "cluster": "Cluster VA",
+        "hr": "Système RH"
+      },
+      "types": {
+        "employee": "Employé",
+        "contractor": "Prestataire"
+      },
+      "attributes": {
+        "employeeNumber": {
+          "name": "Matricule",
+          "employee": "Système RH : matricule",
+          "contractor": "« C » + numéro du prestataire",
+          "rule": "Copié tel quel pour les employés. Les prestataires ont la lettre C devant, pour que deux numéros ne se confondent jamais.",
+          "example": "20418 pour un employé, C20418 pour un prestataire",
+          "platform": "Correspondance du profil d’identité. Transform « concat » pour les prestataires."
+        },
+        "firstName": {
+          "name": "Prénom",
+          "employee": "Système RH : prénom",
+          "contractor": "Système RH : prénom"
+        },
+        "lastName": {
+          "name": "Nom",
+          "employee": "Système RH : nom",
+          "contractor": "Système RH : nom"
+        },
+        "displayName": {
+          "name": "Nom affiché",
+          "employee": "Prénom + NOM",
+          "contractor": "Idem + « (ext) »",
+          "rule": "Prénom, une espace, puis le nom en capitales. Les prestataires finissent par (ext).",
+          "example": "Zoé MÜLLER-COSTA (ext)",
+          "platform": "Transforms « concat » et « upper », un par profil d’identité."
+        },
+        "login": {
+          "name": "Identifiant",
+          "employee": "Initiale du prénom + nom",
+          "contractor": "Idem",
+          "rule": "Initiale du prénom et nom, en minuscules, sans accent ni ponctuation, 20 caractères au plus. Un numéro est ajouté si l’identifiant est pris.",
+          "example": "zmullercosta, puis zmullercosta1",
+          "platform": "Générateur d’identifiant dans le profil de création Active Directory. L’identité relit ensuite l’identifiant sur le compte."
+        },
+        "email": {
+          "name": "E-mail",
+          "employee": "prenom.nom@example.com",
+          "contractor": "prenom.nom@ext.example.com",
+          "rule": "Prénom, un point, nom, en minuscules, sans accent. Un numéro est ajouté si l’adresse est prise.",
+          "example": "zoe.muller-costa@example.com",
+          "platform": "Générateur d’identifiant dans le profil de création Active Directory. L’identité relit ensuite l’adresse sur le compte."
+        },
+        "department": {
+          "name": "Service",
+          "employee": "Système RH : service",
+          "contractor": "Service du référent"
+        },
+        "manager": {
+          "name": "Responsable",
+          "employee": "Système RH : responsable",
+          "contractor": "Référent du contrat",
+          "platform": "Corrélation du responsable sur chaque source."
+        },
+        "startDate": {
+          "name": "Date de début",
+          "employee": "Système RH : date d’embauche",
+          "contractor": "Système RH : début du contrat"
+        },
+        "endDate": {
+          "name": "Date de fin",
+          "employee": "Système RH : date de départ",
+          "contractor": "Système RH : fin du contrat"
+        },
+        "lifecycleState": {
+          "name": "État du cycle de vie",
+          "employee": "Calculé à partir des dates",
+          "contractor": "Idem",
+          "rule": "Avant la date de début : pré-arrivée. Entre les deux dates : actif. Après la date de fin : inactif.",
+          "example": "Une date de fin au 31/03/2027 rend l’identité inactive le 01/04/2027",
+          "platform": "Transforms « dateCompare »."
+        }
+      }
+    }
   }
 }

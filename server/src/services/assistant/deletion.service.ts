@@ -101,12 +101,13 @@ export async function planSuppression(type: string, id: string | undefined): Pro
 
   switch (type) {
     case "client": {
-      const [envs, matrices] = await Promise.all([
+      const [envs, matrices, specification] = await Promise.all([
         prisma.environment.findMany({ where: { clientId: id }, select: { tenantName: true, classification: true } }),
         prisma.flowMatrix.findMany({ where: { clientId: id }, select: { classification: true } }),
+        prisma.specification.findUnique({ where: { clientId: id }, select: { platform: true } }),
       ]);
       return plan(
-        [...dep("environment", "deleted", envs.map((e) => `${e.tenantName} (${e.classification})`)), ...dep("flowMatrix", "deleted", matrices.map((m) => m.classification))],
+        [...dep("environment", "deleted", envs.map((e) => `${e.tenantName} (${e.classification})`)), ...dep("flowMatrix", "deleted", matrices.map((m) => m.classification)), ...dep("specification", "deleted", specification ? [specification.platform] : [])],
         [enCascade]
       );
     }

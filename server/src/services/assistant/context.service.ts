@@ -76,7 +76,7 @@ function parseJson<T>(raw: string | null | undefined, defaultValue: T): T {
 /** « ⚠ lue par … » : signale qu'une modification peut casser une fonctionnalité clé. */
 function lueePar(key: string | undefined): string {
   if (!key) return "";
-  const f = fonctionnalitesDe(key).map((x) => `${{ visualizer: "identity model", comparator: "comparator", schedules: "schedules calendar" }[x.feature]} ${x.kit}`);
+  const f = fonctionnalitesDe(key).map((x) => `${{ visualizer: "identity model", comparator: "comparator", schedules: "schedules calendar", specifications: "specifications" }[x.feature]} ${x.kit}`);
   return f.length ? ` · ⚠ read by: ${[...new Set(f)].join(", ")}` : "";
 }
 

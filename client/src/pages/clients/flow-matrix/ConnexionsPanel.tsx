@@ -59,7 +59,8 @@ export function EditConnexionDialog({
   onOpenChange: onOpenChangeControle,
 }: {
   matrixId: string;
-  connection: Connection;
+  /** Absente : la boîte crée une connexion. */
+  connection?: Connection;
   /** Absent quand la boîte est pilotée de l'extérieur (clic dans le diagramme). */
   trigger?: React.ReactElement;
   open?: boolean;
@@ -71,27 +72,31 @@ export function EditConnexionDialog({
   const open = controle ? openControle : openInterne;
   const setOpen = (v: boolean) => (controle ? onOpenChangeControle?.(v) : setOpenInterne(v));
   const { data: systems } = useSystemes(matrixId);
-  const [sourceId, setSourceId] = useState(connection.sourceId);
-  const [destinationId, setDestinationId] = useState(connection.destinationId);
-  const [protocol, setProtocole] = useState(connection.protocol);
-  const [port, setPort] = useState(connection.port);
+  const [sourceId, setSourceId] = useState(connection?.sourceId ?? "");
+  const [destinationId, setDestinationId] = useState(connection?.destinationId ?? "");
+  const [protocol, setProtocole] = useState(connection?.protocol ?? "");
+  const [port, setPort] = useState(connection?.port ?? "");
   const updateConnexion = useUpdateConnexion(matrixId);
+  const createConnexion = useCreateConnexion(matrixId);
 
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
-      setSourceId(connection.sourceId);
-      setDestinationId(connection.destinationId);
-      setProtocole(connection.protocol);
-      setPort(connection.port);
+      setSourceId(connection?.sourceId ?? "");
+      setDestinationId(connection?.destinationId ?? "");
+      setProtocole(connection?.protocol ?? "");
+      setPort(connection?.port ?? "");
     }
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await updateConnexion.mutateAsync({ id: connection.id, data: { sourceId, destinationId, protocol, port } });
-      toast.success(t("flowMatrix.connexions.updateSuccess"));
+      const data = { sourceId, destinationId, protocol, port };
+      if (connection) {
+        await updateConnexion.mutateAsync({ id: connection.id, data });
+        toast.success(t("flowMatrix.connexions.updateSuccess"));
+      } else await createConnexion.mutateAsync(data);
       setOpen(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("flowMatrix.connexions.saveFailed"));
@@ -103,7 +108,7 @@ export function EditConnexionDialog({
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("flowMatrix.connexions.editTitle")}</DialogTitle>
+          <DialogTitle>{t(connection ? "flowMatrix.connexions.editTitle" : "flowMatrix.connexions.new")}</DialogTitle>
         </DialogHeader>
         <form className="space-y-4" onSubmit={onSubmit}>
           <div className="grid grid-cols-2 gap-4">
@@ -141,9 +146,9 @@ export function EditConnexionDialog({
           <DialogFooter>
             <Button
               type="submit"
-              disabled={updateConnexion.isPending || !sourceId || !destinationId || sourceId === destinationId}
+              disabled={updateConnexion.isPending || createConnexion.isPending || !sourceId || !destinationId || sourceId === destinationId}
             >
-              {t("common.save")}
+              {t(connection ? "common.save" : "common.create")}
             </Button>
           </DialogFooter>
         </form>

@@ -16,6 +16,7 @@ model Client {
   updatedAt      DateTime        @updatedAt @map("updated_at")
   environments Environment[]
   flowMatrices   FlowMatrix[]
+  specification  Specification?
 
   @@map("clients")
 }
@@ -137,10 +138,29 @@ model FlowMatrix {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   zones          Zone[]
   systems       System[]
+  specifications Specification[]
 
   @@unique([clientId, classification])
   @@index([clientId])
   @@map("flow_matrices")
+}
+
+/// Spécification d'un client, une seule par client. Les flux restent dans la matrice liée
+/// (`matrixId`) ; `content` (JSON) ne garde que ce que la matrice ne dit pas.
+model Specification {
+  id        String      @id @default(cuid())
+  clientId  String      @unique @map("client_id")
+  client    Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  matrixId  String?     @map("matrix_id")
+  matrix    FlowMatrix? @relation(fields: [matrixId], references: [id], onDelete: SetNull)
+  platform  String      @default("isc")
+  language  String      @default("en")
+  content   String
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@index([matrixId])
+  @@map("specifications")
 }
 
 // Modèle de matrice de flux — architecture type, réapplicable sur n'importe quelle matrice.

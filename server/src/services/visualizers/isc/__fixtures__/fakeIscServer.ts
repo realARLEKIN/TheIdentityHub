@@ -149,7 +149,18 @@ async function resource(req: http.IncomingMessage, u: URL, send: (code: number, 
   return true;
 }
 // Tenant B : mêmes sources, ids différents (comme deux tenants réels), pour éprouver les références par nom.
-const sources = raw(ACME.sources).map((s) => (B ? { ...(s as Obj), id: `${(s as Obj).id}-b` } : s));
+// Connexions, avec les faux identifiants que contient un vrai tenant : la lecture d'une spécification ne doit rien en sortir.
+const CONNECTIONS: Record<string, Obj> = {
+  wd: { url: "https://svc:Hunter2@acme.workday.example/ccx/service", password: "Hunter2" },
+  ad: { domainSettings: [{ domainDN: "DC=acme,DC=example", user: "ACME\\svc-isc", password: "Hunter2", port: "636", useSSL: true, servers: ["dc01.acme.example", "10.20.1.10"] }], IQServiceHost: "iqs01.acme.example", IQServicePort: "5051", useTLSForIQService: true, IQServicePassword: "Hunter2" },
+  snow: { url: "https://acme.service-now.example", client_secret: "Hunter2" },
+};
+const CLUSTER = { type: "CLUSTER", id: "cl-1", name: "acme-prod" };
+const appliances = ["VA-01", "VA-02"].map((name, i) => ({ id: `va-${i}`, name, clusterId: CLUSTER.id, ipAddress: `10.20.4.1${i + 1}`, type: "VA", secret: "Hunter2" }));
+const sources = raw(ACME.sources).map((s) => {
+  const src = { ...(s as Obj), cluster: CLUSTER, connectorAttributes: CONNECTIONS[String((s as Obj).id)] ?? {} };
+  return B ? { ...src, id: `${(s as Obj).id}-b` } : src;
+});
 const sid = (id: string) => id.replace(/-b$/, "");
 let polls = 0;
 http.createServer(async (req, res) => {
@@ -163,6 +174,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/oauth/token") return send(200, { access_token: "tok", expires_in: 600 });
   const page = (all: unknown[]) => { const off = +(u.searchParams.get("offset") || 0), lim = +(u.searchParams.get("limit") || 1000); return send(200, all.slice(off, off + lim)); };
   if (u.pathname === "/v3/sources") return page(sources);
+  if (u.pathname === "/managed-clients/v1") return page(appliances);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));
   if (u.pathname === "/v3/transforms") return page(raw(ACME.transforms));

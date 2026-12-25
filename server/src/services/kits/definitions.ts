@@ -1,6 +1,7 @@
 import type { AuthDefinition } from "../../schemas/authDefinition.schema";
 import { ISC_PACK_FOLDER, ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 import { COMPARATOR_PACKS, type CatalogEntry } from "../comparator/packs";
+import { SPECIFICATIONS_FOLDER, SPECIFICATIONS_PACK } from "../specifications/pack";
 import { SCHEDULE_PACKS, SCHEDULES_FOLDER } from "../visualizers/schedules/pack";
 
 /**
@@ -17,7 +18,7 @@ export const SHARED_FOLDER = "Shared calls";
 export type KitKey = "isc" | "saviynt";
 
 export type KitFeature = {
-  key: "visualizer" | "comparator" | "schedules";
+  key: "visualizer" | "comparator" | "schedules" | "specifications";
   /** Dossier du catalogue où la fonctionnalité range ses appels. */
   folder: string;
   catalog: CatalogEntry[];
@@ -59,6 +60,7 @@ export const KITS: Record<KitKey, Kit> = {
       { key: "visualizer", folder: ISC_PACK_FOLDER, catalog: ISC_STARTER_PACK.map((e) => ({ capability: e.capability, request: e.request })) },
       { key: "comparator", folder: COMPARATOR_PACKS.isc.folder, catalog: COMPARATOR_PACKS.isc.catalog },
       { key: "schedules", folder: SCHEDULES_FOLDER, catalog: catalogOf(SCHEDULE_PACKS.isc) },
+      { key: "specifications", folder: SPECIFICATIONS_FOLDER, catalog: SPECIFICATIONS_PACK },
     ],
   },
   saviynt: {

@@ -12,6 +12,7 @@ import {
   LayoutTemplate,
   LifeBuoy,
   CalendarClock, Network,
+  NotebookPen,
   PackageOpen,
   Puzzle,
   Send,
@@ -42,6 +43,7 @@ export const MAIN_NAV: NavEntry[] = [
   { href: "/supervision", labelKey: "nav.supervision", icon: Activity, tour: "nav-supervision" },
   { href: "/bulk-operations", labelKey: "nav.bulkOperations", icon: Layers, tour: "nav-bulk" },
   { href: "/comparator", labelKey: "nav.comparator", icon: GitCompareArrows, tour: "nav-comparator" },
+  { href: "/specifications", labelKey: "nav.specifications", icon: NotebookPen, tour: "nav-specifications" },
   { href: "/procedures", labelKey: "nav.procedures", icon: BookText, tour: "nav-procedures" },
 ];
 

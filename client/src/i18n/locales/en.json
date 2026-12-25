@@ -30,7 +30,8 @@
     "display": "Display",
     "footerLabel": "Help and settings",
     "general": "General",
-    "packs": "Packs"
+    "packs": "Packs",
+    "specifications": "Specifications"
   },
   "common": {
     "save": "Save",
@@ -689,7 +690,9 @@
       "procedures_one": "{{count}} procedure",
       "procedures_other": "{{count}} procedures",
       "comparatorTypes_one": "{{count}} comparator type",
-      "comparatorTypes_other": "{{count}} comparator types"
+      "comparatorTypes_other": "{{count}} comparator types",
+      "specifications_one": "{{count}} specification",
+      "specifications_other": "{{count}} specifications"
     }
   },
   "console": {
@@ -2503,6 +2506,7 @@
         "procedure": "Procedure",
         "bulkScenario": "Bulk operation scenario",
         "flowMatrix": "Flow matrix",
+        "specification": "Specification",
         "zone": "Zone (flow matrix)",
         "system": "System (flow matrix)",
         "connection": "Connection (flow matrix)",
@@ -3842,7 +3846,8 @@
     "features": {
       "visualizer": "Identity model",
       "comparator": "Environment comparator",
-      "schedules": "Background schedules"
+      "schedules": "Background schedules",
+      "specifications": "Specifications"
     },
     "solution": "Solution: {{name}}",
     "missingCalls_one": "{{count}} call missing",
@@ -3957,5 +3962,338 @@
   "stepper": {
     "decrease": "Decrease {{label}}",
     "increase": "Increase {{label}}"
+  },
+  "specifications": {
+    "title": "Specifications",
+    "description": "One specification per client: where each choice comes from, what is still to confirm, and the document to send.",
+    "new": "New specification",
+    "empty": "No specification yet",
+    "emptyHint": "Start from an existing tenant or from a standard model, then export the document.",
+    "deleteTitle": "Delete this specification?",
+    "deleteDescription": "The specification of {{client}} is deleted. Its flow matrix is kept.",
+    "deleted": "Specification deleted",
+    "deleteFailed": "The specification could not be deleted.",
+    "updated": "Updated {{date}}",
+    "noMatrix": "No flow matrix",
+    "openPoints_one": "{{count}} to confirm",
+    "openPoints_other": "{{count}} to confirm",
+    "noOpenPoint": "Nothing to confirm",
+    "languages": {
+      "en": "English",
+      "fr": "French"
+    },
+    "platforms": {
+      "isc": "SailPoint ISC"
+    },
+    "sections": {
+      "architecture": "Architecture",
+      "identityModel": "Identity model",
+      "document": "Document",
+      "access": "Accessing the IGA",
+      "lifecycle": "Lifecycle events",
+      "processes": "Business processes",
+      "reporting": "Reporting",
+      "certifications": "Certifications",
+      "notifications": "Notifications",
+      "branding": "Branding",
+      "later": "Later",
+      "nav": "Specification sections"
+    },
+    "status": {
+      "toConfirm": "To confirm",
+      "confirmed": "Confirmed",
+      "read": "Read from tenant"
+    },
+    "errors": {
+      "exists": "This client already has a specification.",
+      "notIsc": "This environment is not a SailPoint ISC tenant.",
+      "saveFailed": "Not saved. Your text is still on screen: the next change saves it too.",
+      "loadFailed": "The specification could not be loaded."
+    },
+    "saving": "Saving…",
+    "saved": "Saved",
+    "notSaved": "Not saved",
+    "start": {
+      "title": "New specification",
+      "description": "The specification is written once in neutral terms, then translated for the target platform.",
+      "client": "Client",
+      "clientPlaceholder": "Choose a client",
+      "platform": "Target platform",
+      "platformHint": "Saviynt comes in a later version.",
+      "language": "Document language",
+      "exists": "This client already has a specification.",
+      "open": "Open it",
+      "noClient": "Create a client first: a specification belongs to a client.",
+      "goToClients": "Go to clients",
+      "tenantTitle": "Read an existing tenant",
+      "tenantDescription": "For a client who already runs the platform. Nothing is written to the tenant.",
+      "environment": "Environment",
+      "environmentPlaceholder": "Choose an environment",
+      "noEnvironment": "This client has no active SailPoint ISC environment.",
+      "callsMissing": "This solution lacks some API calls.",
+      "callsMissingAction": "Add them",
+      "read": "Read the tenant",
+      "reading": "Reading the tenant…",
+      "readFailed": "The tenant could not be read.",
+      "stepTitle": "Fill it in step by step",
+      "stepDescription": "For a new integration. Starts from a standard model, where everything is to confirm.",
+      "classification": "Environment to describe",
+      "create": "Start with Architecture",
+      "createFailed": "The specification could not be created.",
+      "matrixKept": "The flow matrix of this client was already filled in: it is kept as it is.",
+      "matrixWarning": "This client already has a flow matrix for {{classification}}. It is kept as it is and the flows found here are not added."
+    },
+    "review": {
+      "title": "Review what the tenant says",
+      "description": "{{tenant}}, {{classification}}. Read only: nothing was changed on the tenant.",
+      "back": "Back",
+      "create": "Create the draft",
+      "columns": {
+        "read": "Read on the tenant",
+        "found": "Found",
+        "becomes": "Becomes in the specification"
+      },
+      "rows": {
+        "clusters": "Virtual appliance clusters",
+        "sources": "Sources",
+        "flows": "Connections with a known address",
+        "profiles": "Identity profiles",
+        "attributes": "Identity attributes",
+        "transforms": "Transforms",
+        "rules": "Rules with custom code"
+      },
+      "becomes": {
+        "clusters": "Architecture: virtual appliances",
+        "sources": "Architecture: systems of the flow matrix",
+        "flows": "Architecture: flows",
+        "profiles": "Identity model: one identity type each",
+        "attributes": "Identity model: attributes",
+        "transforms": "Identity model: calculations, written in words",
+        "rules": "Identity model: named and left to confirm. Their code is not copied."
+      },
+      "cannotTitle": "What the tenant cannot say",
+      "cannotIntro": "The draft leaves these open for you and the client:",
+      "cannot": {
+        "zones": "Network zones, and IP addresses when a source uses a DNS name",
+        "why": "Why a rule exists and who asked for it",
+        "planned": "What is planned but not configured yet"
+      },
+      "failedTitle": "Some reads failed",
+      "failedIntro": "The draft will be missing:",
+      "failed": {
+        "isc_sources_list": "Sources",
+        "isc_identityProfiles_list": "Identity profiles",
+        "isc_identityAttributes_list": "Names of the identity attributes",
+        "isc_transforms_list": "Transforms",
+        "isc_managedClients_list": "Virtual appliances. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:remote-client:read)."
+      },
+      "secrets": "Passwords, tokens and connector secrets are never read into a specification."
+    },
+    "points": {
+      "cluster": "Number and addresses of the appliances of {{name}}",
+      "flow": "Flow from {{source}} to {{destination}} ({{port}})",
+      "zones": "Network zone of: {{systems}}",
+      "attribute": "Rule of the attribute {{name}}"
+    },
+    "editor": {
+      "status": "Status",
+      "question": "Question to ask",
+      "questionPlaceholder": "What is still unknown?",
+      "owner": "Who can answer",
+      "confirm": "Mark as confirmed",
+      "statusOf": "Status of {{name}}: {{status}}"
+    },
+    "architecture": {
+      "description": "How the platform connects to the client’s systems. The diagram is drawn from the flow matrix below.",
+      "diagram": "Architecture diagram",
+      "diagramEmpty": "The diagram appears once the flow matrix has systems.",
+      "diagramFailed": "The diagram could not be drawn.",
+      "clusters": "Virtual appliances",
+      "clusterName": "Cluster name",
+      "clusterNameHint": "Same name as its system in the flow matrix.",
+      "count": "How many appliances?",
+      "countHint": "Two or more keep the service running if one stops.",
+      "addresses": "Addresses",
+      "addCluster": "Add a cluster",
+      "newCluster": "New cluster",
+      "removeCluster": "Remove this cluster",
+      "flows": "Flow matrix",
+      "flowsHint": "The client’s own flow matrix: edit it here or there.",
+      "matrix": "Flow matrix used",
+      "noMatrix": "No flow matrix linked",
+      "noMatrixHint": "Create one on the client’s page, then choose it here.",
+      "addFlow": "Add a flow",
+      "editMatrix": "Zones and systems",
+      "flowsEmpty": "No flow yet.",
+      "source": "Source",
+      "destination": "Destination",
+      "address": "Name or IP",
+      "zone": "Zone",
+      "port": "Port",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "identity": {
+      "description": "Where each attribute comes from and how it is calculated, per identity type. Pick an attribute to edit it.",
+      "attribute": "Attribute",
+      "empty": "No attribute yet.",
+      "pick": "Pick an attribute to see its rule.",
+      "addAttribute": "Add an attribute",
+      "addType": "Add an identity type",
+      "newAttribute": "New attribute",
+      "newType": "New type",
+      "typeName": "Name of the identity type",
+      "removeType": "Remove this identity type?",
+      "removeTypeDescription": "The column {{name}} and its values are removed.",
+      "removeAttribute": "Remove this attribute?",
+      "removeAttributeDescription": "{{name}} is removed from the specification.",
+      "name": "Name",
+      "rule": "Rule, as it reads in the document",
+      "ruleHint": "Leave it empty when the table already says enough.",
+      "example": "Example",
+      "platform": "In {{platform}}",
+      "platformHint": "Kept for the build. Not printed in the document."
+    },
+    "preview": {
+      "description": "This is what the client receives. It follows every change.",
+      "word": "Download Word file",
+      "wordFailed": "The Word file could not be created."
+    },
+    "next": "Next: {{section}}",
+    "draft": {
+      "unknownPort": "Which address and port does {{system}} use?",
+      "unknownAppliances": "How many appliances does {{cluster}} have, and at which addresses?",
+      "customRule": "Why does the rule “{{name}}” exist, and can a standard calculation replace it?",
+      "usesRule": "{{profile}}: rule “{{name}}”, custom code",
+      "usesTransform": "{{profile}}: transform “{{name}}”",
+      "previous": "the result",
+      "nested": "The calculation has several nested steps: write it in one plain sentence."
+    },
+    "document": {
+      "title": "Identity governance specification",
+      "subtitle_zero": "{{client}}. Draft of {{date}}, nothing left to confirm.",
+      "subtitle_one": "{{client}}. Draft of {{date}}, {{count}} point to confirm.",
+      "subtitle_other": "{{client}}. Draft of {{date}}, {{count}} points to confirm.",
+      "cloud": "SailPoint Identity Security Cloud runs in SailPoint’s cloud.",
+      "appliances_one": "{{count}} virtual appliance on the client’s network connects it to the client’s systems.",
+      "appliances_other": "{{count}} virtual appliances on the client’s network connect it to the client’s systems.",
+      "targets_one": "They reach {{count}} system.",
+      "targets_other": "They reach {{count}} systems.",
+      "outbound": "The appliances only open outbound connections, so no inbound port is needed.",
+      "cluster": "Cluster",
+      "count": "Appliances",
+      "addresses": "Addresses",
+      "source": "Source",
+      "destination": "Destination",
+      "zones": "Zones",
+      "fromTo": "{{from}} to {{to}}",
+      "port": "Port",
+      "statusColumn": "Status",
+      "status": {
+        "toConfirm": "To confirm",
+        "confirmed": "Agreed",
+        "read": "As configured"
+      },
+      "types_one": "{{count}} identity type is managed: {{names}}.",
+      "types_other": "{{count}} identity types are managed: {{names}}.",
+      "attributes": "Attributes",
+      "attribute": "Attribute",
+      "calculations": "Calculations",
+      "rule": "Rule",
+      "example": "Example",
+      "points": "Points to confirm",
+      "section": "Section",
+      "point": "Point",
+      "owner": "Who can answer"
+    },
+    "standard": {
+      "zones": {
+        "cloud": "SailPoint cloud",
+        "admin": "Client admin network",
+        "internal": "Client internal network"
+      },
+      "systems": {
+        "users": "Users and admins",
+        "cluster": "VA cluster",
+        "hr": "HR system"
+      },
+      "types": {
+        "employee": "Employee",
+        "contractor": "Contractor"
+      },
+      "attributes": {
+        "employeeNumber": {
+          "name": "Employee number",
+          "employee": "HR system: employee number",
+          "contractor": "“C” + contractor number",
+          "rule": "Copied as is for employees. Contractors get the letter C in front, so numbers never collide.",
+          "example": "20418 for an employee, C20418 for a contractor",
+          "platform": "Identity profile mapping. Contractors use a “concat” transform."
+        },
+        "firstName": {
+          "name": "First name",
+          "employee": "HR system: first name",
+          "contractor": "HR system: first name"
+        },
+        "lastName": {
+          "name": "Last name",
+          "employee": "HR system: last name",
+          "contractor": "HR system: last name"
+        },
+        "displayName": {
+          "name": "Display name",
+          "employee": "First name + LAST NAME",
+          "contractor": "Same + “(ext)”",
+          "rule": "First name, a space, then the last name in capitals. Contractors end with (ext).",
+          "example": "Zoé MÜLLER-COSTA (ext)",
+          "platform": "“concat” and “upper” transforms, one per identity profile."
+        },
+        "login": {
+          "name": "Login",
+          "employee": "First initial + last name",
+          "contractor": "Same",
+          "rule": "First initial and last name, lower case, without accents or punctuation, 20 characters at most. A number is added if the login is taken.",
+          "example": "zmullercosta, then zmullercosta1",
+          "platform": "Username generator in the Active Directory create profile. The identity then reads the login back from the account."
+        },
+        "email": {
+          "name": "Email",
+          "employee": "first.last@example.com",
+          "contractor": "first.last@ext.example.com",
+          "rule": "First name, a dot, last name, lower case, without accents. A number is added if the address is taken.",
+          "example": "zoe.muller-costa@example.com",
+          "platform": "Username generator in the Active Directory create profile. The identity then reads the address back from the account."
+        },
+        "department": {
+          "name": "Department",
+          "employee": "HR system: department",
+          "contractor": "Department of the sponsor"
+        },
+        "manager": {
+          "name": "Manager",
+          "employee": "HR system: manager",
+          "contractor": "Sponsor of the contract",
+          "platform": "Manager correlation on each source."
+        },
+        "startDate": {
+          "name": "Start date",
+          "employee": "HR system: hire date",
+          "contractor": "HR system: contract start"
+        },
+        "endDate": {
+          "name": "End date",
+          "employee": "HR system: termination date",
+          "contractor": "HR system: contract end"
+        },
+        "lifecycleState": {
+          "name": "Lifecycle state",
+          "employee": "Calculated from the dates",
+          "contractor": "Same",
+          "rule": "Before the start date: Pre-hire. Between both dates: Active. After the end date: Inactive.",
+          "example": "End date 2027-03-31 becomes Inactive on 2027-04-01",
+          "platform": "“dateCompare” transforms."
+        }
+      }
+    }
   }
 }

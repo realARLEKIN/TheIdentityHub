@@ -43,20 +43,20 @@ export type PackEntry = {
   };
 };
 
-const f = (key: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({
+export const f = (key: string, type: CapabilityContract["fields"][number]["type"] = "string", required = false) => ({
   key,
   label: key,
   type,
   required,
 });
 
-const paged = { mode: "offset_limit" as const, offsetParam: "offset", limitParam: "limit", pageSize: 250, startOffset: 0 };
+export const paged = { mode: "offset_limit" as const, offsetParam: "offset", limitParam: "limit", pageSize: 250, startOffset: 0 };
 const none = { mode: "none" as const };
 const sourceIdParam = { key: "sourceId", label: "Source ID", type: "string" as const, required: true };
 const jobIdParam = { key: "jobId", label: "Export job ID", type: "string" as const, required: true };
 const json = [{ name: "Accept", valueTemplate: "application/json" }];
 
-function req(
+export function req(
   name: string,
   description: string,
   method: ApiRequestDefinition["method"],

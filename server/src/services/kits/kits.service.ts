@@ -5,6 +5,7 @@ import { installStarterPack } from "../visualizers/isc/catalog.service";
 import { COMPARATOR_PACKS } from "../comparator/packs";
 import { detectPlatform, implementedCapabilities, installCall, installPack } from "../comparator/types.service";
 import { KITS, LEGACY_ISC_PATH, packFolders, SHARED_FOLDER, sharedKeys, type Kit, type KitKey } from "./definitions";
+import { SPECIFICATIONS_FOLDER } from "../specifications/pack";
 import { installSchedulePack } from "../visualizers/schedules/load.service";
 
 /**
@@ -219,6 +220,19 @@ export async function installKit(key: string, opts: { solutionId?: string; refre
     if (f.key === "schedules") {
       const r = await installSchedulePack(solutionId);
       features.push({ key: f.key, created: r.calls.filter((x) => x.outcome === "created").length, already: r.calls.filter((x) => x.outcome === "already").length, updated: 0, errors: r.calls.filter((x) => x.outcome === "error").map((x) => `${x.key}: ${x.message}`) });
+    } else if (f.key === "specifications") {
+      const implemented = await implementedCapabilities(solutionId);
+      const missing = f.catalog.filter((e) => !implemented.has(e.capability.key));
+      const folder = missing.length ? await rootFolder(solutionId, SPECIFICATIONS_FOLDER, true) : null;
+      const errors: string[] = [];
+      for (const [i, e] of missing.entries()) {
+        try {
+          await installCall(solutionId, folder!.id, e, i, implemented);
+        } catch (err) {
+          errors.push(`${e.capability.key}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      features.push({ key: f.key, created: missing.length - errors.length, already: f.catalog.length - missing.length, updated: 0, errors });
     } else if (f.key === "visualizer") {
       const r = await installStarterPack(solutionId);
       features.push({ key: f.key, created: r.items.filter((x) => x.outcome === "created").length, already: r.items.filter((x) => x.outcome === "already").length, updated: 0, errors: r.items.filter((x) => x.outcome === "error").map((x) => `${x.key}: ${x.message}`) });

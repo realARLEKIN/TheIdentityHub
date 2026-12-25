@@ -21,6 +21,7 @@ import type { DeleteDependents } from "@/lib/types";
 const DEPENDENT_LABEL_KEYS: Record<keyof DeleteDependents, string> = {
   environments: "deleteDialog.dependents.environnements",
   flowMatrices: "deleteDialog.dependents.flowMatrices",
+  specifications: "deleteDialog.dependents.specifications",
   solutions: "deleteDialog.dependents.solutions",
   apiRequests: "deleteDialog.dependents.apiRequests",
   apiSequences: "deleteDialog.dependents.apiSequences",

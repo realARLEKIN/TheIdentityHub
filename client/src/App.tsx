@@ -52,6 +52,9 @@ const SchedulesVisualizerPage = lazy(() => import("@/pages/visualizers/Schedules
 const IscIdentityVisualizerPage = lazy(() => import("@/pages/visualizers/IscIdentityVisualizerPage").then((m) => ({ default: m.IscIdentityVisualizerPage })));
 const ComparatorPage = lazy(() => import("@/pages/comparator/ComparatorPage").then((m) => ({ default: m.ComparatorPage })));
 const BulkOperationsPage = lazy(() => import("@/pages/bulk/BulkOperationsPage").then((m) => ({ default: m.BulkOperationsPage })));
+const SpecificationsPage = lazy(() => import("@/pages/specifications/SpecificationsPage").then((m) => ({ default: m.SpecificationsPage })));
+const NewSpecificationPage = lazy(() => import("@/pages/specifications/NewSpecificationPage").then((m) => ({ default: m.NewSpecificationPage })));
+const SpecificationPage = lazy(() => import("@/pages/specifications/SpecificationPage").then((m) => ({ default: m.SpecificationPage })));
 
 export default function App() {
   return (
@@ -77,6 +80,9 @@ export default function App() {
         <Route path="/admin/assistant" element={<AssistantPage />} />
         <Route path="/admin/dashboards" element={<DashboardsPage />} />
         <Route path="/supervision" element={<SupervisionPage />} />
+        <Route path="/specifications" element={<SpecificationsPage />} />
+        <Route path="/specifications/new" element={<NewSpecificationPage />} />
+        <Route path="/specifications/:specificationId" element={<SpecificationPage />} />
         <Route path="/procedures" element={<ProceduresPage />} />
         <Route path="/bulk-operations" element={<BulkOperationsPage />} />
         <Route path="/toolbox" element={<ToolboxIndexPage />} />

@@ -39,6 +39,16 @@ Pick a client and an environment, run: every dashboard of its solution executes 
 - **No dashboard yet** for the environment's solution: the page says so before anything runs and offers to **install the solution's pack** (ready-made dashboards) or define a dashboard.
 - A tile's **refresh** icon re-runs its source only: every widget using it updates, everything else stays put. Handy to follow one change without re-running everything.
 
+## Specifications
+<!-- guide: id=specifications; route=/specifications; tour=nav-specifications -->
+Write the specification of an integration from its key data, then send the document to the client.
+
+- **Read an existing tenant** to rebuild the specification of a client who already runs SailPoint ISC, or **fill it in step by step** from a standard model.
+- **Architecture** is drawn from the client's flow matrix. Edit a system or a flow here or on the matrix: it is the same data.
+- **Identity model** says where each attribute comes from, for each identity type.
+- Click a status to write what is still unknown and who can answer. Open points are listed at the end of the document.
+- **Document** shows the result and downloads it as a Word file.
+
 ## Procedures
 <!-- guide: id=procedures; route=/procedures; tour=nav-procedures -->
 Your operating procedures in Markdown, organised by solution and tags, printable to PDF.
