@@ -42,6 +42,9 @@ export type ContractFacts = {
   systems?: string[];
   endpoints?: string[];
   automated?: boolean | null;
+  /** Saviynt : statuts de compte et seuils d'import ; vide : non configuré, `null` : le tenant n'en parle pas. */
+  thresholds?: { name: string; value: string }[] | null;
+  /** Une partie des valeurs n'a pas pu être tirée des requêtes HTTP. */
   createsByRequest?: boolean;
   syncsByRequest?: boolean;
   /** Ce que la connexion sait faire en plus de créer et mettre à jour ; `value` vide : rien n'est configuré. */

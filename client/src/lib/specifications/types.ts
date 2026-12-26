@@ -143,6 +143,7 @@ export type TenantFacts = {
     systems?: string[];
     endpoints?: string[];
     automated?: boolean | null;
+    thresholds?: { name: string; value: string }[] | null;
     createsByRequest?: boolean;
     syncsByRequest?: boolean;
     operations?: { key: string; value: string }[] | null;

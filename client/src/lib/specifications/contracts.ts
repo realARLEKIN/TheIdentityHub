@@ -62,8 +62,13 @@ function requestOf(r: Facts["requests"][number], i: number, t: TFunction): SpecR
   };
 }
 
-/** `${user.x}` est la copie d'un attribut d'identité ; toute autre expression reste telle quelle. */
-const copied = (value: string) => /^\$\{users?\.(\w+)\}$/.exec(value)?.[1];
+/** `${user.x}` est la copie d'un attribut d'identité, même protégée contre l'absence de valeur ; toute autre expression reste telle quelle. */
+export function copied(value: string): string | undefined {
+  const inner = /^\$\{(.*)\}$/s.exec(value.trim())?.[1].replaceAll("?.", ".").replace(/[\s()]/g, "");
+  const m = inner && /^(?:users?\.(\w+)|(?:if)?(?:null!=users?\.(\w+)|users?\.(\w+)!=null)[?{]users?\.(\w+)(?::|\}else\{)(?:''|"")\}?)$/.exec(inner);
+  if (!m) return undefined;
+  return m[1] ?? ((m[2] ?? m[3]) === m[4] ? m[4] : undefined);
+}
 
 /** Une partie que le tenant n'a pas donnée est une question ; une partie vide se dit en une ligne. */
 export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContract[] {
@@ -143,8 +148,12 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
           [...(s.description ? [] : [w("ask.base")]), ...(s.writes === null ? [w("askDirection")] : []), ...asked("base")]
         ),
         settings: read(
-          [...s.settings.flatMap((x) => item(x.key, x.value.replaceAll("@hidden", w("hidden")))), ...item("secrets", s.secrets > 0 && w("secretsSet", { count: s.secrets }))],
-          !s.settings.length && !s.secrets && !s.requests.length ? w("none.settings") : "",
+          [
+            ...s.settings.flatMap((x) => item(x.key, x.value.replaceAll("@hidden", w("hidden")))),
+            ...(s.thresholds?.map((x) => [`${w("statusThreshold")} · ${w(`thresholds.${x.name}`, { defaultValue: x.name })}`, x.value === "true" ? w("yes") : x.value === "false" ? w("no") : x.value.replaceAll("@hidden", w("hidden")) || w("noValue")]) ?? []),
+            ...(s.thresholds && !s.thresholds.length ? [[w("statusThreshold"), w("notConfigured")]] : []),
+            ...item("secrets", s.secrets > 0 && w("secretsSet", { count: s.secrets }))],
+          !s.settings.length && !s.thresholds && !s.secrets && !s.requests.length ? w("none.settings") : "",
           [
             s.otherSettings.length && w("otherSettings", { names: s.otherSettings.join(", ") }),
             ...s.requests.flatMap((r) => {
@@ -156,8 +165,8 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
         ),
         schema: s.schema ? read(s.schema.attributes.map((a) => [a.name, type(a.type, a.multi), role(a.name, a.entitlement, a.group, a.field)]), s.schema.attributes.length ? "" : w("none.schema")) : unread(),
         correlation: s.correlation ? read(s.correlation.map((c) => [c.account, c.identity, match(c)]), s.correlation.length > 1 ? w("order") : s.correlation.length ? "" : w("none.correlation")) : unread(),
-        create: s.create ? read(s.create.map((f) => [f.name, createValue(f), f.required === null ? "–" : f.required ? w("yes") : w("no")]), s.createsByRequest ? w("byRequest") : s.create.length ? "" : w(s.creates ? "none.createFields" : "none.create"), "", nested.length ? [w("askNested", { names: nested.join(", ") })] : []) : unread(),
-        sync: s.sync ? read(s.sync.map((x) => [x.identity === "@hidden" ? w("hiddenValue") : (copied(x.identity) ?? x.identity), x.account]), [s.syncsByRequest && w("byRequest"), !s.syncsByRequest && !s.sync.length && w("none.sync"), s.syncOff > 0 && w("syncOff", { count: s.syncOff })].filter(Boolean).join(" ")) : unread(),
+        create: s.create ? read(s.create.map((f) => [f.name, createValue(f), f.required === null ? "–" : f.required ? w("yes") : w("no")]), s.createsByRequest ? w(s.create.length ? "alsoByRequest" : "byRequest") : s.create.length ? "" : w(s.creates ? "none.createFields" : "none.create"), "", nested.length ? [w("askNested", { names: nested.join(", ") })] : []) : unread(),
+        sync: s.sync ? read(s.sync.map((x) => [x.identity === "@hidden" ? w("hiddenValue") : (copied(x.identity) ?? x.identity), x.account]), [s.syncsByRequest && w(s.sync.length ? "alsoByRequest" : "byRequest"), !s.syncsByRequest && !s.sync.length && w("none.sync"), s.syncOff > 0 && w("syncOff", { count: s.syncOff })].filter(Boolean).join(" ")) : unread(),
         access: s.access ? read(s.access.map((a) => [a.enabled ? a.name : `${a.name}\n${w("disabled")}`, gives(a.entitlements), a.apps.join(", ") || w("noApplication")]), s.access.length ? "" : w("none.access")) : unread(),
         // Règles et workflows sont portés par le système Saviynt : sans lui, « aucune règle » serait une supposition.
           rules: { ...read(rules, s.rules.length || (!isc && !s.systems?.length) ? "" : w("none.rules"), "", !isc ? [...(rules.length || s.systems?.length ? [] : [w("unread")]), ...asked("rules")] : s.nativeChange ? [] : [w("askNativeChange")]), unread: isc ? !s.nativeChange : !s.systems?.length },

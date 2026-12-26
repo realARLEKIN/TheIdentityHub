@@ -20,15 +20,20 @@ export const ORION: SaviyntReads = {
       DISABLEACCOUNTJSON: json({ userAccountControl: "546", unicodePwd: "Reset2024", deleteAllGroups: "No" }),
       ENABLEACCOUNTJSON: '{"userAccountControl":"${if(x){"512"}}"}',
       REMOVEACCOUNTACTION: "",
-      ODDJSON: "{ not json",
+      STATUS_THRESHOLD_CONFIG: json({ statusAndThresholdConfig: { statusColumn: "customproperty24", activeStatus: ["512", "544"], deleteLinks: false, accountThresholdValue: 1000 } }),
+      ODDJSON: "{ not json }}",
     }, { connectiondescription: "Main directory" }),
     connection("Slack", "REST", {
       ConnectionJSON: json({ authentications: { userAuth: { authType: "oauth2", url: "https://slack.com/api/token", httpMethod: "POST", accessToken: "Bearer xoxb-1234567890", httpHeaders: { "Content-Type": "application/json" } } } }),
-      ImportAccountEntJSON: json({ accountParams: { call: { call1: { callOrder: 0, http: { url: "https://api.slack.com/scim/v1/Users?count=100", httpMethod: "GET", httpHeaders: { Authorization: "${access_token}" } }, listField: "Resources", colsToPropsMap: { accountID: "id~#~char", name: "userName~#~char" } } } }, entitlementParams: { entTypes: { Group: { call: { call1: { colsToPropsMap: { entitlementID: "id~#~char", entitlement_value: "displayName~#~char" } } } } } } }),
+      ImportAccountEntJSON: json({ accountParams: { statusAndThresholdConfig: { statusColumn: "customproperty30", inactivateAccountsNotInFile: true }, call: { call1: { callOrder: 0, http: { url: "https://api.slack.com/scim/v1/Users?count=100", httpMethod: "GET", httpHeaders: { Authorization: "${access_token}" } }, listField: "Resources", colsToPropsMap: { accountID: "id~#~char", name: "userName~#~char" } } } }, entitlementParams: { entTypes: { Group: { call: { call1: { colsToPropsMap: { entitlementID: "id~#~char", entitlement_value: "displayName~#~char" } } } } } } }),
       CreateAccountJSON: json({ call: [{ name: "call1", url: "https://api.slack.com/scim/v1/Users", httpMethod: "POST", httpParams: '{"userName":"${user.username}","password":"Start123"}', httpHeaders: { Authorization: "${access_token}" }, successResponses: { statusCode: [201] } }] }),
+      UpdateAccountJSON: json({ call: [{ name: "profile", url: "https://api.slack.com/scim/v1/Users/1", httpMethod: "PATCH", httpParams: '{"name":{"givenName":"${user.firstname}"},"active":true}' }, { name: "title", url: "https://api.slack.com/title", httpMethod: "POST", httpParams: { title: "${user.title}" } }, { name: "soap", url: "https://api.slack.com/x", httpMethod: "POST", httpParams: "<x/>" }] }),
     }),
     connection("Billing", "DB", { URL: "jdbc:oracle:thin:@db.orion.local:1521:BIL", DISABLEACCOUNTJSON: json({ DisableAccountQry: ["UPDATE ACC SET ACTIVE=0 WHERE ID='${account.name}'"] }), GRANTACCESSJSON: json({ ROLE: ["CALL GRANT_ROLE()"] }) }, { connectionkey: 31 }),
-    connection("SAP", "SAP", { JCO_ASHOST: "sapprd.orion.local", JCO_SYSNR: "0", JCO_CLIENT: "100" }),
+    connection("SAP", "SAP", { JCO_ASHOST: "sapprd.orion.local", JCO_SYSNR: "0", JCO_CLIENT: "100", STATUS_THRESHOLD_CONFIG: "",
+      CREATEACCOUNTJSON: json({ ADDRESS: { LASTNAME: "${user.lastname}", E_MAIL: "${user.email}" }, PARAMETER: { CAC: "CA01" }, PASSWORD: { BAPIPWD: "Init2024" }, GROUPS: [{ USERGROUP: "A" }, { USERGROUP: "B" }] }),
+      // Accepté par Saviynt sans être du JSON : guillemets dans une expression, clé nue, retour à la ligne, virgule en trop.
+      UPDATEACCOUNTJSON: '{ADDRESS: {"LASTNAME": "${user.lastname ?: ""}",\n"FUNCTION": ${user.title}, "NOTE": "a\nb",},}' }),
     connection("Legacy", "DB"),
   ],
   systems: [
@@ -65,7 +70,7 @@ test("the feature reuses the reads of the comparator, and writes nothing", () =>
 
 test("no secret leaves, whether masked, typed in an attribute or in a request", () => {
   const out = json(facts);
-  for (const secret of ["Hunter2!", "Welcome2024", "xoxb", "Start123", "Reset2024", "Letmein", "********", '"isu"']) assert.ok(!out.includes(secret), secret);
+  for (const secret of ["Hunter2!", "Welcome2024", "xoxb", "Start123", "Reset2024", "Letmein", "Init2024", "********", '"isu"']) assert.ok(!out.includes(secret), secret);
   assert.equal(contract("Workday").secrets, 1);
   assert.equal(contract("Active Directory").secrets, 3);
   assert.ok(contract("Slack").requests.find((r) => r.name.startsWith("CreateAccountJSON"))!.typed);
@@ -92,8 +97,8 @@ test("contracts: attributes, correlation, creation and what stays a question", (
   assert.deepEqual(ad.rules, [{ key: "accessAddWorkflow", name: "ManagerApproval" }]);
   assert.deepEqual(ad.asks, [{ part: "settings", key: "unreadable", names: ["ODDJSON"] }]);
   const slack = contract("Slack");
-  assert.deepEqual([slack.createsByRequest, slack.create, slack.access], [true, [], [{ name: "Group", enabled: true, entitlements: ["displayName"], apps: [] }]]);
-  assert.deepEqual(slack.requests.map((r) => [r.name, r.root, r.success]), [["ConnectionJSON · userAuth", "", []], ["ImportAccountEntJSON · call1", "Resources", []], ["CreateAccountJSON · call1", "", ["201"]]]);
+  assert.deepEqual([slack.createsByRequest, slack.create!.map((f) => [f.name, f.value, f.hidden]), slack.access], [false, [["userName", "${user.username}", false], ["password", "", true]], [{ name: "Group", enabled: true, entitlements: ["displayName"], apps: [] }]]);
+  assert.deepEqual(slack.requests.slice(0, 3).map((r) => [r.name, r.root, r.success]), [["ConnectionJSON · userAuth", "", []], ["ImportAccountEntJSON · call1", "Resources", []], ["CreateAccountJSON · call1", "", ["201"]]]);
   assert.deepEqual(slack.requests[1].response, [{ attribute: "accountID", path: "id" }, { attribute: "name", path: "userName" }]);
   // Ce que Saviynt ne dit pas reste non lu, jamais « aucun ».
   assert.deepEqual([contract("Legacy").create, contract("Legacy").schema, contract("Legacy").writes, contract("Legacy").asks![0].key], [null, null, null, "noDetail"]);
@@ -102,12 +107,28 @@ test("contracts: attributes, correlation, creation and what stays a question", (
 
 test("account operations come from the connection, whatever the connector", () => {
   const ops = (name: string) => contract(name).operations?.map((o) => [o.key, o.value]);
-  // Un JSON que Saviynt accepte sans être valide est montré tel quel ; une opération vide est dite non configurée.
-  assert.deepEqual(ops("Active Directory"), [["enable", '{"userAccountControl":"${if(x){"512"}}"}'], ["disable", "userAccountControl: 546\nunicodePwd: @hidden\ndeleteAllGroups: No"], ["removeAccount", ""]]);
+  // Un JSON que Saviynt accepte sans être valide est lu quand même ; une opération vide est dite non configurée.
+  assert.deepEqual(ops("Active Directory"), [["enable", 'userAccountControl: ${if(x){"512"}}'], ["disable", "userAccountControl: 546\nunicodePwd: @hidden\ndeleteAllGroups: No"], ["removeAccount", ""]]);
   assert.deepEqual(ops("Billing"), [["disable", "DisableAccountQry: UPDATE ACC SET ACTIVE=0 WHERE ID='${account.name}'"], ["addAccess", "ROLE: CALL GRANT_ROLE()"]]);
   assert.deepEqual(contract("Billing").asks!.find((a) => a.part === "operations"), { part: "operations", key: "missingOperations", names: ["enable"] });
   assert.equal(ops("Legacy"), undefined);
   assert.ok(!contract("Billing").otherSettings.includes("GRANTACCESSJSON"));
+});
+
+test("nested attributes, HTTP bodies and import thresholds are read down to each value", () => {
+  const sap = contract("SAP");
+  assert.deepEqual(sap.create!.map((f) => [f.name, f.hidden ? "hidden" : f.value]), [["ADDRESS.LASTNAME", "${user.lastname}"], ["ADDRESS.E_MAIL", "${user.email}"], ["PARAMETER.CAC", "CA01"], ["PASSWORD.BAPIPWD", "hidden"], ["GROUPS[1].USERGROUP", "A"], ["GROUPS[2].USERGROUP", "B"]]);
+  assert.deepEqual(sap.sync, [{ identity: '${user.lastname ?: ""}', account: "ADDRESS.LASTNAME" }, { identity: "${user.title}", account: "ADDRESS.FUNCTION" }, { identity: "a\nb", account: "ADDRESS.NOTE" }]);
+  const slack = contract("Slack");
+  assert.deepEqual(slack.sync, [{ identity: "${user.firstname}", account: "profile: name.givenName" }, { identity: "true", account: "profile: active" }, { identity: "${user.title}", account: "title: title" }]);
+  assert.equal(slack.syncsByRequest, true); // le corps XML n'est pas listé
+  const thresholds = (name: string) => contract(name).thresholds?.map((x) => `${x.name}=${x.value}`);
+  assert.deepEqual([thresholds("Active Directory"), thresholds("Slack"), thresholds("SAP"), thresholds("Billing")], [["statusColumn=customproperty24", "activeStatus=512, 544", "deleteLinks=false", "accountThresholdValue=1000"], ["statusColumn=customproperty30", "inactivateAccountsNotInFile=true"], [], undefined]);
+  assert.ok(!contract("Active Directory").otherSettings.includes("STATUS_THRESHOLD_CONFIG"));
+  // Illisible : montré tel quel et demandé. Masqué : non lu.
+  const read = (value: string) => saviyntFacts({ ...ORION, connections: [connection("X", "SAP", { UPDATEACCOUNTJSON: value })] }, env);
+  assert.deepEqual(read("{ a: ] }").contracts[0].sync, [{ identity: "{ a: ] }", account: "UPDATEACCOUNTJSON" }]);
+  assert.deepEqual([read("{ a: ] }").sources[0].sync, read("{ a: ] }").contracts[0].asks!.some((a) => a.key === "unreadable"), read("*****").contracts[0].sync], [[], true, null]);
 });
 
 test("access requests, account name and correlation come from the endpoints", () => {

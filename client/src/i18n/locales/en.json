@@ -5938,7 +5938,21 @@
           "MULTIPLE SELECT FROM SQL QUERY": "Several values from a query"
         }
       },
-      "notConfigured": "Not configured"
+      "notConfigured": "Not configured",
+      "statusThreshold": "Status threshold",
+      "alsoByRequest": "Some requests send values that could not be listed here: see the HTTP requests of this contract.",
+      "thresholds": {
+        "statusColumn": "Status read from",
+        "activeStatus": "Active values",
+        "inactiveStatus": "Inactive values",
+        "lockedStatusColumn": "Lock status read from",
+        "deleteLinks": "Delete links",
+        "accountThresholdValue": "Account threshold",
+        "correlateInactiveAccounts": "Correlate inactive accounts",
+        "inactivateAccountsNotInFile": "Inactivate accounts missing from the import",
+        "deleteAccEntForActiveAccounts": "Delete the access of active accounts",
+        "inactivateEntsNotInFeed": "Inactivate access missing from the import"
+      }
     },
     "notifications": {
       "description": "Who is told what, and when. Only what differs from the platform's standard is described.",

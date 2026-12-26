@@ -5938,7 +5938,21 @@
           "MULTIPLE SELECT FROM SQL QUERY": "Plusieurs valeurs d’une requête"
         }
       },
-      "notConfigured": "Non configuré"
+      "notConfigured": "Non configuré",
+      "statusThreshold": "Seuils et statuts",
+      "alsoByRequest": "Certaines requêtes envoient des valeurs qui n’ont pas pu être listées ici : voir les requêtes HTTP de ce contrat.",
+      "thresholds": {
+        "statusColumn": "Statut lu dans",
+        "activeStatus": "Valeurs actives",
+        "inactiveStatus": "Valeurs inactives",
+        "lockedStatusColumn": "Verrouillage lu dans",
+        "deleteLinks": "Supprimer les liens",
+        "accountThresholdValue": "Seuil de comptes",
+        "correlateInactiveAccounts": "Corréler les comptes inactifs",
+        "inactivateAccountsNotInFile": "Désactiver les comptes absents de l’import",
+        "deleteAccEntForActiveAccounts": "Supprimer les accès des comptes actifs",
+        "inactivateEntsNotInFeed": "Désactiver les accès absents de l’import"
+      }
     },
     "notifications": {
       "description": "Qui est prévenu, de quoi et quand. Seul ce qui diffère du standard de la plateforme est décrit.",

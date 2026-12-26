@@ -71,16 +71,67 @@ const operationOf = (attribute: string) => {
 const ACCOUNT_MAPPING = /^(import_?account_?ent_?json|account_?import_?mapping|account_?attributes?)$/i;
 const USER_MAPPING = /^(import_?user_?json|user_?import_?mapping|user_?attributes?)$/i;
 
+/**
+ * Saviynt accepte des JSON qui n'en sont pas tout à fait : guillemets dans une expression `${…}`, expression
+ * ou clé sans guillemets, retour à la ligne dans un texte, virgule en trop. Les valeurs ne changent pas.
+ */
+function repair(s: string): string {
+  let out = "";
+  let [quoted, bare, depth] = [false, false, 0];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (!quoted && !bare) {
+      const word = /^[A-Za-z_][\w.]*/.exec(s.slice(i, i + 200))?.[0];
+      if (word) {
+        out += /^(true|false|null)$/.test(word) ? word : JSON.stringify(word);
+        i += word.length - 1;
+      } else if (c === "$" && s[i + 1] === "{") {
+        out += '"${';
+        [bare, depth] = [true, 1];
+        i++;
+      } else if (c === '"') {
+        out += c;
+        quoted = true;
+      } else if (c !== "," || !/^\s*[}\]]/.test(s.slice(i + 1, i + 200))) out += c;
+    } else if (c === "\\") out += /["\\/bfnrtu]/.test(s[i + 1] ?? "") ? c + s[++i] : "\\\\";
+    else if (c === '"' && !depth) {
+      out += c;
+      quoted = false;
+    } else {
+      if (c === "{" && (depth || s[i - 1] === "$")) depth++;
+      else if (c === "}" && depth) depth--;
+      out += c === '"' ? '\\"' : c < " " ? JSON.stringify(c).slice(1, -1) : c;
+      if (bare && !depth) {
+        out += '"';
+        bare = false;
+      }
+    }
+  }
+  return out;
+}
 const parse = (v: unknown): unknown => {
   if (v && typeof v === "object") return v;
   const s = str(v);
   if (!/^[[{]/.test(s)) return null;
-  try {
-    return JSON.parse(s) as unknown;
-  } catch {
-    return null;
+  for (const read of [() => s, () => repair(s)]) {
+    try {
+      return JSON.parse(read()) as unknown;
+    } catch {
+      /* essai suivant */
+    }
   }
+  return null;
 };
+/** Une ligne par valeur, à toute profondeur : `ADDRESS.LASTNAME`. `separator` : entre les valeurs d'une liste. */
+function flat(value: unknown, path = "", separator = ", "): [string, string][] {
+  if (!value || typeof value !== "object") return [[path, value === null ? "null" : str(value) || String(value ?? "")]];
+  if (Array.isArray(value)) {
+    if (value.every((x) => !x || typeof x !== "object")) return [[path, value.map(String).join(separator)]];
+    return value.flatMap((x, i) => flat(x, value.length > 1 ? `${path}[${i + 1}]` : path, separator));
+  }
+  const entries = Object.entries(value);
+  return entries.length ? entries.flatMap(([k, x]) => flat(x, path ? `${path}.${k}` : k, separator)) : path ? [[path, ""]] : [];
+}
 type Mapping = { field: string; path: string; type: string };
 /** « NAME::sAMAccountName#String » (Active Directory) ou `{ "name": "userName~#~char" }` (les autres). */
 function mappingsOf(value: unknown): Mapping[] {
@@ -107,8 +158,9 @@ const TYPES: Record<string, string> = { char: "string", number: "int", bool: "bo
 /** Réglages techniques d'un appel, sans intérêt pour un lecteur : ni repris ni nommés. */
 const NOISE = new Set(["name", "connection", "url", "httpMethod", "httpHeaders", "httpParams", "successResponses", "unsuccessResponses", "http", "listField", "keyField", "colsToPropsMap", "callOrder", "stageNumber", "httpContentType"]);
 /** Tout objet qui porte une adresse et une méthode HTTP est un appel, où qu'il soit dans le JSON. */
-function requestsOf(attribute: string, value: unknown): { fact: RequestFact; url: string }[] {
-  const out: { fact: RequestFact; url: string }[] = [];
+type Call = { fact: RequestFact; url: string; label: string; params: unknown };
+function requestsOf(attribute: string, value: unknown): Call[] {
+  const out: Call[] = [];
   const walk = (v: unknown, key: string, parent: Row) => {
     if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${i + 1}`, {}));
     const e = obj(v);
@@ -121,6 +173,8 @@ function requestsOf(attribute: string, value: unknown): { fact: RequestFact; url
       const label = str(all.name) || (key === "http" ? str(around["@key"]) : key);
       out.push({
         url,
+        label,
+        params,
         fact: requestFact({
           uniqueNameForEndPoint: [attribute, label].filter(Boolean).join(" · "),
           httpMethodType: method,
@@ -139,7 +193,6 @@ function requestsOf(attribute: string, value: unknown): { fact: RequestFact; url
   walk(parse(value), "", {});
   return out;
 }
-const hasCall = (v: unknown) => requestsOf("", v).length > 0;
 
 /** Compte les secrets, sans en sortir ni la valeur ni le nom, y compris dans le JSON d'un attribut. */
 function countSecrets(v: unknown, key = ""): number {
@@ -153,22 +206,26 @@ function countSecrets(v: unknown, key = ""): number {
 }
 
 /** `{ "cn": "${user.displayname}" }` : une valeur par attribut de compte. */
-function valuesOf(value: unknown): NonNullable<ContractFacts["create"]> {
-  return Object.entries(obj(parse(value))).map(([name, v]) => {
-    const text = safeValue(typeof v === "string" ? v.trim() : JSON.stringify(v ?? ""), name);
-    return { name, steps: [], nested: false, required: null, pattern: "", hidden: text === HIDDEN, value: text === HIDDEN ? "" : text };
+const valuesOf = (value: unknown, prefix = ""): NonNullable<ContractFacts["create"]> =>
+  flat(parse(value)).map(([name, v]) => {
+    const text = safeValue(v, name);
+    return { name: prefix + name, steps: [], nested: false, required: null, pattern: "", hidden: text === HIDDEN, value: text === HIDDEN ? "" : text };
   });
+/** Le corps des appels porte les attributs ; `partly` : au moins un appel n'a rien donné à lire. */
+function bodiesOf(calls: Call[]): { values: NonNullable<ContractFacts["create"]>; partly: boolean } {
+  const read = calls.map((c) => ({ label: c.label, sent: !isEmpty(c.params), values: parse(c.params) ? valuesOf(c.params) : [] }));
+  const several = read.filter((c) => c.values.length).length > 1;
+  const values = read.flatMap((c) => c.values.map((v) => (several && c.label ? { ...v, name: `${c.label}: ${v.name}` } : v)));
+  return { values, partly: !values.length || read.some((c) => c.sent && !c.values.length) };
 }
 
 /** Un objet JSON se lit ligne à ligne ; une requête SQL, une commande ou un JSON abîmé reste tel quel. */
 function operationText(value: unknown): string {
   const calls = requestsOf("", value);
   if (calls.length) return calls.map(({ fact }) => `${fact.method} ${fact.url}`).join("\n");
-  const safe = safeBody(typeof value === "string" ? value.trim() : JSON.stringify(value));
-  const parsed = parse(safe);
-  if (!parsed || Array.isArray(parsed)) return safe;
-  const show = (v: unknown): string => (Array.isArray(v) && v.every((x) => typeof x !== "object") ? v.join("\n") : v && typeof v === "object" ? JSON.stringify(v) : String(v ?? ""));
-  return Object.entries(obj(parsed)).map(([k, v]) => `${k}: ${show(v)}`).join("\n");
+  const parsed = parse(value);
+  if (!parsed) return safeBody(str(value));
+  return flat(parsed, "", "\n").map(([name, v]) => [name, safeValue(v, name)].filter(Boolean).join(": ")).join("\n");
 }
 
 /** Port d'une passerelle SAP : 33 suivi du numéro de système. */
@@ -187,6 +244,22 @@ function correlationOf(rule: string): NonNullable<ContractFacts["correlation"]>[
   const [a, b] = [/^\W*users?\.(\w+)\W*=\W*accounts?\.(\w+)\W*$/i.exec(rule), /^\W*accounts?\.(\w+)\W*=\W*users?\.(\w+)\W*$/i.exec(rule)];
   const [identity, account] = a ? [a[1], a[2]] : b ? [b[2], b[1]] : ["", ""];
   return { identity, account, operation: identity ? "=" : "", ignoreCase: false, match: "", filter: identity ? "" : safeText(rule) };
+}
+
+/** Statuts et seuils d'import : un attribut à part, ou un objet dans le JSON d'import (REST). `[]` : attribut vide. */
+function thresholdsOf(readable: [string, unknown][], attributes: Row | null): [NonNullable<ContractFacts["thresholds"]> | null, string[]] {
+  const KEY = /^status_?(and_?)?threshold_?config$/i;
+  const out = new Map<string, string>();
+  const add = (v: unknown) => flat(v).forEach(([name, value]) => name && out.set(name, safeValue(value, name)));
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else for (const [k, x] of Object.entries(obj(v))) KEY.test(k) && parse(x) ? add(parse(x)) : walk(x);
+  };
+  const own = readable.filter(([k]) => KEY.test(k)).map(([k, v]) => [k, parse(v)] as const);
+  for (const [, v] of own) if (v) Object.keys(obj(v)).some((k) => KEY.test(k)) ? walk(v) : add(v);
+  for (const [k, v] of readable) if (!KEY.test(k)) walk(parse(v));
+  const names = own.filter(([, v]) => v).map(([k]) => k);
+  return [out.size || Object.keys(attributes ?? {}).some((k) => KEY.test(k)) ? [...out].map(([name, value]) => ({ name, value })) : null, names];
 }
 
 /** Une liste incomplète ne permet pas de dire « aucun ». */
@@ -217,10 +290,20 @@ function contractOf(id: string, name: string, connection: Row | null, systems: R
   const part = (pattern: RegExp) => {
     if (!attributes || !known(pattern)) return null;
     const set = named(pattern);
-    if (set.some(([k]) => broken.includes(k))) return null;
-    return { creates: set.length > 0, byRequest: set.some(([, v]) => hasCall(v)), values: set.flatMap(([, v]) => (hasCall(v) ? [] : valuesOf(v))) };
+    // Rempli mais rendu masqué : on ne sait pas ce qu'il contient.
+    if (!set.length && filled.some(([k]) => pattern.test(k))) return null;
+    const read = set.map(([k, v]) => {
+      const calls = requestsOf(k, v);
+      if (calls.length) return bodiesOf(calls);
+      if (parse(v)) return { values: valuesOf(v), partly: false };
+      // Illisible même réparé : le texte tel quel, plutôt que rien.
+      const text = safeBody(str(v));
+      return { values: [{ name: k, steps: [], nested: false, required: null, pattern: "", hidden: text === HIDDEN, value: text === HIDDEN ? "" : text }], partly: false };
+    });
+    return { creates: set.length > 0, byRequest: read.some((x) => x.partly), values: read.flatMap((x) => x.values) };
   };
   const [create, update] = [part(CREATE), part(UPDATE)];
+  const [thresholds, thresholdNames] = thresholdsOf(readable, attributes);
   const users = named(USER_MAPPING).flatMap(([, v]) => mappingsOf(v));
   const transforms = named(/^modify_?user_?data_?json$/i);
   const writes = readable.some(([k]) => WRITES.test(k) && !TRANSFORMS.test(k));
@@ -259,7 +342,8 @@ function contractOf(id: string, name: string, connection: Row | null, systems: R
       profiles: users.length ? [name] : [],
       deleteThreshold: null,
       settings,
-      otherSettings: readable.map(([k]) => k).filter((k) => !shown.has(k) && !SECRET_KEY.test(k) && !requests.some((r) => r.attribute === k) && !configured.some((o) => o.attribute === k)).sort(),
+      otherSettings: readable.map(([k]) => k).filter((k) => !shown.has(k) && !SECRET_KEY.test(k) && !requests.some((r) => r.attribute === k) && !configured.some((o) => o.attribute === k) && !thresholdNames.includes(k) && !CREATE.test(k) && !UPDATE.test(k)).sort(),
+      thresholds,
       secrets: countSecrets(a),
       requests: requests.map((r) => r.fact),
       schema: mapped.length ? { attributes: mapped.map((m) => ({ name: m.path, type: TYPES[m.type] ?? m.type, multi: false, entitlement: false, group: "", field: m.field })), accountId: mapped.find((m) => field(m) === "id")?.path ?? "", accountName: mapped.find((m) => field(m) === "name")?.path ?? "" } : null,
@@ -401,7 +485,7 @@ export function saviyntFacts(reads: SaviyntReads, env: Pick<TenantFacts, "classi
   return {
     ...tenantFacts(NO_ISC, env, []),
     platform: "saviynt",
-    sources: found.filter((f) => f.contract.id.startsWith("connection:")).map((f) => ({ name: f.contract.name, type: f.contract.type, cluster: null, file: false, endpoints: f.endpoints, creates: f.contract.creates, sync: (f.contract.sync ?? []).map((s) => s.account) })),
+    sources: found.filter((f) => f.contract.id.startsWith("connection:")).map((f) => ({ name: f.contract.name, type: f.contract.type, cluster: null, file: false, endpoints: f.endpoints, creates: f.contract.creates, sync: (f.contract.sync ?? []).map((s) => s.account).filter((name) => !UPDATE.test(name)) })),
     contracts: found.map((f) => f.contract),
     profiles: people.map((f) => ({ id: f.contract.id, name: f.contract.name, source: f.contract.name })),
     attributes: [...attributes.values()],

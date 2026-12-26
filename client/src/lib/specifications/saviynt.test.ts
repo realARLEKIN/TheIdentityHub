@@ -4,7 +4,7 @@ import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import fr from "../../i18n/locales/fr.json";
 import type { Connection, System } from "../types";
-import { mergeContracts, newContract, partsOf } from "./contracts";
+import { copied, mergeContracts, newContract, partsOf } from "./contracts";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { draftFromTenant, standardDraft } from "./draft";
 import { applyReading } from "./lifecycle";
@@ -41,6 +41,7 @@ const FACTS: TenantFacts = {
       creates: true,
       create: [{ name: "mail", steps: [], nested: false, required: null, pattern: "", hidden: false, value: "${user.email}" }],
       sync: [{ identity: "${user.departmentname}", account: "department" }],
+      thresholds: [{ name: "activeStatus", value: "512" }, { name: "deleteLinks", value: "false" }, { name: "entThresholdValue.entType.Team.ent", value: "100" }],
       operations: [{ key: "disable", value: "userAccountControl: 546\npassword: @hidden" }, { key: "removeAccount", value: "" }, { key: "CREATETICKETJSON", value: "x" }],
       request: [{ endpoint: "AD", requestable: true, query: "where users.x=1", accountName: null }],
       form: [{ endpoint: "AD", name: "Office", type: "SQL ENUM", requestType: "ACCOUNT", required: true, readOnly: true, hidden: ["update"], values: "select 1", preset: "", format: "", column: "customproperty3", parent: "" }],
@@ -122,6 +123,10 @@ test("Saviynt: contracts say what was read, and ask the rest", () => {
   assert.match(JSON.stringify(ad.parts.create.rows), /email/);
   assert.match(ad.parts.settings.question, /ODDJSON/);
   assert.match(badges.parts.base.question, /No connection/);
+  assert.deepEqual(ad.parts.settings.rows, [["Status threshold · Active values", "512"], ["Status threshold · Delete links", "No"], ["Status threshold · entThresholdValue.entType.Team.ent", "100"]]);
+  // Une copie protégée contre l'absence de valeur est une copie ; le reste garde son expression.
+  for (const e of ["${user.lastname}", "${null!=user.lastname?user.lastname:''}", "${if(null!=user?.lastname){user?.lastname}else {''}}", "${(null != user?.lastname ? user.lastname : '')}", "${user.lastname != null ? user.lastname : ''}"]) assert.equal(copied(e), "lastname", e);
+  for (const e of ["${null!=user.lastname?user.firstname:''}", "${null!=user.lastname?user.lastname:'X'}", "${user.lastname.toLowerCase()}", "${if(null!=user.a){user.a}else{''}} ${user.b}"]) assert.equal(copied(e), undefined, e);
   assert.deepEqual(ad.parts.operations!.rows, [["Disable account", "userAccountControl: 546\npassword: [hidden]"], ["Remove account", "Not configured"], ["CREATETICKETJSON", "x"]]);
   assert.match(ad.parts.operations!.question, /Enable account/);
   assert.deepEqual(ad.parts.request!.rows, [["AD", "Yes", "where users.x=1", "–"]]);
