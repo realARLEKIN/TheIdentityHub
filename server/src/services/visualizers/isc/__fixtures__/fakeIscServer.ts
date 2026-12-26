@@ -84,6 +84,21 @@ const processWorkflows: Obj[] = [
 ];
 const accessRequestConfig = { requestOnBehalfOfConfig: { allowRequestOnBehalfOfAnyoneByAnyone: false, allowRequestOnBehalfOfEmployeeByManager: true }, entitlementRequestConfig: { allowEntitlementRequest: false }, sodConfig: { blockRequestOnISCViolations: true } };
 const approvalConfig = { reminderConfig: { enabled: true, daysUntilFirstReminder: 3, reminderCronSchedule: "0 9 * * *", maxReminders: 2 }, escalationConfig: { enabled: false }, timeoutConfig: { enabled: true, daysUntilTimeout: 30, timeoutResult: "EXPIRED" }, fallbackApprover: null };
+// Accès à la plateforme : SSO avec Entra ID, un profil qui s'en passe, trois rôles donnés et un rôle sans personne.
+const serviceProvider = { enabled: !B, bypassIdp: false, samlConfigurationValid: true, federationProtocolDetails: [
+  { role: "SAML_IDP", entityId: "https://sts.windows.net/acme-tenant-id/", cert: "MIIDfakeCertificate", certificateName: "CN=acme", certificateExpirationDate: "Sun Mar 14 09:00:00 GMT 2027", loginUrlPost: "https://login.microsoftonline.com/acme-tenant-id/saml2", loginUrlRedirect: "https://login.microsoftonline.com/acme-tenant-id/saml2", binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST", nameId: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress", mappingAttribute: "email", jitConfiguration: { enabled: false } },
+  { role: "SAML_SP", entityId: "https://acme.identitynow.com/sp", alias: "acme-sp", callbackUrl: "https://acme.login.sailpoint.com/saml/SSO/alias/acme-sp" },
+] };
+const authProfiles: Obj[] = [
+  { id: "auth-emp", name: "Employees", type: "NON_PTA", strongAuthLogin: false, offNetwork: false, untrustedGeography: false, applicationName: null },
+  { id: "auth-ext", name: "Contractors", type: "PTA", strongAuthLogin: true, offNetwork: true, untrustedGeography: false, applicationName: "Active Directory" },
+];
+const userLevels = [
+  { id: "ORG_ADMIN", legacyGroup: "ORG_ADMIN", name: "Admin", description: null, custom: false, status: "ACTIVE", owner, rightSets: [], associatedIdentitiesCount: 7 },
+  { id: "HELPDESK", legacyGroup: "HELPDESK", name: "Helpdesk", description: null, custom: false, status: "ACTIVE", owner, rightSets: [], associatedIdentitiesCount: null },
+  { id: "CERT_ADMIN", legacyGroup: "CERT_ADMIN", name: "Cert Admin", description: null, custom: false, status: "ACTIVE", owner, rightSets: [], associatedIdentitiesCount: 0 },
+  { id: "level-audit", legacyGroup: null, name: "Auditor", description: "See identities and reports", custom: true, status: "ACTIVE", owner, rightSets: [{ id: "r1", name: "Identities, read only", parentId: null }], associatedIdentitiesCount: 3 },
+];
 let seq = 0;
 const store: Record<string, Obj[]> = {
   roles: [
@@ -266,6 +281,16 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/notification-preferences/v1") return page(notificationPreferences);
   if (u.pathname === "/access-request-config/v2") return send(200, accessRequestConfig);
   if (u.pathname === "/generic-approvals/v1/config/ACCESS_REQUEST_APPROVAL") return send(200, approvalConfig);
+  if (u.pathname === "/auth-org/v1/service-provider-config") return send(200, serviceProvider);
+  if (u.pathname === "/auth-org/v1/session-config") return send(200, { maxIdleTime: 30, rememberMe: false, maxSessionTime: 720 });
+  if (u.pathname === "/auth-org/v1/lockout-config") return send(200, { maximumAttempts: 5, lockoutDuration: 15, lockoutWindow: 5 });
+  if (u.pathname === "/auth-org/v1/network-config") return send(200, { range: ["203.0.113.0/24", "198.51.100.0/24"], geolocation: null, whitelisted: false });
+  if (u.pathname === "/auth-profiles/v1") return send(200, authProfiles.map(({ id }) => ({ tenant: "acme", id })));
+  const profile = authProfiles.find((x) => u.pathname === `/auth-profiles/v1/${x.id}`);
+  if (profile) return send(200, { ...profile, id: undefined });
+  if (u.pathname.startsWith("/authorization/v1/") && req.headers["x-sailpoint-experimental"] !== "true") return send(400, { detailCode: "400.0 Experimental header required" });
+  if (u.pathname === "/authorization/v1/custom-user-levels") return page(userLevels);
+  if (u.pathname === "/authorization/v1/user-levels/get-identity-count" && req.method === "POST") return send(200, ((await bodyOf(req)) as unknown as string[]).map((id) => ({ id, count: id === "HELPDESK" ? 12 : 0 })));
   if (u.pathname === "/brandings/v1") return send(200, [{ name: "default", emailFromAddress: "identity@acme.example" }]);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));

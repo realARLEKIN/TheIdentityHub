@@ -39,6 +39,15 @@ export type Lifecycle = Record<EventKey, LifecycleEvent>;
 export type SpecForm = { id: string; name: string; rows: string[][] };
 export type SpecProcess = Point & { id: string; name: string; description: string; startsFrom: string; startedBy: string; approvedBy: string; concerns: string; lifecycle: string; enabled: boolean; missing: boolean; flow: SpecFlow; forms: SpecForm[]; platform: string };
 
+/** Tableaux de la section « accès », et leurs colonnes après le nom. */
+export const ACCESS_COLUMNS = { signIns: ["method", "outside"], exchange: ["value", "givenBy"], rules: ["value"], roles: ["allows", "people", "givenTo"] } as const;
+export type AccessList = keyof typeof ACCESS_COLUMNS;
+export const ACCESS_LISTS = Object.keys(ACCESS_COLUMNS) as AccessList[];
+/** `custom` : rôle créé par le client. */
+export type SpecAccessRow = Point & { id: string; name: string; cells: string[]; custom: boolean; platform: string };
+/** `provider` : fournisseur d'identité de la connexion unique, vide sans elle. `unusedRoles` : rôles standard que personne n'a. */
+export type SpecAccess = Record<AccessList, SpecAccessRow[]> & { provider: string; unusedRoles: string[] };
+
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
@@ -48,6 +57,7 @@ export type SpecificationContent = {
   notifications: { sender: (Point & { address: string }) | null; items: SpecNotification[]; standard: { key: string; name: string }[] };
   lifecycle: Lifecycle;
   processes: SpecProcess[];
+  access: SpecAccess;
 };
 export type SpecLanguage = "en" | "fr";
 export type SpecificationSummary = {
@@ -117,6 +127,14 @@ export type TenantFacts = {
     emails: { id: string; workflow: number; step: string; gated: boolean; to: TenantRecipient[]; from: string; replyTo: string; message: TenantMessage; variables: { name: string; path: string; means: string }[]; unread: string[] }[];
     templates: { key: string; name: string; description: string; mediums: string[] | null; cc: TenantRecipient[]; bcc: TenantRecipient[]; from: string; messages: TenantMessage[] }[];
     standard: { key: string; name: string }[] | null;
+  };
+  access: {
+    sso: { enabled: boolean; valid: boolean; bypass: boolean; platform: { entityId: string; replyUrl: string } | null; provider: { entityId: string; loginUrl: string; expires: string; attribute: string; nameId: string; createsUnknown: boolean | null } | null } | null;
+    session: { idle: number | null; max: number | null } | null;
+    lockout: { attempts: number | null; duration: number | null; window: number | null } | null;
+    network: { ranges: string[]; countries: string[]; allowed: boolean } | null;
+    profiles: { id: string; name: string; type: string; application: string; strong: boolean; blocksOutside: boolean; blocksCountries: boolean }[] | null;
+    roles: { key: string; name: string; description: string; rights: string[]; custom: boolean; draft: boolean; people: number | null }[] | null;
   };
   processes: {
     workflows: {

@@ -4072,7 +4072,8 @@
         "schedules": "Planifications de fond",
         "contracts": "Contrats d’interface",
         "notifications": "Notifications",
-        "processes": "Processus métier"
+        "processes": "Processus métier",
+        "access": "Accès à l’IGA"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4091,7 +4092,8 @@
         "schedules": "Planifications de fond : une ligne chacune. Celles désactivées sont signalées.",
         "contracts": "Contrats d’interface : un par source, en huit parties. Les secrets sont comptés, jamais lus.",
         "notifications": "Notifications : emails envoyés par les workflows, et modèles changés, coupés ou mis en copie. Les autres sont seulement comptées.",
-        "processes": "Processus métier : workflows lancés par un launcher, un formulaire ou un autre système, et réglages de la demande d’accès. Les inactifs sont signalés."
+        "processes": "Processus métier : workflows lancés par un launcher, un formulaire ou un autre système, et réglages de la demande d’accès. Les inactifs sont signalés.",
+        "access": "Accès à l’IGA : connexion, valeurs à échanger, règles, et rôles avec leur nombre de personnes. Jamais leurs noms, ni le certificat."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4102,7 +4104,8 @@
         "people": "Les tâches faites par des personnes, hors de la plateforme",
         "delays": "Quand commence un état de cycle de vie, si une règle spécifique ou un script inhabituel le calcule",
         "urgent": "Comment un départ urgent est traité",
-        "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées"
+        "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées",
+        "roles": "Qui doit avoir chaque rôle de la plateforme : seul le nombre de personnes est lu"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4136,7 +4139,15 @@
         "isc_accessProfiles_list": "Les access profiles que l’on peut demander, et qui les approuve. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope idn:access-profile:read.",
         "isc_governanceGroups_list": "Les noms des groupes de gouvernance qui approuvent les demandes. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope idn:workgroup:read.",
         "isc_accessRequestConfig_get": "Les réglages de la demande d’accès : qui peut demander pour qui. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope idn:access-request-config:read.",
-        "isc_accessRequestApprovals_get": "Les relances, l’escalade et le délai des demandes d’accès. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:generic-approval-config:read."
+        "isc_accessRequestApprovals_get": "Les relances, l’escalade et le délai des demandes d’accès. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:generic-approval-config:read.",
+        "isc_serviceProvider_get": "Les réglages de la connexion unique. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-org:read.",
+        "isc_sessionConfig_get": "La durée des sessions. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-org:read.",
+        "isc_lockoutConfig_get": "Les erreurs de mot de passe permises avant verrouillage. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-org:read.",
+        "isc_networkConfig_get": "Le réseau de l’entreprise et les pays. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-org:read.",
+        "isc_authProfiles_list": "Les profils de connexion. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-profile:read.",
+        "isc_authProfiles_get": "La façon dont les personnes d’un profil se connectent. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-profile:read.",
+        "isc_userLevels_list": "Les rôles de la plateforme. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:manage.",
+        "isc_userLevels_count": "Le nombre de personnes de certains rôles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:read."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4151,7 +4162,8 @@
       "scheduleZone": "Dans quel fuseau horaire les planifications sont-elles réglées ?",
       "contract": "Qu’est-ce qui est configuré ?",
       "notification": "Cette notification est-elle correcte ?",
-      "process": "ce processus est-il correct ?"
+      "process": "ce processus est-il correct ?",
+      "access": "est-ce correct ?"
     },
     "editor": {
       "status": "État",
@@ -4446,6 +4458,54 @@
           "askSettings": "Qui peut demander pour qui ? Les réglages n’ont pas pu être lus.",
           "askConcerns": "Concerne-t-il tous les types d’identité ?"
         }
+      },
+      "access": {
+        "whoRole": "À qui ce rôle est-il donné ?",
+        "withProvider": "Personnes avec un compte {{provider}}",
+        "ssoInvalid": "SailPoint ISC signale cette configuration comme non valide. Que manque-t-il ?",
+        "adminBypass": "Administrateurs, sans {{provider}}",
+        "anyoneBypass": "N’importe qui, sans {{provider}}",
+        "password": "Mot de passe {{system}}",
+        "passwordStrong": "Mot de passe {{system}}, second facteur",
+        "askBypass": "N’importe qui peut se passer de la connexion unique aujourd’hui. Est-ce voulu ?",
+        "blocked": "Connexion bloquée",
+        "outsideAllowed": "Autorisé",
+        "outsideBlocked": "Bloqué",
+        "countriesBlocked": "Certains pays bloqués",
+        "askMethod": "Comment ces personnes se connectent-elles ?",
+        "askStill": "La connexion unique est active. Qui se connecte encore ainsi ?",
+        "hours_one": "{{count}} heure",
+        "hours_other": "{{count}} heures",
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "ssoOff": "Désactivée : les personnes utilisent un mot de passe",
+        "askSso": "Faut-il la connexion unique, et avec quel fournisseur ?",
+        "validUntil": "Valable jusqu’au {{date}}",
+        "expired": "Expiré le {{date}}",
+        "askCertificate": "Qui renouvelle le certificat avant son expiration, et qui est prévenu ?",
+        "email": "Adresse email",
+        "created": "Un compte est créé",
+        "notCreated": "Rien n’est créé",
+        "closedAfter": "Fermée après {{duration}}",
+        "lockedAfter_one": "Verrouillé {{duration}} après {{count}} essai en {{window}}",
+        "lockedAfter_other": "Verrouillé {{duration}} après {{count}} essais en {{window}}",
+        "noRange": "Aucune plage définie",
+        "askRanges": "Certaines personnes sont bloquées hors de ces plages. Sont-elles toujours justes ?",
+        "askNoRange": "Certaines personnes sont bloquées hors du réseau de l’entreprise. Quelles en sont les plages ?",
+        "onlyCountries": "Seulement {{names}}",
+        "exceptCountries": "Tous sauf {{names}}",
+        "anyCountry": "Aucune restriction",
+        "askCountries": "Certaines personnes sont bloquées depuis les pays non fiables, et aucun pays n’est listé. Lesquels ?",
+        "roleDraft": "Ce rôle est encore un brouillon. Est-il voulu ?",
+        "roleUnused": "Personne n’a ce rôle aujourd’hui. Est-il encore voulu ?",
+        "askAdmins_one": "{{count}} personne a tous les droits. Est-ce suffisant ?",
+        "askAdmins_other": "{{count}} personnes ont tous les droits. Qui doit les garder ?",
+        "foundSso": "connexion unique avec {{provider}}",
+        "foundNoSso": "pas de connexion unique",
+        "foundProfiles_one": "{{count}} profil de connexion",
+        "foundProfiles_other": "{{count}} profils de connexion",
+        "foundRoles_one": "{{count}} rôle utilisé",
+        "foundRoles_other": "{{count}} rôles utilisés"
       }
     },
     "document": {
@@ -4519,7 +4579,13 @@
       "processesIntro": "Ces processus sont lancés par une personne ou un autre système. Ce qui suit automatiquement est décrit dans les événements de cycle de vie.",
       "process": "Processus",
       "question": "Question",
-      "detail": "Détail"
+      "detail": "Détail",
+      "accessAddress": "Les personnes ouvrent la plateforme à l’adresse {{address}}.",
+      "accessProvider": "Elles se connectent avec {{provider}}. Les exceptions sont listées plus bas.",
+      "accessExchange": "Les valeurs de SailPoint ISC sont saisies dans {{provider}}, et celles de {{provider}} dans SailPoint ISC.",
+      "accessRoles": "Sans rôle, une personne ne voit que ses propres accès et tâches.",
+      "accessUnused_one": "{{count}} autre rôle standard n’est donné à personne.",
+      "accessUnused_other": "{{count}} autres rôles standard ne sont donnés à personne."
     },
     "standard": {
       "zones": {
@@ -5134,6 +5200,116 @@
             ]
           ]
         }
+      },
+      "access": {
+        "provider": "Fournisseur d’identité",
+        "signIns": {
+          "sso": {
+            "name": "Tout le monde",
+            "method": "Connexion unique (SSO)",
+            "question": "Les personnes utilisent-elles la connexion unique, et avec quel fournisseur ?"
+          },
+          "bypass": {
+            "name": "Administrateurs, sans connexion unique",
+            "method": "Mot de passe SailPoint ISC, second facteur",
+            "question": "Quels comptes sont gardés pour une urgence, et qui les détient ?"
+          },
+          "other": {
+            "name": "Autres personnes",
+            "method": "",
+            "question": "Certains se connectent-ils autrement, par exemple les prestataires ?"
+          }
+        },
+        "exchange": {
+          "address": {
+            "name": "Adresse à ouvrir",
+            "question": "Quelle adresse les personnes ouvrent-elles ?"
+          },
+          "platformId": {
+            "name": "Identifiant d’entité de SailPoint ISC",
+            "question": "Qu’affiche SailPoint ISC ?"
+          },
+          "reply": {
+            "name": "Adresse de réponse",
+            "question": "Qu’affiche SailPoint ISC ?"
+          },
+          "providerId": {
+            "name": "Identifiant d’entité du fournisseur",
+            "question": "Qu’affiche le fournisseur d’identité ?"
+          },
+          "signIn": {
+            "name": "Adresse de connexion",
+            "question": "À quelle adresse le fournisseur d’identité connecte-t-il les personnes ?"
+          },
+          "certificate": {
+            "name": "Certificat",
+            "question": "Qui envoie le certificat, et qui le renouvelle avant son expiration ?"
+          },
+          "identifier": {
+            "name": "Ce qui identifie la personne",
+            "question": "Quel attribut a la même valeur des deux côtés ?"
+          },
+          "unknown": {
+            "name": "Une personne inconnue se connecte",
+            "question": "Que se passe-t-il quand la personne n’est pas dans SailPoint ISC ?"
+          }
+        },
+        "rules": {
+          "idle": {
+            "name": "Session inactive",
+            "question": "Au bout de combien de temps une session inactive est-elle fermée ?"
+          },
+          "longest": {
+            "name": "Durée maximale d’une session",
+            "question": "Au bout de combien de temps faut-il se reconnecter ?"
+          },
+          "lockout": {
+            "name": "Mots de passe erronés",
+            "question": "Après combien d’erreurs un compte est-il verrouillé, et combien de temps ?"
+          },
+          "network": {
+            "name": "Réseau de l’entreprise",
+            "question": "Quelles plages d’adresses forment le réseau de l’entreprise ?"
+          },
+          "countries": {
+            "name": "Pays",
+            "question": "Certains pays sont-ils bloqués ?"
+          }
+        },
+        "roles": {
+          "ORG_ADMIN": {
+            "name": "Administrateur",
+            "allows": "Tout, réglages compris"
+          },
+          "HELPDESK": {
+            "name": "Support",
+            "allows": "Aider les personnes pour leurs comptes et mots de passe"
+          },
+          "CERT_ADMIN": {
+            "name": "Administrateur des certifications",
+            "allows": "Gérer les revues d’accès"
+          },
+          "REPORT_ADMIN": {
+            "name": "Administrateur des rapports",
+            "allows": "Lancer et lire les rapports"
+          },
+          "ROLE_ADMIN": {
+            "name": "Administrateur des rôles",
+            "allows": "Gérer tous les rôles"
+          },
+          "ROLE_SUBADMIN": {
+            "name": "Administrateur délégué des rôles",
+            "allows": "Gérer les rôles de ses propres sources"
+          },
+          "SOURCE_ADMIN": {
+            "name": "Administrateur des sources",
+            "allows": "Gérer toutes les sources"
+          },
+          "SOURCE_SUBADMIN": {
+            "name": "Administrateur délégué des sources",
+            "allows": "Gérer seulement les sources qui lui sont confiées"
+          }
+        }
       }
     },
     "events": {
@@ -5564,6 +5740,66 @@
       "requested": "L’application demandée",
       "requestable_one": "{{count}} accès peut être demandé",
       "requestable_other": "{{count}} accès peuvent être demandés"
+    },
+    "access": {
+      "description": "Comment les personnes se connectent à la plateforme, et ce qu’elles peuvent y faire.",
+      "empty": "Rien sur l’accès pour l’instant",
+      "emptyHint": "Lisez un tenant existant, ou partez des questions habituelles.",
+      "useStandard": "Partir des questions habituelles",
+      "provider": "Fournisseur de connexion unique",
+      "providerHint": "Par exemple Microsoft Entra ID. Laissez vide quand les personnes utilisent un mot de passe.",
+      "drawing": {
+        "title": "Comment les personnes se connectent",
+        "person": "Personne",
+        "opens": "Ouvre l’adresse",
+        "asks": "Demande qui c’est",
+        "signsIn": "Se connecte",
+        "returns": "Dit qui c’est",
+        "session": "Ouvre sa session"
+      },
+      "lists": {
+        "signIns": {
+          "title": "Comment les personnes se connectent",
+          "hint": "Qui se connecte, avec quoi, et d’où.",
+          "name": "Qui",
+          "add": "Ajouter un mode de connexion",
+          "new": "Nouveau groupe de personnes"
+        },
+        "exchange": {
+          "title": "Ce que les deux équipes s’échangent",
+          "hint": "Les valeurs que chaque côté copie de l’autre.",
+          "name": "Élément",
+          "add": "Ajouter une valeur",
+          "new": "Nouvelle valeur"
+        },
+        "rules": {
+          "title": "Règles de connexion",
+          "hint": "Elles valent pour toute la plateforme.",
+          "name": "Règle",
+          "add": "Ajouter une règle",
+          "new": "Nouvelle règle"
+        },
+        "roles": {
+          "title": "Rôles de la plateforme",
+          "hint": "Ce qu’une personne peut faire dans la plateforme elle-même.",
+          "name": "Rôle",
+          "add": "Ajouter un rôle",
+          "new": "Nouveau rôle"
+        }
+      },
+      "columns": {
+        "method": "Se connecte avec",
+        "outside": "Hors du réseau",
+        "value": "Valeur",
+        "givenBy": "Donné par",
+        "allows": "Ce qu’il permet",
+        "people": "Personnes aujourd’hui",
+        "givenTo": "Donné à"
+      },
+      "custom": "Rôle spécifique",
+      "unused_one": "{{count}} autre rôle standard n’est donné à personne : {{names}}.",
+      "unused_other": "{{count}} autres rôles standard ne sont donnés à personne : {{names}}.",
+      "remove": "Retirer cette ligne ?"
     }
   }
 }

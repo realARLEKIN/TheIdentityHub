@@ -4072,7 +4072,8 @@
         "schedules": "Background schedules",
         "contracts": "Interface contracts",
         "notifications": "Notifications",
-        "processes": "Business processes"
+        "processes": "Business processes",
+        "access": "Accessing the IGA"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4091,7 +4092,8 @@
         "schedules": "Background schedules: one line each. Disabled ones are marked.",
         "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read.",
         "notifications": "Notifications: emails sent by workflows, and templates changed, turned off or copied to someone. The others are only counted.",
-        "processes": "Business processes: workflows started by a launcher, a form or another system, and the settings of access requests. Disabled ones are marked."
+        "processes": "Business processes: workflows started by a launcher, a form or another system, and the settings of access requests. Disabled ones are marked.",
+        "access": "Accessing the IGA: sign-in, values to exchange, rules, and roles with the number of people. Never their names, nor the certificate."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4102,7 +4104,8 @@
         "people": "Tasks done by people, outside the platform",
         "delays": "When a lifecycle state starts, if a custom rule or an unusual script calculates it",
         "urgent": "How an urgent departure is handled",
-        "workflows": "Why a workflow exists: its steps are listed, not explained"
+        "workflows": "Why a workflow exists: its steps are listed, not explained",
+        "roles": "Who should have each platform role: only the number of people is read"
       },
       "failedTitle": "Some reads failed",
       "failedIntro": "The draft will be missing:",
@@ -4136,7 +4139,15 @@
         "isc_accessProfiles_list": "Access profiles that can be requested, and who approves them. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:access-profile:read.",
         "isc_governanceGroups_list": "Names of the governance groups that approve requests. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:workgroup:read.",
         "isc_accessRequestConfig_get": "Access request settings: who can request for whom. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:access-request-config:read.",
-        "isc_accessRequestApprovals_get": "Reminders, escalation and time limit of access requests. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:generic-approval-config:read."
+        "isc_accessRequestApprovals_get": "Reminders, escalation and time limit of access requests. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:generic-approval-config:read.",
+        "isc_serviceProvider_get": "Single sign-on settings. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-org:read.",
+        "isc_sessionConfig_get": "Session length. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-org:read.",
+        "isc_lockoutConfig_get": "Wrong passwords allowed before an account is locked. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-org:read.",
+        "isc_networkConfig_get": "Company network and countries. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-org:read.",
+        "isc_authProfiles_list": "Sign-in profiles. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-profile:read.",
+        "isc_authProfiles_get": "How the people of a sign-in profile sign in. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:auth-profile:read.",
+        "isc_userLevels_list": "Platform roles. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:user-level:manage.",
+        "isc_userLevels_count": "Number of people who have some platform roles. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:user-level:read."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4151,7 +4162,8 @@
       "scheduleZone": "In which time zone are the schedules set?",
       "contract": "What is configured?",
       "notification": "Is this notification right?",
-      "process": "is this process right?"
+      "process": "is this process right?",
+      "access": "is this right?"
     },
     "editor": {
       "status": "Status",
@@ -4446,6 +4458,54 @@
           "askSettings": "Who can request for whom? The settings could not be read.",
           "askConcerns": "Does it concern every identity type?"
         }
+      },
+      "access": {
+        "whoRole": "Who is given this role?",
+        "withProvider": "People with a {{provider}} account",
+        "ssoInvalid": "SailPoint ISC reports this configuration as not valid. What is missing?",
+        "adminBypass": "Administrators, without {{provider}}",
+        "anyoneBypass": "Anyone, without {{provider}}",
+        "password": "Password of {{system}}",
+        "passwordStrong": "Password of {{system}}, second factor",
+        "askBypass": "Anyone can skip single sign-on today. Is it wanted?",
+        "blocked": "Sign-in blocked",
+        "outsideAllowed": "Allowed",
+        "outsideBlocked": "Blocked",
+        "countriesBlocked": "Some countries blocked",
+        "askMethod": "How do these people sign in?",
+        "askStill": "Single sign-on is on. Who still signs in this way?",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "ssoOff": "Off: people use a password",
+        "askSso": "Should people use single sign-on, and with which provider?",
+        "validUntil": "Valid until {{date}}",
+        "expired": "Expired on {{date}}",
+        "askCertificate": "Who renews the certificate before it expires, and who is warned?",
+        "email": "Email address",
+        "created": "An account is created",
+        "notCreated": "Nothing is created",
+        "closedAfter": "Closed after {{duration}}",
+        "lockedAfter_one": "Locked for {{duration}} after {{count}} attempt in {{window}}",
+        "lockedAfter_other": "Locked for {{duration}} after {{count}} attempts in {{window}}",
+        "noRange": "No range defined",
+        "askRanges": "Some people are blocked outside these ranges. Are they still right?",
+        "askNoRange": "Some people are blocked outside the company network. Which ranges is it?",
+        "onlyCountries": "Only {{names}}",
+        "exceptCountries": "All except {{names}}",
+        "anyCountry": "No restriction",
+        "askCountries": "Some people are blocked from untrusted countries, and no country is listed. Which ones?",
+        "roleDraft": "This role is still a draft. Is it wanted?",
+        "roleUnused": "Nobody has this role today. Is it still wanted?",
+        "askAdmins_one": "{{count}} person has every right. Is it enough?",
+        "askAdmins_other": "{{count}} people have every right. Who should keep it?",
+        "foundSso": "single sign-on with {{provider}}",
+        "foundNoSso": "no single sign-on",
+        "foundProfiles_one": "{{count}} sign-in profile",
+        "foundProfiles_other": "{{count}} sign-in profiles",
+        "foundRoles_one": "{{count}} role in use",
+        "foundRoles_other": "{{count}} roles in use"
       }
     },
     "document": {
@@ -4519,7 +4579,13 @@
       "processesIntro": "These processes are started by a person or another system. What follows automatically is described in the lifecycle events.",
       "process": "Process",
       "question": "Question",
-      "detail": "Detail"
+      "detail": "Detail",
+      "accessAddress": "People open the platform at {{address}}.",
+      "accessProvider": "They sign in through {{provider}}. Exceptions are listed below.",
+      "accessExchange": "The values of SailPoint ISC are entered in {{provider}}, and those of {{provider}} in SailPoint ISC.",
+      "accessRoles": "Without a role, a person sees only their own access and tasks.",
+      "accessUnused_one": "{{count}} other standard role is given to nobody.",
+      "accessUnused_other": "{{count}} other standard roles are given to nobody."
     },
     "standard": {
       "zones": {
@@ -5134,6 +5200,116 @@
             ]
           ]
         }
+      },
+      "access": {
+        "provider": "Identity provider",
+        "signIns": {
+          "sso": {
+            "name": "Everyone",
+            "method": "Single sign-on",
+            "question": "Do people use single sign-on, and with which provider?"
+          },
+          "bypass": {
+            "name": "Administrators, without single sign-on",
+            "method": "SailPoint ISC password, second factor",
+            "question": "Which accounts are kept for an emergency, and who holds them?"
+          },
+          "other": {
+            "name": "Other people",
+            "method": "",
+            "question": "Does anyone sign in another way, for example contractors?"
+          }
+        },
+        "exchange": {
+          "address": {
+            "name": "Address people open",
+            "question": "Which address do people open?"
+          },
+          "platformId": {
+            "name": "Entity ID of SailPoint ISC",
+            "question": "What does SailPoint ISC show for it?"
+          },
+          "reply": {
+            "name": "Reply address",
+            "question": "What does SailPoint ISC show for it?"
+          },
+          "providerId": {
+            "name": "Entity ID of the provider",
+            "question": "What does the identity provider show for it?"
+          },
+          "signIn": {
+            "name": "Sign-in address",
+            "question": "At which address does the identity provider sign people in?"
+          },
+          "certificate": {
+            "name": "Certificate",
+            "question": "Who sends the certificate, and who renews it before it expires?"
+          },
+          "identifier": {
+            "name": "What identifies the person",
+            "question": "Which attribute has the same value on both sides?"
+          },
+          "unknown": {
+            "name": "Unknown person signs in",
+            "question": "What happens when the person is not in SailPoint ISC?"
+          }
+        },
+        "rules": {
+          "idle": {
+            "name": "Inactive session",
+            "question": "After how long is an inactive session closed?"
+          },
+          "longest": {
+            "name": "Longest session",
+            "question": "After how long must people sign in again?"
+          },
+          "lockout": {
+            "name": "Wrong passwords",
+            "question": "After how many wrong passwords is an account locked, and for how long?"
+          },
+          "network": {
+            "name": "Company network",
+            "question": "Which address ranges are the company network?"
+          },
+          "countries": {
+            "name": "Countries",
+            "question": "Are some countries blocked?"
+          }
+        },
+        "roles": {
+          "ORG_ADMIN": {
+            "name": "Administrator",
+            "allows": "Everything, settings included"
+          },
+          "HELPDESK": {
+            "name": "Helpdesk",
+            "allows": "Help people with their accounts and passwords"
+          },
+          "CERT_ADMIN": {
+            "name": "Certification administrator",
+            "allows": "Manage access reviews"
+          },
+          "REPORT_ADMIN": {
+            "name": "Report administrator",
+            "allows": "Run and read reports"
+          },
+          "ROLE_ADMIN": {
+            "name": "Role administrator",
+            "allows": "Manage all roles"
+          },
+          "ROLE_SUBADMIN": {
+            "name": "Role sub-administrator",
+            "allows": "Manage the roles of their own sources"
+          },
+          "SOURCE_ADMIN": {
+            "name": "Source administrator",
+            "allows": "Manage all sources"
+          },
+          "SOURCE_SUBADMIN": {
+            "name": "Source sub-administrator",
+            "allows": "Manage only the sources they are assigned"
+          }
+        }
       }
     },
     "events": {
@@ -5564,6 +5740,66 @@
       "requested": "The requested application",
       "requestable_one": "{{count}} access can be requested",
       "requestable_other": "{{count}} access items can be requested"
+    },
+    "access": {
+      "description": "How people sign in to the platform, and what they can do there.",
+      "empty": "Nothing about access yet",
+      "emptyHint": "Read an existing tenant, or start from the usual questions.",
+      "useStandard": "Start from the usual questions",
+      "provider": "Single sign-on provider",
+      "providerHint": "For example Microsoft Entra ID. Leave it empty when people use a password.",
+      "drawing": {
+        "title": "How people sign in",
+        "person": "Person",
+        "opens": "Opens the address",
+        "asks": "Asks who it is",
+        "signsIn": "Signs in",
+        "returns": "Says who it is",
+        "session": "Opens their session"
+      },
+      "lists": {
+        "signIns": {
+          "title": "How people sign in",
+          "hint": "Who signs in, with what, and from where.",
+          "name": "Who",
+          "add": "Add a way to sign in",
+          "new": "New group of people"
+        },
+        "exchange": {
+          "title": "What the two teams exchange",
+          "hint": "The values each side copies from the other.",
+          "name": "Item",
+          "add": "Add a value",
+          "new": "New value"
+        },
+        "rules": {
+          "title": "Sign-in rules",
+          "hint": "They apply to the whole platform.",
+          "name": "Rule",
+          "add": "Add a rule",
+          "new": "New rule"
+        },
+        "roles": {
+          "title": "Platform roles",
+          "hint": "What a person can do in the platform itself.",
+          "name": "Role",
+          "add": "Add a role",
+          "new": "New role"
+        }
+      },
+      "columns": {
+        "method": "Signs in with",
+        "outside": "Outside the network",
+        "value": "Value",
+        "givenBy": "Given by",
+        "allows": "What it allows",
+        "people": "People today",
+        "givenTo": "Given to"
+      },
+      "custom": "Custom role",
+      "unused_one": "{{count}} other standard role is given to nobody: {{names}}.",
+      "unused_other": "{{count}} other standard roles are given to nobody: {{names}}.",
+      "remove": "Remove this line?"
     }
   }
 }

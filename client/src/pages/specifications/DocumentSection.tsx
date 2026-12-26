@@ -48,6 +48,7 @@ export function DocumentSection({ spec, matrix }: { spec: Specification; matrix:
             const { svg, width, height } = flowSvg(b.flow, documentT);
             return <img key={i} src={svgUrl(svg)} width={width} height={height} alt={b.label} className="mx-auto h-auto max-w-full" />;
           }
+          if (b.kind === "image") return <img key={i} src={svgUrl(b.svg)} width={b.width} height={b.height} alt={b.label} className="mx-auto h-auto max-w-full" />;
           return (
             <div key={i} className="overflow-x-auto">
               <table className="w-full table-fixed border-collapse text-xs">

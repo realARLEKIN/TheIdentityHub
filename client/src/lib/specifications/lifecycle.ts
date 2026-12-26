@@ -1,3 +1,4 @@
+import { mergeAccess } from "./access";
 import type { TFunction } from "i18next";
 import { newStep } from "./flow";
 import { EVENTS, point, type EventKey, type FlowStep, type Lane, type Lifecycle, type LifecycleEvent, type SpecFlow, type SpecificationContent, type SpecState, type StateCondition, type TenantFacts } from "./types";
@@ -230,8 +231,8 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes">;
-export type ReadingPart = "states" | "sources" | "contracts" | "schedules" | "notifications" | "processes" | EventKey;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes" | "access">;
+export type ReadingPart = "states" | "sources" | "contracts" | "access" | "schedules" | "notifications" | "processes" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Types d'identité de la spécification qui correspondent à ceux lus, par identifiant ou par nom. */
@@ -263,8 +264,9 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
   const schedules = parts.includes("schedules") ? mergeSchedules(content.schedules, read.schedules, partial) : content.schedules;
   const contracts = parts.includes("contracts") ? mergeContracts(content.contracts, read.contracts, partial) : content.contracts;
   const notifications = parts.includes("notifications") ? mergeNotifications(content.notifications, read.notifications, partialNotifications) : content.notifications;
+  const access = parts.includes("access") ? mergeAccess(content.access, read.access) : content.access;
   const processes = parts.includes("processes") ? mergeProcesses(content.processes, read.processes, partialProcesses) : content.processes;
-  return { ...content, lifecycle, contracts, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  return { ...content, lifecycle, contracts, access, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Ce qui a été trouvé pour les événements de cycle de vie, commun à la création et à la relecture. */

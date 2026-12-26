@@ -116,6 +116,9 @@ const processSchema = pointSchema.extend({
   platform: cell,
 });
 
+/** Une ligne d'un tableau de la section « accès » ; ses colonnes dépendent du tableau (ACCESS_COLUMNS côté client). */
+const accessRows = z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(300), cells: z.array(cell).max(4).default([]), custom: z.boolean().default(false), platform: cell })).max(1_000).default([]);
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -133,6 +136,18 @@ export const specificationContentSchema = z.object({
       states: z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(200), from: text, access: text, platform: text })).max(200).default([]),
     })
     .default({ types: [], attributes: [], states: [] }),
+  access: z
+    .object({
+      /** Fournisseur d'identité de la connexion unique ; vide : les gens ont un mot de passe. */
+      provider: text,
+      signIns: accessRows,
+      exchange: accessRows,
+      rules: accessRows,
+      roles: accessRows,
+      /** Rôles standard que personne n'a : une phrase du document les couvre. */
+      unusedRoles: z.array(z.string().trim().min(1).max(300)).max(500).default([]),
+    })
+    .default({ provider: "", signIns: [], exchange: [], rules: [], roles: [], unusedRoles: [] }),
   // Une spécification d'avant cette section s'ouvre avec des événements vides.
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */

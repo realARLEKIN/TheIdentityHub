@@ -10,6 +10,11 @@ export const CONTRACT_KEYS = { correlation: "isc.sources.correlation", nativeCha
 export const NOTIFICATION_KEYS = { templates: "isc.notificationTemplates.list", defaults: "isc.notificationTemplateDefaults.list", preferences: "isc.notificationPreferences.list", brandings: "isc.brandings.list" } as const;
 /** Processus métier : ce que les gens lancent, et les réglages de la demande d'accès. */
 export const PROCESS_KEYS = { launchers: "isc.launchers.list", forms: "isc.forms.list", accessProfiles: "isc.accessProfiles.list", groups: "isc.governanceGroups.list", config: "isc.accessRequestConfig.get", settings: "isc.accessRequestApprovals.get" } as const;
+/** Accès à la plateforme : connexion unique, règles de connexion, rôles. */
+export const ACCESS_KEYS = { sso: "isc.serviceProvider.get", session: "isc.sessionConfig.get", lockout: "isc.lockoutConfig.get", network: "isc.networkConfig.get", profiles: "isc.authProfiles.list", profile: "isc.authProfiles.get", levels: "isc.userLevels.list", counts: "isc.userLevels.count" } as const;
+const PROFILE_FIELDS = ["name", "type", "applicationName", "strongAuthLogin", "offNetwork", "untrustedGeography"];
+const LEVEL_FIELDS = ["id", "legacyGroup", "name", "translatedName", "description", "rightSets", "custom", "status", "associatedIdentitiesCount", "identityCount"];
+const experimental = [{ name: "Accept", valueTemplate: "application/json" }, { name: "X-SailPoint-Experimental", valueTemplate: "true" }];
 const TEMPLATE_FIELDS = ["key", "name", "description", "medium", "locale", "subject", "body", "from", "replyTo", "slackTemplate", "teamsTemplate", "inboxTemplate"];
 const templates = (key: string, label: string, description: string, path: string, scope: string): CatalogEntry => ({
   capability: { key, label: `ISC — ${label}`, description, kind: "collection", contract: { fields: TEMPLATE_FIELDS.map((k) => f(k, k.endsWith("Template") ? "object" : "string")) } },
@@ -134,5 +139,40 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
   },
   settings(PROCESS_KEYS.config, "Access request settings", "Who can request for whom, how entitlements are approved, and whether a policy violation blocks a request.", "/access-request-config/v2", "idn:access-request-config:read", ["requestOnBehalfOfConfig", "entitlementRequestConfig", "sodConfig"]),
   settings(PROCESS_KEYS.settings, "Approval settings of access requests", "Reminders, escalation, time limit and fallback approver of access requests.", "/generic-approvals/v1/config/ACCESS_REQUEST_APPROVAL", "sp:generic-approval-config:read", ["reminderConfig", "escalationConfig", "timeoutConfig", "fallbackApprover"]),
+  settings(ACCESS_KEYS.sso, "Single sign-on settings", "SAML settings of both sides: SailPoint ISC and the identity provider.", "/auth-org/v1/service-provider-config", "sp:auth-org:read", ["enabled", "bypassIdp", "samlConfigurationValid", "federationProtocolDetails"]),
+  settings(ACCESS_KEYS.session, "Session settings", "How long a session lasts, in minutes.", "/auth-org/v1/session-config", "sp:auth-org:read", ["maxIdleTime", "maxSessionTime"]),
+  settings(ACCESS_KEYS.lockout, "Lockout settings", "Wrong passwords allowed before an account is locked, and for how long.", "/auth-org/v1/lockout-config", "sp:auth-org:read", ["maximumAttempts", "lockoutDuration", "lockoutWindow"]),
+  settings(ACCESS_KEYS.network, "Network settings", "Address ranges and countries people sign in from.", "/auth-org/v1/network-config", "sp:auth-org:read", ["range", "geolocation", "whitelisted"]),
+  {
+    capability: { key: ACCESS_KEYS.profiles, label: "ISC — Authentication profiles", description: "Identifiers of the authentication profiles.", kind: "collection", contract: { fields: [f("id")] } },
+    request: req("ISC - List authentication profiles", "Authentication profiles of the tenant. Needs the sp:auth-profile:read scope.", "GET", "/auth-profiles/v1", { mapping: { id: "id" } }),
+  },
+  {
+    capability: { key: ACCESS_KEYS.profile, label: "ISC — Authentication profile", description: "How the people of an authentication profile sign in, and from where.", kind: "item", contract: { fields: PROFILE_FIELDS.map((k) => f(k)) } },
+    request: req("ISC - Get authentication profile", "Sign-in method and network rules of an authentication profile. Needs the sp:auth-profile:read scope.", "GET", "/auth-profiles/v1/{id}", {
+      params: [{ key: "id", label: "Authentication profile ID", type: "string", required: true }],
+      mapping: Object.fromEntries(PROFILE_FIELDS.map((k) => [k, k])),
+    }),
+  },
+  {
+    capability: { key: ACCESS_KEYS.levels, label: "ISC — User levels", description: "Platform roles, standard and custom, with their rights and the number of people who have them.", kind: "collection", contract: { fields: LEVEL_FIELDS.map((k) => f(k)) } },
+    request: req("ISC - List user levels", "Platform roles of the tenant (paginated). Experimental in the Identity Security API: sent with X-SailPoint-Experimental. Only reads, but SailPoint documents it with the idn:user-level:manage scope and an ORG_ADMIN owner.", "GET", "/authorization/v1/custom-user-levels", {
+      headers: experimental,
+      pagination: { ...paged, pageSize: 50 },
+      queryParams: [{ key: "detailLevel", valueTemplate: "FULL" }],
+      mapping: Object.fromEntries(LEVEL_FIELDS.map((k) => [k, k])),
+    }),
+  },
+  {
+    capability: { key: ACCESS_KEYS.counts, label: "ISC — People per user level", description: "Number of people who have each platform role.", kind: "collection", contract: { fields: [f("id"), f("count", "number")] } },
+    request: req("ISC - Count people per user level", "Number of people for up to 50 platform roles. Read-only despite the POST. Experimental: sent with X-SailPoint-Experimental. Needs the idn:user-level:read scope.", "POST", "/authorization/v1/user-levels/get-identity-count", {
+      headers: experimental,
+      bodyType: "json",
+      bodyTemplate: "{ids}",
+      params: [{ key: "ids", label: "User level IDs (JSON list)", type: "json", required: true }],
+      requiresConfirmation: false,
+      mapping: { id: "id", count: "count" },
+    }),
+  },
   ...ISC_COMPARATOR_PACK.catalog.filter((e) => ([...Object.values(LIFECYCLE_KEYS), ...Object.values(PROCESS_KEYS)] as string[]).includes(e.capability.key)),
 ];

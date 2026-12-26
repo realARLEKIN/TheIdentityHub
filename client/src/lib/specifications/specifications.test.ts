@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
+import { accessFromTenant, mergeAccess, providerName, signInSvg } from "./access";
 import { appliancesFromText, applianceUpdates, groupFlows } from "./clusters";
 import { contractsFromTenant, mergeContracts } from "./contracts";
 import { describeStandard, emptyNotifications, mergeNotifications, messageWords, notificationsFromTenant, removeNotification } from "./notifications";
@@ -19,6 +20,8 @@ await i18next.init({ lng: "en", resources: { en: { translation: en } }, interpol
 const t = i18next.t;
 
 const NO_PROCESS: TenantFacts["processes"] = { workflows: [], request: { config: null, approvals: [], entitlements: null, requestable: 0, comments: 0, endDates: 0, forms: [], settings: null, workflows: [] } };
+const NO_ACCESS: TenantFacts["access"] = { sso: null, session: null, lockout: null, network: null, profiles: null, roles: null };
+const EMPTY_ACCESS: Specification["content"]["access"] = { provider: "", signIns: [], exchange: [], rules: [], roles: [], unusedRoles: [] };
 const emptyLifecycle = () => Object.fromEntries(EVENTS.map((e) => [e, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} }])) as unknown as Lifecycle;
 
 /** Matrice telle que la base la rend : des identifiants à la place des noms. */
@@ -37,8 +40,8 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.ok(!JSON.stringify(draft).includes("specifications."), "missing translation");
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
-  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur, 6 processus et leurs 32 étapes.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38);
+  // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur, 6 processus et leurs 32 étapes, 20 lignes d'accès.
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38 + 20);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -69,6 +72,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     schedules: [],
     workflows: [],
     processes: NO_PROCESS,
+    access: NO_ACCESS,
   };
   const draft = draftFromTenant(facts, t, "en");
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
@@ -104,6 +108,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.schedules = [];
   spec.content.contracts = [];
   spec.content.processes = [];
+  spec.content.access = EMPTY_ACCESS;
   spec.content.notifications = emptyNotifications();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
@@ -173,7 +178,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4 + 6);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("4.1 Joiner") && text.includes("5.1 Name change") && text.includes("6.1 Welcome") && text.includes("8. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("5.1 Joiner") && text.includes("6.1 Name change") && text.includes("7.1 Welcome") && text.includes("9. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5 + 6);
@@ -224,6 +229,7 @@ const TENANT: TenantFacts = {
     workflow("Nightly", [], { trigger: "SCHEDULED", enabled: false }),
   ],
   processes: NO_PROCESS,
+  access: NO_ACCESS,
 };
 
 test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
@@ -315,7 +321,7 @@ test("schedules: read in words, unknown zone asked once, hand-made ones survive 
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "schedules").length, 3);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(text.includes("5. Background schedules") && text.includes("6. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
+  assert.ok(text.includes("6. Background schedules") && text.includes("7. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
   spec.content.schedules.forEach((s) => (s.timeZone = "Europe/Paris"));
   assert.ok(JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("Times are in the Europe/Paris time zone."));
 
@@ -361,7 +367,7 @@ test("contracts: read in plain words, what is hidden or unread becomes a questio
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
   assert.ok(!text.includes("specifications.") && !text.includes("@hidden"), "missing translation");
-  assert.ok(text.includes("2. Interface contracts") && text.includes("2.1.2 Settings (to confirm)") && text.includes("POST /holders?key=[hidden]") && text.includes("3. Identity model"));
+  assert.ok(text.includes("2. Interface contracts") && text.includes("2.1.2 Settings (to confirm)") && text.includes("POST /holders?key=[hidden]") && text.includes("4. Identity model"));
   // Les notes techniques restent hors du document.
   assert.ok(!text.includes("enableHasMore") && !text.includes("newField"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "contracts").length, 6);
@@ -509,7 +515,7 @@ test("document: one sub-section per process, its open points under its name", ()
   const { spec, matrix } = saved(draft);
   const { blocks } = buildDocument(spec, matrix, t, "today");
   const headings = blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : []));
-  assert.ok(headings.includes("5. Business processes") && headings.includes("5.1 Name change") && headings.includes("6. Notifications"));
+  assert.ok(headings.includes("6. Business processes") && headings.includes("6.1 Name change") && headings.includes("7. Notifications"));
   assert.ok(!JSON.stringify(blocks).includes("specifications."), "missing translation");
   assert.ok(openPoints(spec, matrix, t).some((p) => p.section === "processes" && p.text === "Name change: Who approves?"));
 });
@@ -518,4 +524,62 @@ test("workflow conditions read as words, and the other branch as their contrary"
   const c = (op: string, not = false, label = "Days", value = "5") => conditionText([{ path: "$.trigger.x", label, op, value, not }], t);
   assert.deepEqual([c("TimestampGreaterThan", false, "End", "2027-01-01T00:00:00Z"), c("TimestampGreaterThan", true, "End", "2027-01-01T00:00:00Z")], ["End is after 2027-01-01", "End is 2027-01-01 or before"]);
   assert.deepEqual([c("NumericGreaterThan"), c("NumericGreaterThan", true), c("NumericGreaterThanEquals"), c("IsPresent"), c("IsPresent", true), c("StringMatches"), c("StringMatches", true)], ["Days is above 5", "Days is 5 or less", "Days is 5 or more", "Days is filled in", "Days is empty", "Days matches 5", "not: Days matches 5"]);
+});
+
+const ACCESS: TenantFacts["access"] = {
+  sso: { enabled: true, valid: true, bypass: false, platform: { entityId: "https://acme/sp", replyUrl: "https://acme/saml" }, provider: { entityId: "https://sts.windows.net/x/", loginUrl: "https://login.microsoftonline.com/x/saml2", expires: "2099-03-14", attribute: "email", nameId: "", createsUnknown: false } },
+  session: { idle: 30, max: 720 },
+  lockout: { attempts: 5, duration: 15, window: 5 },
+  network: { ranges: [], countries: ["FR"], allowed: true },
+  profiles: [{ id: "a1", name: "Contractors", type: "PTA", application: "AD", strong: true, blocksOutside: true, blocksCountries: false }],
+  roles: [
+    { key: "ORG_ADMIN", name: "Admin", description: "", rights: [], custom: false, draft: false, people: 7 },
+    { key: "HELPDESK", name: "Helpdesk", description: "", rights: [], custom: false, draft: false, people: 0 },
+    { key: "c1", name: "Auditor", description: "", rights: ["Identities"], custom: true, draft: false, people: null },
+  ],
+};
+
+test("access: what the tenant says is read, who and why are asked", () => {
+  const a = accessFromTenant({ ...TENANT, host: "acme.identitynow.com", access: ACCESS }, t, "en");
+  assert.equal(a.provider, "Microsoft Entra ID");
+  assert.deepEqual(a.signIns.map((r) => [r.name, r.cells[0], r.cells[1], r.status]), [
+    ["People with a Microsoft Entra ID account", "Single sign-on", "", "read"],
+    ["Administrators, without Microsoft Entra ID", "Password of SailPoint ISC, second factor", "", "toConfirm"],
+    ["Contractors", "Password of AD, second factor", "Blocked", "toConfirm"],
+  ]);
+  assert.deepEqual(a.exchange.filter((r) => r.status === "toConfirm").map((r) => r.cells), [["Valid until March 14, 2099", "Microsoft Entra ID"]]);
+  assert.deepEqual(a.rules.map((r) => [r.cells[0], r.status]), [["Closed after 30 minutes", "read"], ["12 hours", "read"], ["Locked for 15 minutes after 5 attempts in 5 minutes", "read"], ["No range defined", "toConfirm"], ["Only France", "read"]]);
+  assert.deepEqual(a.roles.map((r) => [r.name, ...r.cells, r.status]), [["Administrator", "Everything, settings included", "7", "", "toConfirm"], ["Auditor", "Identities", "", "", "toConfirm"]]);
+  assert.deepEqual(a.unusedRoles, ["Helpdesk"]);
+  const off = accessFromTenant({ ...TENANT, access: { ...ACCESS, sso: { ...ACCESS.sso!, enabled: false } } }, t, "en");
+  assert.deepEqual([off.provider, off.signIns.map((r) => r.status), off.exchange.length], ["", ["read"], 2]);
+  assert.equal(providerName("https://idp.acme.com/x"), "idp.acme.com");
+  assert.ok(signInSvg("<b>", t).svg.includes("&lt;b&gt;"));
+});
+
+test("access read again: answers stay, an unread part changes nothing", () => {
+  const read = (access: TenantFacts["access"]) => accessFromTenant({ ...TENANT, access }, t, "en");
+  const answered = read(ACCESS);
+  answered.roles[0] = { ...answered.roles[0], ...point("confirmed"), cells: [answered.roles[0].cells[0], "7", "IAM team"] };
+  answered.roles.push({ id: "mine", name: "Ours", cells: ["", "", ""], custom: false, platform: "", ...point("confirmed") });
+  const next = mergeAccess(answered, read({ ...ACCESS, roles: [{ ...ACCESS.roles![0], people: 5 }] }));
+  assert.deepEqual(next.roles.map((r) => [r.name, r.cells[1], r.cells[2], r.status]), [["Administrator", "5", "IAM team", "confirmed"], ["Ours", "", "", "confirmed"]]);
+  const unread = mergeAccess(answered, read({ ...NO_ACCESS, session: ACCESS.session }));
+  assert.deepEqual({ ...unread, exchange: [] }, { ...answered, exchange: [] });
+  assert.deepEqual(unread.exchange.map((r) => r.id).sort(), answered.exchange.map((r) => r.id).sort());
+});
+
+test("document: the access section shows its tables and questions, and disappears when empty", () => {
+  const draft = standardDraft(t);
+  draft.content.access = accessFromTenant({ ...TENANT, access: ACCESS }, t, "en");
+  const headings = () => {
+    const { spec, matrix } = saved(draft);
+    const { blocks } = buildDocument(spec, matrix, t, "today");
+    assert.ok(!JSON.stringify(blocks).includes("specifications."), "missing translation");
+    return blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : b.kind === "image" ? ["drawing"] : []));
+  };
+  const all = headings();
+  assert.deepEqual(all.slice(all.indexOf("3. Accessing the IGA"), all.indexOf("4. Identity model")), ["3. Accessing the IGA", "3.1 How people sign in", "drawing", "3.2 What the two teams exchange", "3.3 Sign-in rules", "3.4 Platform roles"]);
+  draft.content.access = EMPTY_ACCESS;
+  assert.ok(headings().includes("3. Identity model"));
 });

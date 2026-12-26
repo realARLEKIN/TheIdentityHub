@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
+import { signInSvg } from "./access";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
@@ -7,7 +8,7 @@ import { isCut } from "./flowSvg";
 import { localeName, messageName, messagesIn } from "./notifications";
 import { openInProcess } from "./processes";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
-import { CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
+import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
@@ -19,11 +20,12 @@ export type Block =
   | { kind: "text"; text: string }
   | { kind: "diagram" }
   | { kind: "flow"; flow: SpecFlow; label: string }
+  | { kind: "image"; svg: string; width: number; height: number; label: string }
   | { kind: "table"; columns: { label: string; width: number }[]; rows: Cell[][] };
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "contracts" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "access" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -60,6 +62,7 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
       add("contracts", { ...c.parts[k], question: `${name}: ${c.parts[k].question || t("specifications.points.contract")}` }, "");
     }
   }
+  for (const l of ACCESS_LISTS) for (const r of spec.content.access[l]) add("access", { ...r, question: `${r.name}: ${r.question || t("specifications.points.access")}` }, "");
   for (const a of spec.content.identityModel.attributes) add("identityModel", a, t("specifications.points.attribute", { name: a.name }));
   for (const s of spec.content.identityModel.states) add("identityModel", s, t("specifications.points.state", { name: s.name }));
   for (const e of EVENTS) {
@@ -91,7 +94,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { contracts, notifications, processes, schedules } = spec.content;
+  const { access, contracts, notifications, processes, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -175,6 +178,28 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
         if (part.note) blocks.push({ kind: "text", text: part.note });
         else if (!rows.length && !requests.length) blocks.push({ kind: "text", text: d("undefined") });
       });
+    });
+  }
+
+  const accessLists = ACCESS_LISTS.filter((l) => access[l].length || (l === "roles" && access.unusedRoles.length));
+  if (accessLists.length) {
+    const w = (key: string) => t(`specifications.access.${key}`);
+    const WIDTHS = { signIns: [26, 36, 19, 19], exchange: [24, 42, 17, 17], rules: [26, 55, 19], roles: [23, 31, 12, 15, 19] };
+    title1(t("specifications.sections.access"));
+    const address = access.exchange.find((r) => /^(isc:|standard-)address$/.test(r.id))?.cells[0];
+    const intro = [address && d("accessAddress", { address }), access.provider && d("accessProvider", { provider: access.provider })].filter(Boolean).join(" ");
+    if (intro) blocks.push({ kind: "text", text: intro });
+    accessLists.forEach((l, i) => {
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${w(`lists.${l}.title`)}` });
+      if (l === "signIns" && access.provider) blocks.push({ kind: "image", ...signInSvg(access.provider, t), label: w("drawing.title") });
+      if (l === "exchange" && access.provider) blocks.push({ kind: "text", text: d("accessExchange", { provider: access.provider }) });
+      if (l === "roles") blocks.push({ kind: "text", text: [d("accessRoles"), access.unusedRoles.length > 0 && d("accessUnused", { count: access.unusedRoles.length, names: access.unusedRoles.join(", ") })].filter(Boolean).join(" ") });
+      if (!access[l].length) return;
+      const columns = [w(`lists.${l}.name`), ...ACCESS_COLUMNS[l].map((c) => w(`columns.${c}`)), d("statusColumn")];
+      blocks.push({ kind: "table", columns: columns.map((label, j) => ({ label, width: WIDTHS[l][j] })), rows: access[l].map((r) => [r.name, ...ACCESS_COLUMNS[l].map((_, j) => r.cells[j] || "–"), state(r)]) });
+      const asked = access[l].filter((r) => r.status === "toConfirm" && r.question);
+      // Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre.
+      if (asked.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 26 }, { label: d("question"), width: 50 }, { label: d("owner"), width: 24 }], rows: asked.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
     });
   }
 

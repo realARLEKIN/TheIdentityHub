@@ -31,7 +31,8 @@ export async function specificationDocx(doc: SpecDocument, diagram: Diagram | nu
     if (b.kind === "flow") {
       const d = flowSvg(b.flow, t);
       images.set(b, { diagram: d, png: await toPng(d), alt: b.label });
-    } else if (b.kind === "diagram" && diagram) images.set(b, { diagram, png: await toPng(diagram), alt: t("specifications.architecture.diagram") });
+    } else if (b.kind === "image") images.set(b, { diagram: b, png: await toPng(b), alt: b.label });
+    else if (b.kind === "diagram" && diagram) images.set(b, { diagram, png: await toPng(diagram), alt: t("specifications.architecture.diagram") });
   }
   const border = { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" };
   const borders = { top: border, bottom: border, left: border, right: border };
