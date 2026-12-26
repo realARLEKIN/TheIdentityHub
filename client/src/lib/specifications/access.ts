@@ -4,7 +4,8 @@ import { keyOf, mergeRows } from "./rows";
 import { ACCESS_LISTS, point, type AccessList, type SpecAccess, type SpecAccessRow, type TenantFacts } from "./types";
 
 /** Accès à la plateforme : comment on se connecte, ce que les deux équipes s'échangent, les règles et les rôles. */
-const ISC = "SailPoint ISC";
+/** Nom de la plateforme, dans la langue et pour la plateforme de la spécification. */
+const nameIn = (t: TFunction) => t("specifications.thisPlatform");
 export const accessIsEmpty = (a: SpecAccess) => !a.provider && !a.unusedRoles.length && ACCESS_LISTS.every((l) => !a[l].length);
 
 const EXCHANGE = ["address", "platformId", "reply", "providerId", "signIn", "certificate", "identifier", "unknown"] as const;
@@ -23,7 +24,7 @@ export function standardAccess(t: TFunction): SpecAccess {
   return {
     provider,
     signIns: (["sso", "bypass", "other"] as const).map((k) => row(k, s(`signIns.${k}.name`), [s(`signIns.${k}.method`), ""], s(`signIns.${k}.question`))),
-    exchange: EXCHANGE.map((k) => row(k, s(`exchange.${k}.name`), ["", ["providerId", "signIn", "certificate"].includes(k) ? provider : ISC], s(`exchange.${k}.question`))),
+    exchange: EXCHANGE.map((k) => row(k, s(`exchange.${k}.name`), ["", ["providerId", "signIn", "certificate"].includes(k) ? provider : nameIn(t)], s(`exchange.${k}.question`))),
     rules: RULES.map((k) => row(k, s(`rules.${k}.name`), [""], s(`rules.${k}.question`))),
     roles: ["ORG_ADMIN", "HELPDESK", "CERT_ADMIN", "SOURCE_SUBADMIN"].map((k) => row(k, s(`roles.${k}.name`), [s(`roles.${k}.allows`), "", ""], t("specifications.draft.access.whoRole"))),
     unusedRoles: [],
@@ -71,14 +72,14 @@ export function accessFromTenant(facts: TenantFacts, t: TFunction, lang: string)
       : sso.enabled
         ? [
             row("sso", d("withProvider", { provider }), [s("signIns.sso.method"), ""], !sso.valid ? d("ssoInvalid") : !sso.provider ? s("signIns.sso.question") : ""),
-            row("bypass", d(sso.bypass ? "anyoneBypass" : "adminBypass", { provider }), [d(sso.bypass ? "password" : "passwordStrong", { system: ISC }), ""], sso.bypass ? d("askBypass") : s("signIns.bypass.question"), `bypassIdp: ${sso.bypass}`),
+            row("bypass", d(sso.bypass ? "anyoneBypass" : "adminBypass", { provider }), [d(sso.bypass ? "password" : "passwordStrong", { system: nameIn(t) }), ""], sso.bypass ? d("askBypass") : s("signIns.bypass.question"), `bypassIdp: ${sso.bypass}`),
           ]
         : []),
     ...(!profiles
       ? [missing("other")]
       : profiles.map((p) => {
           const known = ["PTA", "NON_PTA", "MFA", "BLOCK"].includes(p.type);
-          const system = p.type === "PTA" ? p.application : ISC;
+          const system = p.type === "PTA" ? p.application : nameIn(t);
           const method = p.type === "BLOCK" ? d("blocked") : known && system ? d(p.strong || p.type === "MFA" ? "passwordStrong" : "password", { system }) : "";
           const outside = p.type === "BLOCK" || !known ? "" : [p.blocksOutside && d("outsideBlocked"), p.blocksCountries && d("countriesBlocked")].filter(Boolean).join(", ") || d("outsideAllowed");
           return row(p.id, p.name, [method, outside], !method ? d("askMethod") : p.type !== "BLOCK" && sso?.enabled ? d("askStill") : "", `${p.type}${p.strong ? ", strongAuthLogin" : ""}${p.blocksOutside ? ", offNetwork" : ""}${p.blocksCountries ? ", untrustedGeography" : ""}`);
@@ -93,7 +94,7 @@ export function accessFromTenant(facts: TenantFacts, t: TFunction, lang: string)
   const exchange = !sso
     ? [address, ...standard.exchange.slice(1)]
     : !sso.enabled
-      ? [address, row("sso", s("signIns.sso.method"), [d("ssoOff"), ISC], d("askSso"))]
+      ? [address, row("sso", s("signIns.sso.method"), [d("ssoOff"), nameIn(t)], d("askSso"))]
       : [
           address,
           fill("exchange", "platformId", sso.platform?.entityId ?? ""),
@@ -179,7 +180,7 @@ export function signInSvg(provider: string, t: TFunction): { svg: string; width:
     const middle = Math.abs(from - to) > 1 ? (x[1] + x[2]) / 2 : (x[from] + x[to]) / 2;
     return `<path d="M${x[from]} ${y}H${x[to] + (to > from ? -2 : 2)}" stroke="#334155" stroke-width="1.75" marker-end="url(#signin)"/><text x="${middle}" y="${y - 7}" text-anchor="middle" font-size="12">${label}</text>`;
   };
-  const actors = [t("specifications.access.drawing.person"), ISC, provider].map((name, i) => {
+  const actors = [t("specifications.access.drawing.person"), nameIn(t), provider].map((name, i) => {
     const lines = wrap(name, 22, 2);
     return (
       `<path d="M${x[i]} 40V${height - 4}" stroke="#94a3b8" stroke-dasharray="4 4"/><rect x="${x[i] - 80}" y="1" width="160" height="38" rx="8" fill="#eaf1ff" stroke="#8e9bb3"/>` +

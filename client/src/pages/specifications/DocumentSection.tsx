@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
+import { platformT } from "@/lib/specifications/platform";
 import { flowDiagramSvg, svgUrl } from "@/lib/specifications/diagram";
 import { flowSvg } from "@/lib/specifications/flowSvg";
 import { buildDocument, type SpecMatrix } from "@/lib/specifications/document";
@@ -13,7 +14,7 @@ import { FlowDiagram } from "./ArchitectureSection";
 
 export function DocumentSection({ spec, matrix }: { spec: Specification; matrix: SpecMatrix }) {
   const { t, i18n } = useTranslation();
-  const documentT = useMemo(() => i18n.getFixedT(spec.language), [i18n, spec.language]);
+  const documentT = useMemo(() => platformT(i18n.getFixedT(spec.language), spec.platform), [i18n, spec.language, spec.platform]);
   const doc = useMemo(() => buildDocument(spec, matrix, documentT, new Date().toLocaleDateString(spec.language, { dateStyle: "long" })), [spec, matrix, documentT]);
   const word = useMutation({
     mutationFn: async () => specificationDocx(doc, matrix.systems.length ? await flowDiagramSvg(matrix, spec.content.architecture.clusters) : null, documentT),

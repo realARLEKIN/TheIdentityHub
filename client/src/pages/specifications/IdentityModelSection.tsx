@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { platformT } from "@/lib/specifications/platform";
 import { standardStates } from "@/lib/specifications/lifecycle";
 import { ArrowDown, ArrowRight, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
@@ -145,7 +146,7 @@ export function IdentityModelSection({ spec, update }: { spec: Specification; up
           </div>
           <div className="flex flex-wrap gap-2">
             {!states.length && (
-              <Button type="button" variant="outline" size="sm" onClick={() => change((m) => ({ ...m, states: standardStates(i18n.getFixedT(spec.language)) }))}>
+              <Button type="button" variant="outline" size="sm" onClick={() => change((m) => ({ ...m, states: standardStates(platformT(i18n.getFixedT(spec.language), spec.platform)) }))}>
                 {t("specifications.states.useStandard")}
               </Button>
             )}

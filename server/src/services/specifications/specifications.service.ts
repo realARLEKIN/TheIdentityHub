@@ -4,6 +4,8 @@ import { HttpError, badRequest, notFound } from "../../lib/httpError";
 import { msg } from "../../lib/i18nMessage";
 import { specificationContentSchema, type createSpecificationSchema, type updateSpecificationSchema } from "../../schemas/specification.schema";
 import { mapBounded } from "../../lib/concurrency";
+import { apiLevelError, truncatedTotal } from "../comparator/failure";
+import { detectPlatform } from "../comparator/types.service";
 import { getSupervisionConcurrency } from "../appSettings.service";
 import { runCapability } from "../apiCatalog/capabilityResolver.service";
 import { appliquerContenu } from "../flowMatrix/content.service";
@@ -14,7 +16,8 @@ import { sharedFlows } from "./appliances";
 import type { ContractReads } from "./contractFacts";
 import { roleCount, type AccessReads } from "./accessFacts";
 import { brandsAreRead, downloadLogo } from "./brandFacts";
-import { ACCESS_KEYS, CONTRACT_KEYS, LIFECYCLE_KEYS, NOTIFICATION_KEYS, PROCESS_KEYS, REVIEW_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
+import { ACCESS_KEYS, CONTRACT_KEYS, LIFECYCLE_KEYS, NOTIFICATION_KEYS, PROCESS_KEYS, REVIEW_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY, SAVIYNT_KEYS } from "./pack";
+import { saviyntFacts } from "./saviyntFacts";
 import type { ReviewReads } from "./reviewFacts";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
@@ -115,10 +118,59 @@ export async function addAppliances(id: string, clusterId: string, appliances: {
   });
 }
 
-/** Lecture seule d'un tenant ISC : rien n'est écrit, ni sur le tenant ni en base. */
+type Env = NonNullable<Awaited<ReturnType<typeof environmentOf>>>;
+const environmentOf = (id: string) => prisma.environment.findUnique({ where: { id }, include: { solution: true } });
+
+/** Origine du tenant ; vide si le format d'URL est libre : l'adresse reste à saisir. */
+function tenantUrl(env: Env): { host: string; origin: string } {
+  try {
+    const { host, origin } = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env)));
+    return { host, origin };
+  } catch {
+    return { host: "", origin: "" };
+  }
+}
+/** Même lecture que l'agenda des planifications : ce qui y manque manque ici aussi, et se dit. */
+async function readSchedules(environmentId: string, failed: Set<string>, key: string) {
+  const agenda = await loadSchedules(environmentId).catch(() => null);
+  if (!agenda) failed.add(key);
+  for (const s of agenda?.statuses ?? []) if ((s.status !== "ok" && s.status !== "notRun") || s.failures?.length) failed.add(s.key);
+  return agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : [];
+}
+
+/** Lecture seule d'un tenant Saviynt, par son API et par l'agenda des planifications. */
+async function readSaviynt(env: Env): Promise<TenantFacts> {
+  const failed = new Set<string>();
+  const run = async (key: string, inputs: Record<string, unknown> = {}) => {
+    const o = await runCapability(env.id, key, inputs).catch(() => null);
+    // Saviynt répond aussi 200 pour une erreur, qu'il dit dans le corps.
+    return o?.covered && !o.confirmationRequired && o.result.status === "ok" && !apiLevelError(o.result.rawBody) ? o.result : null;
+  };
+  const list = async (key: string) => {
+    const result = await run(key);
+    if (!result || !Array.isArray(result.extracted)) {
+      failed.add(key);
+      return null;
+    }
+    if (result.truncated || truncatedTotal(result.rawBody, result.extracted.length)) failed.add(key);
+    return result.extracted as Record<string, unknown>[];
+  };
+  const [connections, systems, endpoints, technical, userUpdate] = await Promise.all([list(SAVIYNT_KEYS.connections), list(SAVIYNT_KEYS.systems), list(SAVIYNT_KEYS.endpoints), list(SAVIYNT_KEYS.technical), list(SAVIYNT_KEYS.userUpdate)]);
+  if (![connections, systems, endpoints, technical, userUpdate].some(Boolean)) throw new HttpError(502, "The tenant could not be read", msg("specifications.start.readFailed"));
+  await mapBounded(connections ?? [], await getSupervisionConcurrency(), async (c) => {
+    const detail = (await run(SAVIYNT_KEYS.connection, { name: c.connectionname }))?.extracted;
+    if (detail && !Array.isArray(detail) && typeof detail === "object") c.raw = { ...(c.raw as object), ...((detail as Record<string, unknown>).raw as object) };
+    else failed.add(SAVIYNT_KEYS.connection);
+  });
+  const schedules = await readSchedules(env.id, failed, "sav.jobSchedules.list");
+  return saviyntFacts({ connections, systems, endpoints, technical, userUpdate }, { classification: env.classification, tenantName: env.tenantName, host: tenantUrl(env).host, failed: [...failed] }, schedules);
+}
+
+/** Lecture seule d'un tenant : rien n'est écrit, ni sur le tenant ni en base. */
 export async function readTenant(environmentId: string): Promise<TenantFacts> {
-  const env = await prisma.environment.findUnique({ where: { id: environmentId }, include: { solution: true } });
+  const env = await environmentOf(environmentId);
   if (!env) throw notFound("Environment");
+  if ((await detectPlatform(env.solutionId)) === "saviynt") return readSaviynt(env);
   if (env.solution.visualizer !== "isc-identity") throw badRequest("Not a SailPoint ISC environment", msg("specifications.errors.notIsc"));
   const failed = new Set<string>();
   // D'appoint : un client d'API n'a pas toujours ces droits, le brouillon se fait quand même et dit ce qui manque.
@@ -187,17 +239,8 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
   });
   const NEEDED = ["isc.sources.list", "isc.identityProfiles.list", "isc.identityAttributes.list", "isc.transforms.list", "isc.sources.schemas", "isc.provisioningPolicies.list", "isc.attributeSync.get"];
   for (const s of raw.statuses) if (NEEDED.includes(s.key) && s.status !== "ok") failed.add(s.key);
-  // Même lecture que l'agenda des planifications : ce qui y manque manque ici aussi, et se dit.
-  const agenda = await loadSchedules(environmentId).catch(() => null);
-  if (!agenda) failed.add("isc.sources.schedules");
-  for (const s of agenda?.statuses ?? []) if ((s.status !== "ok" && s.status !== "notRun") || s.failures?.length) failed.add(s.key);
-  let host = "";
-  let tenant = "";
-  try {
-    ({ host, origin: tenant } = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env))));
-  } catch {
-    /* format d'URL libre : l'adresse reste à saisir */
-  }
+  const schedules = await readSchedules(environmentId, failed, "isc.sources.schedules");
+  const { host, origin: tenant } = tenantUrl(env);
   if (!brandsAreRead(brandings)) failed.add(NOTIFICATION_KEYS.brandings);
   const logos: Record<string, string> = {};
   const addresses = [...new Set((brandings ?? []).flatMap((b) => [b.standardLogoURL, b.darkStandardLogoURL]))].filter((a): a is string => typeof a === "string" && Boolean(a.trim())).map((a) => a.trim());
@@ -209,7 +252,7 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     { classification: env.classification, tenantName: env.tenantName, host, failed: [...failed] },
     appliances,
     { states, roles, workflows },
-    agenda ? (scheduleWeek(environmentId, new Date().toISOString().slice(0, 10))?.items ?? []) : [],
+    schedules,
     reads,
     { templates, defaults, preferences, brandings },
     { launchers, forms, accessProfiles: requestable, groups, config, settings },

@@ -9,6 +9,8 @@ import { isCut } from "./flowSvg";
 import { localeName, messageName, messagesIn } from "./notifications";
 import { certificationsAreEmpty, openInCampaign, reportColumns, reportingIsEmpty, settingOf } from "./reviews";
 import { openInProcess } from "./processes";
+import { platformT } from "./platform";
+import { ruleName } from "./rules";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
 import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, REPORT_LISTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
@@ -43,7 +45,8 @@ export const addressOf = (s: System | undefined) => [s?.domain, s?.ip].filter(Bo
 const nameAndAddress = (s: System | undefined) => [s?.name ?? "?", addressOf(s)].filter(Boolean).join("\n");
 export const portOf = (c: Connection) => (c.port === "?" ? "?" : `${c.protocol} ${c.port}`);
 
-export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction): OpenPoint[] {
+export function openPoints(spec: Specification, matrix: SpecMatrix, base: TFunction): OpenPoint[] {
+  const t = platformT(base, spec.platform);
   const out: OpenPoint[] = [];
   const add = (section: OpenPoint["section"], p: Point, fallback: string) => p.status === "toConfirm" && out.push({ section, text: p.question || fallback, owner: p.owner });
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
@@ -86,6 +89,7 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
       ask(own.filter((s) => !event.flow.steps.some((x) => x.id === s.id && x.status === "toConfirm" && x.question === s.question)), `${name}, ${type.name}`);
     }
   }
+  for (const r of spec.content.rules) add("lifecycle", { ...r, question: r.question || t("specifications.points.rule", { name: r.name }) }, "");
   for (const p of spec.content.processes) {
     add("processes", { ...p, question: `${p.name}: ${p.question || t("specifications.points.process")}` }, "");
     for (const s of p.flow.steps) add("processes", { ...s, question: `${p.name}: ${s.question || t("specifications.points.step", { step: stepTitle(s, t) })}` }, "");
@@ -104,7 +108,9 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
   return out;
 }
 
-export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunction, date: string): SpecDocument {
+export function buildDocument(spec: Specification, matrix: SpecMatrix, base: TFunction, date: string): SpecDocument {
+  const t = platformT(base, spec.platform);
+  const isPlatform = (s: System | undefined) => Boolean(s?.name.startsWith(spec.platform === "isc" ? "SailPoint" : "Saviynt"));
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
@@ -126,8 +132,8 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const countOf = (c: (typeof clusters)[number]) => (clusterZone(matrix, c) ? appliancesOf(matrix, c).length : c.count);
   const appliances = clusters.reduce((n, c) => n + countOf(c), 0);
   const clusterSystems = new Set([...matrix.systems.filter((s) => clusters.some((c) => c.name === s.name)), ...clusters.flatMap((c) => appliancesOf(matrix, c))].map((s) => s.id));
-  const targets = new Set(matrix.connections.filter((c) => clusterSystems.has(c.sourceId) && !system.get(c.destinationId)?.name.startsWith("SailPoint")).map((c) => c.destinationId)).size;
-  const direct = new Set(matrix.connections.filter((c) => system.get(c.sourceId)?.name.startsWith("SailPoint") && !clusterSystems.has(c.destinationId)).map((c) => c.destinationId)).size;
+  const targets = new Set(matrix.connections.filter((c) => clusterSystems.has(c.sourceId) && !isPlatform(system.get(c.destinationId))).map((c) => c.destinationId)).size;
+  const direct = new Set(matrix.connections.filter((c) => isPlatform(system.get(c.sourceId)) && !clusterSystems.has(c.destinationId)).map((c) => c.destinationId)).size;
   // « Aucun port entrant » n'est écrit que si la matrice le montre.
   const outboundOnly = clusterSystems.size > 0 && !matrix.connections.some((c) => clusterSystems.has(c.destinationId));
   blocks.push({
@@ -270,8 +276,15 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
     });
   }
 
+  const { rules } = spec.content;
+  const ruleTable = (list: typeof rules) => {
+    if (!list.length) return;
+    blocks.push({ kind: "text", text: "" });
+    blocks.push({ kind: "table", columns: [{ label: d("rule"), width: 26 }, { label: t("specifications.rules.when"), width: 30 }, { label: t("specifications.rules.action"), width: 28 }, { label: d("statusColumn"), width: 16 }], rows: list.map((r) => [ruleName(r, t), r.when || "–", [r.action, r.applications.join(", ")].filter(Boolean).join("\n") || "–", state(r)]) });
+    asked(list);
+  };
   const events = EVENTS.filter((e) => spec.content.lifecycle[e].flow.steps.length || Object.keys(spec.content.lifecycle[e].typeFlows).length);
-  if (events.length) {
+  if (events.length || rules.length) {
     title1(t("specifications.sections.lifecycle"));
     blocks.push({ kind: "text", text: d("eventsIntro") });
   }
@@ -309,7 +322,15 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
         drawn(flow, `${name}, ${type.name}`);
       }
     }
+    ruleTable(rules.filter((r) => r.event === e));
   });
+
+  // Une règle placée dans un événement sans schéma est imprimée avec celles qui ne sont pas placées.
+  const unplaced = rules.filter((r) => !events.some((e) => e === r.event));
+  if (unplaced.length) {
+    blocks.push({ kind: "heading", level: 2, text: `${section}.${events.length + 1} ${t("specifications.rules.unplaced")}` });
+    ruleTable(unplaced);
+  }
 
   if (processes.length) {
     const w = (key: string) => t(`specifications.processes.${key}`);

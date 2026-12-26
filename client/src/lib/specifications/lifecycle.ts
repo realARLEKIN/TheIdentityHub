@@ -8,6 +8,7 @@ import { names } from "./names";
 import { mergeNotifications } from "./notifications";
 import { mergeProcesses } from "./processes";
 import { mergeCertifications, mergeReporting } from "./reviews";
+import { mergeRules, moveRule } from "./rules";
 import { mergeSchedules } from "./schedules";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
@@ -233,7 +234,7 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes" | "access" | "branding" | "certifications" | "reporting">;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "rules" | "schedules" | "contracts" | "notifications" | "processes" | "access" | "branding" | "certifications" | "reporting">;
 export type ReadingPart = "states" | "sources" | "contracts" | "access" | "branding" | "certifications" | "reporting" | "schedules" | "notifications" | "processes" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -250,12 +251,15 @@ export const unmatchedTypes = (content: Reading, read: Reading): string[] => {
   return read.identityModel.types.filter((x) => !map.has(x.id) && EVENTS.some((e) => read.lifecycle[e].typeFlows[x.id])).map((x) => x.name);
 };
 /** Remplace les parties choisies, et rien d'autre. Les attributs de source ne remplissent que les vides. `partial` : des planifications n'ont pas pu être lues ; `partialNotifications` et `partialProcesses` : de même pour les notifications et les processus. */
-export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[], partial = false, partialNotifications = false, partialProcesses = false): C {
+export function applyReading<C extends Reading>(content: C, read: Reading, parts: ReadingPart[], partial = false, partialNotifications = false, partialProcesses = false, t?: TFunction): C {
   const map = typeMap(content, read);
-  const lifecycle = { ...content.lifecycle };
+  let lifecycle = { ...content.lifecycle };
   for (const e of EVENTS) {
     if (parts.includes(e)) lifecycle[e] = { ...read.lifecycle[e], typeFlows: Object.fromEntries(Object.entries(read.lifecycle[e].typeFlows).flatMap(([id, f]) => (map.has(id) ? [[map.get(id)!, f]] : []))) };
   }
+  // Les règles suivent les événements relus ; celle qu'on a déplacée à la main reste où on l'a mise.
+  const rules = read.rules.length && EVENTS.some((e) => parts.includes(e)) ? mergeRules(content.rules, read.rules, partial) : content.rules;
+  if (t && rules !== content.rules) for (const r of rules) if (r.event !== (read.rules.find((x) => x.id === r.id)?.event ?? r.event)) lifecycle = moveRule(lifecycle, r, t);
   const attributes = !parts.includes("sources")
     ? content.identityModel.attributes
     : content.identityModel.attributes.map((a) => {
@@ -271,11 +275,15 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
   const certifications = parts.includes("certifications") ? mergeCertifications(content.certifications, read.certifications) : content.certifications;
   const reporting = parts.includes("reporting") ? mergeReporting(content.reporting, read.reporting) : content.reporting;
   const processes = parts.includes("processes") ? mergeProcesses(content.processes, read.processes, partialProcesses) : content.processes;
-  return { ...content, lifecycle, contracts, access, branding, certifications, reporting, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  return { ...content, lifecycle, rules, contracts, access, branding, certifications, reporting, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Ce qui a été trouvé pour les événements de cycle de vie, commun à la création et à la relecture. */
 export function lifecycleFindings(facts: TenantFacts, t: TFunction): [string, string][] {
+  if (facts.platform === "saviynt") {
+    const list = (placed: boolean) => facts.rules.filter((r) => Boolean(r.event) === placed).map((r) => (r.enabled ? r.name : t("specifications.draft.lifecycle.disabled", { name: r.name })));
+    return [["policies", names(facts.sources.filter((s) => s.creates).map((s) => s.name))], ["sync", names(facts.sources.filter((s) => s.sync.length).map((s) => s.name))], ["workflows", names(list(true))], ...(list(false).length ? [["unplaced", `${list(false).length}: ${list(false).join(", ")}`] as [string, string]] : [])];
+  }
   const states = facts.profiles.flatMap((p) => enabled(facts, p.id));
   const processes = new Set([...facts.processes.workflows, ...facts.processes.request.workflows].map((p) => facts.workflows[p.workflow]));
   // Ce qui n'entre dans aucun événement ni processus est nommé en entier : rien ne disparaît sans être dit.

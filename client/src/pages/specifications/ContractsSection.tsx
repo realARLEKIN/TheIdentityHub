@@ -1,8 +1,10 @@
 import { useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, ChevronRight, Pencil, Plug, Plus } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import { newContract, openParts, PART_COLUMNS, partRows, REQUEST_FIELDS, standardContracts } from "@/lib/specifications/contracts";
 import { CONTRACT_PARTS, type ContractPart, type ContractPartKey, type SpecContract, type Specification, type SpecRequest } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
@@ -17,8 +19,9 @@ import { CommitField, PointEditor, RowsEditor, StatusChip } from "./fields";
 
 /** Un contrat par système connecté, toujours en huit parties ; chacune a son état et sa question. */
 export function ContractsSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
-  const { t, i18n } = useTranslation();
-  const documentT = i18n.getFixedT(spec.language);
+  const { t: base, i18n } = useTranslation();
+  const t = platformT(base, spec.platform);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { contracts } = spec.content;
   const [picked, setPicked] = useState("");
   const selected = contracts.find((c) => c.id === picked) ?? contracts[0];
@@ -82,7 +85,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
           </div>
         </div>
         {CONTRACT_PARTS.map((k) => (
-          <PartCard key={k} contract={selected} part={k} platform={t(`specifications.platforms.${spec.platform}`)} documentT={documentT} onChange={(value) => patch(selected.id, value)} />
+          <PartCard key={k} contract={selected} part={k} t={t} platform={t(`specifications.platforms.${spec.platform}`)} documentT={documentT} onChange={(value) => patch(selected.id, value)} />
         ))}
       </div>
     </div>
@@ -91,8 +94,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
 
 type Change = (value: (c: SpecContract) => Partial<SpecContract>) => void;
 
-function PartCard({ contract, part: key, platform, documentT, onChange }: { contract: SpecContract; part: ContractPartKey; platform: string; documentT: ReturnType<ReturnType<typeof useTranslation>["i18n"]["getFixedT"]>; onChange: Change }) {
-  const { t } = useTranslation();
+function PartCard({ contract, part: key, t, platform, documentT, onChange }: { contract: SpecContract; part: ContractPartKey; t: TFunction; platform: string; documentT: ReturnType<ReturnType<typeof useTranslation>["i18n"]["getFixedT"]>; onChange: Change }) {
   const part = contract.parts[key];
   const rows = partRows(contract, key, documentT);
   const requests = key === "settings" ? contract.requests : [];

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListChecks, Pencil, Plus, Workflow } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import type { SpecMatrix } from "@/lib/specifications/document";
 import { newProcess, openInProcess, standardFor, standardProcesses } from "@/lib/specifications/processes";
 import type { SpecForm, SpecFlow, SpecProcess, Specification } from "@/lib/specifications/types";
@@ -24,7 +25,7 @@ type Change = (fn: (p: SpecProcess) => SpecProcess) => void;
 export function ProcessesSection({ spec, matrix, update, onRead }: { spec: Specification; matrix: SpecMatrix; update: SpecificationUpdate; onRead: () => void }) {
   const { t, i18n } = useTranslation();
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.processes.${key}`, params);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { processes } = spec.content;
   const [pickedProcess, setProcess] = useState("");
   const [picked, setPicked] = useState("");

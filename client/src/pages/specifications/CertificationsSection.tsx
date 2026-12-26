@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, ClipboardCheck } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import { certificationsAreEmpty, newCampaign, openInCampaign, settingOf, standardCertifications } from "@/lib/specifications/reviews";
 import { point, type SpecAccessRow, type SpecCampaign, type SpecCertifications, type Specification } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
@@ -41,9 +42,10 @@ function CampaignSteps({ campaign }: { campaign: SpecCampaign }) {
 
 /** Qui revoit quels accès, quand, et ce qui suit. */
 export function CertificationsSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t: base, i18n } = useTranslation();
+  const t = platformT(base, spec.platform);
   const w = (key: string) => t(`specifications.certifications.${key}`);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { certifications } = spec.content;
   const { campaigns, removals } = certifications;
   /** `group` : l'id d'une campagne, ou les suites d'un refus. */

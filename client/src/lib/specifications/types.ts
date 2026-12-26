@@ -3,6 +3,7 @@ import type { TemplateContenu } from "@/lib/types";
 
 /** Miroir de server/src/schemas/specification.schema.ts. */
 export type PointStatus = "toConfirm" | "confirmed" | "read";
+export type SpecPlatform = "isc" | "saviynt";
 export type Point = { status: PointStatus; question: string; owner: string };
 export type SpecCluster = Point & { id: string; name: string; count: number; addresses: string };
 export type SpecAttribute = Point & { id: string; name: string; values: Record<string, string>; /** Attribut exact de la source, par type : pour la configuration, hors document. */ sources: Record<string, string>; rule: string; example: string; platform: string };
@@ -39,6 +40,9 @@ export type Lifecycle = Record<EventKey, LifecycleEvent>;
 export type SpecForm = { id: string; name: string; rows: string[][] };
 export type SpecProcess = Point & { id: string; name: string; description: string; startsFrom: string; startedBy: string; approvedBy: string; concerns: string; lifecycle: string; enabled: boolean; missing: boolean; flow: SpecFlow; forms: SpecForm[]; platform: string };
 
+/** Règle Saviynt. `event` vide : pas placée ; `platform` : pour la configuration, hors document. */
+export type SpecRule = Point & { id: string; name: string; kind: "technical" | "userUpdate"; event: EventKey | ""; when: string; action: string; applications: string[]; enabled: boolean; platform: string };
+
 /** Tableaux de la section « accès », et leurs colonnes après le nom. */
 export const ACCESS_COLUMNS = { signIns: ["method", "outside"], exchange: ["value", "givenBy"], rules: ["value"], roles: ["allows", "people", "givenTo"] } as const;
 export type AccessList = keyof typeof ACCESS_COLUMNS;
@@ -72,6 +76,7 @@ export type SpecificationContent = {
   /** `standard` : celles qui gardent le texte de la plateforme. */
   notifications: { sender: (Point & { address: string }) | null; items: SpecNotification[]; standard: { key: string; name: string }[] };
   lifecycle: Lifecycle;
+  rules: SpecRule[];
   processes: SpecProcess[];
   access: SpecAccess;
   branding: SpecBrand[];
@@ -85,7 +90,7 @@ export type SpecificationSummary = {
   client: { id: string; name: string; logo: string | null };
   matrixId: string | null;
   matrix: { id: string; classification: string } | null;
-  platform: "isc";
+  platform: SpecPlatform;
   language: SpecLanguage;
   createdAt: string;
   updatedAt: string;
@@ -100,6 +105,8 @@ export type StateCondition = { kind: "date"; op: "before" | "from"; base: string
 
 /** Miroir de TenantFacts (server/src/services/specifications/tenantFacts.ts). */
 export type TenantFacts = {
+  platform: SpecPlatform;
+  rules: { id: string; name: string; kind: "technical" | "userUpdate"; description: string; enabled: boolean; trigger: string; conditions: { open: boolean; attribute: string; op: string; value: string; close: boolean; next: string }[]; actions: { text: string; application: string }[]; birthright: boolean; removesAccess: boolean; event: "joiner" | "mover" | "leaver" | null; sure: boolean }[];
   classification: string;
   tenantName: string;
   host: string;
@@ -121,9 +128,9 @@ export type TenantFacts = {
     otherSettings: string[];
     secrets: number;
     requests: { name: string; operation: string; method: string; url: string; headers: { name: string; value: string }[]; body: string; response: { attribute: string; path: string }[]; root: string; paging: { size: string; offset: string } | null; success: string[]; before: string; after: string; parent: string; curl: boolean; typed: boolean; unread: string[] }[];
-    schema: { attributes: { name: string; type: string; multi: boolean; entitlement: boolean; group: string }[]; accountId: string; accountName: string } | null;
+    schema: { attributes: { name: string; type: string; multi: boolean; entitlement: boolean; group: string; field?: string }[]; accountId: string; accountName: string } | null;
     correlation: { identity: string; account: string; operation: string; ignoreCase: boolean; match: string; filter: string }[] | null;
-    create: { name: string; steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; required: boolean; pattern: string; hidden: boolean }[] | null;
+    create: { name: string; steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; required: boolean | null; pattern: string; hidden: boolean; value?: string }[] | null;
     creates: boolean;
     sync: { identity: string; account: string }[] | null;
     syncOff: number;
@@ -131,6 +138,12 @@ export type TenantFacts = {
     rules: { key: string; name: string }[];
     manager: { account: string; identity: string } | null;
     nativeChange: { enabled: boolean; operations: string[] } | null;
+    systems?: string[];
+    endpoints?: string[];
+    automated?: boolean | null;
+    createsByRequest?: boolean;
+    syncsByRequest?: boolean;
+    asks?: { part: ContractPartKey; key: string; names: string[] }[];
   }[];
   profiles: { id: string; name: string; source: string }[];
   attributes: { key: string; name: string; rules: Record<string, { steps: { key: string; params: Record<string, string | number> }[]; nested: boolean; transform?: string; rule?: string; inputs: string[] }> }[];
@@ -138,7 +151,7 @@ export type TenantFacts = {
   customRules: string[];
   states: Record<string, { name: string; technicalName: string; enabled: boolean; actions: { action: string; sources: string[]; all: boolean }[]; accessProfiles: number; removesAccess: boolean; when: StateCondition[][] | null; event: "joiner" | "leaver" | null; sure: boolean }[]>;
   unknownStates: Record<string, string[]>;
-  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; ended: boolean; platform: string }[];
+  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; ended: boolean; platform: string; provisioning?: boolean }[];
   autoRoles: string[];
   workflows: { name: string; enabled: boolean; trigger: string; events: EventKey[]; sure: boolean; attributes: string[]; states: string[]; steps: { name: string; action: string }[] }[];
   notifications: {

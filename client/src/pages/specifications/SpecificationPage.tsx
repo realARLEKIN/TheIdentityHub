@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useSpecification, useSpecificationMatrix } from "@/hooks/useSpecifications";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
+import { platformT } from "@/lib/specifications/platform";
 import { openPoints } from "@/lib/specifications/document";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
@@ -46,7 +47,7 @@ export function SpecificationPage() {
   const apiError = useApiErrorMessage();
   useSetBreadcrumb([{ label: t("nav.specifications"), href: "/specifications" }, { label: spec.data?.client.name ?? "…" }]);
 
-  const points = useMemo(() => (spec.data && matrix ? openPoints(spec.data, matrix, i18n.getFixedT(spec.data.language)) : []), [spec.data, matrix, i18n]);
+  const points = useMemo(() => (spec.data && matrix ? openPoints(spec.data, matrix, platformT(i18n.getFixedT(spec.data.language), spec.data.platform)) : []), [spec.data, matrix, i18n]);
 
   if (spec.error && !spec.data) return <p className="text-sm text-destructive">{apiError(spec.error, "specifications.errors.loadFailed")}</p>;
   if (!spec.data || !matrix) return <Skeleton className="h-96 w-full" />;

@@ -27,9 +27,9 @@ export type ContractFacts = {
   otherSettings: string[];
   secrets: number;
   requests: RequestFact[];
-  schema: { attributes: { name: string; type: string; multi: boolean; entitlement: boolean; group: string }[]; accountId: string; accountName: string } | null;
+  schema: { attributes: { name: string; type: string; multi: boolean; entitlement: boolean; group: string; /** Saviynt : champ du compte qui le reçoit. */ field?: string }[]; accountId: string; accountName: string } | null;
   correlation: { identity: string; account: string; operation: string; ignoreCase: boolean; match: string; filter: string }[] | null;
-  create: { name: string; steps: Explain[]; nested: boolean; required: boolean; pattern: string; hidden: boolean }[] | null;
+  create: { name: string; steps: Explain[]; nested: boolean; /** `null` : le tenant ne le dit pas. */ required: boolean | null; pattern: string; hidden: boolean; /** Saviynt : l'expression telle quelle. */ value?: string }[] | null;
   /** Une politique de création existe sur la source. */
   creates: boolean;
   sync: { identity: string; account: string }[] | null;
@@ -38,6 +38,13 @@ export type ContractFacts = {
   rules: { key: string; name: string }[];
   manager: { account: string; identity: string } | null;
   nativeChange: { enabled: boolean; operations: string[] } | null;
+  /** Saviynt : ce que porte la connexion, et ce qu'elle laisse à demander. */
+  systems?: string[];
+  endpoints?: string[];
+  automated?: boolean | null;
+  createsByRequest?: boolean;
+  syncsByRequest?: boolean;
+  asks?: { part: "base" | "settings" | "rules"; key: string; names: string[] }[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});

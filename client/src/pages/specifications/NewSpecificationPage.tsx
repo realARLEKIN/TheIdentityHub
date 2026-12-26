@@ -8,8 +8,7 @@ import { useSetBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useActiveClient } from "@/hooks/useActiveClient";
 import { useEnvironnements } from "@/hooks/useEnvironnements";
 import { useFlowMatrices } from "@/hooks/useFlowMatrix";
-import { useCreateSpecification, useSpecifications } from "@/hooks/useSpecifications";
-import { useIscEnvironments } from "@/hooks/useVisualizers";
+import { useCreateSpecification, useSpecifications, useSpecificationTenants } from "@/hooks/useSpecifications";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { accessFinding } from "@/lib/specifications/access";
@@ -21,7 +20,7 @@ import { notificationsFinding } from "@/lib/specifications/notifications";
 import { processesFinding } from "@/lib/specifications/processes";
 import { reviewFindings } from "@/lib/specifications/reviews";
 import { schedulesFinding } from "@/lib/specifications/schedules";
-import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
+import type { SpecificationDraft, SpecLanguage, SpecPlatform, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
@@ -44,13 +43,16 @@ export function NewSpecificationPage() {
   const existing = specifications?.find((s) => s.clientId === clientId);
 
   const { data: environments } = useEnvironnements();
-  const { data: iscEnvironments } = useIscEnvironments();
+  const { tenants: all, ready } = useSpecificationTenants(clientId);
   const { data: matrices } = useFlowMatrices(clientId);
   const ofClient = environments?.filter((e) => e.clientId === clientId) ?? [];
-  const tenants = iscEnvironments?.filter((e) => ofClient.some((x) => x.id === e.id)) ?? [];
+  // Sans choix, la plateforme est celle que le client a déjà.
+  const [pickedPlatform, setPlatform] = useState<SpecPlatform>();
+  const platform = pickedPlatform ?? (all.length && all.every((e) => e.platform === "saviynt") ? "saviynt" : "isc");
+  const tenants = all.filter((e) => e.platform === platform);
   const [environmentId, setEnvironmentId] = useState("");
   const environment = tenants.find((e) => e.id === environmentId) ?? (tenants.length === 1 ? tenants[0] : undefined);
-  const callsMissing = Boolean(environment?.readiness && environment.readiness.requiredReady < environment.readiness.required);
+  const callsMissing = Boolean(environment?.callsMissing);
 
   const classifications = [...new Set([...ofClient.map((e) => e.classification), ...(matrices ?? []).map((m) => m.classification)])];
   if (!classifications.length) classifications.push("production");
@@ -63,9 +65,9 @@ export function NewSpecificationPage() {
   const documentT = i18n.getFixedT(language);
   const matrixFilled = (c: string) => Boolean(matrices?.some((m) => m.classification === c && (m._count?.zones ?? 0) + (m._count?.systems ?? 0) > 0));
 
-  async function onCreate(draft: SpecificationDraft, forClassification: string) {
+  async function onCreate(draft: SpecificationDraft, forClassification: string, forPlatform: SpecPlatform) {
     try {
-      const created = await create.mutateAsync({ ...draft, clientId, platform: "isc", language, classification: forClassification });
+      const created = await create.mutateAsync({ ...draft, clientId, platform: forPlatform, language, classification: forClassification });
       if (created.matrixKept) toast.info(t("specifications.start.matrixKept"));
       navigate(`/specifications/${created.id}`);
     } catch (err) {
@@ -105,7 +107,7 @@ export function NewSpecificationPage() {
               <Button variant="outline" onClick={() => setFacts(null)}>
                 <ArrowLeft /> {t("specifications.review.back")}
               </Button>
-              <Button disabled={create.isPending} onClick={() => onCreate(draft, facts.classification)}>
+              <Button disabled={create.isPending} onClick={() => onCreate(draft, facts.classification, facts.platform)}>
                 {t("specifications.review.create")}
               </Button>
             </>
@@ -114,8 +116,8 @@ export function NewSpecificationPage() {
         {matrixWarning(facts.classification)}
         <FailedReads failed={facts.failed} />
         <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-          <FindingsTable rows={found} />
-          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "roles", "brandAddress", "reviews", "planned"]} />
+          <FindingsTable platform={facts.platform} rows={found} />
+          <CannotSay keys={facts.platform === "saviynt" ? ["zones", "why", "rules", "people", "notRead", "planned"] : ["zones", "why", "people", "delays", "workflows", "roles", "brandAddress", "reviews", "planned"]} />
         </div>
         <p className="text-sm text-muted-foreground">{t("specifications.review.secrets")}</p>
       </div>
@@ -153,8 +155,14 @@ export function NewSpecificationPage() {
           </div>
           <div className="space-y-1.5">
             <p className="text-sm leading-none font-medium">{t("specifications.start.platform")}</p>
-            <p className="pt-1.5 text-sm">{t("specifications.platforms.isc")}</p>
-            <p className="text-xs text-muted-foreground">{t("specifications.start.platformHint")}</p>
+            <ToggleGroup aria-label={t("specifications.start.platform")} value={platform} onValueChange={setPlatform}>
+              {(["isc", "saviynt"] as const).map((p) => (
+                <ToggleGroupItem key={p} value={p}>
+                  {t(`specifications.platforms.${p}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {platform === "saviynt" && <p className="text-xs text-muted-foreground">{t("specifications.start.saviyntHint")}</p>}
           </div>
           <div className="space-y-1.5">
             <p className="text-sm leading-none font-medium">{t("specifications.start.language")}</p>
@@ -195,7 +203,7 @@ export function NewSpecificationPage() {
                 placeholder={t("specifications.start.environmentPlaceholder")}
                 options={tenants.map((e) => ({ value: e.id, label: `${e.tenantName} (${e.classification})` }))}
               />
-              {clientId && iscEnvironments && !tenants.length && <p className="text-xs text-muted-foreground">{t("specifications.start.noEnvironment")}</p>}
+              {clientId && ready && !tenants.length && <p className="text-xs text-muted-foreground">{t("specifications.start.noEnvironment", { platform: t(`specifications.platforms.${platform}`) })}</p>}
             </div>
             {environment && callsMissing && (
               <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
@@ -222,7 +230,7 @@ export function NewSpecificationPage() {
               <SearchableSelect id="spec-classification" className="w-full" disabled={!clientId} value={classification} onValueChange={setClassification} options={classifications.map((c) => ({ value: c, label: c }))} />
             </div>
             {matrixWarning(classification)}
-            <Button variant="outline" disabled={blocked} onClick={() => onCreate(standardDraft(documentT), classification)}>
+            <Button variant="outline" disabled={blocked} onClick={() => onCreate(standardDraft(documentT, platform), classification, platform)}>
               {t("specifications.start.create")}
             </Button>
           </CardContent>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileBarChart } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import { reportColumns, reportingIsEmpty, standardReporting } from "@/lib/specifications/reviews";
 import { point, REPORT_COLUMNS, REPORT_LISTS, type ReportList, type SpecAccessRow, type Specification, type SpecReporting } from "@/lib/specifications/types";
 import { EmptyState } from "@/components/EmptyState";
@@ -15,9 +16,10 @@ const SHOWN: Record<ReportList, string[]> = { sent: ["when", "to"], taken: ["who
 
 /** Ce qui est envoyé, à qui, et combien de temps l'historique est gardé. */
 export function ReportingSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t: base, i18n } = useTranslation();
+  const t = platformT(base, spec.platform);
   const w = (key: string) => t(`specifications.reporting.${key}`);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { reporting } = spec.content;
   const [picked, setPicked] = useState<{ list: ReportList; id: string }>();
   const change = (fn: (r: SpecReporting) => SpecReporting) => update((c) => ({ ...c, reporting: fn(c.reporting) }));

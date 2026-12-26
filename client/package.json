@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "tsx --test src/lib/bulk/flowLayout.test.ts src/lib/bulk/tree.test.ts src/lib/apiCatalog/postman.test.ts src/lib/activeClient.test.ts src/lib/comparator.test.ts src/lib/iscSync.test.ts src/lib/globalSearch.test.ts src/lib/settingsForm.test.ts src/lib/navigation.test.ts src/hooks/useSlidingIndicator.test.ts src/lib/toolbox/ignorePatterns.test.ts src/lib/toolbox/csv.test.ts src/lib/greeting.test.ts src/lib/specifications/specifications.test.ts"
+    "test": "tsx --test src/lib/bulk/flowLayout.test.ts src/lib/bulk/tree.test.ts src/lib/apiCatalog/postman.test.ts src/lib/activeClient.test.ts src/lib/comparator.test.ts src/lib/iscSync.test.ts src/lib/globalSearch.test.ts src/lib/settingsForm.test.ts src/lib/navigation.test.ts src/hooks/useSlidingIndicator.test.ts src/lib/toolbox/ignorePatterns.test.ts src/lib/toolbox/csv.test.ts src/lib/greeting.test.ts src/lib/specifications/specifications.test.ts src/lib/specifications/saviynt.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

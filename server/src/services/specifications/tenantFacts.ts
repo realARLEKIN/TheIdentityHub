@@ -9,6 +9,7 @@ import { accessFacts, type AccessFacts, type AccessReads } from "./accessFacts";
 import { NO_REVIEWS, reviewFacts, type ReviewFacts, type ReviewReads } from "./reviewFacts";
 import { processFacts, type ProcessFacts, type ProcessReads } from "./processFacts";
 import { explainTransform, type Explain } from "../visualizers/isc/model";
+import type { RuleFact } from "./saviyntFacts";
 import type { IscRawModel } from "../visualizers/isc/load.service";
 
 /**
@@ -26,6 +27,7 @@ export type LifecycleState = { name: string; technicalName: string; enabled: boo
 /** Tient la place de « le résultat de l'étape précédente », que le client traduit. */
 export const PREVIOUS = "@previous";
 export type TenantFacts = {
+  platform: "isc" | "saviynt";
   classification: string;
   tenantName: string;
   host: string;
@@ -53,7 +55,9 @@ export type TenantFacts = {
   branding: BrandFact[] | null;
   /** Campagnes de certification, recherches, abonnements et séparation des tâches. */
   reviews: ReviewFacts;
-  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; /** Active, mais sans aucune exécution à venir. */ ended: boolean; platform: string }[];
+  schedules: { id: string; category: string; name: string; summary: RuleSummary | null; timeZone: string; enabled: boolean; /** Active, mais sans aucune exécution à venir. */ ended: boolean; platform: string; /** Saviynt : envoie les tâches aux applications. */ provisioning?: boolean }[];
+  /** Saviynt : règles techniques et règles de mise à jour. */
+  rules: RuleFact[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
@@ -237,6 +241,8 @@ export function tenantFacts(data: IscRawModel["data"], env: Pick<TenantFacts, "c
   const active = (r: Row) => r.enabled !== false;
 
   return {
+    platform: "isc",
+    rules: [],
     ...env,
     states,
     unknownStates,

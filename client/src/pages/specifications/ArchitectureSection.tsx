@@ -121,6 +121,8 @@ export function ArchitectureSection({ spec, matrix, update, addAppliances, onMat
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "–";
 
+  // Les appliances sont propres à SailPoint ISC.
+  const appliances = spec.platform === "isc" || clusters.length > 0;
   const setClusters = (change: (c: SpecCluster[]) => SpecCluster[]) => update((c) => ({ ...c, architecture: { ...c.architecture, clusters: change(c.architecture.clusters) } }));
   const patchCluster = (id: string, patch: Partial<SpecCluster>) => setClusters((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   const patchFlows = (ids: string[], value: Point) => update((c) => ({ ...c, architecture: { ...c.architecture, flows: { ...c.architecture.flows, ...Object.fromEntries(ids.map((id) => [id, value])) } } }));
@@ -139,12 +141,12 @@ export function ArchitectureSection({ spec, matrix, update, addAppliances, onMat
 
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_20rem]">
+      <div className={cn("grid items-start gap-4", appliances && "xl:grid-cols-[1fr_20rem]")}>
         {/* Fond blanc dans les deux thèmes : le schéma est une page du document. */}
         <div className="flex justify-center overflow-auto rounded-lg border bg-white p-4">
           <FlowDiagram matrix={matrix} clusters={clusters} className="h-auto max-w-full" />
         </div>
-        <Card>
+        {appliances && <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("specifications.architecture.clusters")}</CardTitle>
           </CardHeader>
@@ -156,7 +158,7 @@ export function ArchitectureSection({ spec, matrix, update, addAppliances, onMat
               <Plus /> {t("specifications.architecture.addCluster")}
             </Button>
           </CardContent>
-        </Card>
+        </Card>}
       </div>
 
       <section className="overflow-hidden rounded-lg border bg-card">

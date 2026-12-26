@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { CalendarClock, Pencil, Plus } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
-import { categoryName, commonZone, SCHEDULE_CATEGORIES, sortSchedules, standardSchedules } from "@/lib/specifications/schedules";
+import { platformT } from "@/lib/specifications/platform";
+import { categoryName, commonZone, SAVIYNT_CATEGORIES, SCHEDULE_CATEGORIES, sortSchedules, standardSchedules } from "@/lib/specifications/schedules";
 import { point, type Specification, type SpecSchedule } from "@/lib/specifications/types";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,9 +19,11 @@ export function SchedulesSection({ spec, update, onRead }: { spec: Specification
   const { t, i18n } = useTranslation();
   const { schedules } = spec.content;
   const platform = t(`specifications.platforms.${spec.platform}`);
+  const usual = spec.platform === "isc" ? SCHEDULE_CATEGORIES : SAVIYNT_CATEGORIES;
+  const categories = [...new Set([...usual, ...schedules.map((s) => s.category)])];
   const change = (f: (list: SpecSchedule[]) => SpecSchedule[]) => update((c) => ({ ...c, schedules: f(c.schedules) }));
   const patch = (id: string, p: Partial<SpecSchedule>) => change((list) => list.map((s) => (s.id === id ? { ...s, ...p } : s)));
-  const add = () => change((list) => [...list, { id: crypto.randomUUID(), category: "accountAggregation", name: t("specifications.schedules.new"), when: "", timeZone: commonZone(list), enabled: true, platform: "", ...point("toConfirm") }]);
+  const add = () => change((list) => [...list, { id: crypto.randomUUID(), category: usual[0], name: t("specifications.schedules.new"), when: "", timeZone: commonZone(list), enabled: true, platform: "", ...point("toConfirm") }]);
 
   if (!schedules.length) {
     return (
@@ -33,7 +36,7 @@ export function SchedulesSection({ spec, update, onRead }: { spec: Specification
             <Button type="button" onClick={onRead}>
               {t("specifications.lifecycle.read")}
             </Button>
-            <Button type="button" variant="outline" onClick={() => change(() => standardSchedules(i18n.getFixedT(spec.language)))}>
+            <Button type="button" variant="outline" onClick={() => change(() => standardSchedules(platformT(i18n.getFixedT(spec.language), spec.platform), spec.platform))}>
               {t("specifications.schedules.useStandard")}
             </Button>
             <Button type="button" variant="outline" onClick={add}>
@@ -95,7 +98,7 @@ export function SchedulesSection({ spec, update, onRead }: { spec: Specification
                       <PointEditor value={s} onChange={(p) => patch(s.id, p)} />
                       <div className="space-y-1.5">
                         <Label htmlFor={`type-${s.id}`}>{t("specifications.schedules.type")}</Label>
-                        <SearchableSelect id={`type-${s.id}`} className="w-full" value={s.category} onValueChange={(category) => category && patch(s.id, { category })} options={SCHEDULE_CATEGORIES.map((c) => ({ value: c, label: categoryName(c, t) }))} />
+                        <SearchableSelect id={`type-${s.id}`} className="w-full" value={s.category} onValueChange={(category) => category && patch(s.id, { category })} options={categories.map((c) => ({ value: c, label: categoryName(c, t) }))} />
                       </div>
                       <CommitField required label={t("specifications.schedules.name")} value={s.name} onCommit={(name) => patch(s.id, { name })} />
                       <CommitField label={t("specifications.schedules.when")} placeholder={t("specifications.schedules.whenPlaceholder")} value={s.when} onCommit={(when) => patch(s.id, { when })} />

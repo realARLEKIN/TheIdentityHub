@@ -171,6 +171,8 @@ export const specificationContentSchema = z.object({
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */
   schedules: z.array(pointSchema.extend({ id, category: z.string().trim().min(1).max(100), name: z.string().trim().min(1).max(500), when: text, timeZone: text, enabled: z.boolean().default(true), platform: text })).max(2_000).default([]),
+  /** Saviynt : les règles qui font les événements de cycle de vie. `event` vide : pas encore placée. */
+  rules: z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(300), kind: z.enum(["technical", "userUpdate"]), event: z.enum(["", "joiner", "mover", "sync", "leaver"]).default(""), when: text, action: text, applications: z.array(z.string().trim().min(1).max(200)).max(500).default([]), enabled: z.boolean().default(true), platform: cell })).max(1_000).default([]),
   processes: z.array(processSchema).max(500).default([]),
   notifications: z
     .object({
@@ -186,8 +188,7 @@ export type SpecificationContent = z.infer<typeof specificationContentSchema>;
 
 export const createSpecificationSchema = z.object({
   clientId: id,
-  // shortcut: seul ISC est traduit pour l'instant, ajouter "saviynt" avec sa tranche.
-  platform: z.enum(["isc"]).default("isc"),
+  platform: z.enum(["isc", "saviynt"]).default("isc"),
   language: z.enum(["en", "fr"]).default("en"),
   classification: z.string().trim().min(1, "Classification is required"),
   content: specificationContentSchema,

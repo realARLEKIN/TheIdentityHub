@@ -1,7 +1,7 @@
 import type { AuthDefinition } from "../../schemas/authDefinition.schema";
 import { ISC_PACK_FOLDER, ISC_STARTER_PACK } from "../visualizers/isc/starterPack";
 import { COMPARATOR_PACKS, type CatalogEntry } from "../comparator/packs";
-import { SPECIFICATIONS_FOLDER, SPECIFICATIONS_PACK } from "../specifications/pack";
+import { SAVIYNT_SPECIFICATIONS_PACK, SPECIFICATIONS_FOLDER, SPECIFICATIONS_PACK } from "../specifications/pack";
 import { SCHEDULE_PACKS, SCHEDULES_FOLDER } from "../visualizers/schedules/pack";
 
 /**
@@ -84,6 +84,7 @@ export const KITS: Record<KitKey, Kit> = {
     features: [
       { key: "comparator", folder: COMPARATOR_PACKS.saviynt.folder, catalog: COMPARATOR_PACKS.saviynt.catalog },
       { key: "schedules", folder: SCHEDULES_FOLDER, catalog: catalogOf(SCHEDULE_PACKS.saviynt) },
+      { key: "specifications", folder: SPECIFICATIONS_FOLDER, catalog: SAVIYNT_SPECIFICATIONS_PACK },
     ],
   },
 };

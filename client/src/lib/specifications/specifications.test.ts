@@ -50,7 +50,9 @@ test("standard draft: every text exists and every item is left to confirm", () =
 
 test("tenant draft: facts are marked as read, unknowns become questions", () => {
   const facts: TenantFacts = {
-    classification: "production",
+    platform: "isc" as const,
+  rules: [],
+  classification: "production",
     tenantName: "acme",
     host: "acme.identitynow.com",
     failed: [],
@@ -205,6 +207,8 @@ const value = (op: "is" | "isNot", base: string, value: string): StateCondition 
 const state = (technicalName: string, event: State["event"], when: State["when"], actions: [string, string[]][] = [], extra: Partial<State> = {}): State => ({ name: technicalName, technicalName, enabled: true, actions: actions.map(([action, sources]) => ({ action, sources, all: !sources.length })), accessProfiles: 0, removesAccess: false, when, event, sure: true, ...extra });
 const workflow = (name: string, events: EventKey[], extra: Partial<TenantFacts["workflows"][number]> = {}) => ({ name, enabled: true, trigger: "idn:identity-created", events, sure: true, attributes: [], states: [], steps: [], ...extra });
 const TENANT: TenantFacts = {
+  platform: "isc" as const,
+  rules: [],
   classification: "production", tenantName: "acme", host: "h", failed: [], clusters: [], transforms: 0, customRules: [],
   sources: [
     { name: "HR", type: "Workday", cluster: null, file: false, endpoints: [], creates: true, sync: [] },

@@ -3983,7 +3983,8 @@
       "fr": "Français"
     },
     "platforms": {
-      "isc": "SailPoint ISC"
+      "isc": "SailPoint ISC",
+      "saviynt": "Saviynt EIC"
     },
     "sections": {
       "architecture": "Architecture",
@@ -4007,7 +4008,7 @@
     },
     "errors": {
       "exists": "Ce client a déjà une spécification.",
-      "notIsc": "Cet environnement n’est pas un tenant SailPoint ISC.",
+      "notIsc": "Cet environnement n’est ni un tenant SailPoint ISC, ni un tenant Saviynt EIC.",
       "saveFailed": "Non enregistré. Votre texte est toujours à l’écran : la prochaine modification l’enregistrera aussi.",
       "loadFailed": "La spécification n’a pas pu être chargée."
     },
@@ -4020,7 +4021,6 @@
       "client": "Client",
       "clientPlaceholder": "Choisir un client",
       "platform": "Plateforme cible",
-      "platformHint": "Saviynt arrivera dans une prochaine version.",
       "language": "Langue du document",
       "exists": "Ce client a déjà une spécification.",
       "open": "L’ouvrir",
@@ -4030,7 +4030,7 @@
       "tenantDescription": "Pour un client qui utilise déjà la plateforme. Rien n’est écrit sur le tenant.",
       "environment": "Environnement",
       "environmentPlaceholder": "Choisir un environnement",
-      "noEnvironment": "Ce client n’a aucun environnement SailPoint ISC actif.",
+      "noEnvironment": "Ce client n’a aucun environnement {{platform}} actif.",
       "callsMissing": "Il manque des appels API à cette solution.",
       "callsMissingAction": "Les ajouter",
       "read": "Lire le tenant",
@@ -4042,7 +4042,8 @@
       "create": "Commencer par l’architecture",
       "createFailed": "La spécification n’a pas pu être créée.",
       "matrixKept": "La matrice de flux de ce client était déjà remplie : elle est conservée telle quelle.",
-      "matrixWarning": "Ce client a déjà une matrice de flux pour {{classification}}. Elle est conservée telle quelle et les flux trouvés ici ne sont pas ajoutés."
+      "matrixWarning": "Ce client a déjà une matrice de flux pour {{classification}}. Elle est conservée telle quelle et les flux trouvés ici ne sont pas ajoutés.",
+      "saviyntHint": "L’architecture, les contrats d’interface, le modèle d’identité, les événements de cycle de vie et les planifications de fond sont lus. Les six autres sections partent du modèle standard, à confirmer."
     },
     "review": {
       "title": "Vérifier ce que dit le tenant",
@@ -4112,7 +4113,9 @@
         "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées",
         "roles": "Qui doit avoir chaque rôle de la plateforme : seul le nombre de personnes est lu",
         "brandAddress": "Le badge d’environnement, et l’adresse de connexion de chaque marque supplémentaire",
-        "reviews": "Les recherches enregistrées créées par d’autres personnes, et ce que demandent les auditeurs"
+        "reviews": "Les recherches enregistrées créées par d’autres personnes, et ce que demandent les auditeurs",
+        "rules": "De quel événement relève une règle, quand ni son nom ni son action ne le disent",
+        "notRead": "L’accès, l’identité visuelle, les processus métier, les notifications, les certifications et les rapports : ils ne sont pas lus, et partent du modèle standard"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4157,7 +4160,14 @@
         "isc_userLevels_count": "Le nombre de personnes de certains rôles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:read.",
         "isc_savedSearches_list": "Les recherches enregistrées, donc les colonnes des rapports. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope sp:saved-search:read).",
         "isc_sodPolicies_list": "Les politiques de séparation des tâches. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sod-policy:read).",
-        "isc_sodPolicies_schedule": "Les rapports des politiques de séparation des tâches, pour au moins une. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sod-policy:read)."
+        "isc_sodPolicies_schedule": "Les rapports des politiques de séparation des tâches, pour au moins une. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sod-policy:read).",
+        "sav_connections_list": "Les connexions. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_connections_get": "Les paramètres d’au moins une connexion. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_securitySystems_list": "Les systèmes de sécurité. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_endpoints_list": "Les endpoints. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_rules_technical_list": "Les règles techniques, ou une partie. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_rules_userUpdate_list": "Les règles de mise à jour d’utilisateur, ou une partie. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
+        "sav_jobSchedules_list": "Les planifications de fond, lues par un contrôle analytique. Mettez-le d’abord en place dans Planifications de fond."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4174,7 +4184,8 @@
       "notification": "Cette notification est-elle correcte ?",
       "process": "ce processus est-il correct ?",
       "access": "est-ce correct ?",
-      "branding": "est-ce correct ?"
+      "branding": "est-ce correct ?",
+      "rule": "Règle « {{name}} »"
     },
     "editor": {
       "status": "État",
@@ -4627,7 +4638,19 @@
         "foundSent_other": "{{count}} rapports envoyés par email",
         "foundSearches_one": "{{count}} recherche enregistrée",
         "foundSearches_other": "{{count}} recherches enregistrées"
-      }
+      },
+      "rules": {
+        "technical": "Règle technique",
+        "userUpdate": "Règle de mise à jour d’utilisateur",
+        "removes": "Retire l’accès quand la condition n’est plus remplie",
+        "ask": "De quel événement relève « {{name}} » ? Le tenant ne le dit pas.",
+        "askOff": "« {{name}} » est désactivée, et le tenant ne dit pas de quel événement elle relève. Est-elle encore voulue ?",
+        "askSync": "Qu’est-ce qui déclenche la mise à jour de ces comptes ? Le tenant ne le dit pas.",
+        "job": "Envoi des changements : {{name}}",
+        "standardJob": "Envoi des changements aux applications"
+      },
+      "reach": "Comment Saviynt joint-il {{system}} : directement, ou par un VPN ou une passerelle ?",
+      "customProperty": "Que contient {{name}} ? Son nom ne le dit pas."
     },
     "document": {
       "title": "Spécification de gouvernance des identités",
@@ -5753,7 +5776,18 @@
         "managerCorrelationRule": "Règle de corrélation du manager",
         "beforeProvisioningRule": "Règle avant chaque écriture",
         "manager": "Manager trouvé par",
-        "nativeChange": "Changements faits directement dans le système"
+        "nativeChange": "Changements faits directement dans le système",
+        "systems": "Systèmes de sécurité",
+        "endpoints": "Endpoints",
+        "automated": "Provisioning automatique",
+        "writeAddress": "Adresse d’écriture",
+        "systemNumber": "Numéro de système",
+        "sapClient": "Mandant SAP",
+        "tenantName": "Tenant",
+        "accountFilter": "Filtre des comptes",
+        "accountNameRule": "Règle de nom de compte",
+        "accessAddWorkflow": "Workflow d’ajout d’accès",
+        "accessRemoveWorkflow": "Workflow de retrait d’accès"
       },
       "byCluster": "Par les appliances virtuelles de {{cluster}}",
       "byCloud": "Directement depuis SailPoint ISC",
@@ -5834,8 +5868,14 @@
         "create": "Quelles valeurs un nouveau compte reçoit-il ?",
         "sync": "Quels attributs sont tenus à jour sur le compte ?",
         "access": "Quels accès peut-on donner dans ce système ?",
-        "rules": "Y a-t-il un comportement particulier que les réglages ne couvrent pas ?"
-      }
+        "rules": "Y a-t-il un comportement particulier que les réglages ne couvrent pas ?",
+        "noConnection": "Aucune connexion n’est liée à ce système. Comment ses comptes sont-ils lus et modifiés ?",
+        "importsPeople": "Des personnes sont importées par cette connexion. Est-ce la source de référence, et pour qui ?",
+        "noDetail": "Les paramètres de cette connexion n’ont pas pu être lus. Qu’est-ce qui est configuré ?",
+        "unreadable": "Ces paramètres n’ont pas pu être compris : {{names}}. Que font-ils ?",
+        "transformsPeople": "Des attributs sont transformés à l’import des personnes : {{names}}. À quoi sert chaque calcul ?"
+      },
+      "byRequest": "Les valeurs sont dans les requêtes HTTP de ce contrat."
     },
     "notifications": {
       "description": "Qui est prévenu, de quoi et quand. Seul ce qui diffère du standard de la plateforme est décrit.",
@@ -6181,6 +6221,147 @@
         "title": "Ce que les personnes reçoivent",
         "hint": "Choisissez un rapport ci-dessus pour voir ses colonnes.",
         "noColumns": "Ses colonnes ne sont pas encore écrites : une par ligne, dans le panneau."
+      }
+    },
+    "thisPlatform": "SailPoint ISC",
+    "rules": {
+      "title": "Règles lues sur le tenant",
+      "hint": "Choisissez l’événement d’une règle : son étape suit dans le schéma ci-dessus.",
+      "name": "Règle",
+      "when": "Se déclenche quand",
+      "action": "Ce qu’elle fait",
+      "event": "Événement",
+      "eventHint": "Choisir un événement répond à la question.",
+      "notPlaced": "Pas placée",
+      "unplaced": "Règles sans événement",
+      "technical": "Règle technique",
+      "userUpdate": "Règle de mise à jour d’utilisateur"
+    },
+    "saviynt": {
+      "thisPlatform": "Saviynt EIC",
+      "document": {
+        "cloud": "Saviynt EIC fonctionne dans le cloud de Saviynt.",
+        "direct_one": "Saviynt se connecte à {{count}} système.",
+        "direct_other": "Saviynt se connecte à {{count}} systèmes.",
+        "accessExchange": "Les valeurs de Saviynt EIC sont saisies dans {{provider}}, et celles de {{provider}} dans Saviynt EIC.",
+        "certificationsIntro": "Des revues régulières où quelqu’un dit si chaque personne garde ses accès."
+      },
+      "standard": {
+        "zones": {
+          "cloud": "Cloud Saviynt"
+        },
+        "processes": {
+          "name": {
+            "startsFrom": "Un formulaire dans Saviynt EIC"
+          },
+          "email": {
+            "startsFrom": "Un formulaire dans Saviynt EIC"
+          },
+          "extend": {
+            "startsFrom": "Un formulaire dans Saviynt EIC"
+          },
+          "access": {
+            "startsFrom": "La page de demande d’accès de Saviynt EIC"
+          }
+        },
+        "access": {
+          "signIns": {
+            "bypass": {
+              "method": "Mot de passe Saviynt EIC, second facteur"
+            }
+          },
+          "exchange": {
+            "platformId": {
+              "name": "Identifiant d’entité de Saviynt EIC",
+              "question": "Qu’affiche Saviynt EIC ?"
+            },
+            "reply": {
+              "question": "Qu’affiche Saviynt EIC ?"
+            },
+            "unknown": {
+              "question": "Que se passe-t-il quand la personne n’est pas dans Saviynt EIC ?"
+            }
+          },
+          "roles": {
+            "SOURCE_SUBADMIN": {
+              "name": "Administrateur d’applications",
+              "allows": "Gérer seulement les applications qui lui sont confiées"
+            }
+          }
+        },
+        "certifications": {
+          "direct": {
+            "name": "Applications que Saviynt EIC peut modifier"
+          },
+          "ask": {
+            "start": "La campagne démarre-t-elle seule, ou quelqu’un la lance-t-il ?"
+          }
+        },
+        "reporting": {
+          "platform": {
+            "name": "Dans Saviynt EIC",
+            "value": ""
+          },
+          "older": {
+            "name": ""
+          },
+          "askHistory": "Combien de temps Saviynt EIC garde-t-il les événements ?"
+        }
+      },
+      "contracts": {
+        "byCloud": "Directement depuis Saviynt EIC",
+        "byFile": "Fichier chargé dans Saviynt EIC",
+        "unread": "Le tenant ne le dit pas. Qu’est-ce qui est configuré ?",
+        "parts": {
+          "access": "Accès qui peuvent être donnés"
+        },
+        "columns": {
+          "accessProfile": "Accès"
+        },
+        "none": {
+          "access": "Aucun accès."
+        },
+        "order": "Une règle par endpoint."
+      },
+      "certifications": {
+        "campaignHint": "Qui revoit quoi, et ce qui suit un refus."
+      },
+      "reporting": {
+        "lists": {
+          "taken": {
+            "hint": "Quelqu’un ouvre Saviynt EIC et télécharge le fichier."
+          }
+        }
+      },
+      "branding": {
+        "logoRules": "Fichier du logo : PNG, moins de 150 Ko, fond transparent, au plus 8 fois plus large que haut.",
+        "logoProblem": {
+          "tooBig": "Ce fichier est trop lourd : il doit faire moins de 150 Ko."
+        }
+      },
+      "reading": {
+        "intro": "Les contrats d’interface, les correspondances d’import, les règles techniques et de mise à jour d’utilisateur, et les planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification."
+      },
+      "review": {
+        "rows": {
+          "sources": "Connexions et systèmes",
+          "profiles": "Connexions qui importent des personnes",
+          "policies": "Connexions qui créent des comptes",
+          "sync": "Connexions qui mettent à jour des comptes",
+          "workflows": "Règles de ces événements",
+          "unplaced": "Règles sans événement",
+          "rules": "Connexions qui transforment ce qu’elles importent"
+        },
+        "becomes": {
+          "policies": "Contrats d’interface : création de compte",
+          "workflows": "Événements de cycle de vie : une étape chacune. Les désactivées sont signalées.",
+          "unplaced": "Événements de cycle de vie : listées sous les schémas, avec une question",
+          "contracts": "Contrats d’interface : un par connexion, en huit parties. Les secrets sont comptés, jamais lus.",
+          "rules": "Contrats d’interface : attributs nommés et laissés à confirmer"
+        }
+      },
+      "draft": {
+        "unknownPort": "Quelle adresse et quel port utilise {{system}}, et est-il dans le réseau de l’entreprise ?"
       }
     }
   }

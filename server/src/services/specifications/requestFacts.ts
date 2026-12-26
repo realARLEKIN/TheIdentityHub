@@ -37,7 +37,8 @@ const SECRET = "pass(?:word|wd|phrase|code)?|pwd|secret|token|credential|authori
 const SECRET_NAME = new RegExp(`${SECRET}|^key$`, "i");
 const SECRET_TYPED = new RegExp(`(?:${SECRET})[\\w-]*["']?\\s*[:=>]\\s*["']?[^\\s"'<$]`, "i");
 const LOOKS_SECRET = /\b(?:bearer|basic)\s+[\w+/=.~-]{6,}|\beyJ[\w-]{8,}|(?=[\w+=-]*\d)[\w+=-]{32,}/i;
-const PLACEHOLDER = /\$(?:plan|response|application|getobject|authenticate|endpoint)\.[^$\s"']+\$/gi;
+/** `$plan.x$` (ISC) et `${user.x}` (Saviynt). */
+const PLACEHOLDER = /\$\{[\w.?[\]]+\}|\$(?:plan|response|application|getobject|authenticate|endpoint)\.[^$\s"']+\$/gi;
 /** « Bearer $application.accesstoken$ » ne contient aucun secret : il ne reste qu'un schéma. */
 const SCHEME_ONLY = /^\W*(?:bearer|basic|token|apikey|ssws)?\W*$/i;
 const PLAIN_HEADER = /^(accept(-\w+)?|content-type|user-agent|x-requested-with|x-http-method-override|cache-control|prefer|consistencylevel|if-match|soapaction)$/i;

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Palette, Plus, Upload } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
 import { readFileAsInput } from "@/lib/fileInput";
+import { platformT } from "@/lib/specifications/platform";
 import { elementOf, hexOf, isDefaultBrand, isHardToRead, logoProblem, LOOKS, newBrand, previewColours, standardBranding, WORDS } from "@/lib/specifications/branding";
 import type { BrandElement, SpecBrand, SpecBrandElement, Specification } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,10 @@ const MODES: Mode[] = ["light", "dark"];
 
 /** Le nom, le logo et les couleurs du client dans la plateforme, marque par marque. */
 export function BrandingSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t: base, i18n } = useTranslation();
+  const t = platformT(base, spec.platform);
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.branding.${key}`, params);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { branding } = spec.content;
   const [brandId, setBrandId] = useState("");
   const [mode, setMode] = useState<Mode>("light");

@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { addSpecificationAppliances, createSpecification, deleteSpecification, getSpecification, listSpecifications, updateSpecification } from "@/lib/api";
 import type { SpecMatrix } from "@/lib/specifications/document";
-import type { Specification, SpecificationContent } from "@/lib/specifications/types";
+import { listScheduleEnvironments } from "@/lib/schedules";
+import type { Specification, SpecificationContent, SpecPlatform } from "@/lib/specifications/types";
+import { useEnvironnements } from "./useEnvironnements";
+import { useIscEnvironments } from "./useVisualizers";
 import { useConnexions, useSystemes, useZones } from "./useFlowMatrix";
 
 const LIST = ["specifications"];
@@ -82,4 +85,18 @@ export function useSpecificationMatrix(matrixId: string | null | undefined): Spe
     if (!matrixId) return { zones: [], systems: [], connections: [] };
     return zones && systems && connections ? { zones, systems, connections } : null;
   }, [matrixId, zones, systems, connections]);
+}
+
+/** Environnements actifs d'un client dont le tenant peut être lu, quelle que soit leur plateforme. */
+export function useSpecificationTenants(clientId: string) {
+  const { data: environments } = useEnvironnements();
+  const isc = useIscEnvironments();
+  const scheduled = useQuery({ queryKey: ["schedules", "environments"], queryFn: listScheduleEnvironments });
+  const mine = (e: { id: string }) => environments?.some((x) => x.id === e.id && x.clientId === clientId) ?? false;
+  const tenants: { id: string; tenantName: string; classification: string; platform: SpecPlatform; callsMissing: boolean }[] = [
+    ...(isc.data ?? []).filter(mine).map((e) => ({ id: e.id, tenantName: e.tenantName, classification: e.classification, platform: "isc" as const, callsMissing: Boolean(e.readiness && e.readiness.requiredReady < e.readiness.required) })),
+    // Un appel manquant n'empêche pas de lire Saviynt : ce qui n'a pas été lu est dit avant de créer.
+    ...(scheduled.data ?? []).filter((e) => e.platform === "saviynt" && mine(e)).map((e) => ({ id: e.id, tenantName: e.tenantName, classification: e.classification, platform: "saviynt" as const, callsMissing: false })),
+  ];
+  return { tenants, ready: Boolean(environments && isc.data && scheduled.data) };
 }

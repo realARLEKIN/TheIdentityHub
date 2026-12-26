@@ -2,17 +2,22 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Workflow } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
+import { moveRule } from "@/lib/specifications/rules";
 import type { SpecMatrix } from "@/lib/specifications/document";
 import { flowDifferences, flowOf, stepTitle } from "@/lib/specifications/flow";
 import { standardEvent } from "@/lib/specifications/lifecycle";
-import { EVENTS, type EventKey, type LifecycleEvent, type SpecFlow, type Specification } from "@/lib/specifications/types";
+import { EVENTS, type EventKey, type LifecycleEvent, type SpecFlow, type Specification, type SpecRule } from "@/lib/specifications/types";
 import { EmptyState } from "@/components/EmptyState";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FlowWorkspace } from "./FlowWorkspace";
-import { CommitField, StatusChip } from "./fields";
+import { RowsCard } from "./RowsTable";
+import { CommitField, PointEditor, StatusChip } from "./fields";
 
 export function LifecycleSection({ spec, matrix, update, onRead }: { spec: Specification; matrix: SpecMatrix; update: SpecificationUpdate; onRead: () => void }) {
   const { t, i18n } = useTranslation();
@@ -52,7 +57,8 @@ export function LifecycleSection({ spec, matrix, update, onRead }: { spec: Speci
     update((c) => ({ ...c, lifecycle: { ...c.lifecycle, [last.key]: last.event } }));
   };
 
-  const open = (e: EventKey) => flowOf(spec.content.lifecycle[e], type?.id).steps.filter((s) => s.status === "toConfirm").length;
+  const { rules } = spec.content;
+  const open = (e: EventKey) => [...flowOf(spec.content.lifecycle[e], type?.id).steps, ...rules.filter((r) => r.event === e)].filter((s) => s.status === "toConfirm").length;
   const empty = !event.flow.steps.length && !Object.keys(event.typeFlows).length;
   const sharedIds = own ? new Set(event.flow.steps.map((s) => s.id)) : undefined;
   const differences = own ? flowDifferences(event.flow, flow) : null;
@@ -106,7 +112,7 @@ export function LifecycleSection({ spec, matrix, update, onRead }: { spec: Speci
           empty && (
             <EmptyState icon={Workflow} title={t("specifications.lifecycle.empty")} description={t("specifications.lifecycle.emptyHint")}>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button type="button" onClick={() => change(() => standardEvent(key, i18n.getFixedT(spec.language)))}>
+                <Button type="button" onClick={() => change(() => standardEvent(key, platformT(i18n.getFixedT(spec.language), spec.platform)))}>
                   {t("specifications.lifecycle.useStandard")}
                 </Button>
                 <Button type="button" variant="outline" onClick={onRead}>
@@ -179,6 +185,52 @@ export function LifecycleSection({ spec, matrix, update, onRead }: { spec: Speci
           </Table>
         </section>
       )}
+      {rules.length > 0 && <RulesTable spec={spec} update={update} />}
+    </div>
+  );
+}
+
+/** Les règles lues sur Saviynt : celle qui ne dit pas son événement se place ici, et le schéma suit. */
+function RulesTable({ spec, update }: { spec: Specification; update: SpecificationUpdate }) {
+  const { t, i18n } = useTranslation();
+  const w = (key: string) => t(`specifications.rules.${key}`);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
+  const { rules } = spec.content;
+  const [picked, setPicked] = useState("");
+  const selected = rules.find((r) => r.id === picked) ?? rules.find((r) => r.status === "toConfirm") ?? rules[0];
+  const patch = (p: Partial<SpecRule>) => update((c) => ({ ...c, rules: c.rules.map((r) => (r.id === selected.id ? { ...r, ...p } : r)) }));
+  // Choisir un événement répond à la question.
+  const place = (event: SpecRule["event"]) => {
+    const placed: SpecRule = { ...selected, event, status: "confirmed" };
+    update((c) => ({ ...c, rules: c.rules.map((r) => (r.id === placed.id ? placed : r)), lifecycle: moveRule(c.lifecycle, placed, documentT) }));
+  };
+  const eventName = (r: SpecRule) => (r.event ? t(`specifications.events.${r.event}`) : w("notPlaced"));
+  return (
+    <div className="grid items-start gap-4 @min-[60rem]:grid-cols-[minmax(0,1fr)_20rem]">
+      <RowsCard
+        id="lifecycle-rules"
+        title={w("title")}
+        hint={w("hint")}
+        name={w("name")}
+        columns={[{ label: w("when"), value: (r: SpecRule) => r.when }, { label: w("event"), value: eventName }]}
+        rows={rules}
+        selected={selected}
+        onPick={(r) => setPicked(r.id)}
+        detail={(r) => <span className="block text-xs font-normal text-muted-foreground">{[w(r.kind), !r.enabled && t("visualizer.schedules.status.disabled"), r.applications.join(", ")].filter(Boolean).join(" · ")}</span>}
+        status={(r) => <StatusChip status={r.status} />}
+      />
+      <section key={selected.id} aria-label={selected.name} className="space-y-4 rounded-lg border bg-card p-4 @min-[60rem]:sticky @min-[60rem]:top-0">
+        <h2 className="text-base font-medium [overflow-wrap:anywhere]">{selected.name}</h2>
+        <PointEditor value={selected} onChange={patch} />
+        <div className="space-y-1.5">
+          <Label htmlFor="rule-event">{w("event")}</Label>
+          <SearchableSelect id="rule-event" className="w-full" value={selected.event || "none"} onValueChange={(v) => v && place(v === "none" ? "" : (v as EventKey))} options={[{ value: "none", label: w("notPlaced") }, ...EVENTS.map((e) => ({ value: e, label: t(`specifications.events.${e}`) }))]} />
+          <p className="text-xs text-muted-foreground">{w("eventHint")}</p>
+        </div>
+        <CommitField multiline label={w("when")} value={selected.when} onCommit={(when) => patch({ when })} />
+        <CommitField multiline label={w("action")} value={selected.action} onCommit={(action) => patch({ action })} />
+        <CommitField multiline label={t("specifications.identity.platform", { platform: t(`specifications.platforms.${spec.platform}`) })} hint={t("specifications.identity.platformHint")} value={selected.platform} onCommit={(platform) => patch({ platform })} />
+      </section>
     </div>
   );
 }

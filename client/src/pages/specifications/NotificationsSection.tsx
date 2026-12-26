@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bell, ChevronDown, ChevronRight, Pencil, Plus } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import { describeStandard, localeName, messageName, newNotification, removeNotification, standardNotifications } from "@/lib/specifications/notifications";
 import { point, type Specification, type SpecificationContent, type SpecMessage, type SpecNotification } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ type Notifications = SpecificationContent["notifications"];
 export function NotificationsSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
   const { t, i18n } = useTranslation();
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.notifications.${key}`, params);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { notifications } = spec.content;
   const { sender, items, standard } = notifications;
   const [picked, setPicked] = useState("");

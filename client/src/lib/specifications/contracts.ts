@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { isReadId, isReplaceableId } from "./platform";
 import { ruleText } from "./ruleText";
 import { CONTRACT_PARTS, point, type ContractPart, type ContractPartKey, type SpecContract, type SpecRequest, type TenantFacts } from "./types";
 
@@ -57,6 +58,9 @@ function requestOf(r: Facts["requests"][number], i: number, t: TFunction): SpecR
   };
 }
 
+/** `${user.x}` est la copie d'un attribut d'identité ; toute autre expression reste telle quelle. */
+const copied = (value: string) => /^\$\{users?\.(\w+)\}$/.exec(value)?.[1];
+
 /** Une partie que le tenant n'a pas donnée est une question ; une partie vide se dit en une ligne. */
 export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContract[] {
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.contracts.${key}`, params);
@@ -65,14 +69,17 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
   const unread = (): ContractPart => ({ ...read([], "", "", [w("unread")]), unread: true });
   const item = (key: string, value: string | undefined | false | null) => (value ? [[w(`items.${key}`), value]] : []);
 
+  const isc = facts.platform === "isc";
   return facts.contracts.map((s) => {
+    const asked = (part: ContractPartKey) => (s.asks ?? []).filter((a) => a.part === part).map((a) => w(`ask.${a.key}`, { names: a.names.join(", ") }));
     const typed = s.requests.filter((r) => r.typed || r.body === "@hidden").map((r) => r.name);
     const curl = s.requests.filter((r) => r.curl).map((r) => r.name);
-    const role = (name: string, entitlement: boolean, group: string) =>
-      [name === s.schema?.accountId && w("roles.id"), name === s.schema?.accountName && w("roles.name"), entitlement && (group ? w("roles.accessOf", { name: group }) : w("roles.access"))].filter(Boolean).join(", ");
+    const role = (name: string, entitlement: boolean, group: string, field = "") =>
+      [field && !["accountid", "name"].includes(field) && field, name === s.schema?.accountId && w("roles.id"), name === s.schema?.accountName && w("roles.name"), entitlement && (group ? w("roles.accessOf", { name: group }) : w("roles.access"))].filter(Boolean).join(", ");
     const type = (x: string, multi: boolean) => [t(`specifications.contracts.types.${x}`, { defaultValue: x }), multi && w("several")].filter(Boolean).join(", ");
     const createValue = (f: NonNullable<Facts["create"]>[number]) => {
       if (f.hidden) return w("hiddenValue");
+      if (f.value !== undefined) return copied(f.value) ? w("ofIdentity", { name: copied(f.value)! }) : f.value || w("noValue");
       if (!f.steps.length) return w("noValue");
       const [step] = f.steps;
       if (f.steps.length === 1 && step.key.endsWith(".identityAttribute")) return w("ofIdentity", { name: labels.get(String(step.params.name)) ?? String(step.params.name) });
@@ -89,7 +96,7 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
     ];
 
     return {
-      id: `isc:source:${s.id}`.slice(0, 100),
+      id: `${isc ? "isc:source" : "sav"}:${s.id}`.slice(0, 100),
       name: s.name.slice(0, 200) || s.id,
       type: s.type,
       direction: s.writes === null ? "" : s.writes ? "readWrite" : "read",
@@ -98,13 +105,16 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
           [
             ...item("purpose", s.description),
             ...item("owner", s.owner),
-            ...item("connection", s.file ? w("byFile") : s.cluster ? w("byCluster", { cluster: s.cluster }) : w("byCloud")),
+            ...item("systems", s.systems?.join(", ")),
+            ...item("endpoints", s.endpoints?.join(", ")),
+            ...item("automated", typeof s.automated === "boolean" && w(s.automated ? "yes" : "no")),
+            ...item("connection", isc && (s.file ? w("byFile") : s.cluster ? w("byCluster", { cluster: s.cluster }) : w("byCloud"))),
             ...item("identities", !facts.failed.includes("isc.identityProfiles.list") && (s.profiles.join(", ") || w("no"))),
             ...item("protection", Boolean(s.deleteThreshold) && w("threshold", { percent: s.deleteThreshold! })),
           ],
           "",
           "",
-          [...(s.description ? [] : [w("ask.base")]), ...(s.writes === null ? [w("askDirection")] : [])]
+          [...(s.description ? [] : [w("ask.base")]), ...(s.writes === null ? [w("askDirection")] : []), ...asked("base")]
         ),
         settings: read(
           [...s.settings.flatMap((x) => item(x.key, x.value.replaceAll("@hidden", w("hidden")))), ...item("secrets", s.secrets > 0 && w("secretsSet", { count: s.secrets }))],
@@ -116,14 +126,15 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
               return notes.length ? [`${r.name}: ${notes.join(" ")}`] : [];
             }),
           ].filter(Boolean).join("\n"),
-          [...(typed.length ? [w("askTyped", { names: typed.join(", ") })] : []), ...(curl.length ? [w("askCurl", { names: curl.join(", ") })] : [])]
+          [...(typed.length ? [w("askTyped", { names: typed.join(", ") })] : []), ...(curl.length ? [w("askCurl", { names: curl.join(", ") })] : []), ...asked("settings")]
         ),
-        schema: s.schema ? read(s.schema.attributes.map((a) => [a.name, type(a.type, a.multi), role(a.name, a.entitlement, a.group)]), s.schema.attributes.length ? "" : w("none.schema")) : unread(),
+        schema: s.schema ? read(s.schema.attributes.map((a) => [a.name, type(a.type, a.multi), role(a.name, a.entitlement, a.group, a.field)]), s.schema.attributes.length ? "" : w("none.schema")) : unread(),
         correlation: s.correlation ? read(s.correlation.map((c) => [c.account, c.identity, match(c)]), s.correlation.length > 1 ? w("order") : s.correlation.length ? "" : w("none.correlation")) : unread(),
-        create: s.create ? read(s.create.map((f) => [f.name, createValue(f), f.required ? w("yes") : w("no")]), s.create.length ? "" : w(s.creates ? "none.createFields" : "none.create"), "", nested.length ? [w("askNested", { names: nested.join(", ") })] : []) : unread(),
-        sync: s.sync ? read(s.sync.map((x) => [x.identity, x.account]), [!s.sync.length && w("none.sync"), s.syncOff > 0 && w("syncOff", { count: s.syncOff })].filter(Boolean).join(" ")) : unread(),
+        create: s.create ? read(s.create.map((f) => [f.name, createValue(f), f.required === null ? "–" : f.required ? w("yes") : w("no")]), s.createsByRequest ? w("byRequest") : s.create.length ? "" : w(s.creates ? "none.createFields" : "none.create"), "", nested.length ? [w("askNested", { names: nested.join(", ") })] : []) : unread(),
+        sync: s.sync ? read(s.sync.map((x) => [x.identity === "@hidden" ? w("hiddenValue") : (copied(x.identity) ?? x.identity), x.account]), [s.syncsByRequest && w("byRequest"), !s.syncsByRequest && !s.sync.length && w("none.sync"), s.syncOff > 0 && w("syncOff", { count: s.syncOff })].filter(Boolean).join(" ")) : unread(),
         access: s.access ? read(s.access.map((a) => [a.enabled ? a.name : `${a.name}\n${w("disabled")}`, gives(a.entitlements), a.apps.join(", ") || w("noApplication")]), s.access.length ? "" : w("none.access")) : unread(),
-        rules: { ...read(rules, s.rules.length ? "" : w("none.rules"), "", s.nativeChange ? [] : [w("askNativeChange")]), unread: !s.nativeChange },
+        // Règles et workflows sont portés par le système Saviynt : sans lui, « aucune règle » serait une supposition.
+          rules: { ...read(rules, s.rules.length || (!isc && !s.systems?.length) ? "" : w("none.rules"), "", !isc ? [...(rules.length || s.systems?.length ? [] : [w("unread")]), ...asked("rules")] : s.nativeChange ? [] : [w("askNativeChange")]), unread: isc ? !s.nativeChange : !s.systems?.length },
       },
       requests: s.requests.slice(0, 500).map((r, i) => requestOf(r, i, t)),
     };
@@ -131,7 +142,7 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
 }
 
 /** Lu sur un tenant ou posé par le modèle : une relecture le remplace. Un système ajouté à la main reste. */
-export const isReplaceableContract = (c: SpecContract) => /^(isc:|standard-)/.test(c.id);
+export const isReplaceableContract = (c: SpecContract) => isReplaceableId(c.id);
 
 /**
  * Partie par partie : une partie inchangée garde son état (confirmée, question réécrite), une partie
@@ -147,5 +158,5 @@ export function mergeContracts(current: SpecContract[], read: SpecContract[], pa
     };
     return { ...r, parts: Object.fromEntries(CONTRACT_PARTS.map((k) => [k, (r.parts[k].unread && !c.parts[k].unread) || same(k) ? c.parts[k] : r.parts[k]])) as SpecContract["parts"] };
   });
-  return [...fresh, ...current.filter((c) => !read.some((r) => r.id === c.id) && (!isReplaceableContract(c) || (partial && c.id.startsWith("isc:"))))];
+  return [...fresh, ...current.filter((c) => !read.some((r) => r.id === c.id) && (!isReplaceableContract(c) || (partial && isReadId(c.id))))];
 }

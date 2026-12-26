@@ -3,12 +3,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
-import { useEnvironnements } from "@/hooks/useEnvironnements";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
-import { useIscEnvironments } from "@/hooks/useVisualizers";
+import { useSpecificationTenants } from "@/hooks/useSpecifications";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { useUpdateSysteme } from "@/hooks/useFlowMatrix";
+import { platformT, SAVIYNT_FINDINGS } from "@/lib/specifications/platform";
 import { accessFinding } from "@/lib/specifications/access";
 import { brandingFinding, isReplaceableBrand } from "@/lib/specifications/branding";
 import { isReplaceableContract } from "@/lib/specifications/contracts";
@@ -21,15 +21,17 @@ import { isReplaceableProcess, processesFinding } from "@/lib/specifications/pro
 import { reviewFindings } from "@/lib/specifications/reviews";
 import { isReplaceableRow } from "@/lib/specifications/rows";
 import { isReplaceable, schedulesFinding } from "@/lib/specifications/schedules";
-import { ACCESS_LISTS, EVENTS, point, REPORT_LISTS, type Specification } from "@/lib/specifications/types";
+import { ACCESS_LISTS, EVENTS, point, REPORT_LISTS, type Specification, type SpecPlatform } from "@/lib/specifications/types";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export function FindingsTable({ rows }: { rows: [string, string][] }) {
-  const { t } = useTranslation();
+export function FindingsTable({ rows: all, platform }: { rows: [string, string][]; platform: SpecPlatform }) {
+  const { t: base } = useTranslation();
+  const t = platformT(base, platform);
+  const rows = platform === "isc" ? all : all.filter(([key]) => SAVIYNT_FINDINGS.includes(key));
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <Table>
@@ -89,11 +91,11 @@ export function CannotSay({ keys }: { keys: string[] }) {
 
 /** Relit un tenant pour une spécification existante : rien n'est remplacé sans avoir été coché. */
 export function TenantReading({ spec, matrix, update, onClose }: { spec: Specification; matrix: SpecMatrix; update: SpecificationUpdate; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t: base, i18n } = useTranslation();
+  const t = platformT(base, spec.platform);
   const apiError = useApiErrorMessage();
-  const { data: environments } = useEnvironnements();
-  const { data: iscEnvironments } = useIscEnvironments();
-  const tenants = iscEnvironments?.filter((e) => environments?.some((x) => x.id === e.id && x.clientId === spec.clientId)) ?? [];
+  const { tenants: all, ready } = useSpecificationTenants(spec.clientId);
+  const tenants = all.filter((e) => e.platform === spec.platform);
   const [picked, setPicked] = useState("");
   const environment = tenants.find((e) => e.id === picked) ?? (tenants.length === 1 ? tenants[0] : undefined);
 
@@ -111,13 +113,13 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
     schedules: spec.content.schedules.filter(isReplaceable).length,
     ...(Object.fromEntries(EVENTS.map((e) => [e, lifecycle[e].flow.steps.length + Object.values(lifecycle[e].typeFlows).reduce((n, f) => n + f.steps.length, 0)])) as Record<(typeof EVENTS)[number], number>),
   };
-  const PARTS: ReadingPart[] = ["contracts", "access", "branding", "states", "sources", ...EVENTS, "processes", "notifications", "certifications", "reporting", "schedules"];
+  const PARTS: ReadingPart[] = spec.platform === "saviynt" ? ["contracts", "sources", ...EVENTS, "schedules"] : ["contracts", "access", "branding", "states", "sources", ...EVENTS, "processes", "notifications", "certifications", "reporting", "schedules"];
   // Coché d'office : ce qui est vide, et les attributs de source, qui ne remplissent que les vides.
   const [chosen, setChosen] = useState<ReadingPart[]>(() => PARTS.filter((p) => p === "sources" || !size[p]));
   const read = useMutation({ mutationFn: readSpecificationTenant, onError: (err) => toast.error(apiError(err, "specifications.start.readFailed")) });
   const updateSystem = useUpdateSysteme(spec.matrixId ?? "");
   const [addresses, setAddresses] = useState(true);
-  const draft = useMemo(() => read.data && draftFromTenant(read.data, i18n.getFixedT(spec.language), spec.language).content, [read.data, i18n, spec.language]);
+  const draft = useMemo(() => read.data && draftFromTenant(read.data, platformT(i18n.getFixedT(spec.language), spec.platform), spec.language).content, [read.data, i18n, spec.language, spec.platform]);
 
   if (!read.data || !draft) {
     return (
@@ -126,7 +128,7 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
         <div className="space-y-1.5">
           <Label htmlFor="reading-environment">{t("specifications.start.environment")}</Label>
           <SearchableSelect id="reading-environment" className="w-full" disabled={!tenants.length} value={environment?.id ?? ""} onValueChange={setPicked} placeholder={t("specifications.start.environmentPlaceholder")} options={tenants.map((e) => ({ value: e.id, label: `${e.tenantName} (${e.classification})` }))} />
-          {iscEnvironments && environments && !tenants.length && <p className="text-xs text-muted-foreground">{t("specifications.start.noEnvironment")}</p>}
+          {ready && !tenants.length && <p className="text-xs text-muted-foreground">{t("specifications.start.noEnvironment", { platform: t(`specifications.platforms.${spec.platform}`) })}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -148,11 +150,11 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
   const found = applianceUpdates(matrix, clusters, read.data);
   const parts = chosen.filter((p) => !missing(p));
   const apply = async () => {
-    if (parts.length) update((c) => applyReading(c, draft, parts, read.data.failed.some((k) => /sources\.(list|schedules)|workflows|scheduledSearches|campaignTemplates/.test(k)), read.data.failed.some((k) => /workflows|notification/.test(k)), read.data.failed.some((k) => /workflows|launchers|forms|roles|accessProfiles\.list|governanceGroups|accessRequest/.test(k))));
+    if (parts.length) update((c) => applyReading(c, draft, parts, read.data.failed.some((k) => /^sav\.|sources\.(list|schedules)|workflows|scheduledSearches|campaignTemplates/.test(k)), read.data.failed.some((k) => /workflows|notification/.test(k)), read.data.failed.some((k) => /workflows|launchers|forms|roles|accessProfiles\.list|governanceGroups|accessRequest/.test(k)), platformT(i18n.getFixedT(spec.language), spec.platform)));
     try {
       if (addresses) for (const { system, name, address } of found) await updateSystem.mutateAsync({ id: system.id, data: { ...(name && { name }), ...(address && (isIp(address) ? { ip: address } : { domain: address })) } });
       // La question posée faute d'adresse n'a plus lieu d'être ; une question réécrite reste.
-      const asked = new Set(read.data.clusters.map((c) => i18n.getFixedT(spec.language)("specifications.draft.unknownAddresses", { cluster: c.name })));
+      const asked = new Set(read.data.clusters.map((c) => platformT(i18n.getFixedT(spec.language), spec.platform)("specifications.draft.unknownAddresses", { cluster: c.name })));
       if (addresses && without.length && without.every((s) => found.some((x) => x.system.id === s.id && x.address))) update((c) => ({ ...c, architecture: { ...c.architecture, clusters: c.architecture.clusters.map((x) => (x.status === "toConfirm" && asked.has(x.question) ? { ...x, ...point("read") } : x)) } }));
       onClose();
     } catch (err) {
@@ -164,8 +166,8 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
     <div className="space-y-4">
       <FailedReads failed={read.data.failed} />
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <FindingsTable rows={[...lifecycleFindings(read.data, t), processesFinding(read.data, t), schedulesFinding(read.data, t), contractsFinding(read.data, t), accessFinding(read.data, t), brandingFinding(read.data), notificationsFinding(read.data, t), ...reviewFindings(read.data, t)]} />
-        <CannotSay keys={["people", "delays", "urgent", "workflows", "roles", "brandAddress", "reviews"]} />
+        <FindingsTable platform={spec.platform} rows={[...lifecycleFindings(read.data, t), processesFinding(read.data, t), schedulesFinding(read.data, t), contractsFinding(read.data, t), accessFinding(read.data, t), brandingFinding(read.data), notificationsFinding(read.data, t), ...reviewFindings(read.data, t)]} />
+        <CannotSay keys={spec.platform === "saviynt" ? ["rules", "people", "urgent", "notRead"] : ["people", "delays", "urgent", "workflows", "roles", "brandAddress", "reviews"]} />
       </div>
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
         <legend className="sr-only">{t("specifications.reading.choose")}</legend>

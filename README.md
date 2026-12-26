@@ -225,7 +225,7 @@ Keep runbooks and network flow diagrams next to the environments they describe.
 
 ### Specifications
 
-Write the specification of an identity governance integration from its key data, and get the document to send to the client. Eleven sections are covered, for SailPoint ISC: **Architecture**, **Interface contracts**, **Accessing the IGA**, **Branding**, **Identity model**, **Lifecycle events**, **Business processes**, **Notifications**, **Certifications**, **Reporting** and **Background schedules**.
+Write the specification of an identity governance integration from its key data, and get the document to send to the client. Eleven sections are covered, for SailPoint ISC and Saviynt EIC: **Architecture**, **Interface contracts**, **Accessing the IGA**, **Branding**, **Identity model**, **Lifecycle events**, **Business processes**, **Notifications**, **Certifications**, **Reporting** and **Background schedules**.
 
 <details>
 <summary>Details</summary>
@@ -260,6 +260,11 @@ Write the specification of an identity governance integration from its key data,
 - The **internal address of an appliance** comes from its status (`GET /managed-clients/v1/{id}/status`, scope `idn:managed-client-status:read`). **Read from the tenant** also fills in the missing ones of an existing matrix, without touching those already written.
 - An appliance is **named by its description** in ISC, then its name, or its host name when ISC only gave it a default `VA-<id>`. Reading the tenant again renames the appliances that still have their ISC name.
 - Reading sign-in settings and platform roles, branding, business processes, notifications, saved searches, separation of duties policies, the contracts' correlation and access profiles, virtual appliances and their addresses, lifecycle states, roles and workflows needs calls that an ISC kit installed earlier gets with **Update**. Without them, the rest is still read.
+- **Saviynt EIC**: five sections are read from the tenant, through its API and the analytics control of the *Background schedules* page: architecture, interface contracts, identity model, lifecycle events and background schedules. The other six start from the standard model, everything to confirm.
+  - A contract is a **connection** with its security systems and endpoints. Settings follow the same closed list; secrets are counted, never read, and hidden when typed in a JSON setting or a request. A public HTTPS address is a cloud application; for an internal one, the draft asks how Saviynt reaches it.
+  - **Technical and user update rules** make the lifecycle events. A rule is placed when it is a birthright rule or its condition is clear (status, changed attribute). The others stay in *Rules read on the tenant*, below the flows, with a question: choose the event and the step moves into its flow. That choice survives another reading. Disabled rules are marked.
+  - Saviynt returns at most 100 rules per type: a longer list is flagged. The format of user update rule actions is not documented, so they are shown as they come.
+  - No call is added: run **Update** on the Saviynt kit in *Configuration › Solutions* if one is reported missing.
 - One specification per client. Specifications and flow matrices are not part of export packages.
 
 </details>

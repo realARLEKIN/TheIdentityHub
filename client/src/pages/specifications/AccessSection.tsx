@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyRound } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
+import { platformT } from "@/lib/specifications/platform";
 import { accessIsEmpty, signInSvg, standardAccess } from "@/lib/specifications/access";
 import { svgUrl } from "@/lib/specifications/diagram";
 import { ACCESS_COLUMNS, ACCESS_LISTS, point, type AccessList, type SpecAccess, type SpecAccessRow, type Specification } from "@/lib/specifications/types";
@@ -15,7 +16,7 @@ import { RowPanel, RowsCard } from "./RowsTable";
 export function AccessSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
   const { t, i18n } = useTranslation();
   const w = (key: string, params?: Record<string, string | number>) => t(`specifications.access.${key}`, params);
-  const documentT = i18n.getFixedT(spec.language);
+  const documentT = platformT(i18n.getFixedT(spec.language), spec.platform);
   const { access } = spec.content;
   const [picked, setPicked] = useState<{ list: AccessList; id: string }>();
   const change = (fn: (a: SpecAccess) => SpecAccess) => update((c) => ({ ...c, access: fn(c.access) }));

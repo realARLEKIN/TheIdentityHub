@@ -35,7 +35,7 @@ export function standardCertifications(t: TFunction): SpecCertifications {
 /** Ce que SailPoint garde des événements : son fonctionnement, pas un réglage. La copie du client reste toujours une question. */
 function history(t: TFunction, prefix: string, ask: boolean): SpecAccessRow[] {
   const s = (key: string) => t(`specifications.standard.reporting.${key}`);
-  return [...(["platform", "older"] as const).map((k) => row(prefix + k, s(`${k}.name`), [s(`${k}.value`)], ask ? s("askHistory") : "", ask ? "" : s("behaviour"))), row("standard-copy", s("copy.name"), [""], s("copy.ask"))];
+  return [...(["platform", "older"] as const).map((k) => row(prefix + k, s(`${k}.name`), [s(`${k}.value`)], ask ? s("askHistory") : "", ask ? "" : s("behaviour"))).filter((r) => r.name), row("standard-copy", s("copy.name"), [""], s("copy.ask"))];
 }
 export function standardReporting(t: TFunction): SpecReporting {
   const s = (key: string) => t(`specifications.standard.reporting.${key}`);

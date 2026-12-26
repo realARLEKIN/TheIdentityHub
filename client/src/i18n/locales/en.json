@@ -3983,7 +3983,8 @@
       "fr": "French"
     },
     "platforms": {
-      "isc": "SailPoint ISC"
+      "isc": "SailPoint ISC",
+      "saviynt": "Saviynt EIC"
     },
     "sections": {
       "architecture": "Architecture",
@@ -4007,7 +4008,7 @@
     },
     "errors": {
       "exists": "This client already has a specification.",
-      "notIsc": "This environment is not a SailPoint ISC tenant.",
+      "notIsc": "This environment is neither a SailPoint ISC nor a Saviynt EIC tenant.",
       "saveFailed": "Not saved. Your text is still on screen: the next change saves it too.",
       "loadFailed": "The specification could not be loaded."
     },
@@ -4020,7 +4021,6 @@
       "client": "Client",
       "clientPlaceholder": "Choose a client",
       "platform": "Target platform",
-      "platformHint": "Saviynt comes in a later version.",
       "language": "Document language",
       "exists": "This client already has a specification.",
       "open": "Open it",
@@ -4030,7 +4030,7 @@
       "tenantDescription": "For a client who already runs the platform. Nothing is written to the tenant.",
       "environment": "Environment",
       "environmentPlaceholder": "Choose an environment",
-      "noEnvironment": "This client has no active SailPoint ISC environment.",
+      "noEnvironment": "This client has no active {{platform}} environment.",
       "callsMissing": "This solution lacks some API calls.",
       "callsMissingAction": "Add them",
       "read": "Read the tenant",
@@ -4042,7 +4042,8 @@
       "create": "Start with Architecture",
       "createFailed": "The specification could not be created.",
       "matrixKept": "The flow matrix of this client was already filled in: it is kept as it is.",
-      "matrixWarning": "This client already has a flow matrix for {{classification}}. It is kept as it is and the flows found here are not added."
+      "matrixWarning": "This client already has a flow matrix for {{classification}}. It is kept as it is and the flows found here are not added.",
+      "saviyntHint": "Architecture, interface contracts, identity model, lifecycle events and background schedules are read. The other six sections start from the standard model, to confirm."
     },
     "review": {
       "title": "Review what the tenant says",
@@ -4112,7 +4113,9 @@
         "workflows": "Why a workflow exists: its steps are listed, not explained",
         "roles": "Who should have each platform role: only the number of people is read",
         "brandAddress": "The environment badge, and the sign-in address of each extra brand",
-        "reviews": "Saved searches created by other people, and what the auditors ask for"
+        "reviews": "Saved searches created by other people, and what the auditors ask for",
+        "rules": "Which event a rule belongs to, when neither its name nor its action says it",
+        "notRead": "Access, branding, business processes, notifications, certifications and reports: they are not read, and start from the standard model"
       },
       "failedTitle": "Some reads failed",
       "failedIntro": "The draft will be missing:",
@@ -4157,7 +4160,14 @@
         "isc_userLevels_count": "Number of people who have some platform roles. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:user-level:read.",
         "isc_savedSearches_list": "Saved searches, so the columns of the reports. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope sp:saved-search:read).",
         "isc_sodPolicies_list": "Separation of duties policies. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sod-policy:read).",
-        "isc_sodPolicies_schedule": "Reports of the separation of duties policies, for at least one. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sod-policy:read)."
+        "isc_sodPolicies_schedule": "Reports of the separation of duties policies, for at least one. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client may read them (scope idn:sod-policy:read).",
+        "sav_connections_list": "Connections. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_connections_get": "Settings of at least one connection. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_securitySystems_list": "Security systems. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_endpoints_list": "Endpoints. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_rules_technical_list": "Technical rules, or some of them. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_rules_userUpdate_list": "User update rules, or some of them. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
+        "sav_jobSchedules_list": "Background schedules, read with an analytics control. Set it up in Background schedules first."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -4174,7 +4184,8 @@
       "notification": "Is this notification right?",
       "process": "is this process right?",
       "access": "is this right?",
-      "branding": "is this right?"
+      "branding": "is this right?",
+      "rule": "Rule “{{name}}”"
     },
     "editor": {
       "status": "Status",
@@ -4627,7 +4638,19 @@
         "foundSent_other": "{{count}} reports sent by email",
         "foundSearches_one": "{{count}} saved search",
         "foundSearches_other": "{{count}} saved searches"
-      }
+      },
+      "rules": {
+        "technical": "Technical rule",
+        "userUpdate": "User update rule",
+        "removes": "Removes access when the condition is no longer met",
+        "ask": "Which event does “{{name}}” belong to? The tenant does not say.",
+        "askOff": "“{{name}}” is disabled, and the tenant does not say which event it belongs to. Is it still wanted?",
+        "askSync": "What starts the update of these accounts? The tenant does not say.",
+        "job": "Send the changes: {{name}}",
+        "standardJob": "Send the changes to the applications"
+      },
+      "reach": "How does Saviynt reach {{system}}: directly, or through a VPN or a gateway?",
+      "customProperty": "What does {{name}} hold? Its name does not say."
     },
     "document": {
       "title": "Identity governance specification",
@@ -5753,7 +5776,18 @@
         "managerCorrelationRule": "Manager correlation rule",
         "beforeProvisioningRule": "Rule before each write",
         "manager": "Manager found by",
-        "nativeChange": "Changes made directly in the system"
+        "nativeChange": "Changes made directly in the system",
+        "systems": "Security systems",
+        "endpoints": "Endpoints",
+        "automated": "Automated provisioning",
+        "writeAddress": "Address for writing",
+        "systemNumber": "System number",
+        "sapClient": "SAP client",
+        "tenantName": "Tenant",
+        "accountFilter": "Account filter",
+        "accountNameRule": "Account name rule",
+        "accessAddWorkflow": "Workflow to add access",
+        "accessRemoveWorkflow": "Workflow to remove access"
       },
       "byCluster": "Through the virtual appliances of {{cluster}}",
       "byCloud": "Directly from SailPoint ISC",
@@ -5834,8 +5868,14 @@
         "create": "Which values does a new account receive?",
         "sync": "Which attributes are kept up to date on the account?",
         "access": "Which access can be given in this system?",
-        "rules": "Is there a specific behaviour that settings do not cover?"
-      }
+        "rules": "Is there a specific behaviour that settings do not cover?",
+        "noConnection": "No connection is linked to this system. How are its accounts read and changed?",
+        "importsPeople": "People are imported through this connection. Is it the reference source, and for whom?",
+        "noDetail": "The settings of this connection could not be read. What is configured?",
+        "unreadable": "These settings could not be understood: {{names}}. What do they do?",
+        "transformsPeople": "Attributes are transformed while people are imported: {{names}}. What is each calculation for?"
+      },
+      "byRequest": "The values are in the HTTP requests of this contract."
     },
     "notifications": {
       "description": "Who is told what, and when. Only what differs from the platform's standard is described.",
@@ -6181,6 +6221,147 @@
         "title": "What people receive",
         "hint": "Select a report above to see its columns.",
         "noColumns": "Its columns are not written yet: one per line, in the panel."
+      }
+    },
+    "thisPlatform": "SailPoint ISC",
+    "rules": {
+      "title": "Rules read on the tenant",
+      "hint": "Choose the event of a rule: its step follows in the flow above.",
+      "name": "Rule",
+      "when": "Starts when",
+      "action": "What it does",
+      "event": "Event",
+      "eventHint": "Choosing an event answers the question.",
+      "notPlaced": "Not placed",
+      "unplaced": "Rules without an event",
+      "technical": "Technical rule",
+      "userUpdate": "User update rule"
+    },
+    "saviynt": {
+      "thisPlatform": "Saviynt EIC",
+      "document": {
+        "cloud": "Saviynt EIC runs in Saviynt’s cloud.",
+        "direct_one": "Saviynt connects to {{count}} system.",
+        "direct_other": "Saviynt connects to {{count}} systems.",
+        "accessExchange": "The values of Saviynt EIC are entered in {{provider}}, and those of {{provider}} in Saviynt EIC.",
+        "certificationsIntro": "Regular reviews where someone says whether each person keeps their access."
+      },
+      "standard": {
+        "zones": {
+          "cloud": "Saviynt cloud"
+        },
+        "processes": {
+          "name": {
+            "startsFrom": "A form in Saviynt EIC"
+          },
+          "email": {
+            "startsFrom": "A form in Saviynt EIC"
+          },
+          "extend": {
+            "startsFrom": "A form in Saviynt EIC"
+          },
+          "access": {
+            "startsFrom": "The access request page of Saviynt EIC"
+          }
+        },
+        "access": {
+          "signIns": {
+            "bypass": {
+              "method": "Saviynt EIC password, second factor"
+            }
+          },
+          "exchange": {
+            "platformId": {
+              "name": "Entity ID of Saviynt EIC",
+              "question": "What does Saviynt EIC show for it?"
+            },
+            "reply": {
+              "question": "What does Saviynt EIC show for it?"
+            },
+            "unknown": {
+              "question": "What happens when the person is not in Saviynt EIC?"
+            }
+          },
+          "roles": {
+            "SOURCE_SUBADMIN": {
+              "name": "Application administrator",
+              "allows": "Manage only the applications entrusted to them"
+            }
+          }
+        },
+        "certifications": {
+          "direct": {
+            "name": "Applications Saviynt EIC can change"
+          },
+          "ask": {
+            "start": "Does the campaign start by itself, or does someone launch it?"
+          }
+        },
+        "reporting": {
+          "platform": {
+            "name": "In Saviynt EIC",
+            "value": ""
+          },
+          "older": {
+            "name": ""
+          },
+          "askHistory": "How long does Saviynt EIC keep the events?"
+        }
+      },
+      "contracts": {
+        "byCloud": "Directly from Saviynt EIC",
+        "byFile": "File loaded into Saviynt EIC",
+        "unread": "The tenant does not say. What is configured?",
+        "parts": {
+          "access": "Access that can be given"
+        },
+        "columns": {
+          "accessProfile": "Access"
+        },
+        "none": {
+          "access": "No access."
+        },
+        "order": "One rule per endpoint."
+      },
+      "certifications": {
+        "campaignHint": "Who reviews what, and what happens to a refused access."
+      },
+      "reporting": {
+        "lists": {
+          "taken": {
+            "hint": "Someone opens Saviynt EIC and downloads the file."
+          }
+        }
+      },
+      "branding": {
+        "logoRules": "Logo file: PNG, less than 150 KB, transparent background, at most 8 times wider than high.",
+        "logoProblem": {
+          "tooBig": "This file is too big: less than 150 KB is needed."
+        }
+      },
+      "reading": {
+        "intro": "Interface contracts, import mappings, technical and user update rules, and background schedules are read, then you choose what goes into the specification."
+      },
+      "review": {
+        "rows": {
+          "sources": "Connections and systems",
+          "profiles": "Connections that import people",
+          "policies": "Connections that create accounts",
+          "sync": "Connections that update accounts",
+          "workflows": "Rules of these events",
+          "unplaced": "Rules without an event",
+          "rules": "Connections that transform what they import"
+        },
+        "becomes": {
+          "policies": "Interface contracts: account creation",
+          "workflows": "Lifecycle events: one step each. Disabled ones are marked.",
+          "unplaced": "Lifecycle events: listed below the flows, with a question",
+          "contracts": "Interface contracts: one per connection, in eight parts. Secrets are counted, never read.",
+          "rules": "Interface contracts: attributes named and left to confirm"
+        }
+      },
+      "draft": {
+        "unknownPort": "Which address and port does {{system}} use, and is it inside the company’s network?"
       }
     }
   }

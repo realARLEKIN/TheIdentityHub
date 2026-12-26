@@ -43,7 +43,7 @@ Pick a client and an environment, run: every dashboard of its solution executes 
 <!-- guide: id=specifications; route=/specifications; tour=nav-specifications -->
 Write the specification of an integration from its key data, then send the document to the client.
 
-- **Read an existing tenant** to rebuild the specification of a client who already runs SailPoint ISC, or **fill it in step by step** from a standard model.
+- **Read an existing tenant** to rebuild the specification of a client who already runs SailPoint ISC or Saviynt EIC, or **fill it in step by step** from a standard model.
 - **Architecture** is drawn from the client's flow matrix. Edit a system or a flow here or on the matrix: it is the same data. A virtual appliance cluster is a zone: list its appliances and their addresses, and their shared flows stay on one line.
 - **Interface contracts** describes each connected system in the same eight parts, from its settings and HTTP requests to its access profiles. **Read from the tenant** fills one per source. Secrets are only counted, and a value that looks like a password or key is hidden and becomes a question. Check a contract before you send it.
 - **Accessing the IGA** says how people sign in to the platform, which values the two teams exchange for single sign-on, the sign-in rules and the platform roles. **Read from the tenant** gives the number of people per role, never their names. Click a line to change it.

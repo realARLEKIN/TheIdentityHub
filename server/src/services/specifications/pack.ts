@@ -1,4 +1,4 @@
-import { ISC_COMPARATOR_PACK, type CatalogEntry } from "../comparator/packs";
+import { ISC_COMPARATOR_PACK, SAVIYNT_COMPARATOR_PACK, type CatalogEntry } from "../comparator/packs";
 import { f, paged, req } from "../visualizers/isc/starterPack";
 
 export const SPECIFICATIONS_FOLDER = "Specifications";
@@ -33,6 +33,10 @@ const sourceId = [{ key: "sourceId", label: "Source ID", type: "string" as const
 
 /** Lus pour les événements de cycle de vie, avec la même définition que le comparateur. */
 export const LIFECYCLE_KEYS = { states: "isc.lifecycleStates.list", roles: "isc.roles.list", workflows: "isc.workflows.list" } as const;
+
+/** Saviynt : les lectures du comparateur suffisent ; les planifications viennent de l'agenda. */
+export const SAVIYNT_KEYS = { connections: "sav.connections.list", connection: "sav.connections.get", systems: "sav.securitySystems.list", endpoints: "sav.endpoints.list", technical: "sav.rules.technical.list", userUpdate: "sav.rules.userUpdate.list" } as const;
+export const SAVIYNT_SPECIFICATIONS_PACK: CatalogEntry[] = SAVIYNT_COMPARATOR_PACK.catalog.filter((c) => (Object.values(SAVIYNT_KEYS) as string[]).includes(c.capability.key));
 
 /**
  * Appels propres aux spécifications : les appliances virtuelles et leur état, et ce que les contrats
