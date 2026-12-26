@@ -48,6 +48,16 @@ export type SpecAccessRow = Point & { id: string; name: string; cells: string[];
 /** `provider` : fournisseur d'identité de la connexion unique, vide sans elle. `unusedRoles` : rôles standard que personne n'a. */
 export type SpecAccess = Record<AccessList, SpecAccessRow[]> & { provider: string; unusedRoles: string[] };
 
+/** Une campagne de certification : une ligne par réglage, une seule colonne. */
+export type SpecCampaign = { id: string; name: string; rows: SpecAccessRow[] };
+/** `removals` : ce qui suit un refus, par application. */
+export type SpecCertifications = { campaigns: SpecCampaign[]; removals: SpecAccessRow[] };
+/** Tableaux de la section « rapports », et leurs colonnes après le nom. */
+export const REPORT_COLUMNS = { sent: ["question", "when", "to", "columns", "email"], taken: ["who", "where"], history: ["howLong"] } as const;
+export type ReportList = keyof typeof REPORT_COLUMNS;
+export const REPORT_LISTS = Object.keys(REPORT_COLUMNS) as ReportList[];
+export type SpecReporting = Record<ReportList, SpecAccessRow[]>;
+
 export type BrandElement = "logo" | "navigation" | "button" | "link" | "product" | "message" | "sender" | "badge";
 /** `light` porte la valeur des textes, `dark` ne sert qu'au logo (nom du fichier) et aux couleurs. */
 export type SpecBrandElement = Point & { key: BrandElement; light: string; dark: string; platform: string };
@@ -65,6 +75,8 @@ export type SpecificationContent = {
   processes: SpecProcess[];
   access: SpecAccess;
   branding: SpecBrand[];
+  certifications: SpecCertifications;
+  reporting: SpecReporting;
 };
 export type SpecLanguage = "en" | "fr";
 export type SpecificationSummary = {
@@ -134,6 +146,35 @@ export type TenantFacts = {
     emails: { id: string; workflow: number; step: string; gated: boolean; to: TenantRecipient[]; from: string; replyTo: string; message: TenantMessage; variables: { name: string; path: string; means: string }[]; unread: string[] }[];
     templates: { key: string; name: string; description: string; mediums: string[] | null; cc: TenantRecipient[]; bcc: TenantRecipient[]; from: string; messages: TenantMessage[] }[];
     standard: { key: string; name: string }[] | null;
+  };
+  /** `null` : pas lu. */
+  reviews: {
+    campaigns:
+      | {
+          id: string;
+          name: string;
+          type: string;
+          description: string;
+          owner: string;
+          scheduled: boolean;
+          deadline: string;
+          filter: string;
+          sources: string[];
+          orphans: boolean;
+          search: { people: boolean; query: string; selected: number; limited: boolean } | null;
+          roles: string[];
+          roleQuery: string;
+          reviewer: { name: string; group: boolean } | null;
+          remediator: string;
+          emails: boolean | null;
+          autoRevoke: boolean | null;
+          comments: string;
+          endDateComments: boolean;
+        }[]
+      | null;
+    searches: { id: string; name: string; description: string; query: string; indices: string[]; columns: string[] }[] | null;
+    subscriptions: { id: string; name: string; description: string; search: string; recipients: string[]; unnamed: number; enabled: boolean; sendsEmpty: boolean; showsResults: boolean }[] | null;
+    policies: { id: string; name: string; description: string; enforced: boolean; scheduled: boolean; summary: RuleSummary | null; timeZone: string; recipients: string[]; unnamed: number; sendsEmpty: boolean }[] | null;
   };
   /** `null` : pas lu. */
   branding: { name: string; productName: string; message: string; sender: string; light: Record<"navigation" | "button" | "link", string>; dark: Record<"navigation" | "button" | "link", string>; logo: { file: string; image: string } | null; darkLogo: { file: string; image: string } | null }[] | null;

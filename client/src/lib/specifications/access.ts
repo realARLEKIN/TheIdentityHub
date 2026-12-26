@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { wrap, xml } from "./flowSvg";
+import { keyOf, mergeRows } from "./rows";
 import { ACCESS_LISTS, point, type AccessList, type SpecAccess, type SpecAccessRow, type TenantFacts } from "./types";
 
 /** Accès à la plateforme : comment on se connecte, ce que les deux équipes s'échangent, les règles et les rôles. */
@@ -10,6 +11,7 @@ const EXCHANGE = ["address", "platformId", "reply", "providerId", "signIn", "cer
 const RULES = ["idle", "longest", "lockout", "network", "countries"] as const;
 /** Rôles standard dont le nom et les droits s'écrivent dans la langue du document ; les autres gardent les mots du tenant. */
 const KNOWN_ROLES = ["ORG_ADMIN", "HELPDESK", "CERT_ADMIN", "REPORT_ADMIN", "ROLE_ADMIN", "ROLE_SUBADMIN", "SOURCE_ADMIN", "SOURCE_SUBADMIN"];
+/** Dans une ligne de rôle : le nombre de personnes change seul, et à qui revient le rôle vient du client. */
 const PEOPLE = 1;
 const GIVEN_TO = 2;
 
@@ -145,29 +147,10 @@ export function accessFromTenant(facts: TenantFacts, t: TFunction, lang: string)
   };
 }
 
-const keyOf = (r: SpecAccessRow) => r.id.replace(/^(isc:|standard-)/, "");
-/** Lue sur un tenant ou posée par le modèle : une relecture la remplace. Une ligne ajoutée à la main reste. */
-export const isReplaceableAccess = (r: SpecAccessRow) => /^(isc:|standard-)/.test(r.id);
-
-function mergeRows(list: AccessList, current: SpecAccessRow[], read: SpecAccessRow[]): SpecAccessRow[] {
-  // Une ligne du modèle dans une lecture : cette partie n'a pas pu être lue, rien n'y prouve une absence.
-  const partial = read.some((r) => r.id.startsWith("standard-"));
-  const fresh = read.flatMap((r) => {
-    const mine = current.find((c) => keyOf(c) === keyOf(r));
-    if (r.id.startsWith("standard-")) return mine ? [mine] : current.length ? [] : [r];
-    if (!mine) return [r];
-    // À qui revient un rôle vient du client, et le nombre de personnes change sans rien remettre en cause.
-    const cells = r.cells.map((c, i) => (list === "roles" && i === GIVEN_TO ? (mine.cells[i] ?? "") : c));
-    const same = mine.name === r.name && cells.every((c, i) => c === (mine.cells[i] ?? "") || (list === "roles" && i === PEOPLE));
-    return [same && mine.id === r.id ? { ...mine, cells, platform: r.platform } : { ...r, cells }];
-  });
-  return [...fresh, ...current.filter((c) => !read.some((r) => keyOf(r) === keyOf(c)) && (!isReplaceableAccess(c) || (partial && c.id.startsWith("isc:"))))];
-}
-
 export function mergeAccess(current: SpecAccess, read: SpecAccess): SpecAccess {
   const unread = (list: AccessList, key?: string) => read[list].some((r) => r.id.startsWith("standard-") && (!key || keyOf(r) === key));
   return {
-    ...(Object.fromEntries(ACCESS_LISTS.map((l) => [l, mergeRows(l, current[l], read[l])])) as Pick<SpecAccess, AccessList>),
+    ...(Object.fromEntries(ACCESS_LISTS.map((l) => [l, mergeRows(current[l], read[l], l === "roles" ? { kept: [GIVEN_TO], loose: PEOPLE } : {})])) as Pick<SpecAccess, AccessList>),
     provider: unread("signIns", "sso") ? current.provider : read.provider,
     unusedRoles: unread("roles") ? current.unusedRoles : read.unusedRoles,
   };

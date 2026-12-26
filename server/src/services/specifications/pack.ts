@@ -12,6 +12,10 @@ export const NOTIFICATION_KEYS = { templates: "isc.notificationTemplates.list", 
 export const PROCESS_KEYS = { launchers: "isc.launchers.list", forms: "isc.forms.list", accessProfiles: "isc.accessProfiles.list", groups: "isc.governanceGroups.list", config: "isc.accessRequestConfig.get", settings: "isc.accessRequestApprovals.get" } as const;
 /** Accès à la plateforme : connexion unique, règles de connexion, rôles. */
 export const ACCESS_KEYS = { sso: "isc.serviceProvider.get", session: "isc.sessionConfig.get", lockout: "isc.lockoutConfig.get", network: "isc.networkConfig.get", profiles: "isc.authProfiles.list", profile: "isc.authProfiles.get", levels: "isc.userLevels.list", counts: "isc.userLevels.count" } as const;
+/** Certifications et rapports : les modèles de campagne et les abonnements sont lus avec la définition des planifications. */
+export const REVIEW_KEYS = { campaigns: "isc.campaignTemplates.list", subscriptions: "isc.scheduledSearches.list", searches: "isc.savedSearches.list", policies: "isc.sodPolicies.list", policySchedule: "isc.sodPolicies.schedule" } as const;
+const SEARCH_FIELDS = ["id", "name", "description", "query", "indices", "columns"];
+const POLICY_FIELDS = ["id", "name", "description", "state", "scheduled"];
 const BRANDING_FIELDS = ["name", "productName", "standardLogoURL", "darkStandardLogoURL", "navigationColor", "darkNavigationColor", "actionButtonColor", "darkActionButtonColor", "activeLinkColor", "darkActiveLinkColor", "loginInformationalMessage", "emailFromAddress"];
 const PROFILE_FIELDS = ["name", "type", "applicationName", "strongAuthLogin", "offNetwork", "untrustedGeography"];
 const LEVEL_FIELDS = ["id", "legacyGroup", "name", "translatedName", "description", "rightSets", "custom", "status", "associatedIdentitiesCount", "identityCount"];
@@ -173,6 +177,21 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
       params: [{ key: "ids", label: "User level IDs (JSON list)", type: "json", required: true }],
       requiresConfirmation: false,
       mapping: { id: "id", count: "count" },
+    }),
+  },
+  {
+    capability: { key: REVIEW_KEYS.searches, label: "ISC — Saved searches", description: "Saved searches with their query and the columns of their report.", kind: "collection", contract: { fields: SEARCH_FIELDS.map((k) => f(k, k === "indices" ? "array" : k === "columns" ? "object" : "string")) } },
+    request: req("ISC - List saved searches", "Saved searches (paginated). SailPoint shows a saved search to its creator only. Needs the sp:saved-search:read scope.", "GET", "/saved-searches/v1", { pagination: paged, mapping: Object.fromEntries(SEARCH_FIELDS.map((k) => [k, k])) }),
+  },
+  {
+    capability: { key: REVIEW_KEYS.policies, label: "ISC — Separation of duties policies", description: "Separation of duties policies, and whether each one sends a report.", kind: "collection", contract: { fields: POLICY_FIELDS.map((k) => f(k, k === "scheduled" ? "boolean" : "string")) } },
+    request: req("ISC - List separation of duties policies", "Separation of duties policies (paginated). Needs the idn:sod-policy:read scope and an ORG_ADMIN owner.", "GET", "/sod-policies/v1", { pagination: { ...paged, pageSize: 50 }, mapping: Object.fromEntries(POLICY_FIELDS.map((k) => [k, k])) }),
+  },
+  {
+    capability: { key: REVIEW_KEYS.policySchedule, label: "ISC — Report of a separation of duties policy", description: "When the violations of a policy are sent, and to whom.", kind: "item", contract: { fields: [f("schedule", "object"), f("recipients", "array"), f("emailEmptyResults", "boolean")] } },
+    request: req("ISC - Get separation of duties policy schedule", "Schedule and recipients of a policy's violation report. Needs the idn:sod-policy:read scope.", "GET", "/sod-policies/v1/{id}/schedule", {
+      params: [{ key: "id", label: "Policy ID", type: "string", required: true }],
+      mapping: { schedule: "schedule", recipients: "recipients", emailEmptyResults: "emailEmptyResults" },
     }),
   },
   ...ISC_COMPARATOR_PACK.catalog.filter((e) => ([...Object.values(LIFECYCLE_KEYS), ...Object.values(PROCESS_KEYS)] as string[]).includes(e.capability.key)),

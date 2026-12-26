@@ -116,8 +116,8 @@ const processSchema = pointSchema.extend({
   platform: cell,
 });
 
-/** Une ligne d'un tableau de la section « accès » ; ses colonnes dépendent du tableau (ACCESS_COLUMNS côté client). */
-const accessRows = z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(300), cells: z.array(cell).max(4).default([]), custom: z.boolean().default(false), platform: cell })).max(1_000).default([]);
+/** Les lignes d'un tableau ; leurs colonnes dépendent du tableau (ACCESS_COLUMNS, CAMPAIGN_ROWS et REPORT_COLUMNS côté client). */
+const tableRows = z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(300), cells: z.array(cell).max(5).default([]), custom: z.boolean().default(false), platform: cell })).max(1_000).default([]);
 
 /** Un logo PNG de moins de 150 Ko (limite de SailPoint), en base64, gardé pour l'écran et le document. */
 const logo = z.string().max(205_000).regex(/^(data:image\/png;base64,[A-Za-z0-9+/]+=*)?$/).default("");
@@ -153,15 +153,20 @@ export const specificationContentSchema = z.object({
     .object({
       /** Fournisseur d'identité de la connexion unique ; vide : les gens ont un mot de passe. */
       provider: text,
-      signIns: accessRows,
-      exchange: accessRows,
-      rules: accessRows,
-      roles: accessRows,
+      signIns: tableRows,
+      exchange: tableRows,
+      rules: tableRows,
+      roles: tableRows,
       /** Rôles standard que personne n'a : une phrase du document les couvre. */
       unusedRoles: z.array(z.string().trim().min(1).max(300)).max(500).default([]),
     })
     .default({ provider: "", signIns: [], exchange: [], rules: [], roles: [], unusedRoles: [] }),
   branding: z.array(brandSchema).max(50).default([]),
+  /** Campagnes de certification : une ligne par réglage ; `removals` : ce qui suit un refus, par application. */
+  certifications: z
+    .object({ campaigns: z.array(z.object({ id, name: z.string().trim().min(1).max(300), rows: tableRows })).max(500).default([]), removals: tableRows })
+    .default({ campaigns: [], removals: [] }),
+  reporting: z.object({ sent: tableRows, taken: tableRows, history: tableRows }).default({ sent: [], taken: [], history: [] }),
   // Une spécification d'avant cette section s'ouvre avec des événements vides.
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */

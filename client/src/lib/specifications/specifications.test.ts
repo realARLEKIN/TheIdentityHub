@@ -14,6 +14,7 @@ import { addAfter, boxAt, BOX, flowDifferences, laneIndex, link, moveStep, newSt
 import { flowSvg, wrap } from "./flowSvg";
 import { applyReading, lifecycleFindings, standardLifecycle, unmatchedTypes, whenText } from "./lifecycle";
 import { conditionText, mergeProcesses, processesFromTenant, standardProcesses } from "./processes";
+import { certificationsFromTenant, durationText, mergeCertifications, mergeReporting, reportingFromTenant, settingOf } from "./reviews";
 import { mergeSchedules, schedulesFromTenant } from "./schedules";
 import { EVENTS, LANES, point, type EventKey, type FlowStep, type Lifecycle, type SpecFlow, type Specification, type SpecificationDraft, type StateCondition, type TenantFacts } from "./types";
 
@@ -22,6 +23,7 @@ const t = i18next.t;
 
 const NO_PROCESS: TenantFacts["processes"] = { workflows: [], request: { config: null, approvals: [], entitlements: null, requestable: 0, comments: 0, endDates: 0, forms: [], settings: null, workflows: [] } };
 const NO_ACCESS: TenantFacts["access"] = { sso: null, session: null, lockout: null, network: null, profiles: null, roles: null };
+const NO_REVIEWS: TenantFacts["reviews"] = { campaigns: null, searches: null, subscriptions: null, policies: null };
 const EMPTY_ACCESS: Specification["content"]["access"] = { provider: "", signIns: [], exchange: [], rules: [], roles: [], unusedRoles: [] };
 const emptyLifecycle = () => Object.fromEntries(EVENTS.map((e) => [e, { trigger: "", flow: { steps: [], links: [] }, typeFlows: {} }])) as unknown as Lifecycle;
 
@@ -42,7 +44,7 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
   // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur, 6 processus et leurs 32 étapes, 20 lignes d'accès.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38 + 20 + 8);
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38 + 20 + 8 + (2 * 8 + 2) + (3 + 2 + 3));
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -75,6 +77,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     processes: NO_PROCESS,
     access: NO_ACCESS,
     branding: null,
+    reviews: NO_REVIEWS,
   };
   const draft = draftFromTenant(facts, t, "en");
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
@@ -112,6 +115,8 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.processes = [];
   spec.content.access = EMPTY_ACCESS;
   spec.content.branding = [];
+  spec.content.certifications = { campaigns: [], removals: [] };
+  spec.content.reporting = { sent: [], taken: [], history: [] };
   spec.content.notifications = emptyNotifications();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
@@ -181,7 +186,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4 + 6);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("6.1 Joiner") && text.includes("7.1 Name change") && text.includes("8.1 Welcome") && text.includes("10. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("6.1 Joiner") && text.includes("7.1 Name change") && text.includes("8.1 Welcome") && text.includes("12. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5 + 6);
@@ -234,6 +239,7 @@ const TENANT: TenantFacts = {
   processes: NO_PROCESS,
   access: NO_ACCESS,
     branding: null,
+  reviews: NO_REVIEWS,
 };
 
 test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
@@ -325,7 +331,7 @@ test("schedules: read in words, unknown zone asked once, hand-made ones survive 
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "schedules").length, 3);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(text.includes("7. Background schedules") && text.includes("8. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
+  assert.ok(text.includes("9. Background schedules") && text.includes("10. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
   spec.content.schedules.forEach((s) => (s.timeZone = "Europe/Paris"));
   assert.ok(JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("Times are in the Europe/Paris time zone."));
 
@@ -654,4 +660,77 @@ test("document: one part per brand, with colours, logos and questions", () => {
   assert.equal(logosSvg(branded(BRANDS)[1]), null);
   draft.content.branding = [];
   assert.ok(build().headings.includes("4. Identity model"));
+});
+
+const CAMPAIGN: NonNullable<TenantFacts["reviews"]["campaigns"]>[number] = { id: "1", name: "Managers", type: "MANAGER", description: "", owner: "Claire", scheduled: true, deadline: "P2W", filter: "", sources: [], orphans: false, search: null, roles: [], roleQuery: "", reviewer: null, remediator: "", emails: true, autoRevoke: false, comments: "NO_DECISIONS", endDateComments: false };
+const SEARCH: NonNullable<TenantFacts["reviews"]["searches"]>[number] = { id: "a", name: "Leavers", description: "Who left?", query: "x", indices: ["identities"], columns: ["Name", "Manager"] };
+const SUBSCRIPTION: NonNullable<TenantFacts["reviews"]["subscriptions"]>[number] = { id: "b", name: "", description: "", search: "a", recipients: ["Sam"], unnamed: 0, enabled: true, sendsEmpty: false, showsResults: false };
+const POLICY: NonNullable<TenantFacts["reviews"]["policies"]>[number] = { id: "p", name: "Pay", description: "", enforced: true, scheduled: true, summary: { days: { kind: "weekdays", values: [5] }, months: null, time: { kind: "times", times: ["18:00"] } }, timeZone: "Europe/Paris", recipients: [], unnamed: 2, sendsEmpty: false };
+const plan = (id: string, name: string): TenantFacts["schedules"][number] => ({ id, category: "campaign", name, summary: { days: { kind: "weekdays", values: [1] }, months: null, time: { kind: "times", times: ["07:00"] } }, timeZone: "", enabled: true, ended: false, platform: "WEEKLY" });
+const REVIEWED: TenantFacts = {
+  ...TENANT,
+  schedules: [plan("isc:campaign:1", "Managers"), plan("isc:campaign:2", "Orphans"), plan("isc:search:b", "Leavers")],
+  contracts: [{ ...CONTRACT, id: "w", name: "AD", writes: true, schema: null }, { ...CONTRACT, id: "r", name: "Badges", writes: false, schema: null }, { ...CONTRACT, id: "h", name: "HR", writes: false, access: [], schema: { attributes: [], accountId: "id", accountName: "id" } }],
+  reviews: { campaigns: [CAMPAIGN, { ...CAMPAIGN, id: "2", name: "Orphans", type: "SOURCE_OWNER", orphans: true, sources: ["AD"] }, { ...CAMPAIGN, id: "3", name: "Admins", type: "SEARCH", scheduled: false, autoRevoke: true, emails: false, search: { people: false, query: "privileged:true", selected: 0, limited: false } }], searches: [SEARCH, { ...SEARCH, id: "c", name: "Departments" }], subscriptions: [SUBSCRIPTION], policies: [POLICY, { ...POLICY, id: "q", name: "Buy", scheduled: false }] },
+};
+
+test("certifications: settings are read, what the tenant cannot say is asked once", () => {
+  assert.deepEqual(["P2W", "P30D", "P1M", "P1M1W", "PT4H"].map((x) => durationText(x, t)), ["14 days", "30 days", "1 month", "1 month, 7 days", "PT4H"]);
+  const { campaigns, removals } = certificationsFromTenant(REVIEWED, t, "en");
+  assert.ok(!JSON.stringify(campaigns).includes("specifications."), "missing translation");
+  const [managers, orphans, admins] = campaigns;
+  assert.deepEqual(managers.rows.filter((r) => r.status === "toConfirm").map((r) => r.id), ["isc:start", "isc:left"]);
+  assert.deepEqual(orphans.rows.filter((r) => r.status === "toConfirm"), []);
+  assert.deepEqual([settingOf(managers, "when")!.cells[0], settingOf(managers, "none")!.cells[0], settingOf(orphans, "what")!.cells[0]], ["Mon · 07:00", "The campaign’s owner", "Accounts linked to nobody: AD"]);
+  // Une recherche sans description et sans personne désignée : on le demande, on ne l'invente pas.
+  assert.deepEqual(admins.rows.filter((r) => r.status === "toConfirm").map((r) => r.id), ["isc:what", "isc:who", "isc:when", "isc:left", "isc:mail"]);
+  assert.deepEqual([settingOf(admins, "who")!.cells[0], settingOf(admins, "what")!.platform], ["", "type: SEARCH\nquery: privileged:true"]);
+  // HR ne donne aucun droit : rien à y refuser.
+  assert.deepEqual(removals.map((r) => [r.name, r.status]), [["AD", "read"], ["Badges", "toConfirm"]]);
+  const none = (value: [] | null) => certificationsFromTenant({ ...REVIEWED, reviews: { ...NO_REVIEWS, campaigns: value } }, t, "en").campaigns;
+  assert.deepEqual([none([]), none(null)].map((c) => [c[0].id, c[0].rows[0].status]), [["isc:none", "toConfirm"], ["standard-unread", "toConfirm"]]);
+});
+
+test("reporting: what is sent, what is turned off, and what nobody receives", () => {
+  const read = reportingFromTenant(REVIEWED, t, "en");
+  assert.ok(!JSON.stringify(read).includes("specifications."), "missing translation");
+  assert.deepEqual(read.sent.map((r) => [r.name, r.cells[1], r.cells[2], r.status]), [["Leavers", "Mon · 07:00", "Sam", "read"], ["Pay", "Fri · 18:00 (Europe/Paris)", "2 people SailPoint does not name", "toConfirm"]]);
+  assert.equal(read.sent[0].cells[3], "Name\nManager");
+  assert.deepEqual(read.taken.map((r) => r.id), ["isc:search:c", "isc:policies", "isc:audit", "isc:campaigns"]);
+  assert.deepEqual(read.history.map((r) => r.status), ["read", "read", "toConfirm"]);
+  const off = reportingFromTenant({ ...REVIEWED, reviews: { ...REVIEWED.reviews, subscriptions: [{ ...SUBSCRIPTION, enabled: false, search: "gone", name: "Old" }] } }, t, "en").sent[0];
+  assert.deepEqual([off.name, off.cells[1], off.status], ["Old", "Turned off.\nIts schedule: Mon · 07:00", "toConfirm"]);
+  assert.deepEqual(reportingFromTenant({ ...REVIEWED, reviews: { campaigns: [], searches: [], subscriptions: [], policies: [] } }, t, "en").sent.map((r) => r.id), ["isc:none"]);
+});
+
+test("reviews read again: answers and hand-made lines stay, an unread part changes nothing", () => {
+  const read = certificationsFromTenant(REVIEWED, t, "en");
+  const agreed = { ...read, campaigns: [...read.campaigns.map((c) => ({ ...c, rows: c.rows.map((r) => ({ ...r, ...point("confirmed") })) })), { id: "mine", name: "Mine", rows: [] }] };
+  const changed = certificationsFromTenant({ ...REVIEWED, reviews: { ...REVIEWED.reviews, campaigns: [{ ...CAMPAIGN, deadline: "P30D" }] } }, t, "en");
+  const again = mergeCertifications(agreed, changed);
+  assert.deepEqual(again.campaigns.map((c) => c.id), ["isc:1", "mine"]);
+  assert.deepEqual(again.campaigns[0].rows.filter((r) => r.status !== "confirmed").map((r) => r.id), ["isc:time"]);
+  // Une réponse que le tenant ne peut pas donner reste, tant que son réglage est le même.
+  const answered = { ...read, campaigns: read.campaigns.map((c) => ({ ...c, rows: c.rows.map((r) => (r.id === "isc:what" ? { ...r, cells: ["Administrators"], ...point("confirmed") } : r)) })) };
+  const query = (q: string) => mergeCertifications(answered, certificationsFromTenant({ ...REVIEWED, reviews: { ...REVIEWED.reviews, campaigns: [{ ...CAMPAIGN, id: "3", type: "SEARCH", search: { people: false, query: q, selected: 0, limited: false } }] } }, t, "en")).campaigns[0].rows[0].cells[0];
+  assert.deepEqual([query("privileged:true"), query("*")], ["Administrators", "Access found by a search"]);
+  const unread = { ...REVIEWED, reviews: NO_REVIEWS };
+  assert.deepEqual(mergeCertifications(agreed, certificationsFromTenant(unread, t, "en")).campaigns, agreed.campaigns);
+
+  const reports = reportingFromTenant(REVIEWED, t, "en");
+  const mine = { ...reports, sent: reports.sent.map((r) => (r.name === "Pay" ? { ...r, cells: ["Who can buy and pay?", ...r.cells.slice(1)], ...point("confirmed") } : r)), history: reports.history.map((r) => (r.id === "standard-copy" ? { ...r, cells: ["10 years"], ...point("confirmed") } : r)) };
+  assert.deepEqual(mergeReporting(mine, reports), mine);
+  assert.deepEqual(mergeReporting(mine, reportingFromTenant(unread, t, "en")).sent, mine.sent);
+});
+
+test("document: certifications and reporting, with their questions, then nothing when empty", () => {
+  const { spec, matrix } = saved(draftFromTenant(REVIEWED, t, "en"));
+  const headings = () => buildDocument(spec, matrix, t, "today").blocks.flatMap((b) => (b.kind === "heading" ? [b.text.replace(/^\d+/, "n")] : []));
+  const found = headings();
+  assert.deepEqual(found.slice(found.indexOf("n. Certifications"), found.indexOf("n. Background schedules")), ["n. Certifications", "n.1 Managers", "n.2 Orphans", "n.3 Admins", "n.4 When access is refused", "n. Reporting", "n.1 Sent by email", "n.2 Taken when needed", "n.3 How long events are kept"]);
+  assert.ok(!JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("privileged:true"));
+  assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "certifications").length, 2 + 5 + 1);
+  spec.content.certifications = { campaigns: [], removals: [] };
+  spec.content.reporting = { sent: [], taken: [], history: [] };
+  assert.ok(!headings().some((h) => /Certifications|Reporting/.test(h)));
 });

@@ -136,6 +136,25 @@ const notificationPreferences = [
   { key: "cloud_manual_work_item_summary", mediums: B ? ["EMAIL"] : [], ccList: null, bccList: null },
   { key: "certification_due", mediums: ["EMAIL"], ccList: [{ type: "STATIC_EMAIL", email: "audit@acme.example" }], bccList: [] },
 ];
+// Certifications et rapports : une campagne planifiée, une sans date ; un rapport actif, un coupé, une recherche sans abonné.
+const selector = (...values: string[]) => ({ type: "LIST", values, interval: null });
+const jane = { type: "IDENTITY", id: v("id-jane"), name: "jane" };
+const campaignTemplates: Obj[] = B ? [] : [
+  { id: "ct-mgr", name: "Manager review", description: "Managers review their team", ownerRef: { ...owner, email: "admin@acme.example" }, scheduled: true, deadlineDuration: "P30D", campaign: { type: "MANAGER", filter: { type: "CAMPAIGN_FILTER", id: "f-1", name: "Active people" }, correlatedStatus: "CORRELATED", emailNotificationEnabled: true, autoRevokeAllowed: false, mandatoryCommentRequirement: "REVOKE_ONLY_DECISIONS", sunsetCommentsRequired: true } },
+  { id: "ct-priv", name: "Privileged access", description: "", ownerRef: owner, scheduled: false, deadlineDuration: "P2W", campaign: { type: "SEARCH", searchCampaignInfo: { type: "ACCESS", description: null, query: "privileged:true", reviewer: { type: "GOVERNANCE_GROUP", id: "wg-1", name: "IAM Admins" }, accessConstraints: [] }, emailNotificationEnabled: false, autoRevokeAllowed: true, mandatoryCommentRequirement: "ALL_DECISIONS" } },
+];
+const savedSearches: Obj[] = B ? [] : [
+  { id: "ss-1", name: "Leavers with active accounts", description: "Who left and can still sign in?", owner, public: false, indices: ["identities"], query: "attributes.cloudLifecycleState:inactive", columns: { identity: [{ field: "displayName", header: "Name" }, { field: "manager.name", header: "Manager" }] } },
+  { id: "ss-2", name: "Access by department", description: null, owner, public: false, indices: ["identities"], query: "*", columns: {} },
+];
+const scheduledSearches: Obj[] = B ? [] : [
+  { id: "sub-1", name: null, savedSearchId: "ss-1", enabled: true, schedule: { type: "WEEKLY", days: selector("MON"), hours: selector("7"), timeZoneId: "Europe/Paris" }, recipients: [{ ...owner }, jane], emailEmptyResults: false, displayQueryDetails: true, owner },
+  { id: "sub-2", name: "Failed changes", savedSearchId: "ss-gone", enabled: false, schedule: { type: "DAILY", hours: selector("8"), timeZoneId: "Europe/Paris" }, recipients: [jane], emailEmptyResults: true, displayQueryDetails: false, owner },
+];
+const sodPolicies: Obj[] = B ? [] : [
+  { id: "sod-1", name: "Suppliers and payments", description: "Who can create a supplier and pay it?", state: "ENFORCED", scheduled: true, type: "CONFLICTING_ACCESS_BASED", ownerRef: owner },
+  { id: "sod-2", name: "Payroll", description: null, state: "ENFORCED", scheduled: false, type: "GENERAL", ownerRef: owner },
+];
 const lifecycle: Record<string, Obj[]> = {
   "ip-emp": [
     { id: "ls-1", name: "Active", technicalName: "active", enabled: true, identityCount: 10, accessProfileIds: [] },
@@ -299,6 +318,12 @@ http.createServer(async (req, res) => {
   if (u.pathname.startsWith("/authorization/v1/") && req.headers["x-sailpoint-experimental"] !== "true") return send(400, { detailCode: "400.0 Experimental header required" });
   if (u.pathname === "/authorization/v1/custom-user-levels") return page(userLevels);
   if (u.pathname === "/authorization/v1/user-levels/get-identity-count" && req.method === "POST") return send(200, ((await bodyOf(req)) as unknown as string[]).map((id) => ({ id, count: id === "HELPDESK" ? 12 : 0 })));
+  if (u.pathname === "/campaign-templates/v1") return page(campaignTemplates);
+  if (u.pathname === "/campaign-templates/v1/ct-mgr/schedule") return send(200, { type: "ANNUALLY", months: selector("4", "10"), days: selector("1"), hours: selector("6"), timeZoneId: "Europe/Paris" });
+  if (u.pathname === "/saved-searches/v1") return page(savedSearches);
+  if (u.pathname === "/scheduled-searches/v1") return page(scheduledSearches);
+  if (u.pathname === "/sod-policies/v1") return page(sodPolicies);
+  if (u.pathname === "/sod-policies/v1/sod-1/schedule") return send(200, { name: "SCH-1", schedule: { type: "WEEKLY", days: selector("FRI"), hours: selector("18"), timeZoneId: "Europe/Paris" }, recipients: [{ type: "IDENTITY", id: jane.id, name: null }], emailEmptyResults: false });
   if (u.pathname === "/brandings/v1") return send(200, brandings(`http://${req.headers.host}`));
   if (u.pathname.startsWith("/logos/")) return void res.writeHead(200, { "content-type": "image/png" }).end(LOGO);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));

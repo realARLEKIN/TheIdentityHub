@@ -3997,7 +3997,6 @@
       "certifications": "Certifications",
       "notifications": "Notifications",
       "branding": "Identité visuelle",
-      "later": "Plus tard",
       "nav": "Sections de la spécification",
       "contracts": "Contrats d’interface"
     },
@@ -4074,7 +4073,9 @@
         "notifications": "Notifications",
         "processes": "Processus métier",
         "access": "Accès à l’IGA",
-        "branding": "Identité visuelle"
+        "branding": "Identité visuelle",
+        "certifications": "Campagnes de certification",
+        "reporting": "Rapports"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4095,7 +4096,9 @@
         "notifications": "Notifications : emails envoyés par les workflows, et modèles changés, coupés ou mis en copie. Les autres sont seulement comptées.",
         "processes": "Processus métier : workflows lancés par un launcher, un formulaire ou un autre système, et réglages de la demande d’accès. Les inactifs sont signalés.",
         "access": "Accès à l’IGA : connexion, valeurs à échanger, règles, et rôles avec leur nombre de personnes. Jamais leurs noms, ni le certificat.",
-        "branding": "Identité visuelle : nom, logo, couleurs et messages de chaque marque, en mode clair et sombre."
+        "branding": "Identité visuelle : nom, logo, couleurs et messages de chaque marque, en mode clair et sombre.",
+        "certifications": "Certifications : une sous-section par campagne, planifiée ou non, et ce qui suit un refus dans chaque application.",
+        "reporting": "Rapports : ce qui est envoyé et à qui, et les autres recherches enregistrées. Ceux désactivés sont signalés."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4108,7 +4111,8 @@
         "urgent": "Comment un départ urgent est traité",
         "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées",
         "roles": "Qui doit avoir chaque rôle de la plateforme : seul le nombre de personnes est lu",
-        "brandAddress": "Le badge d’environnement, et l’adresse de connexion de chaque marque supplémentaire"
+        "brandAddress": "Le badge d’environnement, et l’adresse de connexion de chaque marque supplémentaire",
+        "reviews": "Les recherches enregistrées créées par d’autres personnes, et ce que demandent les auditeurs"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4126,8 +4130,8 @@
         "isc_workflows_list": "Workflows. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_orgConfig_get": "Le fuseau horaire du tenant : les planifications n’en ont donc pas. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_sources_schedules": "Les planifications d’agrégation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
-        "isc_scheduledSearches_list": "Les recherches planifiées. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
-        "isc_campaignTemplates_list": "Les planifications de campagnes de certification. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_scheduledSearches_list": "Les recherches planifiées, donc les rapports envoyés par email. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
+        "isc_campaignTemplates_list": "Les campagnes de certification et leurs planifications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_campaignTemplates_schedule": "Les planifications de campagnes de certification, pour au moins une campagne. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions si l’appel manque.",
         "isc_sources_schemas": "Les attributs de compte, pour au moins une source",
         "isc_sources_correlation": "La corrélation, pour au moins une source. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sources:read).",
@@ -4150,7 +4154,10 @@
         "isc_authProfiles_list": "Les profils de connexion. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-profile:read.",
         "isc_authProfiles_get": "La façon dont les personnes d’un profil se connectent. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:auth-profile:read.",
         "isc_userLevels_list": "Les rôles de la plateforme. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:manage.",
-        "isc_userLevels_count": "Le nombre de personnes de certains rôles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:read."
+        "isc_userLevels_count": "Le nombre de personnes de certains rôles. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:user-level:read.",
+        "isc_savedSearches_list": "Les recherches enregistrées, donc les colonnes des rapports. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope sp:saved-search:read).",
+        "isc_sodPolicies_list": "Les politiques de séparation des tâches. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sod-policy:read).",
+        "isc_sodPolicies_schedule": "Les rapports des politiques de séparation des tâches, pour au moins une. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le droit de les lire (scope idn:sod-policy:read)."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -4526,6 +4533,100 @@
         "askSender": "Quelle adresse doit envoyer les emails ?",
         "askAddress": "Quelle adresse de connexion est donnée à ces personnes ?",
         "askAttribute": "Aucun profil d’identité ne remplit l’attribut Brand, donc personne ne voit cette marque. Sert-elle encore ?"
+      },
+      "certifications": {
+        "whatManager": "Tous les accès des personnes dont chaque manager est responsable",
+        "whatOrphans": "Comptes reliés à personne : {{names}}",
+        "whatSources": "Accès à : {{names}}",
+        "whatMachines": "Comptes machine : {{names}}",
+        "whatRoles": "Ce que contiennent ces rôles, et qui les reçoit : {{names}}",
+        "whatAllRoles": "Ce que contient chaque rôle, et qui le reçoit",
+        "whatRoleSearch": "Rôles trouvés par une recherche",
+        "whatSelected_one": "Accès de {{count}} personne choisie",
+        "whatSelected_other": "Accès de {{count}} personnes choisies",
+        "whatPeople": "Accès des personnes trouvées par une recherche",
+        "whatAccess": "Accès trouvés par une recherche",
+        "limited": "Limité à certains accès",
+        "filter": "Filtre : {{name}}",
+        "askLimited": "À quels accès est-elle limitée ?",
+        "askFilter": "Que laisse de côté le filtre « {{name}} » ?",
+        "askSources": "Quelles applications sont revues ?",
+        "askSearch": "En clair, que trouve cette recherche ?",
+        "askType": "Ce type de campagne n’est pas connu ici. Qu’est-ce qui est revu ?",
+        "group": "{{name}} (groupe)",
+        "whoManager": "Le manager de chaque personne",
+        "whoSource": "Le propriétaire de chaque application",
+        "whoAccount": "Le propriétaire de chaque compte",
+        "whoRole": "Le propriétaire de chaque rôle",
+        "askWho": "Le tenant ne nomme personne. Qui décide ?",
+        "nobody": "Le propriétaire de la campagne",
+        "behaviour": "Fonctionnement de SailPoint ISC, pas un réglage.",
+        "askFix": "Qui corrige un rôle quand quelque chose est refusé ?",
+        "notScheduled": "Non planifiée",
+        "askSchedule": "Cette campagne est enregistrée mais n’a pas de planification. À quelle fréquence doit-elle avoir lieu ?",
+        "owner": "{{name}}, propriétaire de la campagne",
+        "askOwner": "Qui lance la campagne ?",
+        "askAway": "La planification prépare seulement la campagne. Qui la lance quand son propriétaire est absent ?",
+        "days_one": "{{count}} jour",
+        "days_other": "{{count}} jours",
+        "months_one": "{{count}} mois",
+        "months_other": "{{count}} mois",
+        "askTime": "Aucun délai n’est réglé : SailPoint utilise deux semaines. Est-ce correct ?",
+        "leftKept": "L’accès est gardé",
+        "leftRole": "Le rôle reste tel quel",
+        "leftChoice": "L’administrateur choisit : garder ou retirer",
+        "askKept": "Un accès que personne n’a revu est gardé. Les auditeurs l’acceptent-ils ?",
+        "askChoice": "Que doit choisir l’administrateur ?",
+        "note": {
+          "ALL_DECISIONS": "À chaque décision",
+          "REVOKE_ONLY_DECISIONS": "Seulement quand un accès est refusé",
+          "NO_DECISIONS": "Pas obligatoires"
+        },
+        "noteEndDate": "Obligatoires pour changer une date de fin",
+        "mailOn": "Au début, puis tous les 7 jours",
+        "mailOff": "Aucun",
+        "askMail": "Les personnes qui décident ne reçoivent aucun email, même au début. Est-ce voulu ?",
+        "unreadName": "Campagnes non lues",
+        "askUnread": "Les campagnes n’ont pas pu être lues. Lesquelles existent ?",
+        "noneName": "Aucune campagne aujourd’hui",
+        "askNone": "Aucune campagne ne revoit les accès aujourd’hui. En faut-il une ?",
+        "removedAtOnce": "Retiré tout de suite",
+        "removedByTask": "Une personne le retire : tâche pour le propriétaire de l’application",
+        "askTask": "Combien de temps cela peut-il prendre, et qui vérifie que c’est fait ?",
+        "askRemoval": "SailPoint ISC peut-il retirer un accès ici, ou une personne le fait-elle ?"
+      },
+      "reporting": {
+        "unnamed_one": "{{count}} personne que SailPoint ne nomme pas",
+        "unnamed_other": "{{count}} personnes que SailPoint ne nomme pas",
+        "askNames": "Qui le reçoit ?",
+        "askRecipients": "Il n’est envoyé à personne. Qui doit le recevoir ?",
+        "unnamedReport": "Rapport sans nom",
+        "off": "Désactivé.",
+        "offWas": "Sa planification : {{when}}",
+        "askOff": "Ce rapport est désactivé. Est-il encore voulu ?",
+        "emailLink": "L’email donne un lien vers les résultats.",
+        "emailResults": "Un aperçu des résultats est dans l’email.",
+        "sendsEmpty": "Envoyé même quand rien ne correspond.",
+        "skipsEmpty": "Pas envoyé quand rien ne correspond.",
+        "askColumns": "Quelles colonnes doit-il montrer ?",
+        "askResults": "L’email lui-même peut contenir des noms et des accès. Doit-il seulement donner un lien ?",
+        "policy": "Politique de séparation des tâches",
+        "askPolicyOff": "Cette politique n’est pas appliquée. Son rapport est-il encore voulu ?",
+        "unreadSent": "Rapports non lus",
+        "askUnreadSent": "Des rapports n’ont pas pu être lus. Lesquels sont envoyés en plus ?",
+        "noneSent": "Aucun rapport aujourd’hui",
+        "askNoneSent": "Aucun rapport n’est envoyé aujourd’hui. Lesquels faut-il ?",
+        "creatorOnly": "Seulement la personne qui l’a créée",
+        "savedSearch": "Recherche enregistrée",
+        "askShare": "Une recherche enregistrée n’est visible que par la personne qui l’a créée. Qui d’autre en a besoin ?",
+        "unreadSearches": "Recherches enregistrées non lues",
+        "askUnreadSearches": "Les recherches enregistrées n’ont pas pu être lues. Lesquelles servent ?",
+        "policies": "Conflits trouvés par : {{names}}",
+        "askPolicies": "Ces politiques n’envoient aucun rapport. Le faut-il, et à qui ?",
+        "foundSent_one": "{{count}} rapport envoyé par email",
+        "foundSent_other": "{{count}} rapports envoyés par email",
+        "foundSearches_one": "{{count}} recherche enregistrée",
+        "foundSearches_other": "{{count}} recherches enregistrées"
       }
     },
     "document": {
@@ -4606,7 +4707,8 @@
       "accessRoles": "Sans rôle, une personne ne voit que ses propres accès et tâches.",
       "accessUnused_one": "{{count}} autre rôle standard n’est donné à personne.",
       "accessUnused_other": "{{count}} autres rôles standard ne sont donnés à personne.",
-      "brandingIntro": "La plateforme porte le nom, le logo et les couleurs du client."
+      "brandingIntro": "La plateforme porte le nom, le logo et les couleurs du client.",
+      "certificationsIntro": "Des revues régulières où quelqu’un dit si chaque personne garde ses accès. SailPoint ISC prépare chaque campagne planifiée à sa date, puis une personne la lance."
     },
     "standard": {
       "zones": {
@@ -5343,6 +5445,90 @@
         "message": "La page de connexion doit-elle afficher un message ?",
         "sender": "Quelle adresse doit envoyer les emails ?",
         "badge": "La barre de navigation doit-elle montrer un badge, comme « Production » ? De quelle couleur ?"
+      },
+      "certifications": {
+        "settings": {
+          "what": "Ce qui est revu",
+          "who": "Qui décide",
+          "when": "Quand",
+          "start": "Qui la lance",
+          "time": "Délai pour décider",
+          "left": "Sans décision à la fin",
+          "note": "Commentaires",
+          "mail": "Emails",
+          "none": "Personne sans manager",
+          "fix": "Qui corrige le rôle"
+        },
+        "ask": {
+          "what": "Est-ce bien ce qui doit être revu ?",
+          "who": "Qui décide ?",
+          "when": "À quelle fréquence, et à quelles dates ?",
+          "start": "La planification prépare seulement la campagne. Qui la lance ?",
+          "time": "De combien de temps disposent les personnes qui décident ?",
+          "left": "L’accès est-il gardé ou retiré quand personne n’a décidé ?",
+          "note": "Quand un commentaire est-il obligatoire ?",
+          "mail": "Les personnes qui décident reçoivent-elles un email au début, puis des rappels ?"
+        },
+        "manager": {
+          "name": "Revue par les managers",
+          "what": "Tous les accès de tout le monde",
+          "who": "Le manager de chaque personne"
+        },
+        "privileged": {
+          "name": "Accès à privilèges",
+          "what": "Les accès à privilèges, pour toutes les personnes qui en ont"
+        },
+        "direct": {
+          "name": "Applications que SailPoint ISC peut modifier",
+          "value": "Retiré tout de suite",
+          "ask": "Quelles sont ces applications ?"
+        },
+        "other": {
+          "name": "Autres applications",
+          "value": "Une personne le retire : tâche pour le propriétaire de l’application",
+          "ask": "Combien de temps cela peut-il prendre, et qui vérifie que c’est fait ?"
+        }
+      },
+      "reporting": {
+        "askReport": "Ce rapport est-il nécessaire ? Si oui, quand, et pour qui ?",
+        "askHistory": "Est-ce suffisant ?",
+        "behaviour": "Fonctionnement de SailPoint ISC, pas un réglage.",
+        "leavers": {
+          "name": "Partis avec des comptes actifs",
+          "question": "Qui est parti et peut encore se connecter ?"
+        },
+        "privileged": {
+          "name": "Accès à privilèges",
+          "question": "Qui a des droits sensibles ?"
+        },
+        "failed": {
+          "name": "Changements de comptes en échec",
+          "question": "Quels changements n’ont pas atteint l’application ?"
+        },
+        "audit": {
+          "name": "Demandes d’accès, connexions, mots de passe, changements de comptes",
+          "who": "Administrateurs",
+          "where": "Rapports d’audit standard",
+          "ask": "Lesquels sont demandés par les auditeurs, et à quelle fréquence ?"
+        },
+        "campaigns": {
+          "name": "Décisions de chaque campagne",
+          "who": "Administrateurs, administrateurs des certifications",
+          "where": "Rapports de la campagne. Ils sont supprimés avec elle.",
+          "ask": "Qui en garde une copie, et où ?"
+        },
+        "platform": {
+          "name": "Dans SailPoint ISC",
+          "value": "Le mois en cours et les 12 mois précédents"
+        },
+        "older": {
+          "name": "Événements plus anciens",
+          "value": "Jusqu’à 5 ans, sur demande au support SailPoint"
+        },
+        "copy": {
+          "name": "Copie gardée par l’entreprise",
+          "ask": "Les événements doivent-ils être gardés plus longtemps, ou envoyés à un outil de supervision de la sécurité ?"
+        }
       }
     },
     "events": {
@@ -5438,7 +5624,7 @@
     "reading": {
       "title": "Lire depuis le tenant",
       "description": "Lecture seule : rien n’est modifié sur le tenant.",
-      "intro": "Les contrats d’interface, appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows, processus métier, notifications et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
+      "intro": "Les contrats d’interface, appliances virtuelles, états de cycle de vie, politiques de provisioning, synchronisations d’attributs, rôles, workflows, processus métier, notifications, campagnes de certification, rapports et planifications de fond sont lus, puis vous choisissez ce qui entre dans la spécification.",
       "choose": "Ce qu’il faut reprendre dans la spécification",
       "states": "États de cycle de vie",
       "sources": "Attributs source",
@@ -5915,6 +6101,86 @@
         "request": "Demander un accès",
         "emailFrom": "Email de {{address}}",
         "emailSubject": "{{name}} : une demande vous attend"
+      }
+    },
+    "certifications": {
+      "description": "Qui revoit quels accès, quand, et ce qui suit.",
+      "empty": "Rien sur les certifications pour l’instant",
+      "campaigns": "Campagnes",
+      "campaignsHint": "Des revues régulières où quelqu’un dit si chaque personne garde ses accès.",
+      "addCampaign": "Ajouter une campagne",
+      "newCampaign": "Nouvelle campagne",
+      "campaign": "Campagne",
+      "campaignName": "Nom de la campagne",
+      "campaignHint": "SailPoint ISC prépare seulement une campagne à sa date. Une personne doit ensuite la lancer.",
+      "removeCampaign": "Retirer cette campagne ?",
+      "what": "Ce qui est revu",
+      "who": "Qui décide",
+      "when": "Quand",
+      "setting": "Réglage",
+      "value": "Valeur",
+      "addSetting": "Ajouter un réglage",
+      "newSetting": "Nouveau réglage",
+      "steps": {
+        "title": "Déroulement de cette campagne",
+        "prepared": "Préparée",
+        "started": "Lancée à la main",
+        "decided": "Décidée",
+        "closed": "Fermée",
+        "after": "Après {{time}}",
+        "removed": "Accès refusés retirés",
+        "removedHow": "Tout de suite, ou par une tâche",
+        "corrected": "Rôle corrigé"
+      },
+      "removals": {
+        "title": "Quand un accès est refusé",
+        "hint": "Un accès donné automatiquement par un rôle ne peut pas être refusé ici : la règle du rôle décide.",
+        "name": "Application",
+        "value": "Ce qui se passe",
+        "add": "Ajouter une application",
+        "new": "Nouvelle application"
+      }
+    },
+    "reporting": {
+      "description": "Ce qui est envoyé, à qui, et combien de temps l’historique est gardé.",
+      "empty": "Rien sur les rapports pour l’instant",
+      "lists": {
+        "sent": {
+          "title": "Envoyés par email",
+          "hint": "Chaque rapport part tout seul, à sa date.",
+          "name": "Rapport",
+          "add": "Ajouter un rapport",
+          "new": "Nouveau rapport"
+        },
+        "taken": {
+          "title": "Pris au besoin",
+          "hint": "Quelqu’un ouvre SailPoint ISC et télécharge le fichier.",
+          "name": "Rapport",
+          "add": "Ajouter un rapport",
+          "new": "Nouveau rapport"
+        },
+        "history": {
+          "title": "Durée de conservation des événements",
+          "hint": "Connexions, demandes, approbations, changements de comptes : les actions sont enregistrées.",
+          "name": "Où",
+          "add": "Ajouter une copie",
+          "new": "Nouvelle copie"
+        }
+      },
+      "columns": {
+        "question": "Question à laquelle il répond",
+        "when": "Quand",
+        "to": "Envoyé à",
+        "columns": "Colonnes",
+        "email": "Dans l’email",
+        "who": "Qui peut l’ouvrir",
+        "where": "Où le trouver",
+        "howLong": "Combien de temps"
+      },
+      "received": {
+        "title": "Ce que les personnes reçoivent",
+        "hint": "Choisissez un rapport ci-dessus pour voir ses colonnes.",
+        "noColumns": "Ses colonnes ne sont pas encore écrites : une par ligne, dans le panneau."
       }
     }
   }

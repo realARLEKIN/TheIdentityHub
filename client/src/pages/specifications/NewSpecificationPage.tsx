@@ -19,6 +19,7 @@ import { contractsFinding, lifecycleFindings } from "@/lib/specifications/lifecy
 import { names } from "@/lib/specifications/names";
 import { notificationsFinding } from "@/lib/specifications/notifications";
 import { processesFinding } from "@/lib/specifications/processes";
+import { reviewFindings } from "@/lib/specifications/reviews";
 import { schedulesFinding } from "@/lib/specifications/schedules";
 import type { SpecificationDraft, SpecLanguage, TenantFacts } from "@/lib/specifications/types";
 import { PageHeader } from "@/components/PageHeader";
@@ -92,6 +93,7 @@ export function NewSpecificationPage() {
       accessFinding(facts, t),
       brandingFinding(facts),
       notificationsFinding(facts, t),
+      ...reviewFindings(facts, t),
     ];
     return (
       <div className="space-y-4">
@@ -113,7 +115,7 @@ export function NewSpecificationPage() {
         <FailedReads failed={facts.failed} />
         <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
           <FindingsTable rows={found} />
-          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "roles", "brandAddress", "planned"]} />
+          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "roles", "brandAddress", "reviews", "planned"]} />
         </div>
         <p className="text-sm text-muted-foreground">{t("specifications.review.secrets")}</p>
       </div>
@@ -236,16 +238,10 @@ export function NewSpecificationPage() {
         <Badge>{t("specifications.sections.lifecycle")}</Badge>
         <Badge>{t("specifications.sections.processes")}</Badge>
         <Badge>{t("specifications.sections.notifications")}</Badge>
+        <Badge>{t("specifications.sections.certifications")}</Badge>
+        <Badge>{t("specifications.sections.reporting")}</Badge>
         <Badge>{t("specifications.sections.schedules")}</Badge>
-        <span>{t("specifications.sections.later")}:</span>
-        {LATER_SECTIONS.map((s) => (
-          <Badge key={s} variant="outline" className="text-muted-foreground">
-            {t(`specifications.sections.${s}`)}
-          </Badge>
-        ))}
       </div>
     </div>
   );
 }
-
-const LATER_SECTIONS = ["reporting", "certifications"];

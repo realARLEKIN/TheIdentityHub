@@ -5,6 +5,7 @@ import { brandingFromTenant, standardBranding } from "./branding";
 import { contractsFromTenant, standardContracts } from "./contracts";
 import { lifecycleFromTenant, standardLifecycle, standardStates, statesFromTenant } from "./lifecycle";
 import { processesFromTenant, standardProcesses } from "./processes";
+import { certificationsFromTenant, reportingFromTenant, standardCertifications, standardReporting } from "./reviews";
 import { ruleText } from "./ruleText";
 import { notificationsFromTenant, standardNotifications } from "./notifications";
 import { schedulesFromTenant, standardSchedules } from "./schedules";
@@ -66,6 +67,8 @@ export function standardDraft(t: TFunction): SpecificationDraft {
       contracts: standardContracts(t),
       access: standardAccess(t),
       branding: standardBranding(t),
+      certifications: standardCertifications(t),
+      reporting: standardReporting(t),
       schedules: standardSchedules(t),
       notifications: standardNotifications(t),
       lifecycle: standardLifecycle(t),
@@ -164,6 +167,8 @@ export function draftFromTenant(facts: TenantFacts, t: TFunction, lang: SpecLang
       contracts: contractsFromTenant(facts, t),
       access: accessFromTenant(facts, t, lang),
       branding: brandingFromTenant(facts, t),
+      certifications: certificationsFromTenant(facts, t, lang),
+      reporting: reportingFromTenant(facts, t, lang),
       schedules: schedulesFromTenant(facts, t, lang),
       notifications: notificationsFromTenant(facts, t),
       lifecycle: lifecycleFromTenant(facts, t),

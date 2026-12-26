@@ -7,6 +7,7 @@ import { mergeContracts } from "./contracts";
 import { names } from "./names";
 import { mergeNotifications } from "./notifications";
 import { mergeProcesses } from "./processes";
+import { mergeCertifications, mergeReporting } from "./reviews";
 import { mergeSchedules } from "./schedules";
 
 /** Événements de cycle de vie proposés, dans la langue du document : modèle standard ou lecture d'un tenant. */
@@ -232,8 +233,8 @@ export function statesFromTenant(facts: TenantFacts, t: TFunction): SpecState[] 
 
 /* ─── Relecture d'un tenant dans une spécification existante ─── */
 
-export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes" | "access" | "branding">;
-export type ReadingPart = "states" | "sources" | "contracts" | "access" | "branding" | "schedules" | "notifications" | "processes" | EventKey;
+export type Reading = Pick<SpecificationContent, "identityModel" | "lifecycle" | "schedules" | "contracts" | "notifications" | "processes" | "access" | "branding" | "certifications" | "reporting">;
+export type ReadingPart = "states" | "sources" | "contracts" | "access" | "branding" | "certifications" | "reporting" | "schedules" | "notifications" | "processes" | EventKey;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Types d'identité de la spécification qui correspondent à ceux lus, par identifiant ou par nom. */
@@ -267,8 +268,10 @@ export function applyReading<C extends Reading>(content: C, read: Reading, parts
   const notifications = parts.includes("notifications") ? mergeNotifications(content.notifications, read.notifications, partialNotifications) : content.notifications;
   const access = parts.includes("access") ? mergeAccess(content.access, read.access) : content.access;
   const branding = parts.includes("branding") ? mergeBranding(content.branding, read.branding) : content.branding;
+  const certifications = parts.includes("certifications") ? mergeCertifications(content.certifications, read.certifications) : content.certifications;
+  const reporting = parts.includes("reporting") ? mergeReporting(content.reporting, read.reporting) : content.reporting;
   const processes = parts.includes("processes") ? mergeProcesses(content.processes, read.processes, partialProcesses) : content.processes;
-  return { ...content, lifecycle, contracts, access, branding, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
+  return { ...content, lifecycle, contracts, access, branding, certifications, reporting, notifications, processes, schedules, identityModel: { ...content.identityModel, attributes, states: parts.includes("states") ? read.identityModel.states : content.identityModel.states } };
 }
 
 /** Ce qui a été trouvé pour les événements de cycle de vie, commun à la création et à la relecture. */

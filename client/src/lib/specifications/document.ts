@@ -7,9 +7,10 @@ import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
 import { isCut } from "./flowSvg";
 import { localeName, messageName, messagesIn } from "./notifications";
+import { certificationsAreEmpty, openInCampaign, reportColumns, reportingIsEmpty, settingOf } from "./reviews";
 import { openInProcess } from "./processes";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
-import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
+import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, REPORT_LISTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
@@ -27,7 +28,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "contracts" | "access" | "branding" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "access" | "branding" | "identityModel" | "lifecycle" | "processes" | "notifications" | "certifications" | "reporting" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -92,6 +93,10 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
   const { sender, items } = spec.content.notifications;
   if (sender) add("notifications", sender, t("specifications.standard.notifications.sender"));
   for (const n of items) add("notifications", { ...n, question: `${n.name}: ${n.question || t("specifications.points.notification")}` }, "");
+  const { certifications, reporting } = spec.content;
+  for (const c of certifications.campaigns) for (const r of c.rows) add("certifications", { ...r, question: `${c.name}, ${r.name}: ${r.question || t("specifications.points.access")}` }, "");
+  for (const r of certifications.removals) add("certifications", { ...r, question: `${r.name}: ${r.question || t("specifications.points.access")}` }, "");
+  for (const l of REPORT_LISTS) for (const r of reporting[l]) add("reporting", { ...r, question: `${r.name}: ${r.question || t("specifications.points.access")}` }, "");
   const schedules = sortSchedules(spec.content.schedules);
   for (const s of schedules) add("schedules", s, t("specifications.points.schedule", { type: categoryName(s.category, t), name: s.name }));
   // Un fuseau inconnu l'est pour toutes : une seule question, pas une par ligne.
@@ -103,7 +108,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { access, branding, contracts, notifications, processes, schedules } = spec.content;
+  const { access, branding, certifications, contracts, notifications, processes, reporting, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -112,6 +117,11 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const blocks: Block[] = [];
   let section = 0;
   const title1 = (text: string) => blocks.push({ kind: "heading", level: 1, text: `${++section}. ${text}` });
+  /** Les questions d'un tableau, dessous. Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre. */
+  const asked = (rows: (Point & { name: string })[]) => {
+    const open = rows.filter((r) => r.status === "toConfirm" && r.question);
+    if (open.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 24 }, { label: d("question"), width: 52 }, { label: d("owner"), width: 24 }], rows: open.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
+  };
   title1(t("specifications.sections.architecture"));
   const countOf = (c: (typeof clusters)[number]) => (clusterZone(matrix, c) ? appliancesOf(matrix, c).length : c.count);
   const appliances = clusters.reduce((n, c) => n + countOf(c), 0);
@@ -206,19 +216,13 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       if (!access[l].length) return;
       const columns = [w(`lists.${l}.name`), ...ACCESS_COLUMNS[l].map((c) => w(`columns.${c}`)), d("statusColumn")];
       blocks.push({ kind: "table", columns: columns.map((label, j) => ({ label, width: WIDTHS[l][j] })), rows: access[l].map((r) => [r.name, ...ACCESS_COLUMNS[l].map((_, j) => r.cells[j] || "–"), state(r)]) });
-      const asked = access[l].filter((r) => r.status === "toConfirm" && r.question);
-      // Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre.
-      if (asked.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 26 }, { label: d("question"), width: 50 }, { label: d("owner"), width: 24 }], rows: asked.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
+      asked(access[l]);
     });
   }
 
   if (branding.length) {
     const w = (key: string) => t(`specifications.branding.${key}`);
     const several = branding.length > 1;
-    const asked = (rows: (Point & { name: string })[]) => {
-      const open = rows.filter((r) => r.status === "toConfirm" && r.question);
-      if (open.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 24 }, { label: d("question"), width: 52 }, { label: d("owner"), width: 24 }], rows: open.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
-    };
     title1(t("specifications.sections.branding"));
     blocks.push({ kind: "text", text: [d("brandingIntro"), several && w("brands.hint")].filter(Boolean).join(" ") });
     if (several) {
@@ -370,6 +374,53 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
         blocks.push({ kind: "text", text: "" });
         blocks.push({ kind: "table", columns: [{ label: `${label}${m.subject}` || w("message"), width: 100 }], rows: [[m.body]] });
       }
+    });
+  }
+
+  if (!certificationsAreEmpty(certifications)) {
+    const w = (key: string) => t(`specifications.certifications.${key}`);
+    const { campaigns, removals } = certifications;
+    const settings = (label: string, value: string) => [{ label, width: 27 }, { label: value, width: 53 }, { label: d("statusColumn"), width: 20 }];
+    title1(t("specifications.sections.certifications"));
+    if (campaigns.length) {
+      blocks.push({ kind: "text", text: d("certificationsIntro") });
+      blocks.push({
+        kind: "table",
+        columns: [{ label: w("campaign"), width: 20 }, { label: w("what"), width: 28 }, { label: w("who"), width: 19 }, { label: d("when"), width: 18 }, { label: d("statusColumn"), width: 15 }],
+        rows: campaigns.map((c) => {
+          const open = openInCampaign(c);
+          return [c.name, ...(["what", "who", "when"] as const).map((k) => settingOf(c, k)?.cells[0] || "–"), open ? { text: t("specifications.openPoints", { count: open }), warning: true } : d(c.rows.some((r) => r.status === "read") ? "status.read" : "status.confirmed")];
+        }),
+      });
+    }
+    campaigns.forEach((c, i) => {
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${c.name}` });
+      if (c.rows.length) blocks.push({ kind: "table", columns: settings(w("setting"), w("value")), rows: c.rows.map((r) => [r.name, r.cells[0] || "–", state(r)]) });
+      asked(c.rows);
+    });
+    if (removals.length) {
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${campaigns.length + 1} ${w("removals.title")}` }, { kind: "text", text: w("removals.hint") });
+      blocks.push({ kind: "table", columns: settings(w("removals.name"), w("removals.value")), rows: removals.map((r) => [r.name, r.cells[0] || "–", state(r)]) });
+      asked(removals);
+    }
+  }
+
+  if (!reportingIsEmpty(reporting)) {
+    const w = (key: string) => t(`specifications.reporting.${key}`);
+    title1(t("specifications.sections.reporting"));
+    REPORT_LISTS.filter((l) => reporting[l].length).forEach((l, i) => {
+      const rows = reporting[l];
+      blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${w(`lists.${l}.title`)}` });
+      const name = { label: w(`lists.${l}.name`), width: l === "history" ? 27 : 36 };
+      const status = { label: d("statusColumn"), width: l === "history" ? 20 : 19 };
+      if (l === "history") blocks.push({ kind: "table", columns: [name, { label: w("columns.howLong"), width: 53 }, status], rows: rows.map((r) => [r.name, r.cells[0] || "–", state(r)]) });
+      else if (l === "taken") blocks.push({ kind: "table", columns: [name, { label: w("columns.who"), width: 23 }, { label: w("columns.where"), width: 22 }, status], rows: rows.map((r) => [r.name, r.cells[0] || "–", r.cells[1] || "–", state(r)]) });
+      else {
+        blocks.push({ kind: "table", columns: [name, { label: w("columns.when"), width: 23 }, { label: w("columns.to"), width: 22 }, status], rows: rows.map((r) => [[r.name, r.cells[0]].filter(Boolean).join("\n"), r.cells[1] || "–", r.cells[2] || "–", state(r)]) });
+        const described = rows.filter((r) => reportColumns(r).length || r.cells[4]);
+        if (described.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: w("received.title"), width: 36 }, { label: w("columns.columns"), width: 30 }, { label: w("columns.email"), width: 34 }], rows: described.map((r) => [r.name, reportColumns(r).join(", ") || "–", r.cells[4] || "–"]) });
+      }
+      asked(rows);
     });
   }
 

@@ -12,18 +12,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AccessSection } from "./AccessSection";
 import { ArchitectureSection } from "./ArchitectureSection";
 import { BrandingSection } from "./BrandingSection";
+import { CertificationsSection } from "./CertificationsSection";
 import { ContractsSection } from "./ContractsSection";
 import { DocumentSection } from "./DocumentSection";
 import { IdentityModelSection } from "./IdentityModelSection";
 import { LifecycleSection } from "./LifecycleSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { ProcessesSection } from "./ProcessesSection";
+import { ReportingSection } from "./ReportingSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { TenantReading } from "./TenantReading";
 
-const SECTIONS = ["architecture", "contracts", "access", "branding", "identityModel", "lifecycle", "processes", "notifications", "schedules", "document"] as const;
+const SECTIONS = ["architecture", "contracts", "access", "branding", "identityModel", "lifecycle", "processes", "notifications", "certifications", "reporting", "schedules", "document"] as const;
 type Section = (typeof SECTIONS)[number];
-const DESCRIPTION: Record<Section, string> = { architecture: "architecture", contracts: "contracts", access: "access", branding: "branding", identityModel: "identity", lifecycle: "lifecycle", processes: "processes", notifications: "notifications", schedules: "schedules", document: "preview" };
+/** Les onglets débordent : celui de la section ouverte reste visible. */
+const showTab = (tab: HTMLElement | null) => {
+  const nav = tab?.parentElement;
+  // Pas `scrollIntoView`, qui décale aussi la page.
+  if (tab && nav) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+};
+const DESCRIPTION: Record<Section, string> = { architecture: "architecture", contracts: "contracts", access: "access", branding: "branding", identityModel: "identity", lifecycle: "lifecycle", processes: "processes", notifications: "notifications", certifications: "certifications", reporting: "reporting", schedules: "schedules", document: "preview" };
 
 export function SpecificationPage() {
   const { t, i18n } = useTranslation();
@@ -51,7 +59,7 @@ export function SpecificationPage() {
         {SECTIONS.map((s) => {
           const count = s === "document" ? null : points.filter((p) => p.section === s).length;
           return (
-            <Link key={s} to={href(s)} aria-current={s === section ? "page" : undefined} className={cn("shrink-0 rounded-lg border border-transparent px-3 py-2 text-sm transition-colors hover:bg-muted/60", s === section && "border-border bg-card font-medium shadow-sm")}>
+            <Link key={s} ref={s === section ? showTab : undefined} to={href(s)} aria-current={s === section ? "page" : undefined} className={cn("shrink-0 rounded-lg border border-transparent px-3 py-2 text-sm transition-colors hover:bg-muted/60", s === section && "border-border bg-card font-medium shadow-sm")}>
               {t(`specifications.sections.${s}`)}
               {count !== null && <span className={cn("block text-xs font-normal", count ? "text-warning" : "text-muted-foreground")}>{count ? t("specifications.openPoints", { count }) : t("specifications.noOpenPoint")}</span>}
             </Link>
@@ -88,6 +96,8 @@ export function SpecificationPage() {
         {section === "lifecycle" && !reading && <LifecycleSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "lifecycle", read: "1" })} />}
         {section === "processes" && !reading && <ProcessesSection spec={spec.data} matrix={matrix} update={spec.update} onRead={() => setParams({ section: "processes", read: "1" })} />}
         {section === "notifications" && !reading && <NotificationsSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "notifications", read: "1" })} />}
+        {section === "certifications" && !reading && <CertificationsSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "certifications", read: "1" })} />}
+        {section === "reporting" && !reading && <ReportingSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "reporting", read: "1" })} />}
         {section === "schedules" && !reading && <SchedulesSection spec={spec.data} update={spec.update} onRead={() => setParams({ section: "schedules", read: "1" })} />}
         {reading && <TenantReading spec={spec.data} matrix={matrix} update={spec.update} onClose={() => setParams({ section }, { replace: true })} />}
         {section === "document" && <DocumentSection spec={spec.data} matrix={matrix} />}
