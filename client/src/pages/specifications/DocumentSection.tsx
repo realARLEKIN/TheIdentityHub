@@ -69,7 +69,16 @@ export function DocumentSection({ spec, matrix }: { spec: Specification; matrix:
                     <tr key={j}>
                       {row.map((c, k) => (
                         <td key={k} className="border border-slate-300 px-2 py-1.5 align-top [overflow-wrap:anywhere] whitespace-pre-wrap">
-                          {typeof c === "string" ? c : <strong className="text-[#9a3f07]">{c.text}</strong>}
+                          {typeof c === "string" ? (
+                            c
+                          ) : c.color ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span aria-hidden className="size-3.5 shrink-0 rounded-sm border border-slate-400" style={{ backgroundColor: c.color }} />
+                              {c.text}
+                            </span>
+                          ) : (
+                            <strong className="text-[#9a3f07]">{c.text}</strong>
+                          )}
                         </td>
                       ))}
                     </tr>

@@ -48,6 +48,12 @@ export type SpecAccessRow = Point & { id: string; name: string; cells: string[];
 /** `provider` : fournisseur d'identité de la connexion unique, vide sans elle. `unusedRoles` : rôles standard que personne n'a. */
 export type SpecAccess = Record<AccessList, SpecAccessRow[]> & { provider: string; unusedRoles: string[] };
 
+export type BrandElement = "logo" | "navigation" | "button" | "link" | "product" | "message" | "sender" | "badge";
+/** `light` porte la valeur des textes, `dark` ne sert qu'au logo (nom du fichier) et aux couleurs. */
+export type SpecBrandElement = Point & { key: BrandElement; light: string; dark: string; platform: string };
+/** `logos` : les images, en PNG base64. L'état de la marque porte sur qui la voit et son adresse. */
+export type SpecBrand = Point & { id: string; name: string; who: string; address: string; platform: string; logos: { light: string; dark: string }; elements: SpecBrandElement[] };
+
 export type SpecificationContent = {
   architecture: { clusters: SpecCluster[]; flows: Record<string, Point> };
   identityModel: { types: { id: string; name: string }[]; attributes: SpecAttribute[]; states: SpecState[] };
@@ -58,6 +64,7 @@ export type SpecificationContent = {
   lifecycle: Lifecycle;
   processes: SpecProcess[];
   access: SpecAccess;
+  branding: SpecBrand[];
 };
 export type SpecLanguage = "en" | "fr";
 export type SpecificationSummary = {
@@ -128,6 +135,8 @@ export type TenantFacts = {
     templates: { key: string; name: string; description: string; mediums: string[] | null; cc: TenantRecipient[]; bcc: TenantRecipient[]; from: string; messages: TenantMessage[] }[];
     standard: { key: string; name: string }[] | null;
   };
+  /** `null` : pas lu. */
+  branding: { name: string; productName: string; message: string; sender: string; light: Record<"navigation" | "button" | "link", string>; dark: Record<"navigation" | "button" | "link", string>; logo: { file: string; image: string } | null; darkLogo: { file: string; image: string } | null }[] | null;
   access: {
     sso: { enabled: boolean; valid: boolean; bypass: boolean; platform: { entityId: string; replyUrl: string } | null; provider: { entityId: string; loginUrl: string; expires: string; attribute: string; nameId: string; createsUnknown: boolean | null } | null } | null;
     session: { idle: number | null; max: number | null } | null;

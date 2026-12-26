@@ -30,6 +30,8 @@ function luminance(rgb: number[]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+/** Contraste WCAG entre deux couleurs « #RRVVBB ». */
+export const contrastRatio = (a: string, b: string) => ratio(...([a, b].map((hex) => luminance([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)))) as [number, number]));
 const toHex = (rgb: number[]) => `#${rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 /** Mélange vers le noir (towards=0) ou le blanc (255) jusqu'au contraste visé contre `against` (luminance). */
 export function readableOn(hex: string, against: number[], towards: 0 | 255, target = 4.6): string {

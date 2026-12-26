@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { Connection, System, Zone } from "@/lib/types";
 import { signInSvg } from "./access";
+import { elementOf, hexOf, logosSvg, LOOKS, WORDS } from "./branding";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
 import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
@@ -14,7 +15,8 @@ import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, point, type FlowS
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
  * ils ne peuvent donc pas diverger. `t` est fixé sur la langue du document.
  */
-export type Cell = string | { text: string; warning: true };
+/** `color` : une pastille devant le texte. */
+export type Cell = string | { text: string; warning?: true; color?: string };
 export type Block =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "text"; text: string }
@@ -25,7 +27,7 @@ export type Block =
 export type SpecDocument = { title: string; subtitle: string; footer: string; blocks: Block[] };
 
 export type SpecMatrix = { zones: Zone[]; systems: System[]; connections: Connection[] };
-export type OpenPoint = { section: "architecture" | "contracts" | "access" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
+export type OpenPoint = { section: "architecture" | "contracts" | "access" | "branding" | "identityModel" | "lifecycle" | "processes" | "notifications" | "schedules"; text: string; owner: string };
 
 /** Un flux sans état enregistré (ajouté depuis la matrice, réimporté) reste à confirmer. */
 export const flowPoint = (spec: Specification, connectionId: string): Point => spec.content.architecture.flows[connectionId] ?? point("toConfirm");
@@ -63,6 +65,13 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, t: TFunction
     }
   }
   for (const l of ACCESS_LISTS) for (const r of spec.content.access[l]) add("access", { ...r, question: `${r.name}: ${r.question || t("specifications.points.access")}` }, "");
+  const { branding } = spec.content;
+  for (const b of branding) {
+    const several = branding.length > 1;
+    // Une seule marque : tout le monde la voit, il n'y a rien à demander sur elle.
+    if (several) add("branding", { ...b, question: `${b.name}: ${b.question || t("specifications.points.branding")}` }, "");
+    for (const e of b.elements) add("branding", { ...e, question: `${several ? `${b.name}, ` : ""}${t(`specifications.branding.elements.${e.key}`)}: ${e.question || t("specifications.points.branding")}` }, "");
+  }
   for (const a of spec.content.identityModel.attributes) add("identityModel", a, t("specifications.points.attribute", { name: a.name }));
   for (const s of spec.content.identityModel.states) add("identityModel", s, t("specifications.points.state", { name: s.name }));
   for (const e of EVENTS) {
@@ -94,7 +103,7 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
   const d = (key: string, params?: Record<string, string | number>) => t(`specifications.document.${key}`, params);
   const { clusters } = spec.content.architecture;
   const { types, attributes, states } = spec.content.identityModel;
-  const { access, contracts, notifications, processes, schedules } = spec.content;
+  const { access, branding, contracts, notifications, processes, schedules } = spec.content;
   const points = openPoints(spec, matrix, t);
   const system = new Map(matrix.systems.map((s) => [s.id, s]));
   const zoneName = (s: System | undefined) => matrix.zones.find((z) => z.id === s?.zoneId)?.name ?? "?";
@@ -201,6 +210,33 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, t: TFunct
       // Un paragraphe vide sépare deux tableaux, que Word collerait sinon l'un à l'autre.
       if (asked.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 26 }, { label: d("question"), width: 50 }, { label: d("owner"), width: 24 }], rows: asked.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
     });
+  }
+
+  if (branding.length) {
+    const w = (key: string) => t(`specifications.branding.${key}`);
+    const several = branding.length > 1;
+    const asked = (rows: (Point & { name: string })[]) => {
+      const open = rows.filter((r) => r.status === "toConfirm" && r.question);
+      if (open.length) blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: d("status.toConfirm"), width: 24 }, { label: d("question"), width: 52 }, { label: d("owner"), width: 24 }], rows: open.map((r) => [r.name, { text: r.question, warning: true }, r.owner]) });
+    };
+    title1(t("specifications.sections.branding"));
+    blocks.push({ kind: "text", text: [d("brandingIntro"), several && w("brands.hint")].filter(Boolean).join(" ") });
+    if (several) {
+      blocks.push({ kind: "table", columns: [{ label: w("brand"), width: 21 }, { label: w("who"), width: 27 }, { label: w("address"), width: 35 }, { label: d("statusColumn"), width: 17 }], rows: branding.map((b) => [b.name, b.who || "–", b.address || "–", state(b)]) });
+      asked(branding);
+    }
+    branding.forEach((b, i) => {
+      if (several) blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${b.name}` });
+      const logos = logosSvg(b);
+      if (logos) blocks.push({ kind: "image", ...logos, label: w("elements.logo") });
+      const value = (text: string): Cell => (hexOf(text) ? { text, color: hexOf(text) } : text || w("notSet"));
+      const rows = (keys: typeof LOOKS) => keys.flatMap((k) => elementOf(b, k) ?? []);
+      blocks.push({ kind: "table", columns: [{ label: w("element"), width: 19 }, { label: w("modes.light"), width: 19 }, { label: w("modes.dark"), width: 19 }, { label: w("whereColumn"), width: 26 }, { label: d("statusColumn"), width: 17 }], rows: rows(LOOKS).map((e) => [w(`elements.${e.key}`), value(e.light), value(e.dark), w(`where.${e.key}`), state(e)]) });
+      blocks.push({ kind: "text", text: "" }, { kind: "table", columns: [{ label: w("element"), width: 21 }, { label: w("value"), width: 36 }, { label: w("whereColumn"), width: 26 }, { label: d("statusColumn"), width: 17 }], rows: rows(WORDS).map((e) => [w(`elements.${e.key}`), e.light || "–", w(`where.${e.key}`), state(e)]) });
+      asked(rows([...LOOKS, ...WORDS]).map((e) => ({ ...e, name: w(`elements.${e.key}`) })));
+    });
+    // Ce que doit respecter un fichier ne sert que si l'un d'eux est encore attendu.
+    if (branding.some((b) => elementOf(b, "logo")?.status === "toConfirm")) blocks.push({ kind: "text", text: w("logoRules") });
   }
 
   title1(t("specifications.sections.identityModel"));

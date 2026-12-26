@@ -4073,7 +4073,8 @@
         "contracts": "Contrats d’interface",
         "notifications": "Notifications",
         "processes": "Processus métier",
-        "access": "Accès à l’IGA"
+        "access": "Accès à l’IGA",
+        "branding": "Identité visuelle"
       },
       "becomes": {
         "clusters": "Architecture : appliances virtuelles",
@@ -4093,7 +4094,8 @@
         "contracts": "Contrats d’interface : un par source, en huit parties. Les secrets sont comptés, jamais lus.",
         "notifications": "Notifications : emails envoyés par les workflows, et modèles changés, coupés ou mis en copie. Les autres sont seulement comptées.",
         "processes": "Processus métier : workflows lancés par un launcher, un formulaire ou un autre système, et réglages de la demande d’accès. Les inactifs sont signalés.",
-        "access": "Accès à l’IGA : connexion, valeurs à échanger, règles, et rôles avec leur nombre de personnes. Jamais leurs noms, ni le certificat."
+        "access": "Accès à l’IGA : connexion, valeurs à échanger, règles, et rôles avec leur nombre de personnes. Jamais leurs noms, ni le certificat.",
+        "branding": "Identité visuelle : nom, logo, couleurs et messages de chaque marque, en mode clair et sombre."
       },
       "cannotTitle": "Ce que le tenant ne peut pas dire",
       "cannotIntro": "Le brouillon vous laisse ces points, à voir avec le client :",
@@ -4105,7 +4107,8 @@
         "delays": "Quand commence un état de cycle de vie, si une règle spécifique ou un script inhabituel le calcule",
         "urgent": "Comment un départ urgent est traité",
         "workflows": "Pourquoi un workflow existe : ses étapes sont listées, pas expliquées",
-        "roles": "Qui doit avoir chaque rôle de la plateforme : seul le nombre de personnes est lu"
+        "roles": "Qui doit avoir chaque rôle de la plateforme : seul le nombre de personnes est lu",
+        "brandAddress": "Le badge d’environnement, et l’adresse de connexion de chaque marque supplémentaire"
       },
       "failedTitle": "Certaines lectures ont échoué",
       "failedIntro": "Il manquera au brouillon :",
@@ -4133,7 +4136,7 @@
         "isc_notificationTemplates_list": "Les textes de notification modifiés. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-templates:read.",
         "isc_notificationTemplateDefaults_list": "Les textes standard des notifications : rien ne dit lesquels sont restés tels quels. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-template-defaults:read.",
         "isc_notificationPreferences_list": "Les canaux des notifications. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:notification-preferences:read.",
-        "isc_brandings_list": "L’adresse d’envoi des emails. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:branding:read.",
+        "isc_brandings_list": "L’identité visuelle, et l’adresse d’envoi des emails. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API appartient à un administrateur et a le scope idn:branding:read.",
         "isc_launchers_list": "Les launchers : un processus peut ne pas dire ce qui le lance. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:launcher-admin:read.",
         "isc_forms_list": "Les formulaires des processus métier. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope sp:forms:read.",
         "isc_accessProfiles_list": "Les access profiles que l’on peut demander, et qui les approuve. Mettez à jour le kit SailPoint ISC dans Configuration, Solutions, et vérifiez que le client d’API a le scope idn:access-profile:read.",
@@ -4163,7 +4166,8 @@
       "contract": "Qu’est-ce qui est configuré ?",
       "notification": "Cette notification est-elle correcte ?",
       "process": "ce processus est-il correct ?",
-      "access": "est-ce correct ?"
+      "access": "est-ce correct ?",
+      "branding": "est-ce correct ?"
     },
     "editor": {
       "status": "État",
@@ -4506,6 +4510,22 @@
         "foundProfiles_other": "{{count}} profils de connexion",
         "foundRoles_one": "{{count}} rôle utilisé",
         "foundRoles_other": "{{count}} rôles utilisés"
+      },
+      "branding": {
+        "others": "Personnes sans autre marque",
+        "who": "Personnes dont la marque (Brand) est « {{value}} »",
+        "askColour": "Aucune couleur n’est définie, celle de SailPoint est affichée. Est-ce voulu ?",
+        "askContrast": "Le texte blanc se lit mal sur cette couleur. Laquelle utiliser ?",
+        "askDarkColour": "Le mode sombre n’a pas de couleur. Laquelle utiliser ?",
+        "askLogo": "Aucun logo n’est défini, celui de SailPoint est affiché. Lequel utiliser ?",
+        "askFile": "Le logo n’a pas pu être téléchargé. Pouvez-vous envoyer le fichier ?",
+        "askDark": "Le mode sombre n’a ni logo ni couleurs. Doit-il avoir les siens ?",
+        "askDarkLogo": "Y a-t-il un logo pour le mode sombre ? Sans lui, SailPoint ISC montre le logo clair sur un fond blanc.",
+        "askProduct": "Aucun nom n’est défini, celui de SailPoint est affiché. Comment la plateforme doit-elle s’appeler ?",
+        "askMessage": "Est-il normal que la page de connexion n’affiche aucun message ?",
+        "askSender": "Quelle adresse doit envoyer les emails ?",
+        "askAddress": "Quelle adresse de connexion est donnée à ces personnes ?",
+        "askAttribute": "Aucun profil d’identité ne remplit l’attribut Brand, donc personne ne voit cette marque. Sert-elle encore ?"
       }
     },
     "document": {
@@ -4585,7 +4605,8 @@
       "accessExchange": "Les valeurs de SailPoint ISC sont saisies dans {{provider}}, et celles de {{provider}} dans SailPoint ISC.",
       "accessRoles": "Sans rôle, une personne ne voit que ses propres accès et tâches.",
       "accessUnused_one": "{{count}} autre rôle standard n’est donné à personne.",
-      "accessUnused_other": "{{count}} autres rôles standard ne sont donnés à personne."
+      "accessUnused_other": "{{count}} autres rôles standard ne sont donnés à personne.",
+      "brandingIntro": "La plateforme porte le nom, le logo et les couleurs du client."
     },
     "standard": {
       "zones": {
@@ -5310,6 +5331,18 @@
             "allows": "Gérer seulement les sources qui lui sont confiées"
           }
         }
+      },
+      "branding": {
+        "name": "Par défaut",
+        "who": "Qui voit cette marque, et à quelle adresse ces personnes se connectent-elles ?",
+        "logo": "Quel logo les personnes doivent-elles voir, en mode clair et en mode sombre ?",
+        "navigation": "Quelle couleur pour la barre de navigation ? Le texte blanc doit y être lisible.",
+        "button": "Quelle couleur pour les boutons ? Le texte blanc doit y être lisible.",
+        "link": "Quelle couleur pour les liens ?",
+        "product": "Comment la plateforme doit-elle s’appeler ?",
+        "message": "La page de connexion doit-elle afficher un message ?",
+        "sender": "Quelle adresse doit envoyer les emails ?",
+        "badge": "La barre de navigation doit-elle montrer un badge, comme « Production » ? De quelle couleur ?"
       }
     },
     "events": {
@@ -5800,6 +5833,89 @@
       "unused_one": "{{count}} autre rôle standard n’est donné à personne : {{names}}.",
       "unused_other": "{{count}} autres rôles standard ne sont donnés à personne : {{names}}.",
       "remove": "Retirer cette ligne ?"
+    },
+    "branding": {
+      "description": "Le nom, le logo et les couleurs du client dans la plateforme.",
+      "empty": "Rien sur l’identité visuelle pour l’instant",
+      "emptyHint": "Lisez un tenant existant, ou partez des questions habituelles.",
+      "brand": "Marque",
+      "new": "Nouvelle marque",
+      "add": "Ajouter une marque",
+      "remove": "Retirer cette marque ?",
+      "who": "Qui la voit",
+      "address": "Adresse de connexion",
+      "mode": "Mode d’affichage",
+      "modes": {
+        "light": "Mode clair",
+        "dark": "Mode sombre"
+      },
+      "element": "Élément",
+      "value": "Valeur",
+      "whereColumn": "Où",
+      "notSet": "Non défini",
+      "hardToRead": "Texte blanc peu lisible",
+      "looks": {
+        "title": "Logo et couleurs",
+        "hint": "{{platform}} écrit en blanc sur la barre de navigation et les boutons."
+      },
+      "words": {
+        "title": "Nom et messages",
+        "hint": "Les mots que les personnes lisent avant et après s’être connectées."
+      },
+      "brands": {
+        "title": "Marques",
+        "hint": "Chaque personne voit la marque inscrite dans son identité."
+      },
+      "elements": {
+        "logo": "Logo",
+        "navigation": "Barre de navigation",
+        "button": "Boutons",
+        "link": "Liens",
+        "product": "Nom du produit",
+        "message": "Message de connexion",
+        "sender": "Expéditeur des emails",
+        "badge": "Badge d’environnement"
+      },
+      "where": {
+        "logo": "Page de connexion, barre de navigation, mot de passe oublié",
+        "navigation": "Haut de chaque page",
+        "button": "Boutons et sous-menus",
+        "link": "Texte cliquable",
+        "product": "Onglet du navigateur, pages, emails",
+        "message": "Page de connexion",
+        "sender": "Emails",
+        "badge": "Barre de navigation"
+      },
+      "logoRules": "Fichier du logo : PNG, moins de 150 Ko, fond transparent, au plus 8 fois plus large que haut. Le logo du mode clair est montré sur du blanc, il ne peut donc pas être blanc.",
+      "logoProblem": {
+        "notPng": "Ce fichier n’est pas une image PNG.",
+        "tooBig": "Ce fichier est trop lourd : SailPoint accepte moins de 150 Ko.",
+        "tooWide": "Ce logo est trop large : au plus 8 fois plus large que haut."
+      },
+      "addFile": "Ajouter un fichier",
+      "replaceFile": "Remplacer le fichier",
+      "removeFile": "Retirer",
+      "noFile": "Le fichier n’est pas ici : ajoutez-le",
+      "preview": {
+        "title": "Ce que les personnes voient",
+        "hint": "Suit les valeurs ci-dessous à mesure que vous les changez.",
+        "note": "Dessin simplifié. Les vraies pages sont différentes.",
+        "logo": "Logo {{name}}",
+        "noLogo": "Logo non défini",
+        "noColour": "couleur non définie",
+        "noName": "Nom du produit non défini",
+        "username": "Identifiant",
+        "signIn": "Se connecter",
+        "forgot": "Mot de passe oublié ?",
+        "home": "Accueil",
+        "requests": "Demandes",
+        "yourAccess": "Vos accès",
+        "items": "Vous avez 14 accès.",
+        "seeAll": "Tout voir",
+        "request": "Demander un accès",
+        "emailFrom": "Email de {{address}}",
+        "emailSubject": "{{name}} : une demande vous attend"
+      }
     }
   }
 }

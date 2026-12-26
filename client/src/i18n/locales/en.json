@@ -4073,7 +4073,8 @@
         "contracts": "Interface contracts",
         "notifications": "Notifications",
         "processes": "Business processes",
-        "access": "Accessing the IGA"
+        "access": "Accessing the IGA",
+        "branding": "Branding"
       },
       "becomes": {
         "clusters": "Architecture: virtual appliances",
@@ -4093,7 +4094,8 @@
         "contracts": "Interface contracts: one per source, in eight parts. Secrets are counted, never read.",
         "notifications": "Notifications: emails sent by workflows, and templates changed, turned off or copied to someone. The others are only counted.",
         "processes": "Business processes: workflows started by a launcher, a form or another system, and the settings of access requests. Disabled ones are marked.",
-        "access": "Accessing the IGA: sign-in, values to exchange, rules, and roles with the number of people. Never their names, nor the certificate."
+        "access": "Accessing the IGA: sign-in, values to exchange, rules, and roles with the number of people. Never their names, nor the certificate.",
+        "branding": "Branding: name, logo, colours and messages of each brand, in light and dark mode."
       },
       "cannotTitle": "What the tenant cannot say",
       "cannotIntro": "The draft leaves these open for you and the client:",
@@ -4105,7 +4107,8 @@
         "delays": "When a lifecycle state starts, if a custom rule or an unusual script calculates it",
         "urgent": "How an urgent departure is handled",
         "workflows": "Why a workflow exists: its steps are listed, not explained",
-        "roles": "Who should have each platform role: only the number of people is read"
+        "roles": "Who should have each platform role: only the number of people is read",
+        "brandAddress": "The environment badge, and the sign-in address of each extra brand"
       },
       "failedTitle": "Some reads failed",
       "failedIntro": "The draft will be missing:",
@@ -4133,7 +4136,7 @@
         "isc_notificationTemplates_list": "Changed notification texts. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-templates:read.",
         "isc_notificationTemplateDefaults_list": "Standard notification texts, so nothing says which ones were left as they are. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-template-defaults:read.",
         "isc_notificationPreferences_list": "Notification channels. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:notification-preferences:read.",
-        "isc_brandings_list": "Address the emails are sent from. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:branding:read.",
+        "isc_brandings_list": "Branding, and the address the emails are sent from. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client belongs to an administrator and has the scope idn:branding:read.",
         "isc_launchers_list": "Launchers, so a process may not say what starts it. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:launcher-admin:read.",
         "isc_forms_list": "Forms of the business processes. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope sp:forms:read.",
         "isc_accessProfiles_list": "Access profiles that can be requested, and who approves them. Update the SailPoint ISC kit in Configuration, Solutions, and check that the API client has the scope idn:access-profile:read.",
@@ -4163,7 +4166,8 @@
       "contract": "What is configured?",
       "notification": "Is this notification right?",
       "process": "is this process right?",
-      "access": "is this right?"
+      "access": "is this right?",
+      "branding": "is this right?"
     },
     "editor": {
       "status": "Status",
@@ -4506,6 +4510,22 @@
         "foundProfiles_other": "{{count}} sign-in profiles",
         "foundRoles_one": "{{count}} role in use",
         "foundRoles_other": "{{count}} roles in use"
+      },
+      "branding": {
+        "others": "People without another brand",
+        "who": "People whose Brand is “{{value}}”",
+        "askColour": "No colour is set, so SailPoint's own is shown. Is it wanted?",
+        "askContrast": "White text is hard to read on this colour. Which one should we use?",
+        "askDarkColour": "Dark mode has no colour. Which one should we use?",
+        "askLogo": "No logo is set, so SailPoint's own is shown. Which one should we use?",
+        "askFile": "The logo could not be downloaded. Can you send the file?",
+        "askDark": "Dark mode has no logo and no colours. Should it have its own?",
+        "askDarkLogo": "Is there a logo for dark mode? Without one, SailPoint ISC shows the light one on a white background.",
+        "askProduct": "No name is set, so SailPoint's own is shown. What should the platform be called?",
+        "askMessage": "Is it right that the sign-in page shows no message?",
+        "askSender": "Which address should send the emails?",
+        "askAddress": "Which sign-in address is given to these people?",
+        "askAttribute": "No identity profile fills the Brand attribute, so nobody sees this brand. Is it still used?"
       }
     },
     "document": {
@@ -4585,7 +4605,8 @@
       "accessExchange": "The values of SailPoint ISC are entered in {{provider}}, and those of {{provider}} in SailPoint ISC.",
       "accessRoles": "Without a role, a person sees only their own access and tasks.",
       "accessUnused_one": "{{count}} other standard role is given to nobody.",
-      "accessUnused_other": "{{count}} other standard roles are given to nobody."
+      "accessUnused_other": "{{count}} other standard roles are given to nobody.",
+      "brandingIntro": "The platform carries the name, logo and colours of the client."
     },
     "standard": {
       "zones": {
@@ -5310,6 +5331,18 @@
             "allows": "Manage only the sources they are assigned"
           }
         }
+      },
+      "branding": {
+        "name": "Default",
+        "who": "Who sees this brand, and at which address do they sign in?",
+        "logo": "Which logo should people see, in light and dark mode?",
+        "navigation": "Which colour should the navigation bar have? White text must be easy to read on it.",
+        "button": "Which colour should the buttons have? White text must be easy to read on it.",
+        "link": "Which colour should the links have?",
+        "product": "What should the platform be called?",
+        "message": "Should the sign-in page show a message?",
+        "sender": "Which address should send the emails?",
+        "badge": "Should the navigation bar show a badge, such as “Production”? With which colour?"
       }
     },
     "events": {
@@ -5800,6 +5833,89 @@
       "unused_one": "{{count}} other standard role is given to nobody: {{names}}.",
       "unused_other": "{{count}} other standard roles are given to nobody: {{names}}.",
       "remove": "Remove this line?"
+    },
+    "branding": {
+      "description": "The client's name, logo and colours in the platform.",
+      "empty": "Nothing about branding yet",
+      "emptyHint": "Read an existing tenant, or start from the usual questions.",
+      "brand": "Brand",
+      "new": "New brand",
+      "add": "Add a brand",
+      "remove": "Remove this brand?",
+      "who": "Who sees it",
+      "address": "Sign-in address",
+      "mode": "Display mode",
+      "modes": {
+        "light": "Light mode",
+        "dark": "Dark mode"
+      },
+      "element": "Element",
+      "value": "Value",
+      "whereColumn": "Where",
+      "notSet": "Not set",
+      "hardToRead": "White text hard to read",
+      "looks": {
+        "title": "Logo and colours",
+        "hint": "{{platform}} writes in white on the navigation bar and buttons."
+      },
+      "words": {
+        "title": "Name and messages",
+        "hint": "The words people read before and after they sign in."
+      },
+      "brands": {
+        "title": "Brands",
+        "hint": "Each person sees the brand written in their identity."
+      },
+      "elements": {
+        "logo": "Logo",
+        "navigation": "Navigation bar",
+        "button": "Buttons",
+        "link": "Links",
+        "product": "Product name",
+        "message": "Sign-in message",
+        "sender": "Email sender",
+        "badge": "Environment badge"
+      },
+      "where": {
+        "logo": "Sign-in page, navigation bar, password reset",
+        "navigation": "Top of every page",
+        "button": "Buttons and sub-menus",
+        "link": "Text people can click",
+        "product": "Browser tab, pages, emails",
+        "message": "Sign-in page",
+        "sender": "Emails",
+        "badge": "Navigation bar"
+      },
+      "logoRules": "Logo file: PNG, less than 150 KB, transparent background, at most 8 times wider than high. The light mode logo is shown on white, so it cannot be white.",
+      "logoProblem": {
+        "notPng": "This file is not a PNG image.",
+        "tooBig": "This file is too big: SailPoint accepts less than 150 KB.",
+        "tooWide": "This logo is too wide: at most 8 times wider than high."
+      },
+      "addFile": "Add a file",
+      "replaceFile": "Replace the file",
+      "removeFile": "Remove",
+      "noFile": "The file is not here: add it",
+      "preview": {
+        "title": "What people see",
+        "hint": "It follows the values below as you change them.",
+        "note": "Simplified drawing. The real pages look different.",
+        "logo": "{{name}} logo",
+        "noLogo": "Logo not set",
+        "noColour": "colour not set",
+        "noName": "Product name not set",
+        "username": "Username",
+        "signIn": "Sign in",
+        "forgot": "Forgot your password?",
+        "home": "Home",
+        "requests": "Requests",
+        "yourAccess": "Your access",
+        "items": "You have 14 access items.",
+        "seeAll": "See them all",
+        "request": "Request access",
+        "emailFrom": "Email from {{address}}",
+        "emailSubject": "{{name}}: a request is waiting for you"
+      }
     }
   }
 }

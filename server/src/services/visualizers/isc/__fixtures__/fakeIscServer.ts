@@ -262,6 +262,14 @@ const sources = [...raw(ACME.sources), WEB_SERVICES].map((s) => {
 });
 const sid = (id: string) => id.replace(/-b$/, "");
 let polls = 0;
+/** Un rectangle orange de 160 × 40 pixels. */
+const LOGO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAKAAAAAoCAIAAAD2TmbPAAAAWUlEQVR42u3RAQ0AAAjDsOvAKmaRgg5IkylYM116XCwALMACLMACLMACDFiABViABViABRiwAAuwAAuwAAuwAAMWYAEWYAEWYAEGLMACLMACLMACDFiAdbMF3yVvHdvXZk4AAAAASUVORK5CYII=", "base64");
+/** Marques : bouton trop clair pour du texte blanc et mode sombre incomplet, puis une marque de filiale. */
+const brandings = (origin: string) => [
+  { name: "renewables", productName: "Renewables Access", standardLogoURL: `${origin}/logos/renewables.png`, darkStandardLogoURL: `${origin}/logos/renewables-dark.png`, navigationColor: "1F5B3A", darkNavigationColor: "12331F", actionButtonColor: "2E7D4F", darkActionButtonColor: "2E7D4F", activeLinkColor: "1F6B8A", darkActiveLinkColor: "8CC9E0", loginInformationalMessage: null, emailFromAddress: "access@renewables.example" },
+  { name: "default", productName: "Acme Access", standardLogoURL: `${origin}/logos/acme.png?signature=hidden`, darkStandardLogoURL: null, navigationColor: "0B3B47", darkNavigationColor: "06242C", actionButtonColor: "E07B1A", darkActionButtonColor: null, activeLinkColor: "0B6E7F", darkActiveLinkColor: "7CC7D4", loginInformationalMessage: "<p>Need help? Call the service desk.</p>", emailFromAddress: "identity@acme.example" },
+];
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url!, "http://x");
   const reply = (code: number, obj: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(code === 204 ? undefined : JSON.stringify(obj)); };
@@ -291,7 +299,8 @@ http.createServer(async (req, res) => {
   if (u.pathname.startsWith("/authorization/v1/") && req.headers["x-sailpoint-experimental"] !== "true") return send(400, { detailCode: "400.0 Experimental header required" });
   if (u.pathname === "/authorization/v1/custom-user-levels") return page(userLevels);
   if (u.pathname === "/authorization/v1/user-levels/get-identity-count" && req.method === "POST") return send(200, ((await bodyOf(req)) as unknown as string[]).map((id) => ({ id, count: id === "HELPDESK" ? 12 : 0 })));
-  if (u.pathname === "/brandings/v1") return send(200, [{ name: "default", emailFromAddress: "identity@acme.example" }]);
+  if (u.pathname === "/brandings/v1") return send(200, brandings(`http://${req.headers.host}`));
+  if (u.pathname.startsWith("/logos/")) return void res.writeHead(200, { "content-type": "image/png" }).end(LOGO);
   if (u.pathname === "/v3/identity-profiles") return page(raw(ACME.identityProfiles));
   if (u.pathname === "/v2024/identity-attributes") return send(200, raw(ACME.identityAttributes));
   if (u.pathname === "/v3/transforms") return page(raw(ACME.transforms));

@@ -37,13 +37,13 @@ export async function specificationDocx(doc: SpecDocument, diagram: Diagram | nu
   const border = { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" };
   const borders = { top: border, bottom: border, left: border, right: border };
   const cell = (c: Cell, width: number, header = false) => {
-    const { text, warning } = typeof c === "string" ? { text: c, warning: false } : c;
+    const { text, warning, color } = typeof c === "string" ? { text: c } : c;
     return new TableCell({
       width: { size: width, type: WidthType.PERCENTAGE },
       margins: { top: 60, bottom: 60, left: 90, right: 90 },
       borders,
       shading: header ? { fill: "F1F5F9" } : undefined,
-      children: text.split("\n").map((line) => new Paragraph({ children: [new TextRun({ text: line, size: 18, bold: header || warning, color: warning ? "9A3F07" : undefined })] })),
+      children: text.split("\n").map((line) => new Paragraph({ children: [...(color ? [new TextRun({ text: "■ ", size: 22, color: color.slice(1) })] : []), new TextRun({ text: line, size: 18, bold: header || warning, color: warning ? "9A3F07" : undefined })] })),
     });
   };
   const body = doc.blocks.flatMap((b, i): FileChild[] => {

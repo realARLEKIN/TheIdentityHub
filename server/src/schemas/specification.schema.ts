@@ -119,6 +119,19 @@ const processSchema = pointSchema.extend({
 /** Une ligne d'un tableau de la section « accès » ; ses colonnes dépendent du tableau (ACCESS_COLUMNS côté client). */
 const accessRows = z.array(pointSchema.extend({ id, name: z.string().trim().min(1).max(300), cells: z.array(cell).max(4).default([]), custom: z.boolean().default(false), platform: cell })).max(1_000).default([]);
 
+/** Un logo PNG de moins de 150 Ko (limite de SailPoint), en base64, gardé pour l'écran et le document. */
+const logo = z.string().max(205_000).regex(/^(data:image\/png;base64,[A-Za-z0-9+/]+=*)?$/).default("");
+/** Une marque : ses éléments ont une valeur claire et une sombre ; les textes n'utilisent que la première. */
+const brandSchema = pointSchema.extend({
+  id,
+  name: z.string().trim().min(1).max(200),
+  who: text,
+  address: text,
+  platform: cell,
+  logos: z.object({ light: logo, dark: logo }).default({ light: "", dark: "" }),
+  elements: z.array(pointSchema.extend({ key: z.enum(["logo", "navigation", "button", "link", "product", "message", "sender", "badge"]), light: cell, dark: text, platform: cell })).max(8).default([]),
+});
+
 export const specificationContentSchema = z.object({
   architecture: z
     .object({
@@ -148,6 +161,7 @@ export const specificationContentSchema = z.object({
       unusedRoles: z.array(z.string().trim().min(1).max(300)).max(500).default([]),
     })
     .default({ provider: "", signIns: [], exchange: [], rules: [], roles: [], unusedRoles: [] }),
+  branding: z.array(brandSchema).max(50).default([]),
   // Une spécification d'avant cette section s'ouvre avec des événements vides.
   contracts: z.array(contractSchema).max(1_000).default([]),
   /** Planifications de fond ; `platform` : l'expression exacte, pour la configuration, hors document. */

@@ -13,6 +13,7 @@ import { loadSchedules, scheduleWeek } from "../visualizers/schedules/load.servi
 import { sharedFlows } from "./appliances";
 import type { ContractReads } from "./contractFacts";
 import { roleCount, type AccessReads } from "./accessFacts";
+import { brandsAreRead, downloadLogo } from "./brandFacts";
 import { ACCESS_KEYS, CONTRACT_KEYS, LIFECYCLE_KEYS, NOTIFICATION_KEYS, PROCESS_KEYS, MANAGED_CLIENT_STATUS_KEY, MANAGED_CLIENTS_KEY } from "./pack";
 import { tenantFacts, type TenantFacts } from "./tenantFacts";
 
@@ -183,11 +184,18 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
   if (!agenda) failed.add("isc.sources.schedules");
   for (const s of agenda?.statuses ?? []) if ((s.status !== "ok" && s.status !== "notRun") || s.failures?.length) failed.add(s.key);
   let host = "";
+  let tenant = "";
   try {
-    host = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env))).host;
+    ({ host, origin: tenant } = new URL(resolveTemplate(env.solution.formatUrlTenant, envUrlContext(env))));
   } catch {
     /* format d'URL libre : l'adresse reste à saisir */
   }
+  if (!brandsAreRead(brandings)) failed.add(NOTIFICATION_KEYS.brandings);
+  const logos: Record<string, string> = {};
+  const addresses = [...new Set((brandings ?? []).flatMap((b) => [b.standardLogoURL, b.darkStandardLogoURL]))].filter((a): a is string => typeof a === "string" && Boolean(a.trim())).map((a) => a.trim());
+  await mapBounded(addresses, await getSupervisionConcurrency(), async (a) => {
+    logos[a] = await downloadLogo(a, tenant);
+  });
   return tenantFacts(
     raw.data,
     { classification: env.classification, tenantName: env.tenantName, host, failed: [...failed] },
@@ -197,6 +205,7 @@ export async function readTenant(environmentId: string): Promise<TenantFacts> {
     reads,
     { templates, defaults, preferences, brandings },
     { launchers, forms, accessProfiles: requestable, groups, config, settings },
-    access
+    access,
+    logos
   );
 }

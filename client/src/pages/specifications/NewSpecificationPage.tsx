@@ -13,6 +13,7 @@ import { useIscEnvironments } from "@/hooks/useVisualizers";
 import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { accessFinding } from "@/lib/specifications/access";
+import { brandingFinding } from "@/lib/specifications/branding";
 import { draftFromTenant, standardDraft } from "@/lib/specifications/draft";
 import { contractsFinding, lifecycleFindings } from "@/lib/specifications/lifecycle";
 import { names } from "@/lib/specifications/names";
@@ -89,6 +90,7 @@ export function NewSpecificationPage() {
       schedulesFinding(facts, t),
       contractsFinding(facts, t),
       accessFinding(facts, t),
+      brandingFinding(facts),
       notificationsFinding(facts, t),
     ];
     return (
@@ -111,7 +113,7 @@ export function NewSpecificationPage() {
         <FailedReads failed={facts.failed} />
         <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
           <FindingsTable rows={found} />
-          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "roles", "planned"]} />
+          <CannotSay keys={["zones", "why", "people", "delays", "workflows", "roles", "brandAddress", "planned"]} />
         </div>
         <p className="text-sm text-muted-foreground">{t("specifications.review.secrets")}</p>
       </div>
@@ -229,6 +231,7 @@ export function NewSpecificationPage() {
         <Badge>{t("specifications.sections.architecture")}</Badge>
         <Badge>{t("specifications.sections.contracts")}</Badge>
         <Badge>{t("specifications.sections.access")}</Badge>
+        <Badge>{t("specifications.sections.branding")}</Badge>
         <Badge>{t("specifications.sections.identityModel")}</Badge>
         <Badge>{t("specifications.sections.lifecycle")}</Badge>
         <Badge>{t("specifications.sections.processes")}</Badge>
@@ -245,4 +248,4 @@ export function NewSpecificationPage() {
   );
 }
 
-const LATER_SECTIONS = ["reporting", "certifications", "branding"];
+const LATER_SECTIONS = ["reporting", "certifications"];

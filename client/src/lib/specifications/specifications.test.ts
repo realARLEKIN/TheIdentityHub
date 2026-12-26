@@ -5,6 +5,7 @@ import en from "../../i18n/locales/en.json";
 import type { Connection, System } from "../types";
 import { accessFromTenant, mergeAccess, providerName, signInSvg } from "./access";
 import { appliancesFromText, applianceUpdates, groupFlows } from "./clusters";
+import { brandingFromTenant, elementOf, hexOf, isHardToRead, logoProblem, logosSvg, mergeBranding, newBrand, pngSize, standardBranding } from "./branding";
 import { contractsFromTenant, mergeContracts } from "./contracts";
 import { describeStandard, emptyNotifications, mergeNotifications, messageWords, notificationsFromTenant, removeNotification } from "./notifications";
 import { draftFromTenant, standardDraft } from "./draft";
@@ -41,7 +42,7 @@ test("standard draft: every text exists and every item is left to confirm", () =
   assert.equal(draft.content.identityModel.attributes.length, 11);
   const { spec, matrix } = saved(draft);
   // 1 cluster, 5 flux (ceux du cluster comptent une fois, pas une fois par appliance), 11 attributs, 5 états, 31 étapes, 3 planifications et leur fuseau, 2 contrats de 8 parties, 5 notifications et leur expéditeur, 6 processus et leurs 32 étapes, 20 lignes d'accès.
-  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38 + 20);
+  assert.equal(openPoints(spec, matrix, t).length, 17 + 5 + 31 + 4 + 16 + 6 + 38 + 20 + 8);
   assert.ok(matrix.systems.every((s) => s.zoneId));
 });
 
@@ -73,6 +74,7 @@ test("tenant draft: facts are marked as read, unknowns become questions", () => 
     workflows: [],
     processes: NO_PROCESS,
     access: NO_ACCESS,
+    branding: null,
   };
   const draft = draftFromTenant(facts, t, "en");
   assert.deepEqual(draft.matrix.connections.map((c) => `${c.source}>${c.destination}:${c.protocol} ${c.port}`), ["VA-01>SailPoint ISC:HTTPS 443", "VA-02>SailPoint ISC:HTTPS 443", "VA-01>AD:LDAPS 636", "VA-02>AD:LDAPS 636", "VA-01>IQService:TLS 5051", "VA-02>IQService:TLS 5051", "SailPoint ISC>Custom:? ?"]);
@@ -109,6 +111,7 @@ test("document: a flow with no saved status stays to confirm, and the table show
   spec.content.contracts = [];
   spec.content.processes = [];
   spec.content.access = EMPTY_ACCESS;
+  spec.content.branding = [];
   spec.content.notifications = emptyNotifications();
   assert.equal(openPoints(spec, matrix, t).length, 4 + 1);
   const doc = buildDocument(spec, matrix, t, "1 January 2027");
@@ -178,7 +181,7 @@ test("document: a type's own flow is told by what differs, or drawn when too dif
   const doc = buildDocument(spec, matrix, t, "today");
   assert.equal(doc.blocks.filter((b) => b.kind === "flow").length, 4 + 6);
   const text = JSON.stringify(doc);
-  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("5.1 Joiner") && text.includes("6.1 Name change") && text.includes("7.1 Welcome") && text.includes("9. Points to confirm"));
+  assert.ok(text.includes("Contractor: the same flow, except:") && text.includes("Within 5 days") && text.includes("2.1.8 Rules and other settings") && text.includes("6.1 Joiner") && text.includes("7.1 Name change") && text.includes("8.1 Welcome") && text.includes("10. Points to confirm"));
   assert.ok(!text.includes("specifications."), "missing translation");
   joiner.typeFlows = { employee: own, contractor: { ...own, links: [] } };
   assert.equal(buildDocument(spec, matrix, t, "today").blocks.filter((b) => b.kind === "flow").length, 5 + 6);
@@ -230,6 +233,7 @@ const TENANT: TenantFacts = {
   ],
   processes: NO_PROCESS,
   access: NO_ACCESS,
+    branding: null,
 };
 
 test("tenant lifecycle: only what was read, in order, a profile that differs keeps its own flow", () => {
@@ -321,7 +325,7 @@ test("schedules: read in words, unknown zone asked once, hand-made ones survive 
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "schedules").length, 3);
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
-  assert.ok(text.includes("6. Background schedules") && text.includes("7. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
+  assert.ok(text.includes("7. Background schedules") && text.includes("8. Points to confirm") && text.includes("isc:workflow:1\\nDisabled") && !text.includes("0 0 1 * *"));
   spec.content.schedules.forEach((s) => (s.timeZone = "Europe/Paris"));
   assert.ok(JSON.stringify(buildDocument(spec, matrix, t, "today")).includes("Times are in the Europe/Paris time zone."));
 
@@ -367,7 +371,7 @@ test("contracts: read in plain words, what is hidden or unread becomes a questio
   const { spec, matrix } = saved(draftFromTenant(facts, t, "en"));
   const text = JSON.stringify(buildDocument(spec, matrix, t, "today"));
   assert.ok(!text.includes("specifications.") && !text.includes("@hidden"), "missing translation");
-  assert.ok(text.includes("2. Interface contracts") && text.includes("2.1.2 Settings (to confirm)") && text.includes("POST /holders?key=[hidden]") && text.includes("4. Identity model"));
+  assert.ok(text.includes("2. Interface contracts") && text.includes("2.1.2 Settings (to confirm)") && text.includes("POST /holders?key=[hidden]") && text.includes("5. Identity model"));
   // Les notes techniques restent hors du document.
   assert.ok(!text.includes("enableHasMore") && !text.includes("newField"));
   assert.equal(openPoints(spec, matrix, t).filter((p) => p.section === "contracts").length, 6);
@@ -515,7 +519,7 @@ test("document: one sub-section per process, its open points under its name", ()
   const { spec, matrix } = saved(draft);
   const { blocks } = buildDocument(spec, matrix, t, "today");
   const headings = blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : []));
-  assert.ok(headings.includes("6. Business processes") && headings.includes("6.1 Name change") && headings.includes("7. Notifications"));
+  assert.ok(headings.includes("7. Business processes") && headings.includes("7.1 Name change") && headings.includes("8. Notifications"));
   assert.ok(!JSON.stringify(blocks).includes("specifications."), "missing translation");
   assert.ok(openPoints(spec, matrix, t).some((p) => p.section === "processes" && p.text === "Name change: Who approves?"));
 });
@@ -579,7 +583,75 @@ test("document: the access section shows its tables and questions, and disappear
     return blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : b.kind === "image" ? ["drawing"] : []));
   };
   const all = headings();
-  assert.deepEqual(all.slice(all.indexOf("3. Accessing the IGA"), all.indexOf("4. Identity model")), ["3. Accessing the IGA", "3.1 How people sign in", "drawing", "3.2 What the two teams exchange", "3.3 Sign-in rules", "3.4 Platform roles"]);
+  assert.deepEqual(all.slice(all.indexOf("3. Accessing the IGA"), all.indexOf("4. Branding")), ["3. Accessing the IGA", "3.1 How people sign in", "drawing", "3.2 What the two teams exchange", "3.3 Sign-in rules", "3.4 Platform roles"]);
   draft.content.access = EMPTY_ACCESS;
-  assert.ok(headings().includes("3. Identity model"));
+  assert.ok(headings().includes("3. Branding"));
+});
+
+/** En-tête PNG de la taille voulue : seul lui est lu. */
+const png = (width: number, height: number) => {
+  const size = (n: number) => String.fromCharCode((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255);
+  return `data:image/png;base64,${btoa(`\x89PNG\r\n\x1a\n\0\0\0\rIHDR${size(width)}${size(height)}\x08\x02\0\0\0`)}`;
+};
+const NO_COLOURS = { navigation: "", button: "", link: "" };
+const BRANDS: NonNullable<TenantFacts["branding"]> = [
+  { name: "default", productName: "Acme Access", message: "", sender: "a@acme.com", light: { navigation: "#0B3B47", button: "#E07B1A", link: "#0B6E7F" }, dark: { navigation: "#06242C", button: "", link: "#7CC7D4" }, logo: { file: "acme.png", image: png(300, 60) }, darkLogo: null },
+  { name: "renewables", productName: "Renewables", message: "Hi", sender: "b@acme.com", light: { navigation: "#1F5B3A", button: "#2E7D4F", link: "" }, dark: NO_COLOURS, logo: { file: "r.png", image: "" }, darkLogo: null },
+];
+const branded = (branding: TenantFacts["branding"]) => brandingFromTenant({ ...TENANT, branding }, t);
+
+test("branding: colours that hide white text and logos SailPoint refuses", () => {
+  assert.deepEqual([hexOf("0074d9"), hexOf("#0074D9"), hexOf("blue"), hexOf("#fff")], ["#0074D9", "#0074D9", "", ""]);
+  assert.deepEqual([isHardToRead("button", "#E07B1A"), isHardToRead("button", "#0B3B47"), isHardToRead("link", "#E07B1A"), isHardToRead("navigation", "")], [true, false, false, false]);
+  assert.deepEqual(pngSize(png(300, 60)), { width: 300, height: 60 });
+  assert.equal(pngSize("data:image/png;base64,PGh0bWw+"), null);
+  assert.deepEqual([logoProblem(png(300, 60), 1000), logoProblem(png(900, 100), 1000), logoProblem(png(800, 100), 150 * 1024), logoProblem("data:image/png;base64,PGh0bWw+", 10)], [null, "tooWide", "tooBig", "notPng"]);
+});
+
+test("branding: what is set is read, what is missing or unknown is asked", () => {
+  const [first, second] = branded(BRANDS);
+  const asked = (b: typeof first) => b.elements.filter((e) => e.status === "toConfirm").map((e) => e.key);
+  assert.deepEqual([first.name, first.address, first.status], ["Default", `https://${TENANT.host}`, "read"]);
+  assert.deepEqual(asked(first), ["logo", "button", "message", "badge"]);
+  // Aucun mode sombre : une seule question, pas une par couleur ; le badge n'existe que sur la marque par défaut.
+  assert.deepEqual(asked(second), ["logo", "link"]);
+  assert.ok(second.status === "toConfirm" && second.question.includes("No identity profile") && second.who.includes("renewables"));
+  assert.deepEqual([null, []].map((none) => branded(none)[0].id), ["standard-default", "standard-default"]);
+});
+
+test("branding read again: answers, a logo added by hand and hand-made brands stay", () => {
+  const answer = (b: ReturnType<typeof branded>[number], key: "badge" | "button" | "logo", patch: object) => ({ ...b, elements: b.elements.map((e) => (e.key === key ? { ...e, ...point("confirmed"), ...patch } : e)) });
+  const [first, second] = branded(BRANDS);
+  const mine = newBrand("uuid", "Ours", t);
+  const current = [answer(answer(first, "badge", { light: "Production" }), "button", {}), { ...answer(second, "logo", { light: "sent.png" }), address: "https://r.acme.com", ...point("confirmed"), logos: { light: png(10, 10), dark: "" } }, mine];
+  assert.deepEqual(mergeBranding(current, branded(BRANDS)), current);
+  assert.equal(mergeBranding(current, branded(null)), current);
+  const changed = mergeBranding(current, branded([{ ...BRANDS[0], light: { ...BRANDS[0].light, button: "#A85B10" } }]));
+  assert.deepEqual(changed.map((b) => b.name), ["Default", "Ours"]);
+  assert.deepEqual([elementOf(changed[0], "button")!.light, elementOf(changed[0], "button")!.status, elementOf(changed[0], "badge")!.light], ["#A85B10", "toConfirm", "Production"]);
+  // Le modèle rempli à la main puis lu : la réponse sur le badge, que l'API ne donne pas, reste.
+  const template = standardBranding(t).map((b) => answer(b, "badge", { light: "Test" }));
+  assert.equal(elementOf(mergeBranding(template, branded(BRANDS))[0], "badge")!.light, "Test");
+});
+
+test("document: one part per brand, with colours, logos and questions", () => {
+  const draft = standardDraft(t);
+  const build = () => {
+    const { spec, matrix } = saved(draft);
+    const { blocks } = buildDocument(spec, matrix, t, "today");
+    assert.ok(!JSON.stringify(blocks).includes("specifications."), "missing translation");
+    return { blocks, headings: blocks.flatMap((b) => (b.kind === "heading" ? [b.text] : [])), points: openPoints(spec, matrix, t).filter((p) => p.section === "branding") };
+  };
+  draft.content.branding = branded(BRANDS);
+  const two = build();
+  assert.deepEqual(two.headings.filter((h) => h.startsWith("4.")), ["4. Branding", "4.1 Default", "4.2 renewables"]);
+  assert.ok(two.blocks.some((b) => b.kind === "table" && b.rows.flat().some((c) => typeof c === "object" && c.color === "#0B3B47")));
+  assert.ok(two.blocks.some((b) => b.kind === "image" && b.label === "Logo"));
+  assert.equal(two.points.length, 4 + 1 + 2);
+  draft.content.branding = branded([BRANDS[0]]);
+  const one = build();
+  assert.deepEqual([one.headings.filter((h) => h.startsWith("4.")), one.points.length], [["4. Branding"], 4]);
+  assert.equal(logosSvg(branded(BRANDS)[1]), null);
+  draft.content.branding = [];
+  assert.ok(build().headings.includes("4. Identity model"));
 });

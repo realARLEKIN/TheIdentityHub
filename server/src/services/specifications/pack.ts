@@ -12,6 +12,7 @@ export const NOTIFICATION_KEYS = { templates: "isc.notificationTemplates.list", 
 export const PROCESS_KEYS = { launchers: "isc.launchers.list", forms: "isc.forms.list", accessProfiles: "isc.accessProfiles.list", groups: "isc.governanceGroups.list", config: "isc.accessRequestConfig.get", settings: "isc.accessRequestApprovals.get" } as const;
 /** Accès à la plateforme : connexion unique, règles de connexion, rôles. */
 export const ACCESS_KEYS = { sso: "isc.serviceProvider.get", session: "isc.sessionConfig.get", lockout: "isc.lockoutConfig.get", network: "isc.networkConfig.get", profiles: "isc.authProfiles.list", profile: "isc.authProfiles.get", levels: "isc.userLevels.list", counts: "isc.userLevels.count" } as const;
+const BRANDING_FIELDS = ["name", "productName", "standardLogoURL", "darkStandardLogoURL", "navigationColor", "darkNavigationColor", "actionButtonColor", "darkActionButtonColor", "activeLinkColor", "darkActiveLinkColor", "loginInformationalMessage", "emailFromAddress"];
 const PROFILE_FIELDS = ["name", "type", "applicationName", "strongAuthLogin", "offNetwork", "untrustedGeography"];
 const LEVEL_FIELDS = ["id", "legacyGroup", "name", "translatedName", "description", "rightSets", "custom", "status", "associatedIdentitiesCount", "identityCount"];
 const experimental = [{ name: "Accept", valueTemplate: "application/json" }, { name: "X-SailPoint-Experimental", valueTemplate: "true" }];
@@ -131,11 +132,11 @@ export const SPECIFICATIONS_PACK: CatalogEntry[] = [
     capability: {
       key: NOTIFICATION_KEYS.brandings,
       label: "ISC — Brandings",
-      description: "Brandings of the tenant, with the address its emails are sent from.",
+      description: "Brandings of the tenant: name, logo, colours, sign-in message and the address its emails are sent from.",
       kind: "collection",
-      contract: { fields: [f("name"), f("emailFromAddress")] },
+      contract: { fields: BRANDING_FIELDS.map((k) => f(k)) },
     },
-    request: req("ISC - List brandings", "Brandings of the tenant. Needs the idn:branding:read scope and an ORG_ADMIN owner.", "GET", "/brandings/v1", { mapping: { name: "name", emailFromAddress: "emailFromAddress" } }),
+    request: req("ISC - List brandings", "Brandings of the tenant. Needs the idn:branding:read scope and an ORG_ADMIN owner.", "GET", "/brandings/v1", { mapping: Object.fromEntries(BRANDING_FIELDS.map((k) => [k, k])) }),
   },
   settings(PROCESS_KEYS.config, "Access request settings", "Who can request for whom, how entitlements are approved, and whether a policy violation blocks a request.", "/access-request-config/v2", "idn:access-request-config:read", ["requestOnBehalfOfConfig", "entitlementRequestConfig", "sodConfig"]),
   settings(PROCESS_KEYS.settings, "Approval settings of access requests", "Reminders, escalation, time limit and fallback approver of access requests.", "/generic-approvals/v1/config/ACCESS_REQUEST_APPROVAL", "sp:generic-approval-config:read", ["reminderConfig", "escalationConfig", "timeoutConfig", "fallbackApprover"]),

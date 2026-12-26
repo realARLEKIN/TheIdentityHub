@@ -10,6 +10,7 @@ import { readSpecificationTenant } from "@/lib/api";
 import { useApiErrorMessage } from "@/lib/i18nMessage";
 import { useUpdateSysteme } from "@/hooks/useFlowMatrix";
 import { accessFinding, isReplaceableAccess } from "@/lib/specifications/access";
+import { brandingFinding, isReplaceableBrand } from "@/lib/specifications/branding";
 import { isReplaceableContract } from "@/lib/specifications/contracts";
 import { applianceUpdates, appliancesOf } from "@/lib/specifications/clusters";
 import { addressOf, type SpecMatrix } from "@/lib/specifications/document";
@@ -100,12 +101,13 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
     sources: identityModel.attributes.filter((a) => Object.values(a.sources).some(Boolean)).length,
     contracts: spec.content.contracts.filter(isReplaceableContract).length,
     access: ACCESS_LISTS.flatMap((l) => spec.content.access[l]).filter(isReplaceableAccess).length,
+    branding: spec.content.branding.filter(isReplaceableBrand).flatMap((b) => b.elements).length,
     notifications: spec.content.notifications.items.filter(isReplaceableNotification).length,
     processes: spec.content.processes.filter(isReplaceableProcess).length,
     schedules: spec.content.schedules.filter(isReplaceable).length,
     ...(Object.fromEntries(EVENTS.map((e) => [e, lifecycle[e].flow.steps.length + Object.values(lifecycle[e].typeFlows).reduce((n, f) => n + f.steps.length, 0)])) as Record<(typeof EVENTS)[number], number>),
   };
-  const PARTS: ReadingPart[] = ["contracts", "access", "states", "sources", ...EVENTS, "processes", "notifications", "schedules"];
+  const PARTS: ReadingPart[] = ["contracts", "access", "branding", "states", "sources", ...EVENTS, "processes", "notifications", "schedules"];
   // Coché d'office : ce qui est vide, et les attributs de source, qui ne remplissent que les vides.
   const [chosen, setChosen] = useState<ReadingPart[]>(() => PARTS.filter((p) => p === "sources" || !size[p]));
   const read = useMutation({ mutationFn: readSpecificationTenant, onError: (err) => toast.error(apiError(err, "specifications.start.readFailed")) });
@@ -136,7 +138,7 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
   }
 
   /** Rien lu pour cette partie : la choisir effacerait ce qui est écrit. */
-  const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p === "schedules" || p === "contracts" ? !draft[p].length : p === "access" ? !ACCESS_LISTS.some((l) => draft.access[l].some((r) => r.id.startsWith("isc:"))) : p === "processes" ? !draft.processes.some((x) => x.id.startsWith("isc:")) : p === "notifications" ? !draft.notifications.items.length && !draft.notifications.standard.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
+  const missing = (p: ReadingPart) => (p === "states" ? !draft.identityModel.states.length : p === "schedules" || p === "contracts" ? !draft[p].length : p === "access" ? !ACCESS_LISTS.some((l) => draft.access[l].some((r) => r.id.startsWith("isc:"))) : p === "branding" ? !draft.branding.some((b) => b.id.startsWith("isc:")) : p === "processes" ? !draft.processes.some((x) => x.id.startsWith("isc:")) : p === "notifications" ? !draft.notifications.items.length && !draft.notifications.standard.length : p !== "sources" && !draft.lifecycle[p].flow.steps.length);
   const { clusters } = spec.content.architecture;
   const without = clusters.flatMap((c) => appliancesOf(matrix, c)).filter((s) => !addressOf(s));
   const found = applianceUpdates(matrix, clusters, read.data);
@@ -158,8 +160,8 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
     <div className="space-y-4">
       <FailedReads failed={read.data.failed} />
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <FindingsTable rows={[...lifecycleFindings(read.data, t), processesFinding(read.data, t), schedulesFinding(read.data, t), contractsFinding(read.data, t), accessFinding(read.data, t), notificationsFinding(read.data, t)]} />
-        <CannotSay keys={["people", "delays", "urgent", "workflows", "roles"]} />
+        <FindingsTable rows={[...lifecycleFindings(read.data, t), processesFinding(read.data, t), schedulesFinding(read.data, t), contractsFinding(read.data, t), accessFinding(read.data, t), brandingFinding(read.data), notificationsFinding(read.data, t)]} />
+        <CannotSay keys={["people", "delays", "urgent", "workflows", "roles", "brandAddress"]} />
       </div>
       <fieldset className="space-y-3 rounded-lg border bg-card p-4">
         <legend className="sr-only">{t("specifications.reading.choose")}</legend>
@@ -177,7 +179,7 @@ export function TenantReading({ spec, matrix, update, onClose }: { spec: Specifi
           <div key={p} className="flex items-start gap-2 text-sm">
             <Checkbox id={`reading-${p}`} disabled={missing(p)} checked={chosen.includes(p) && !missing(p)} onCheckedChange={(on) => setChosen((list) => (on ? [...list, p] : list.filter((x) => x !== p)))} />
             <Label htmlFor={`reading-${p}`} className="flex-wrap font-normal">
-              <span className="font-medium">{t(p === "schedules" || p === "contracts" || p === "access" || p === "notifications" || p === "processes" ? `specifications.sections.${p}` : p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
+              <span className="font-medium">{t(p === "schedules" || p === "contracts" || p === "access" || p === "branding" || p === "notifications" || p === "processes" ? `specifications.sections.${p}` : p === "states" || p === "sources" ? `specifications.reading.${p}` : `specifications.events.${p}`)}</span>
               <span className={size[p] && p !== "sources" && !missing(p) ? "text-warning" : "text-muted-foreground"}>{missing(p) ? t("specifications.reading.nothing") : p === "sources" ? t("specifications.reading.fillsBlanks") : size[p] ? t("specifications.reading.replaces", { count: size[p] }) : t("specifications.reading.empty")}</span>
             </Label>
           </div>
