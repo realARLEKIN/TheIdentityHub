@@ -634,7 +634,7 @@ export const ISC_COMPARATOR_PACK: ComparatorPack = {
  */
 const SAV_MAX = "1000";
 
-const savList = (
+export const savList = (
   key: string,
   label: string,
   name: string,

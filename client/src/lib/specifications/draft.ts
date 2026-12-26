@@ -71,7 +71,7 @@ export function standardDraft(base: TFunction, platform: SpecPlatform = "isc"): 
         }),
         states: standardStates(t),
       },
-      contracts: standardContracts(t),
+      contracts: standardContracts(t, platform),
       access: standardAccess(t),
       branding: standardBranding(t),
       certifications: standardCertifications(t),

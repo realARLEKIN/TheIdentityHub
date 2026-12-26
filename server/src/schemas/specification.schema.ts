@@ -60,8 +60,9 @@ const lifecycleEventSchema = z
   })
   .default(emptyEvent);
 
-/** Contrat d'interface d'un système : huit parties, toujours les mêmes et dans le même ordre. */
+/** Contrat d'interface d'un système : huit parties, toujours les mêmes et dans le même ordre ; Saviynt en a trois de plus. */
 export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "access", "rules"] as const;
+export const SAVIYNT_PARTS = ["operations", "request", "form"] as const;
 const cell = z.string().trim().max(20_000).default("");
 const contractPartSchema = pointSchema.extend({
   /** Une ligne par élément ; les colonnes dépendent de la partie. */
@@ -78,7 +79,10 @@ const contractSchema = z.object({
   name: z.string().trim().min(1).max(200),
   type: text,
   direction: z.enum(["", "read", "readWrite"]).default(""),
-  parts: z.object(Object.fromEntries(CONTRACT_PARTS.map((p) => [p, contractPartSchema.default(emptyPart)])) as Record<(typeof CONTRACT_PARTS)[number], z.ZodDefault<typeof contractPartSchema>>),
+  parts: z.object({
+    ...(Object.fromEntries(CONTRACT_PARTS.map((p) => [p, contractPartSchema.default(emptyPart)])) as Record<(typeof CONTRACT_PARTS)[number], z.ZodDefault<typeof contractPartSchema>>),
+    ...(Object.fromEntries(SAVIYNT_PARTS.map((p) => [p, contractPartSchema.optional()])) as Record<(typeof SAVIYNT_PARTS)[number], z.ZodOptional<typeof contractPartSchema>>),
+  }),
   /** Requêtes HTTP d'un connecteur Web Services, dans l'ordre. */
   requests: z.array(z.object({ id, name: text, method: z.string().trim().max(20).default(""), url: cell, headers: cell, body: cell, response: cell, root: text, paging: text, success: text })).max(500).default([]),
 });

@@ -148,6 +148,8 @@ async function readSaviynt(env: Env): Promise<TenantFacts> {
   };
   const list = async (key: string) => {
     const result = await run(key);
+    // Sans aucun champ de formulaire, Saviynt rend une réponse sans la liste.
+    if (key === SAVIYNT_KEYS.dynamicAttributes && result?.rawBody && typeof result.rawBody === "object" && !("dynamicattributes" in result.rawBody)) return [];
     if (!result || !Array.isArray(result.extracted)) {
       failed.add(key);
       return null;
@@ -155,7 +157,7 @@ async function readSaviynt(env: Env): Promise<TenantFacts> {
     if (result.truncated || truncatedTotal(result.rawBody, result.extracted.length)) failed.add(key);
     return result.extracted as Record<string, unknown>[];
   };
-  const [connections, systems, endpoints, technical, userUpdate] = await Promise.all([list(SAVIYNT_KEYS.connections), list(SAVIYNT_KEYS.systems), list(SAVIYNT_KEYS.endpoints), list(SAVIYNT_KEYS.technical), list(SAVIYNT_KEYS.userUpdate)]);
+  const [connections, systems, endpoints, technical, userUpdate, dynamicAttributes] = await Promise.all([list(SAVIYNT_KEYS.connections), list(SAVIYNT_KEYS.systems), list(SAVIYNT_KEYS.endpoints), list(SAVIYNT_KEYS.technical), list(SAVIYNT_KEYS.userUpdate), list(SAVIYNT_KEYS.dynamicAttributes)]);
   if (![connections, systems, endpoints, technical, userUpdate].some(Boolean)) throw new HttpError(502, "The tenant could not be read", msg("specifications.start.readFailed"));
   await mapBounded(connections ?? [], await getSupervisionConcurrency(), async (c) => {
     const detail = (await run(SAVIYNT_KEYS.connection, { name: c.connectionname }))?.extracted;
@@ -163,7 +165,7 @@ async function readSaviynt(env: Env): Promise<TenantFacts> {
     else failed.add(SAVIYNT_KEYS.connection);
   });
   const schedules = await readSchedules(env.id, failed, "sav.jobSchedules.list");
-  return saviyntFacts({ connections, systems, endpoints, technical, userUpdate }, { classification: env.classification, tenantName: env.tenantName, host: tenantUrl(env).host, failed: [...failed] }, schedules);
+  return saviyntFacts({ connections, systems, endpoints, technical, userUpdate, dynamicAttributes }, { classification: env.classification, tenantName: env.tenantName, host: tenantUrl(env).host, failed: [...failed] }, schedules);
 }
 
 /** Lecture seule d'un tenant : rien n'est écrit, ni sur le tenant ni en base. */

@@ -1,6 +1,7 @@
 import type { PlannedItem } from "../visualizers/schedules/plan";
 import type { ContractFacts } from "./contractFacts";
-import { HIDDEN, isEmpty, requestFact, safeAddress, safeText, safeValue, type RequestFact } from "./requestFacts";
+import { HIDDEN, isEmpty, requestFact, safeAddress, safeBody, safeText, safeValue, type RequestFact } from "./requestFacts";
+import { SAVIYNT_KEYS } from "./pack";
 import { endpointsOf, scheduleFacts, tenantFacts, type Endpoint, type TenantFacts } from "./tenantFacts";
 
 /**
@@ -11,7 +12,7 @@ import { endpointsOf, scheduleFacts, tenantFacts, type Endpoint, type TenantFact
  */
 type Row = Record<string, unknown>;
 /** `null` : la lecture n'a pas abouti, à ne pas confondre avec une liste vide. */
-export type SaviyntReads = { /** Détail de chaque connexion, ou sa ligne de liste si le détail n'a pas pu être lu. */ connections: Row[] | null; systems: Row[] | null; endpoints: Row[] | null; technical: Row[] | null; userUpdate: Row[] | null };
+export type SaviyntReads = { /** Détail de chaque connexion, ou sa ligne de liste si le détail n'a pas pu être lu. */ connections: Row[] | null; systems: Row[] | null; endpoints: Row[] | null; technical: Row[] | null; userUpdate: Row[] | null; dynamicAttributes: Row[] | null };
 export type RuleFact = {
   id: string;
   name: string;
@@ -37,6 +38,7 @@ const isTrue = (v: unknown) => v === true || /^(true|1|yes|y|on)$/i.test(str(v))
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Champ sans égard à la casse : la liste des connexions est en majuscules, leur détail en minuscules. */
 const get = (r: Row, key: string) => r[key] ?? r[Object.keys(r).find((k) => same(k, key)) ?? key];
+const has = (r: Row, key: string) => Object.keys(r).some((k) => same(k, key));
 
 /** Saviynt rend les secrets masqués. */
 const MASKED = /^[*•xX]{3,}$/;
@@ -46,9 +48,26 @@ const IS_ADDRESS = new Set(["address", "writeAddress", "tokenAddress"]);
 
 const CREATE = /^create_?account_?json$/i;
 const UPDATE = /^update_?account_?json$/i;
-const WRITES = /^(create|update|enable|disable|remove|delete|add|modify|reset|change|grant|revoke|provision).*(json|query|script)$/i;
+const WRITES = /^(create|update|enable|disable|remove|delete|add|modify|reset|change|grant|revoke|provision|deprovision|lock|unlock|firefighter).*(json|query|script|command|payload|action)$/i;
 /** Ces deux-là transforment ce qui entre dans Saviynt, ils n'écrivent pas dans le système. */
 const TRANSFORMS = /^(modify_?user_?data_?json|update_?user_?json)$/i;
+/** Le même geste porte un nom différent selon le connecteur ; l'ordre est celui de la vie d'un compte. */
+const OPERATIONS: [string, RegExp][] = [
+  ["createAccount", /^(create|provision)account$/],
+  ["updateAccount", /^(update|modify)account$/],
+  ["enable", /^enableaccount$/],
+  ["disable", /^disableaccount$/],
+  ["lock", /^lockaccount$/],
+  ["unlock", /^unlockaccount$/],
+  ["removeAccount", /^(remove|delete|deprovision)account$/],
+  ["addAccess", /^(add|grant)access$/],
+  ["removeAccess", /^(remove|revoke)access$/],
+  ["password", /^(change|reset|resetandchange)pass(word|wrd|wd)?$/],
+];
+const operationOf = (attribute: string) => {
+  const name = attribute.toLowerCase().replace(/_/g, "").replace(/(json|query|script|command|payload|action)$/, "");
+  return OPERATIONS.find(([, pattern]) => pattern.test(name))?.[0];
+};
 const ACCOUNT_MAPPING = /^(import_?account_?ent_?json|account_?import_?mapping|account_?attributes?)$/i;
 const USER_MAPPING = /^(import_?user_?json|user_?import_?mapping|user_?attributes?)$/i;
 
@@ -141,6 +160,17 @@ function valuesOf(value: unknown): NonNullable<ContractFacts["create"]> {
   });
 }
 
+/** Un objet JSON se lit ligne à ligne ; une requête SQL, une commande ou un JSON abîmé reste tel quel. */
+function operationText(value: unknown): string {
+  const calls = requestsOf("", value);
+  if (calls.length) return calls.map(({ fact }) => `${fact.method} ${fact.url}`).join("\n");
+  const safe = safeBody(typeof value === "string" ? value.trim() : JSON.stringify(value));
+  const parsed = parse(safe);
+  if (!parsed || Array.isArray(parsed)) return safe;
+  const show = (v: unknown): string => (Array.isArray(v) && v.every((x) => typeof x !== "object") ? v.join("\n") : v && typeof v === "object" ? JSON.stringify(v) : String(v ?? ""));
+  return Object.entries(obj(parsed)).map(([k, v]) => `${k}: ${show(v)}`).join("\n");
+}
+
 /** Port d'une passerelle SAP : 33 suivi du numéro de système. */
 const sap = (a: Row, prefix: string): Endpoint[] => {
   const nr = str(get(a, `${prefix}JCO_SYSNR`));
@@ -159,7 +189,9 @@ function correlationOf(rule: string): NonNullable<ContractFacts["correlation"]>[
   return { identity, account, operation: identity ? "=" : "", ignoreCase: false, match: "", filter: identity ? "" : safeText(rule) };
 }
 
-function contractOf(id: string, name: string, connection: Row | null, systems: Row[], endpoints: Row[] | null): { contract: ContractFacts; endpoints: Endpoint[]; users: Mapping[]; transforms: boolean } {
+/** Une liste incomplète ne permet pas de dire « aucun ». */
+type Lists = { fields: Row[] | null; allFields: boolean; allSystems: boolean; allEndpoints: boolean };
+function contractOf(id: string, name: string, connection: Row | null, systems: Row[], endpoints: Row[] | null, lists: Lists): { contract: ContractFacts; endpoints: Endpoint[]; users: Mapping[]; transforms: boolean } {
   const detail = connection && get(connection, "connectionattributes");
   const attributes = detail && typeof detail === "object" ? Object.fromEntries(Object.entries(obj(detail)).map(([k, v]) => [k, v])) : null;
   const a = attributes ?? {};
@@ -194,12 +226,22 @@ function contractOf(id: string, name: string, connection: Row | null, systems: R
   const writes = readable.some(([k]) => WRITES.test(k) && !TRANSFORMS.test(k));
   const types = named(/^import_?account_?ent_?json$/i).flatMap(([, v]) => Object.entries(obj(obj(obj(parse(v)).entitlementParams).entTypes)));
   const listed = named(/^access_?import_?list$/i).flatMap(([, v]) => str(v).split(",").map((x) => x.trim()).filter(Boolean));
-  const names = (endpoints ?? []).map((e) => str(e.displayName) || str(e.endpointname));
-  const perEndpoint = (key: string) => (endpoints ?? []).flatMap((e, i) => (str(e[key]) ? [{ endpoint: names[i], value: str(e[key]) }] : []));
-  const correlations = [...new Map(perEndpoint("userAccountCorrelationRule").map((r) => [r.value, r.value])).values()];
-  const accountNames = perEndpoint("accountNameRule");
-  const distinct = new Set(accountNames.map((r) => r.value)).size > 1;
-  const workflows = (["accessAddWorkflow", "accessRemoveWorkflow"] as const).flatMap((key) => [...new Set(systems.map((s) => str(s[key])).filter(Boolean))].map((name) => ({ key, name })));
+  const names = (endpoints ?? []).map((e) => str(get(e, "displayName")) || str(get(e, "endpointname")));
+  const correlations = [...new Set((endpoints ?? []).map((e) => str(get(e, "userAccountCorrelationRule"))).filter(Boolean))];
+  const given = (e: Row, key: string) => (has(e, key) ? safeText(str(get(e, key))) : null);
+  const request = endpoints?.length ? endpoints.map((e, i) => ({ endpoint: names[i], requestable: str(get(e, "requestable")) || typeof get(e, "requestable") === "boolean" ? isTrue(get(e, "requestable")) : null, query: given(e, "accessquery"), accountName: given(e, "accountNameRule") })) : null;
+  const notGiven = (["requestable", "query", "accountName"] as const).filter((key) => request?.some((r) => r[key] === null));
+  const fields = endpoints?.length ? lists.fields && endpoints.flatMap((e, i) => formOf(lists.fields!, e, names[i])) : null;
+
+  const writing = Object.keys(a).filter((k) => WRITES.test(k) && !TRANSFORMS.test(k));
+  const configured = readable.filter(([k]) => writing.includes(k) && !CREATE.test(k) && !UPDATE.test(k)).map(([k, v]) => ({ attribute: k, key: operationOf(k) ?? k, value: operationText(v) }));
+  const empty = [...new Set(writing.filter((k) => !filled.some(([f]) => f === k) && !CREATE.test(k) && !UPDATE.test(k)).flatMap((k) => operationOf(k) ?? []))].filter((key) => !configured.some((o) => o.key === key));
+  const rank = (key: string) => (OPERATIONS.findIndex(([k]) => k === key) + OPERATIONS.length + 1) % (OPERATIONS.length + 1);
+  const operations = attributes && [...configured.map(({ key, value }) => ({ key, value })), ...empty.map((key) => ({ key, value: "" }))].sort((x, y) => rank(x.key) - rank(y.key));
+  // Une opération au JSON abîmé est montrée telle quelle : rien à demander.
+  const unread = broken.filter((k) => !configured.some((o) => o.attribute === k));
+  const missing = writing.length ? ["enable", "disable"].filter((key) => !writing.some((k) => operationOf(k) === key)) : [];
+  const workflows = (["accessAddWorkflow", "accessRemoveWorkflow"] as const).flatMap((key) => [...new Set(systems.map((s) => str(get(s, key))).filter(Boolean))].map((name) => ({ key, name })));
 
   return {
     endpoints: endpointsOfConnection(a, requests.map((r) => r.url)),
@@ -213,15 +255,15 @@ function contractOf(id: string, name: string, connection: Row | null, systems: R
       owner: "",
       cluster: null,
       file: false,
-      writes: writes || systems.some((s) => str(s.provisioningConnection)) ? true : Object.keys(a).some((k) => WRITES.test(k) && !TRANSFORMS.test(k)) ? false : null,
+      writes: writes || systems.some((s) => str(get(s, "provisioningConnection"))) ? true : writing.length ? false : null,
       profiles: users.length ? [name] : [],
       deleteThreshold: null,
       settings,
-      otherSettings: readable.map(([k]) => k).filter((k) => !shown.has(k) && !SECRET_KEY.test(k) && !requests.some((r) => r.attribute === k)).sort(),
+      otherSettings: readable.map(([k]) => k).filter((k) => !shown.has(k) && !SECRET_KEY.test(k) && !requests.some((r) => r.attribute === k) && !configured.some((o) => o.attribute === k)).sort(),
       secrets: countSecrets(a),
       requests: requests.map((r) => r.fact),
       schema: mapped.length ? { attributes: mapped.map((m) => ({ name: m.path, type: TYPES[m.type] ?? m.type, multi: false, entitlement: false, group: "", field: m.field })), accountId: mapped.find((m) => field(m) === "id")?.path ?? "", accountName: mapped.find((m) => field(m) === "name")?.path ?? "" } : null,
-      correlation: endpoints && endpoints.length ? correlations.map(correlationOf) : null,
+      correlation: endpoints?.some((e) => has(e, "userAccountCorrelationRule")) ? correlations.map(correlationOf) : null,
       create: create && create.values,
       creates: Boolean(create?.creates),
       createsByRequest: Boolean(create?.byRequest),
@@ -229,21 +271,55 @@ function contractOf(id: string, name: string, connection: Row | null, systems: R
       syncsByRequest: Boolean(update?.byRequest),
       syncOff: 0,
       access: types.length || listed.length ? [...types.map(([type, v]) => ({ name: type, enabled: true, entitlements: mappingsOf(v).filter((m) => m.field === "entitlement_value").map((m) => m.path), apps: names })), ...listed.map((type) => ({ name: type, enabled: true, entitlements: [], apps: names }))] : null,
-      rules: [...new Map(accountNames.map((r) => [distinct ? r.endpoint : "", { key: "accountNameRule", name: safeText(distinct ? `${r.endpoint}: ${r.value}` : r.value) }])).values(), ...workflows],
+      rules: workflows,
       manager: null,
       nativeChange: null,
-      systems: systems.map((s) => str(s.displayName) || str(s.systemname)),
+      systems: systems.map((s) => str(get(s, "displayName")) || str(get(s, "systemname"))),
       endpoints: names,
-      automated: systems.length ? systems.every((s) => isTrue(s.automatedProvisioning)) : null,
+      automated: systems.length ? systems.every((s) => isTrue(get(s, "automatedProvisioning"))) : null,
+      operations,
+      request,
+      form: fields && (fields.length || lists.allFields) ? fields : null,
       asks: [
         ...(connection ? [] : [{ part: "base" as const, key: "noConnection", names: [] }]),
         ...(users.length ? [{ part: "base" as const, key: "importsPeople", names: [] }] : []),
         ...(connection && !attributes ? [{ part: "settings" as const, key: "noDetail", names: [] }] : []),
-        ...(broken.length ? [{ part: "settings" as const, key: "unreadable", names: broken }] : []),
+        ...(connection && !systems.length && lists.allSystems ? [{ part: "base" as const, key: "noSystem", names: [] }] : []),
+        ...(systems.length && endpoints && !endpoints.length && lists.allEndpoints ? [{ part: "base" as const, key: "noEndpoint", names: [] }] : []),
+        ...(unread.length ? [{ part: "settings" as const, key: "unreadable", names: unread }] : []),
+        ...(missing.length ? [{ part: "operations" as const, key: "missingOperations", names: missing }] : []),
+        ...(notGiven.length ? [{ part: "request" as const, key: "notGiven", names: notGiven }] : []),
         ...(transforms.length ? [{ part: "rules" as const, key: "transformsPeople", names: transforms.map(([k]) => k) }] : []),
       ],
     },
   };
+}
+
+/** Champs du formulaire de demande d'un endpoint, dans l'ordre où il les montre. */
+function formOf(all: Row[], endpoint: Row, endpointName: string): NonNullable<ContractFacts["form"]> {
+  const order = (r: Row) => Number(str(get(r, "orderindex")) || Infinity);
+  return all
+    .filter((r) => same(str(get(r, "endpoint")), str(get(endpoint, "endpointname"))) && (!str(get(r, "securitysystem")) || same(str(get(r, "securitysystem")), str(get(endpoint, "securitysystem")))))
+    .sort((x, y) => (order(x) === order(y) ? 0 : order(x) - order(y)))
+    .map((r) => {
+      const [text, name] = [(key: string) => str(get(r, key)), str(get(r, "attributename"))];
+      const preset = text("defaultvalue");
+      return {
+        endpoint: endpointName,
+        // « attributelable » : l'orthographe de l'API. Le libellé porte parfois des balises de mise en forme.
+        name: text("attributelable").replace(/##Sav\w+##/g, "").trim() || name,
+        type: text("attributetype").toUpperCase(),
+        requestType: text("requesttype").toUpperCase(),
+        required: has(r, "required") ? isTrue(get(r, "required")) : null,
+        readOnly: has(r, "editable") && !isTrue(get(r, "editable")),
+        hidden: (["create", "update"] as const).filter((when) => isTrue(get(r, `hideon${when}`))),
+        values: safeText(text("attributevalue")),
+        preset: preset && (/password/i.test(text("attributetype")) ? HIDDEN : safeText(safeValue(preset, name))),
+        format: text("regex"),
+        column: text("accountscolumn"),
+        parent: text("parentattribute"),
+      };
+    });
 }
 
 /* ─── Règles ─── */
@@ -299,15 +375,18 @@ export function saviyntFacts(reads: SaviyntReads, env: Pick<TenantFacts, "classi
   const systems = (reads.systems ?? []).map(rawOf);
   const endpoints = reads.endpoints && reads.endpoints.map(rawOf);
   const nameOf = (c: Row) => str(get(c, "connectionname"));
-  const linked = (s: Row, name: string) => [str(s.connectionname), str(s.provisioningConnection)].some((n) => n && same(n, name));
-  const endpointsFor = (list: Row[]) => endpoints && endpoints.filter((e) => list.some((s) => same(str(s.systemname), str(e.securitysystem))));
+  // Selon la version, le système désigne sa connexion par `connectionname` ou `connection`, par son nom ou par sa clé.
+  const linked = (s: Row, c: Row) => ["connectionname", "connection", "provisioningConnection"].map((key) => str(get(s, key))).some((n) => n && (same(n, nameOf(c)) || n === str(get(c, "connectionkey"))));
+  const complete = (list: unknown, key: string) => Boolean(list) && !env.failed.includes(key);
+  const lists: Lists = { fields: reads.dynamicAttributes && reads.dynamicAttributes.map(rawOf), allFields: complete(reads.dynamicAttributes, SAVIYNT_KEYS.dynamicAttributes), allSystems: complete(systems, SAVIYNT_KEYS.systems), allEndpoints: complete(endpoints, SAVIYNT_KEYS.endpoints) };
+  const endpointsFor = (list: Row[]) => endpoints && endpoints.filter((e) => list.some((s) => same(str(get(s, "systemname")), str(get(e, "securitysystem")))));
   const found = [
     ...connections.filter(nameOf).map((c) => {
-      const mine = systems.filter((s) => linked(s, nameOf(c)));
-      return contractOf(`connection:${nameOf(c)}`, nameOf(c), c, mine, endpointsFor(mine));
+      const mine = systems.filter((s) => linked(s, c));
+      return contractOf(`connection:${nameOf(c)}`, nameOf(c), c, mine, endpointsFor(mine), lists);
     }),
     // Un système sans connexion existe aussi : ses comptes se gèrent autrement, et ça se demande.
-    ...systems.filter((s) => reads.connections && !connections.some((c) => linked(s, nameOf(c)))).map((s) => contractOf(`system:${str(s.systemname)}`, str(s.displayName) || str(s.systemname), null, [s], endpointsFor([s]))),
+    ...systems.filter((s) => reads.connections && !connections.some((c) => linked(s, c))).map((s) => contractOf(`system:${str(get(s, "systemname"))}`, str(get(s, "displayName")) || str(get(s, "systemname")), null, [s], endpointsFor([s]), lists)),
   ];
 
   const people = found.filter((f) => f.users.length);

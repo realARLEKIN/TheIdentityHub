@@ -16,13 +16,15 @@ export type SpecSchedule = Point & { id: string; category: string; name: string;
 export type SpecMessage = { id: string; medium: string; locale: string; subject: string; body: string; platform: string };
 export type SpecNotification = Point & { id: string; name: string; when: string; to: string; cc: string; channels: string; from: string; sentBy: string; enabled: boolean; messages: SpecMessage[]; platform: string };
 
-/** Contrat d'interface : huit parties, toujours les mêmes et dans le même ordre. */
-export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "access", "rules"] as const;
+/** Contrat d'interface : toujours les mêmes parties, dans le même ordre. Un contrat Saviynt a en plus celles de SAVIYNT_PARTS. */
+export const CONTRACT_PARTS = ["base", "settings", "schema", "correlation", "create", "sync", "operations", "access", "request", "form", "rules"] as const;
+export const SAVIYNT_PARTS = ["operations", "request", "form"] as const;
 export type ContractPartKey = (typeof CONTRACT_PARTS)[number];
+type SaviyntPartKey = (typeof SAVIYNT_PARTS)[number];
 /** `platform` : pour la configuration, hors document. `unread` : la lecture du tenant n'a pas abouti. */
 export type ContractPart = Point & { rows: string[][]; note: string; platform: string; unread: boolean };
 export type SpecRequest = { id: string; name: string; method: string; url: string; headers: string; body: string; response: string; root: string; paging: string; success: string };
-export type SpecContract = { id: string; name: string; type: string; direction: "" | "read" | "readWrite"; parts: Record<ContractPartKey, ContractPart>; requests: SpecRequest[] };
+export type SpecContract = { id: string; name: string; type: string; direction: "" | "read" | "readWrite"; parts: Record<Exclude<ContractPartKey, SaviyntPartKey>, ContractPart> & Partial<Record<SaviyntPartKey, ContractPart>>; requests: SpecRequest[] };
 
 /** Couloirs d'un flux, de gauche à droite. */
 export const LANES = ["source", "platform", "application", "people"] as const;
@@ -143,6 +145,9 @@ export type TenantFacts = {
     automated?: boolean | null;
     createsByRequest?: boolean;
     syncsByRequest?: boolean;
+    operations?: { key: string; value: string }[] | null;
+    request?: { endpoint: string; requestable: boolean | null; query: string | null; accountName: string | null }[] | null;
+    form?: { endpoint: string; name: string; type: string; requestType: string; required: boolean | null; readOnly: boolean; hidden: ("create" | "update")[]; values: string; preset: string; format: string; column: string; parent: string }[] | null;
     asks?: { part: ContractPartKey; key: string; names: string[] }[];
   }[];
   profiles: { id: string; name: string; source: string }[];

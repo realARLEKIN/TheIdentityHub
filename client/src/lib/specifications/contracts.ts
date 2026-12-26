@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { isReadId, isReplaceableId } from "./platform";
 import { ruleText } from "./ruleText";
-import { CONTRACT_PARTS, point, type ContractPart, type ContractPartKey, type SpecContract, type SpecRequest, type TenantFacts } from "./types";
+import { CONTRACT_PARTS, SAVIYNT_PARTS, point, type ContractPart, type ContractPartKey, type SpecContract, type SpecPlatform, type SpecRequest, type TenantFacts } from "./types";
 
 type Facts = TenantFacts["contracts"][number];
 
@@ -14,6 +14,9 @@ export const PART_COLUMNS: Record<ContractPartKey, { key: string; width: number 
   create: [{ key: "accountAttribute", width: 30 }, { key: "value", width: 56 }, { key: "required", width: 14 }],
   sync: [{ key: "identityAttribute", width: 50 }, { key: "accountAttribute", width: 50 }],
   access: [{ key: "accessProfile", width: 34 }, { key: "gives", width: 40 }, { key: "application", width: 26 }],
+  operations: [{ key: "operation", width: 30 }, { key: "configured", width: 70 }],
+  request: [{ key: "endpoint", width: 20 }, { key: "requestable", width: 14 }, { key: "query", width: 33 }, { key: "accountName", width: 33 }],
+  form: [{ key: "field", width: 28 }, { key: "type", width: 20 }, { key: "required", width: 14 }, { key: "details", width: 38 }],
   rules: [{ key: "item", width: 40 }, { key: "value", width: 60 }],
 };
 /** Ce qu'une requête montre sous sa ligne, dans l'ordre. */
@@ -24,21 +27,22 @@ const cut = (s: string) => (s.length > MAX ? `${s.slice(0, MAX - 1)}…` : s);
 
 /** Lignes d'une partie ; le type et le sens, communs au contrat, ouvrent la première. */
 export function partRows(c: SpecContract, key: ContractPartKey, t: TFunction): string[][] {
-  const rows = c.parts[key].rows.filter((r) => r.some(Boolean));
+  const rows = c.parts[key]!.rows.filter((r) => r.some(Boolean));
   if (key !== "base") return rows;
   const w = (k: string) => t(`specifications.contracts.${k}`);
   return [...(c.type ? [[w("items.type"), c.type]] : []), ...(c.direction ? [[w("items.direction"), w(`directions.${c.direction}`)]] : []), ...rows];
 }
-export const openParts = (c: SpecContract) => CONTRACT_PARTS.filter((k) => c.parts[k].status === "toConfirm");
+export const partsOf = (c: SpecContract) => CONTRACT_PARTS.filter((k) => c.parts[k]);
+export const openParts = (c: SpecContract) => partsOf(c).filter((k) => c.parts[k]!.status === "toConfirm");
 
 /** Un système à décrire : chaque partie porte la question à poser. */
-export function newContract(id: string, name: string, t: TFunction): SpecContract {
+export function newContract(id: string, name: string, t: TFunction, platform: SpecPlatform): SpecContract {
   const part = (key: ContractPartKey): ContractPart => ({ rows: [], note: "", platform: "", unread: false, ...point("toConfirm", t(`specifications.contracts.ask.${key}`)) });
-  return { id, name, type: "", direction: "", parts: Object.fromEntries(CONTRACT_PARTS.map((k) => [k, part(k)])) as SpecContract["parts"], requests: [] };
+  return { id, name, type: "", direction: "", parts: Object.fromEntries(CONTRACT_PARTS.filter((k) => platform === "saviynt" || !(SAVIYNT_PARTS as readonly string[]).includes(k)).map((k) => [k, part(k)])) as SpecContract["parts"], requests: [] };
 }
-export const standardContracts = (t: TFunction): SpecContract[] => [
-  { ...newContract("standard-hr", t("specifications.standard.systems.hr"), t), direction: "read" },
-  { ...newContract("standard-ad", "Active Directory", t), type: "Active Directory", direction: "readWrite" },
+export const standardContracts = (t: TFunction, platform: SpecPlatform): SpecContract[] => [
+  { ...newContract("standard-hr", t("specifications.standard.systems.hr"), t, platform), direction: "read" },
+  { ...newContract("standard-ad", "Active Directory", t, platform), type: "Active Directory", direction: "readWrite" },
 ];
 
 function requestOf(r: Facts["requests"][number], i: number, t: TFunction): SpecRequest {
@@ -71,7 +75,7 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
 
   const isc = facts.platform === "isc";
   return facts.contracts.map((s) => {
-    const asked = (part: ContractPartKey) => (s.asks ?? []).filter((a) => a.part === part).map((a) => w(`ask.${a.key}`, { names: a.names.join(", ") }));
+    const asked = (part: ContractPartKey) => (s.asks ?? []).filter((a) => a.part === part).map((a) => w(`ask.${a.key}`, { names: a.names.map((n) => (a.key === "missingOperations" ? w(`accountOperations.${n}`) : a.key === "notGiven" ? w(`columns.${n}`) : n)).join(", ") }));
     const typed = s.requests.filter((r) => r.typed || r.body === "@hidden").map((r) => r.name);
     const curl = s.requests.filter((r) => r.curl).map((r) => r.name);
     const role = (name: string, entitlement: boolean, group: string, field = "") =>
@@ -95,12 +99,34 @@ export function contractsFromTenant(facts: TenantFacts, t: TFunction): SpecContr
       ...item("nativeChange", s.nativeChange && (s.nativeChange.enabled ? s.nativeChange.operations.map((o) => t(`specifications.contracts.operations.${o}`, { defaultValue: o })).join(", ") || w("detected") : w("notDetected"))),
     ];
 
+    const several = (s.endpoints?.length ?? 0) > 1;
+    const details = (f: NonNullable<Facts["form"]>[number]) =>
+      [
+        several && f.endpoint,
+        f.requestType && f.requestType !== "ACCOUNT" && w("form.requestType", { value: f.requestType }),
+        f.values && w("form.values", { value: f.values }),
+        f.preset && w("form.preset", { value: f.preset }),
+        f.format && w("form.format", { value: f.format }),
+        f.column && w("form.column", { value: f.column }),
+        f.parent && w("form.parent", { value: f.parent }),
+        f.readOnly && w("form.readOnly"),
+        ...f.hidden.map((when) => w(`form.hidden.${when}`)),
+      ].filter(Boolean).join("\n").replaceAll("@hidden", w("hidden"));
+    const saviyntParts: Partial<SpecContract["parts"]> = isc
+      ? {}
+      : {
+          operations: s.operations ? read(s.operations.map((o) => [w(`accountOperations.${o.key}`, { defaultValue: o.key }), o.value.replaceAll("@hidden", w("hidden")) || w("notConfigured")]), s.operations.length ? "" : w("none.operations"), "", asked("operations")) : unread(),
+          request: s.request ? read(s.request.map((r) => [r.endpoint, r.requestable === null ? "–" : w(r.requestable ? "yes" : "no"), r.query === null ? "–" : r.query.replaceAll("@hidden", w("hidden")) || w("notConfigured"), r.accountName === null ? "–" : r.accountName.replaceAll("@hidden", w("hidden")) || w("notConfigured")]), "", "", asked("request")) : unread(),
+          form: s.form ? read(s.form.map((f) => [f.name, w(`form.types.${f.type}`, { defaultValue: f.type }), f.required === null ? "–" : w(f.required ? "yes" : "no"), details(f)]), s.form.length ? "" : w("none.form")) : unread(),
+        };
+
     return {
       id: `${isc ? "isc:source" : "sav"}:${s.id}`.slice(0, 100),
       name: s.name.slice(0, 200) || s.id,
       type: s.type,
       direction: s.writes === null ? "" : s.writes ? "readWrite" : "read",
       parts: {
+        ...saviyntParts,
         base: read(
           [
             ...item("purpose", s.description),
@@ -153,10 +179,10 @@ export function mergeContracts(current: SpecContract[], read: SpecContract[], pa
     const c = current.find((x) => x.id === r.id);
     if (!c) return r;
     const same = (k: ContractPartKey) => {
-      const of = (x: SpecContract) => JSON.stringify([x.parts[k].rows, x.parts[k].note, x.parts[k].platform, k === "settings" && x.requests, k === "base" && [x.type, x.direction]]);
+      const of = (x: SpecContract) => JSON.stringify([x.parts[k]?.rows, x.parts[k]?.note, x.parts[k]?.platform, k === "settings" && x.requests, k === "base" && [x.type, x.direction]]);
       return of(c) === of(r);
     };
-    return { ...r, parts: Object.fromEntries(CONTRACT_PARTS.map((k) => [k, (r.parts[k].unread && !c.parts[k].unread) || same(k) ? c.parts[k] : r.parts[k]])) as SpecContract["parts"] };
+    return { ...r, parts: Object.fromEntries(partsOf(r).map((k) => [k, c.parts[k] && ((r.parts[k]!.unread && !c.parts[k].unread) || same(k)) ? c.parts[k] : r.parts[k]])) as SpecContract["parts"] };
   });
   return [...fresh, ...current.filter((c) => !read.some((r) => r.id === c.id) && (!isReplaceableContract(c) || (partial && isReadId(c.id))))];
 }

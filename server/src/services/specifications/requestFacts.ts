@@ -94,7 +94,7 @@ function safeJson(value: unknown, name: string): unknown {
   return typeof value === "number" && SECRET_NAME.test(name) ? HIDDEN : value;
 }
 
-function safeBody(text: string): string {
+export function safeBody(text: string): string {
   // Un paramètre sans guillemets (`"active": $plan.active$`) n'est pas du JSON : on l'habille le temps de lire.
   const dressed = text.replace(/([:[,]\s*)(\$[^$\s"]+\$)(?=\s*[,}\]])/g, '$1"@@$2"');
   for (const candidate of [text, dressed]) {

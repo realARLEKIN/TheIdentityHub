@@ -44,7 +44,13 @@ export type ContractFacts = {
   automated?: boolean | null;
   createsByRequest?: boolean;
   syncsByRequest?: boolean;
-  asks?: { part: "base" | "settings" | "rules"; key: string; names: string[] }[];
+  /** Ce que la connexion sait faire en plus de créer et mettre à jour ; `value` vide : rien n'est configuré. */
+  operations?: { key: string; value: string }[] | null;
+  /** Demande d'accès, par endpoint ; `null` dans une ligne : le tenant ne donne pas ce champ. */
+  request?: { endpoint: string; requestable: boolean | null; query: string | null; accountName: string | null }[] | null;
+  /** Champs du formulaire de demande (dynamic attributes). */
+  form?: { endpoint: string; name: string; type: string; requestType: string; required: boolean | null; readOnly: boolean; hidden: ("create" | "update")[]; values: string; preset: string; format: string; column: string; parent: string }[] | null;
+  asks?: { part: "base" | "settings" | "operations" | "request" | "rules"; key: string; names: string[] }[];
 };
 
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});

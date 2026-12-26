@@ -3,7 +3,7 @@ import type { Connection, System, Zone } from "@/lib/types";
 import { signInSvg } from "./access";
 import { elementOf, hexOf, logosSvg, LOOKS, WORDS } from "./branding";
 import { appliancesOf, clusterZone, groupFlows, type FlowGroup } from "./clusters";
-import { openParts, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
+import { openParts, partsOf, PART_COLUMNS, partRows, REQUEST_FIELDS } from "./contracts";
 import { flowDifferences, stepDetail, stepTitle } from "./flow";
 import { isCut } from "./flowSvg";
 import { localeName, messageName, messagesIn } from "./notifications";
@@ -12,7 +12,7 @@ import { openInProcess } from "./processes";
 import { platformT } from "./platform";
 import { ruleName } from "./rules";
 import { categoryName, commonZone, sortSchedules } from "./schedules";
-import { ACCESS_COLUMNS, ACCESS_LISTS, CONTRACT_PARTS, EVENTS, REPORT_LISTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
+import { ACCESS_COLUMNS, ACCESS_LISTS, EVENTS, REPORT_LISTS, point, type FlowStep, type Point, type SpecFlow, type Specification } from "./types";
 
 /**
  * Le document, en blocs neutres : l'aperçu à l'écran et le fichier Word lisent la même liste,
@@ -65,7 +65,7 @@ export function openPoints(spec: Specification, matrix: SpecMatrix, base: TFunct
   for (const c of spec.content.contracts) {
     for (const k of openParts(c)) {
       const name = `${c.name}, ${t(`specifications.contracts.parts.${k}`)}`;
-      add("contracts", { ...c.parts[k], question: `${name}: ${c.parts[k].question || t("specifications.points.contract")}` }, "");
+      add("contracts", { ...c.parts[k]!, question: `${name}: ${c.parts[k]!.question || t("specifications.points.contract")}` }, "");
     }
   }
   for (const l of ACCESS_LISTS) for (const r of spec.content.access[l]) add("access", { ...r, question: `${r.name}: ${r.question || t("specifications.points.access")}` }, "");
@@ -174,13 +174,13 @@ export function buildDocument(spec: Specification, matrix: SpecMatrix, base: TFu
       columns: [{ label: d("system"), width: 34 }, { label: w("items.type"), width: 28 }, { label: w("items.direction"), width: 20 }, { label: d("statusColumn"), width: 18 }],
       rows: contracts.map((c) => {
         const open = openParts(c).length;
-        return [c.name, c.type || "?", c.direction ? w(`directions.${c.direction}`) : "?", open ? { text: t("specifications.openPoints", { count: open }), warning: true } : d(CONTRACT_PARTS.some((k) => c.parts[k].status === "read") ? "status.read" : "status.confirmed")];
+        return [c.name, c.type || "?", c.direction ? w(`directions.${c.direction}`) : "?", open ? { text: t("specifications.openPoints", { count: open }), warning: true } : d(partsOf(c).some((k) => c.parts[k]!.status === "read") ? "status.read" : "status.confirmed")];
       }),
     });
     contracts.forEach((c, i) => {
       blocks.push({ kind: "heading", level: 2, text: `${section}.${i + 1} ${c.name}` });
-      CONTRACT_PARTS.forEach((k, j) => {
-        const part = c.parts[k];
+      partsOf(c).forEach((k, j) => {
+        const part = c.parts[k]!;
         const rows = partRows(c, k, t);
         const requests = k === "settings" ? c.requests : [];
         blocks.push({ kind: "heading", level: 3, text: `${section}.${i + 1}.${j + 1} ${w(`parts.${k}`)}${part.status === "toConfirm" ? ` (${d("status.toConfirm").toLowerCase()})` : ""}` });

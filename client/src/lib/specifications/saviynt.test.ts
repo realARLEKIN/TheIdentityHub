@@ -4,6 +4,7 @@ import i18next from "i18next";
 import en from "../../i18n/locales/en.json";
 import fr from "../../i18n/locales/fr.json";
 import type { Connection, System } from "../types";
+import { mergeContracts, newContract, partsOf } from "./contracts";
 import { buildDocument, openPoints, type SpecMatrix } from "./document";
 import { draftFromTenant, standardDraft } from "./draft";
 import { applyReading } from "./lifecycle";
@@ -40,7 +41,10 @@ const FACTS: TenantFacts = {
       creates: true,
       create: [{ name: "mail", steps: [], nested: false, required: null, pattern: "", hidden: false, value: "${user.email}" }],
       sync: [{ identity: "${user.departmentname}", account: "department" }],
-      asks: [{ part: "settings", key: "unreadable", names: ["ODDJSON"] }],
+      operations: [{ key: "disable", value: "userAccountControl: 546\npassword: @hidden" }, { key: "removeAccount", value: "" }, { key: "CREATETICKETJSON", value: "x" }],
+      request: [{ endpoint: "AD", requestable: true, query: "where users.x=1", accountName: null }],
+      form: [{ endpoint: "AD", name: "Office", type: "SQL ENUM", requestType: "ACCOUNT", required: true, readOnly: true, hidden: ["update"], values: "select 1", preset: "", format: "", column: "customproperty3", parent: "" }],
+      asks: [{ part: "settings", key: "unreadable", names: ["ODDJSON"] }, { part: "operations", key: "missingOperations", names: ["enable"] }, { part: "request", key: "notGiven", names: ["accountName"] }],
     }),
     contract("system:Badges", "Badges", { systems: ["Badges"], asks: [{ part: "base", key: "noConnection", names: [] }] }),
     contract("connection:Legacy", "Legacy", {}),
@@ -118,8 +122,17 @@ test("Saviynt: contracts say what was read, and ask the rest", () => {
   assert.match(JSON.stringify(ad.parts.create.rows), /email/);
   assert.match(ad.parts.settings.question, /ODDJSON/);
   assert.match(badges.parts.base.question, /No connection/);
+  assert.deepEqual(ad.parts.operations!.rows, [["Disable account", "userAccountControl: 546\npassword: [hidden]"], ["Remove account", "Not configured"], ["CREATETICKETJSON", "x"]]);
+  assert.match(ad.parts.operations!.question, /Enable account/);
+  assert.deepEqual(ad.parts.request!.rows, [["AD", "Yes", "where users.x=1", "–"]]);
+  assert.match(ad.parts.request!.question, /Account name rule/);
+  assert.deepEqual(ad.parts.form!.rows, [["Office", "One value from a query", "Yes", "Values: select 1\nSaved in: customproperty3\nRead only\nHidden when the account is changed"]]);
+  // Une spécification faite avant ces parties les reçoit à la relecture ; un contrat ISC ne les a jamais.
+  const { operations: _o, request: _r, form: _f, ...eight } = ad.parts;
+  assert.deepEqual(mergeContracts([{ ...ad, parts: eight }], [ad], false)[0].parts, ad.parts);
+  assert.deepEqual([newContract("x", "X", t, "isc"), newContract("x", "X", t, "saviynt")].map((c) => partsOf(c).length), [8, 11]);
   // Rien lu n'est jamais écrit comme « aucun ».
-  for (const part of ["schema", "correlation", "create", "access"] as const) assert.equal(badges.parts[part].status, "toConfirm", part);
+  for (const part of ["schema", "correlation", "create", "access", "operations", "request", "form"] as const) assert.equal(badges.parts[part]!.status, "toConfirm", part);
   assert.deepEqual([badges.parts.rules.status, legacy.parts.rules.status, legacy.parts.rules.note], ["read", "toConfirm", ""]);
   assert.equal(draft.content.identityModel.attributes[1].status, "toConfirm");
   assert.deepEqual(draft.content.identityModel.states.map((s) => s.platform), ["statuskey = 1", "statuskey = 0"]);

@@ -4167,7 +4167,8 @@
         "sav_endpoints_list": "Endpoints. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
         "sav_rules_technical_list": "Technical rules, or some of them. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
         "sav_rules_userUpdate_list": "User update rules, or some of them. Update the Saviynt kit in Configuration, Solutions if the call is missing.",
-        "sav_jobSchedules_list": "Background schedules, read with an analytics control. Set it up in Background schedules first."
+        "sav_jobSchedules_list": "Background schedules, read with an analytics control. Set it up in Background schedules first.",
+        "sav_dynamicAttributes_list": "Fields of the access request forms, or some of them. Update the Saviynt kit in Configuration, Solutions if the call is missing."
       },
       "secrets": "Passwords, tokens and connector secrets are never read into a specification."
     },
@@ -5715,7 +5716,10 @@
         "create": "Create account",
         "sync": "Synced attributes",
         "access": "Access profiles and applications",
-        "rules": "Rules and other settings"
+        "rules": "Rules and other settings",
+        "operations": "Account operations",
+        "request": "Access requests",
+        "form": "Request form"
       },
       "columns": {
         "item": "Item",
@@ -5731,7 +5735,14 @@
         "application": "Application",
         "order": "Order",
         "operation": "Operation",
-        "request": "Request"
+        "request": "Request",
+        "configured": "What it does",
+        "endpoint": "Endpoint",
+        "requestable": "Requestable",
+        "query": "Access query",
+        "accountName": "Account name rule",
+        "field": "Field",
+        "details": "Details"
       },
       "fields": {
         "method": "Method",
@@ -5785,7 +5796,6 @@
         "sapClient": "SAP client",
         "tenantName": "Tenant",
         "accountFilter": "Account filter",
-        "accountNameRule": "Account name rule",
         "accessAddWorkflow": "Workflow to add access",
         "accessRemoveWorkflow": "Workflow to remove access"
       },
@@ -5852,7 +5862,9 @@
         "createFields": "Accounts are created, but no attribute is defined.",
         "sync": "No attribute is synced.",
         "access": "No access profile.",
-        "rules": "No rule."
+        "rules": "No rule.",
+        "operations": "The connection defines no other operation.",
+        "form": "The form has no additional field."
       },
       "unread": "This part could not be read on the tenant. What is configured?",
       "askDirection": "Does the platform also write in this system?",
@@ -5873,9 +5885,60 @@
         "importsPeople": "People are imported through this connection. Is it the reference source, and for whom?",
         "noDetail": "The settings of this connection could not be read. What is configured?",
         "unreadable": "These settings could not be understood: {{names}}. What do they do?",
-        "transformsPeople": "Attributes are transformed while people are imported: {{names}}. What is each calculation for?"
+        "transformsPeople": "Attributes are transformed while people are imported: {{names}}. What is each calculation for?",
+        "operations": "How is an account enabled, disabled and removed?",
+        "request": "Which endpoints can be requested, by whom, and how is the account named?",
+        "form": "Which fields does the requester fill in?",
+        "missingOperations": "The connection does not give: {{names}}. What happens in this system?",
+        "notGiven": "The tenant does not give: {{names}}. What is configured?",
+        "noSystem": "No security system uses this connection. Which one should?",
+        "noEndpoint": "No endpoint belongs to the security system of this connection. Which one should?"
       },
-      "byRequest": "The values are in the HTTP requests of this contract."
+      "byRequest": "The values are in the HTTP requests of this contract.",
+      "accountOperations": {
+        "createAccount": "Create account",
+        "updateAccount": "Update account",
+        "enable": "Enable account",
+        "disable": "Disable account",
+        "lock": "Lock account",
+        "unlock": "Unlock account",
+        "removeAccount": "Remove account",
+        "addAccess": "Add access",
+        "removeAccess": "Remove access",
+        "password": "Change password"
+      },
+      "form": {
+        "requestType": "Request: {{value}}",
+        "values": "Values: {{value}}",
+        "preset": "Default: {{value}}",
+        "format": "Format: {{value}}",
+        "column": "Saved in: {{value}}",
+        "parent": "Depends on: {{value}}",
+        "readOnly": "Read only",
+        "hidden": {
+          "create": "Hidden when the account is created",
+          "update": "Hidden when the account is changed"
+        },
+        "types": {
+          "STRING": "Text",
+          "LARGE TEXT": "Long text",
+          "NUMBER": "Number",
+          "BOOLEAN": "Yes or no",
+          "CHECK BOX": "Checkbox",
+          "CHECKBOX": "Checkbox",
+          "DATE": "Date",
+          "PASSWORD": "Password",
+          "ENUM": "One value from a list",
+          "SINGLE SELECT FROM LIST": "One value from a list",
+          "MULTIPLE": "Several values from a list",
+          "MULTIPLE SELECT FROM LIST": "Several values from a list",
+          "SQL ENUM": "One value from a query",
+          "SINGLE SELECT FROM SQL QUERY": "One value from a query",
+          "SQL MULTISELECT": "Several values from a query",
+          "MULTIPLE SELECT FROM SQL QUERY": "Several values from a query"
+        }
+      },
+      "notConfigured": "Not configured"
     },
     "notifications": {
       "description": "Who is told what, and when. Only what differs from the platform's standard is described.",
@@ -6244,7 +6307,8 @@
         "direct_one": "Saviynt connects to {{count}} system.",
         "direct_other": "Saviynt connects to {{count}} systems.",
         "accessExchange": "The values of Saviynt EIC are entered in {{provider}}, and those of {{provider}} in Saviynt EIC.",
-        "certificationsIntro": "Regular reviews where someone says whether each person keeps their access."
+        "certificationsIntro": "Regular reviews where someone says whether each person keeps their access.",
+        "contractsIntro": "One contract per connected system, always with the same eleven parts. Secrets are never printed."
       },
       "standard": {
         "zones": {
@@ -6321,7 +6385,8 @@
         "none": {
           "access": "No access."
         },
-        "order": "One rule per endpoint."
+        "order": "One rule per endpoint.",
+        "description": "What each connected system exchanges with the IGA. Every contract has the same eleven parts."
       },
       "certifications": {
         "campaignHint": "Who reviews what, and what happens to a refused access."
@@ -6356,7 +6421,7 @@
           "policies": "Interface contracts: account creation",
           "workflows": "Lifecycle events: one step each. Disabled ones are marked.",
           "unplaced": "Lifecycle events: listed below the flows, with a question",
-          "contracts": "Interface contracts: one per connection, in eight parts. Secrets are counted, never read.",
+          "contracts": "Interface contracts: one per connection, in eleven parts. Secrets are counted, never read.",
           "rules": "Interface contracts: attributes named and left to confirm"
         }
       },

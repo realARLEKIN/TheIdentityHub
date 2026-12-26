@@ -5,8 +5,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, ChevronRight, Pencil, Plug, Plus } from "lucide-react";
 import type { SpecificationUpdate } from "@/hooks/useSpecifications";
 import { platformT } from "@/lib/specifications/platform";
-import { newContract, openParts, PART_COLUMNS, partRows, REQUEST_FIELDS, standardContracts } from "@/lib/specifications/contracts";
-import { CONTRACT_PARTS, type ContractPart, type ContractPartKey, type SpecContract, type Specification, type SpecRequest } from "@/lib/specifications/types";
+import { newContract, openParts, partsOf, PART_COLUMNS, partRows, REQUEST_FIELDS, standardContracts } from "@/lib/specifications/contracts";
+import { type ContractPart, type ContractPartKey, type SpecContract, type Specification, type SpecRequest } from "@/lib/specifications/types";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { EmptyState } from "@/components/EmptyState";
@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CommitField, PointEditor, RowsEditor, StatusChip } from "./fields";
 
-/** Un contrat par système connecté, toujours en huit parties ; chacune a son état et sa question. */
+/** Un contrat par système connecté, toujours en mêmes parties ; chacune a son état et sa question. */
 export function ContractsSection({ spec, update, onRead }: { spec: Specification; update: SpecificationUpdate; onRead: () => void }) {
   const { t: base, i18n } = useTranslation();
   const t = platformT(base, spec.platform);
@@ -29,7 +29,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
   const patch = (id: string, value: (c: SpecContract) => Partial<SpecContract>) => change((list) => list.map((c) => (c.id === id ? { ...c, ...value(c) } : c)));
   const add = () => {
     const id = crypto.randomUUID();
-    change((list) => [...list, newContract(id, documentT("specifications.contracts.new"), documentT)]);
+    change((list) => [...list, newContract(id, documentT("specifications.contracts.new"), documentT, spec.platform)]);
     setPicked(id);
   };
 
@@ -40,7 +40,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
           <Button type="button" onClick={onRead}>
             {t("specifications.lifecycle.read")}
           </Button>
-          <Button type="button" variant="outline" onClick={() => change(() => standardContracts(documentT))}>
+          <Button type="button" variant="outline" onClick={() => change(() => standardContracts(documentT, spec.platform))}>
             {t("specifications.contracts.useStandard")}
           </Button>
           <Button type="button" variant="outline" onClick={add}>
@@ -84,7 +84,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
             <ConfirmDeleteButton size="icon-sm" title={t("specifications.contracts.remove")} description={t("specifications.identity.removeAttributeDescription", { name: selected.name })} onConfirm={() => change((list) => list.filter((c) => c.id !== selected.id))} />
           </div>
         </div>
-        {CONTRACT_PARTS.map((k) => (
+        {partsOf(selected).map((k) => (
           <PartCard key={k} contract={selected} part={k} t={t} platform={t(`specifications.platforms.${spec.platform}`)} documentT={documentT} onChange={(value) => patch(selected.id, value)} />
         ))}
       </div>
@@ -95,7 +95,7 @@ export function ContractsSection({ spec, update, onRead }: { spec: Specification
 type Change = (value: (c: SpecContract) => Partial<SpecContract>) => void;
 
 function PartCard({ contract, part: key, t, platform, documentT, onChange }: { contract: SpecContract; part: ContractPartKey; t: TFunction; platform: string; documentT: ReturnType<ReturnType<typeof useTranslation>["i18n"]["getFixedT"]>; onChange: Change }) {
-  const part = contract.parts[key];
+  const part = contract.parts[key]!;
   const rows = partRows(contract, key, documentT);
   const requests = key === "settings" ? contract.requests : [];
   const title = t(`specifications.contracts.parts.${key}`);
@@ -175,9 +175,9 @@ function RequestRow({ request: r }: { request: SpecRequest }) {
 
 function PartEditor({ contract, part: key, title, platform, onChange }: { contract: SpecContract; part: ContractPartKey; title: string; platform: string; onChange: Change }) {
   const { t } = useTranslation();
-  const part = contract.parts[key];
+  const part = contract.parts[key]!;
   const w = (k: string, params?: Record<string, string | number>) => t(`specifications.contracts.${k}`, params);
-  const setPart = (value: (p: ContractPart) => Partial<ContractPart>) => onChange((c) => ({ parts: { ...c.parts, [key]: { ...c.parts[key], ...value(c.parts[key]) } } }));
+  const setPart = (value: (p: ContractPart) => Partial<ContractPart>) => onChange((c) => ({ parts: { ...c.parts, [key]: { ...c.parts[key]!, ...value(c.parts[key]!) } } }));
   const setRequest = (id: string, value: Partial<SpecRequest>) => onChange((c) => ({ requests: c.requests.map((r) => (r.id === id ? { ...r, ...value } : r)) }));
   const columns = PART_COLUMNS[key];
   return (

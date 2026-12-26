@@ -70,7 +70,7 @@ export function SpecificationPage() {
       <div className="@container min-w-0 flex-1">
         <PageHeader
           title={reading ? t("specifications.reading.title") : t(`specifications.sections.${section}`)}
-          description={reading ? t("specifications.reading.description") : t(`specifications.${DESCRIPTION[section]}.description`)}
+          description={reading ? t("specifications.reading.description") : platformT(t, spec.data.platform)(`specifications.${DESCRIPTION[section]}.description`)}
           actions={
             <>
               <span role="status" className={cn("text-xs", spec.save.isError ? "text-destructive" : "text-muted-foreground")}>

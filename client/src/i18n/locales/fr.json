@@ -4167,7 +4167,8 @@
         "sav_endpoints_list": "Les endpoints. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
         "sav_rules_technical_list": "Les règles techniques, ou une partie. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
         "sav_rules_userUpdate_list": "Les règles de mise à jour d’utilisateur, ou une partie. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque.",
-        "sav_jobSchedules_list": "Les planifications de fond, lues par un contrôle analytique. Mettez-le d’abord en place dans Planifications de fond."
+        "sav_jobSchedules_list": "Les planifications de fond, lues par un contrôle analytique. Mettez-le d’abord en place dans Planifications de fond.",
+        "sav_dynamicAttributes_list": "Les champs des formulaires de demande d’accès, ou une partie. Mettez à jour le kit Saviynt dans Configuration, Solutions si l’appel manque."
       },
       "secrets": "Les mots de passe, jetons et secrets de connecteur ne sont jamais lus dans une spécification."
     },
@@ -5715,7 +5716,10 @@
         "create": "Création de compte",
         "sync": "Attributs synchronisés",
         "access": "Profils d’accès et applications",
-        "rules": "Règles et autres réglages"
+        "rules": "Règles et autres réglages",
+        "operations": "Opérations sur le compte",
+        "request": "Demandes d’accès",
+        "form": "Formulaire de demande"
       },
       "columns": {
         "item": "Élément",
@@ -5731,7 +5735,14 @@
         "application": "Application",
         "order": "Ordre",
         "operation": "Opération",
-        "request": "Requête"
+        "request": "Requête",
+        "configured": "Ce qu’elle fait",
+        "endpoint": "Endpoint",
+        "requestable": "Demandable",
+        "query": "Requête d’accès (access query)",
+        "accountName": "Règle de nom de compte",
+        "field": "Champ",
+        "details": "Détails"
       },
       "fields": {
         "method": "Méthode",
@@ -5785,7 +5796,6 @@
         "sapClient": "Mandant SAP",
         "tenantName": "Tenant",
         "accountFilter": "Filtre des comptes",
-        "accountNameRule": "Règle de nom de compte",
         "accessAddWorkflow": "Workflow d’ajout d’accès",
         "accessRemoveWorkflow": "Workflow de retrait d’accès"
       },
@@ -5852,7 +5862,9 @@
         "createFields": "Des comptes sont créés, mais aucun attribut n’est défini.",
         "sync": "Aucun attribut n’est synchronisé.",
         "access": "Aucun profil d’accès.",
-        "rules": "Aucune règle."
+        "rules": "Aucune règle.",
+        "operations": "La connexion ne définit aucune autre opération.",
+        "form": "Le formulaire n’a pas de champ supplémentaire."
       },
       "unread": "Cette partie n’a pas pu être lue sur le tenant. Qu’est-ce qui est configuré ?",
       "askDirection": "La plateforme écrit-elle aussi dans ce système ?",
@@ -5873,9 +5885,60 @@
         "importsPeople": "Des personnes sont importées par cette connexion. Est-ce la source de référence, et pour qui ?",
         "noDetail": "Les paramètres de cette connexion n’ont pas pu être lus. Qu’est-ce qui est configuré ?",
         "unreadable": "Ces paramètres n’ont pas pu être compris : {{names}}. Que font-ils ?",
-        "transformsPeople": "Des attributs sont transformés à l’import des personnes : {{names}}. À quoi sert chaque calcul ?"
+        "transformsPeople": "Des attributs sont transformés à l’import des personnes : {{names}}. À quoi sert chaque calcul ?",
+        "operations": "Comment un compte est-il activé, désactivé et supprimé ?",
+        "request": "Quels endpoints peuvent être demandés, par qui, et comment le compte est-il nommé ?",
+        "form": "Quels champs le demandeur remplit-il ?",
+        "missingOperations": "La connexion ne donne pas : {{names}}. Que se passe-t-il dans ce système ?",
+        "notGiven": "Le tenant ne donne pas : {{names}}. Qu’est-ce qui est configuré ?",
+        "noSystem": "Aucun système de sécurité n’utilise cette connexion. Lequel le devrait ?",
+        "noEndpoint": "Aucun endpoint n’appartient au système de sécurité de cette connexion. Lequel le devrait ?"
       },
-      "byRequest": "Les valeurs sont dans les requêtes HTTP de ce contrat."
+      "byRequest": "Les valeurs sont dans les requêtes HTTP de ce contrat.",
+      "accountOperations": {
+        "createAccount": "Créer le compte",
+        "updateAccount": "Mettre à jour le compte",
+        "enable": "Activer le compte",
+        "disable": "Désactiver le compte",
+        "lock": "Verrouiller le compte",
+        "unlock": "Déverrouiller le compte",
+        "removeAccount": "Supprimer le compte",
+        "addAccess": "Ajouter un accès",
+        "removeAccess": "Retirer un accès",
+        "password": "Changer le mot de passe"
+      },
+      "form": {
+        "requestType": "Demande : {{value}}",
+        "values": "Valeurs : {{value}}",
+        "preset": "Par défaut : {{value}}",
+        "format": "Format : {{value}}",
+        "column": "Enregistré dans : {{value}}",
+        "parent": "Dépend de : {{value}}",
+        "readOnly": "Lecture seule",
+        "hidden": {
+          "create": "Masqué à la création du compte",
+          "update": "Masqué à la modification du compte"
+        },
+        "types": {
+          "STRING": "Texte",
+          "LARGE TEXT": "Texte long",
+          "NUMBER": "Nombre",
+          "BOOLEAN": "Oui ou non",
+          "CHECK BOX": "Case à cocher",
+          "CHECKBOX": "Case à cocher",
+          "DATE": "Date",
+          "PASSWORD": "Mot de passe",
+          "ENUM": "Une valeur d’une liste",
+          "SINGLE SELECT FROM LIST": "Une valeur d’une liste",
+          "MULTIPLE": "Plusieurs valeurs d’une liste",
+          "MULTIPLE SELECT FROM LIST": "Plusieurs valeurs d’une liste",
+          "SQL ENUM": "Une valeur d’une requête",
+          "SINGLE SELECT FROM SQL QUERY": "Une valeur d’une requête",
+          "SQL MULTISELECT": "Plusieurs valeurs d’une requête",
+          "MULTIPLE SELECT FROM SQL QUERY": "Plusieurs valeurs d’une requête"
+        }
+      },
+      "notConfigured": "Non configuré"
     },
     "notifications": {
       "description": "Qui est prévenu, de quoi et quand. Seul ce qui diffère du standard de la plateforme est décrit.",
@@ -6244,7 +6307,8 @@
         "direct_one": "Saviynt se connecte à {{count}} système.",
         "direct_other": "Saviynt se connecte à {{count}} systèmes.",
         "accessExchange": "Les valeurs de Saviynt EIC sont saisies dans {{provider}}, et celles de {{provider}} dans Saviynt EIC.",
-        "certificationsIntro": "Des revues régulières où quelqu’un dit si chaque personne garde ses accès."
+        "certificationsIntro": "Des revues régulières où quelqu’un dit si chaque personne garde ses accès.",
+        "contractsIntro": "Un contrat par système connecté, toujours avec les mêmes onze parties. Les secrets ne sont jamais imprimés."
       },
       "standard": {
         "zones": {
@@ -6321,7 +6385,8 @@
         "none": {
           "access": "Aucun accès."
         },
-        "order": "Une règle par endpoint."
+        "order": "Une règle par endpoint.",
+        "description": "Ce que chaque système connecté échange avec l’IGA. Chaque contrat a les mêmes onze parties."
       },
       "certifications": {
         "campaignHint": "Qui revoit quoi, et ce qui suit un refus."
@@ -6356,7 +6421,7 @@
           "policies": "Contrats d’interface : création de compte",
           "workflows": "Événements de cycle de vie : une étape chacune. Les désactivées sont signalées.",
           "unplaced": "Événements de cycle de vie : listées sous les schémas, avec une question",
-          "contracts": "Contrats d’interface : un par connexion, en huit parties. Les secrets sont comptés, jamais lus.",
+          "contracts": "Contrats d’interface : un par connexion, en onze parties. Les secrets sont comptés, jamais lus.",
           "rules": "Contrats d’interface : attributs nommés et laissés à confirmer"
         }
       },
